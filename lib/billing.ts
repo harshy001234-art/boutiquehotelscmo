@@ -94,10 +94,10 @@ export async function billingFor(user: { email: string; createdAt: number }): Pr
 /** Throws if this send is not allowed on the hotel's plan; records trial sends. */
 export function checkSendAllowed(uid: string, b: BillingStatus, recipients: number, kind: "send" | "test") {
   if (!b.enabled) return;
-  if (b.plan === "expired") throw new BillingError("Your 3-day free trial has ended. Choose a plan in Hotel profile → Billing to keep sending.", 402);
+  if (b.plan === "expired") throw new BillingError("Your 3-day free trial has ended. Choose a plan on the Billing page to keep sending.", 402);
   const lim = PLAN_LIMITS[b.plan];
   if (kind === "send" && recipients > lim.guests) {
-    throw new BillingError(`Your ${lim.name} plan sends to up to ${lim.guests.toLocaleString("en-US")} guests. Pick a smaller group or upgrade in Hotel profile → Billing.`, 402);
+    throw new BillingError(`Your ${lim.name} plan sends to up to ${lim.guests.toLocaleString("en-US")} guests. Pick a smaller group or upgrade on the Billing page.`, 402);
   }
   if (lim.emailsPer12h) {
     const sends = (g.__bhcmoTrialSends ??= new Map());

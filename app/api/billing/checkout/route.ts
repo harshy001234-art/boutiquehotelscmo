@@ -16,7 +16,7 @@ export async function POST(req: Request) {
       product_cart: [{ product_id: product, quantity: 1 }],
       customer: { email: user.email, name: user.name || user.email.split("@")[0] },
       metadata: { app_user_id: user.uid, plan },
-      return_url: `${siteUrl}/settings?billing=done#billing`,
+      return_url: `${siteUrl}/billing?billing=done`,
     });
     return NextResponse.json({ url: session.checkout_url });
   } catch (e) {

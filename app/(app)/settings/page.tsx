@@ -76,6 +76,7 @@ export default function SettingsPage() {
           <span className="label">Billing</span>
           <h2 style={{ fontSize: 24 }}>Your plan</h2>
           <BillingPanel />
+          <a href="/billing" style={{ fontSize: 14, fontWeight: 500 }}>Open the Billing page →</a>
         </div>
         <div style={{ borderTop: "1px solid #f0eee8", paddingTop: 20, marginTop: 4, display: "flex", flexDirection: "column", gap: 12 }}>
           <span className="label">Sending</span>

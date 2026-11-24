@@ -18,7 +18,7 @@ export function BillingPanel() {
     if (typeof window === "undefined") return;
     const q = new URLSearchParams(location.search);
     if (!q.has("billing")) return;
-    const clean = () => history.replaceState(null, "", location.pathname + "#billing");
+    const clean = () => history.replaceState(null, "", location.pathname);
     if (["failed", "cancelled", "expired"].includes(q.get("status") || "")) {
       setMsg("The payment didn't go through, so nothing was charged. Please try again, or use a different card.");
       clean();
@@ -90,7 +90,7 @@ export function BillingBanner({ billing }: { billing: ClientBilling | null }) {
   return (
     <div style={{ background: ended ? "#fbe9ec" : "var(--butter)", color: ended ? "var(--oxblood)" : "#6b4a0f", fontSize: 14, textAlign: "center", padding: "9px 16px" }}>
       {ended ? "Your 3-day free trial has ended. " : `Free trial: ${timeLeft(billing.trialEndsAt)} · up to 300 guests · 100 emails every 12 hours. `}
-      <a href="/settings#billing" style={{ fontWeight: 600, color: "inherit" }}>{ended ? "Choose a plan →" : "See plans →"}</a>
+      <a href="/billing" style={{ fontWeight: 600, color: "inherit" }}>{ended ? "Choose a plan →" : "See plans →"}</a>
     </div>
   );
 }

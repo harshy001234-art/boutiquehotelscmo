@@ -9,7 +9,7 @@ export async function POST(req: Request) {
     const user = await verifyFirebaseUser(idToken);
     const b = await billingFor(user);
     if (!b.customerId) throw new BillingError("You don't have a subscription yet.");
-    const s = await dodo().customers.customerPortal.create(b.customerId, { return_url: `${siteUrl}/settings#billing` });
+    const s = await dodo().customers.customerPortal.create(b.customerId, { return_url: `${siteUrl}/billing` });
     return NextResponse.json({ url: s.link });
   } catch (e) {
     const err = e instanceof BillingError ? e : new BillingError("Couldn't open billing right now.", 500);

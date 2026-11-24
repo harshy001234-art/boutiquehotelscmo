@@ -55,7 +55,7 @@ export default function GuestsPage() {
       </section>
 
       {limit !== null && guests.length > limit && (
-        <p className="notice" role="status">Your {PLAN_INFO[billing!.plan as keyof typeof PLAN_INFO].name} plan sends to up to {limit.toLocaleString("en-US")} guests at a time. Send to one tag at a time, or <a href="/settings#billing" style={{ color: "inherit", fontWeight: 600 }}>upgrade your plan</a>.</p>
+        <p className="notice" role="status">Your {PLAN_INFO[billing!.plan as keyof typeof PLAN_INFO].name} plan sends to up to {limit.toLocaleString("en-US")} guests at a time. Send to one tag at a time, or <a href="/billing" style={{ color: "inherit", fontWeight: 600 }}>upgrade your plan</a>.</p>
       )}
       <section className="grid-2" style={{ gridTemplateColumns: "minmax(0,1.3fr) minmax(0,1fr)", alignItems: "stretch" }}>
         <div className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14, background: "var(--mint)" }}>
