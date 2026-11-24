@@ -15,7 +15,15 @@ export function BillingPanel() {
 
   // Back from checkout: the plan arrives from Dodo a few seconds later, so check a few times.
   useEffect(() => {
-    if (typeof window === "undefined" || !new URLSearchParams(location.search).has("billing")) return;
+    if (typeof window === "undefined") return;
+    const q = new URLSearchParams(location.search);
+    if (!q.has("billing")) return;
+    const clean = () => history.replaceState(null, "", location.pathname + "#billing");
+    if (q.get("status") && q.get("status") !== "active" && q.get("status") !== "succeeded") {
+      setMsg("The payment didn't go through, so nothing was charged. Please try again, or use a different card.");
+      clean();
+      return;
+    }
     setMsg("Thank you! Confirming your payment…");
     let n = 0;
     const t = setInterval(async () => {
@@ -23,7 +31,7 @@ export function BillingPanel() {
       if ((d && (d.plan === "essential" || d.plan === "pro")) || ++n > 10) {
         clearInterval(t);
         setMsg(d && (d.plan === "essential" || d.plan === "pro") ? `You're on ${PLAN_INFO[d.plan].name}. Thank you!` : "Payment received. Your plan can take a minute to appear; refresh this page shortly.");
-        history.replaceState(null, "", location.pathname + "#billing");
+        clean();
       }
     }, 3000);
     return () => clearInterval(t);
