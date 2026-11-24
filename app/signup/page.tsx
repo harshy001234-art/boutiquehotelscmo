@@ -27,14 +27,18 @@ export default function SignupPage() {
   const [hotel, setHotel] = useState({ name: "", town: "", rooms: "", type: "Boutique hotel" });
 
   const [picked, setPicked] = useState<string | null>(null);
+  const [plan, setPlan] = useState<"essential" | "pro" | null>(null);
+  const after = plan ? `/billing?start=${plan}` : "/dashboard";
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
+    const pl = q.get("plan");
+    if (pl === "essential" || pl === "pro") setPlan(pl);
     const t = q.get("template");
     if (t) { setDefaultDesign({ templateId: t, fontId: q.get("font") || undefined }); setPicked(templateById(t).name); }
   }, []);
   useEffect(() => {
-    if (user && ready && profile) router.replace("/dashboard");
-  }, [user, ready, profile, router]);
+    if (user && ready && profile) router.replace(after);
+  }, [user, ready, profile, router, after]);
 
   const step = user ? 2 : 1;
 
@@ -52,7 +56,7 @@ export default function SignupPage() {
   const finish = (e: React.FormEvent) => {
     e.preventDefault();
     save({ ...defaultProfile, name: hotel.name || defaultProfile.name, town: hotel.town || defaultProfile.town, rooms: hotel.rooms || defaultProfile.rooms, type: hotel.type, address: hotel.town ? `Your street address, ${hotel.town}` : defaultProfile.address, signer: user?.name?.split(" ")[0] || "The team" });
-    router.push("/dashboard");
+    router.push(after);
   };
 
   return (
@@ -60,13 +64,14 @@ export default function SignupPage() {
       <section style={{ flex: "1 1 520px", padding: "32px clamp(20px,5vw,72px) 40px", display: "flex", flexDirection: "column", gap: 40 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
           <Logo />
-          <span className="muted" style={{ fontSize: 14 }}>Have an account? <Link href="/login" style={{ fontWeight: 500, color: "var(--ink)" }}>Log in</Link></span>
+          <span className="muted" style={{ fontSize: 14 }}>Have an account? <Link href={plan ? `/login?next=${encodeURIComponent(`/billing?start=${plan}`)}` : "/login"} style={{ fontWeight: 500, color: "var(--ink)" }}>Log in</Link></span>
         </div>
         <div style={{ width: "100%", maxWidth: 460, margin: "0 auto", display: "flex", flexDirection: "column", gap: 24 }}>
           <div style={{ display: "flex", gap: 6 }} aria-label={`Step ${step} of 2`}>
             <span style={{ flex: 1, height: 4, borderRadius: 2, background: "var(--ink)" }} />
             <span style={{ flex: 1, height: 4, borderRadius: 2, background: step === 2 ? "var(--ink)" : "var(--line)", transition: "background-color .4s" }} />
           </div>
+          {plan && <p className="notice" style={{ background: "var(--lav)", color: "var(--iris)" }}>✦ After you sign up, you&apos;ll go straight to checkout for the <b style={{ fontWeight: 600 }}>{plan === "pro" ? "Pro" : "Essential"}</b> plan.</p>}
           {picked && <p className="notice" style={{ background: "var(--meadow)", color: "var(--forest)" }}>✦ Your first email will use the <b style={{ fontWeight: 600 }}>{picked}</b> design.</p>}
           {demo && <p className="notice">Demo mode: Firebase keys aren&apos;t set yet, so any email and password will sign you in on this device only.</p>}
           {loading ? <span className="skel" style={{ height: 300 }} /> : step === 1 ? (

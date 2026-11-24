@@ -21,7 +21,7 @@ function LoginInner() {
   const [err, setErr] = useState("");
 
   const nextParam = useSearchParams().get("next");
-  const next = nextParam && /^\/[a-z0-9/_-]*$/i.test(nextParam) && !nextParam.startsWith("//") ? nextParam : "/dashboard";
+  const next = nextParam && /^\/[a-z0-9/_-]*(\?[a-z0-9=&_-]*)?$/i.test(nextParam) && !nextParam.startsWith("//") ? nextParam : "/dashboard";
   useEffect(() => { if (user) router.replace(next); }, [user, router, next]);
   const linkTried = useRef(false);
   useEffect(() => {

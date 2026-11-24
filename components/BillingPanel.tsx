@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PLAN_INFO, timeLeft, useBilling, type ClientBilling } from "@/lib/useBilling";
 
 const plans = [
@@ -36,6 +36,21 @@ export function BillingPanel() {
     }, 3000);
     return () => clearInterval(t);
   }, [refresh]);
+
+  // Came from "Choose Essential/Pro" on the website: go straight to checkout (unless already on that plan).
+  const started = useRef(false);
+  useEffect(() => {
+    if (!billing || started.current || typeof window === "undefined") return;
+    const want = new URLSearchParams(location.search).get("start");
+    if (want !== "essential" && want !== "pro") return;
+    started.current = true;
+    history.replaceState(null, "", location.pathname);
+    if (!billing.enabled) return;
+    if (billing.plan === want || billing.plan === "pro") { setMsg(`You're already on ${PLAN_INFO[billing.plan as "essential" | "pro"].name}.`); return; }
+    if (billing.plan === "essential" && want === "pro") { setMsg("To move from Essential to Pro, use Change plan and we'll switch you over."); return; }
+    setBusy(want); setMsg("Opening checkout…");
+    checkout(want).then((e) => { if (e) { setMsg(e); setBusy(""); } });
+  }, [billing, checkout]);
 
   if (!billing) return <p className="muted" style={{ fontSize: 14 }}>Loading your plan…</p>;
   if (!billing.enabled) return <p className="muted" style={{ fontSize: 14 }}>Billing isn&apos;t switched on yet. Every feature is open for now.</p>;

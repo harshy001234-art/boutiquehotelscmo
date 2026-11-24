@@ -3,6 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { SampleButton } from "./SampleGallery";
+import { useAuth } from "@/lib/auth";
 
 const steps = [
   { t: "Tell us about your hotel", d: "Your rooms, your town, what guests love and how you sound. About five minutes, once.", stat: "5 min" },
@@ -180,6 +181,14 @@ const plans = [
 ];
 
 export function Pricing() {
+  const { user } = useAuth();
+  // Paid plans go straight to checkout: through Billing if signed in, after signup if not.
+  const planHref = (name: string) => {
+    if (name === "Group") return "/contact";
+    if (name === "Free trial") return user ? "/dashboard" : "/signup";
+    const id = name === "Pro" ? "pro" : "essential";
+    return user ? `/billing?start=${id}` : `/signup?plan=${id}`;
+  };
   return (
     <section id="pricing" className="container" style={{ paddingBottom: 116, display: "flex", flexDirection: "column", gap: 36 }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: "center", textAlign: "center" }}>
@@ -195,7 +204,7 @@ export function Pricing() {
             <span className="muted" style={{ fontSize: 15, minHeight: 42 }}>{p.for}</span>
             <span style={{ alignSelf: "flex-start", fontSize: 14, fontWeight: 500, background: p.pop ? "#fff" : p.tint || "var(--mint)", borderRadius: 12, padding: "7px 11px" }}>{p.guests}</span>
             <div style={{ display: "flex", flexDirection: "column" }}>{p.feat.map((f) => <span key={f} style={{ padding: "10px 0", borderTop: "1px solid rgba(0,31,31,.1)", fontSize: 14 }}>✓ {f}</span>)}</div>
-            <Link href={p.cta === "Talk to us" ? "/contact" : "/signup"} className={p.pop ? "btn" : "btn btn-o"} style={{ marginTop: "auto" }}>{p.cta}</Link>
+            <Link href={planHref(p.name)} className={p.pop ? "btn" : "btn btn-o"} style={{ marginTop: "auto" }}>{p.cta}</Link>
           </div>
         ))}
       </div>
