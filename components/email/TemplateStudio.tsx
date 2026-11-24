@@ -53,7 +53,8 @@ export function TemplateStudio({ variant, brand, photos: extPhotos, onPhotos, in
   useEffect(() => {
     const el = strip.current?.querySelector(`[data-template="${id}"]`) as HTMLElement | null;
     el?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
-    previewTop.current?.scrollTo({ top: 0, behavior: "smooth" });
+    const top = previewTop.current?.parentElement?.getBoundingClientRect().top ?? 0;
+    if (top < 0) previewTop.current?.parentElement?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [id]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); if (e.key === "Escape") onClose?.(); };
@@ -87,14 +88,14 @@ export function TemplateStudio({ variant, brand, photos: extPhotos, onPhotos, in
               {(["desktop", "mobile"] as const).map((v) => <button key={v} type="button" className="chip-btn chip-dark" aria-pressed={view === v} onClick={() => setView(v)} style={{ minHeight: 32, fontSize: 12, textTransform: "capitalize" }}>{v}</button>)}
             </div>
           </div>
-          <div ref={previewTop} style={{ maxHeight: "74vh", overflowY: "auto", background: t.p.page }}>
+          <div ref={previewTop} style={{ background: t.p.page }}>
             <div key={`${id}-${fontId}`} className="fade-up" style={{ maxWidth: view === "mobile" ? 380 : 640, margin: "0 auto", transition: "max-width .35s ease" }}>
               <TemplateEmail t={t} c={s.content} brand={s.brand} photos={photos} fontId={fontId} uid={`pv-${t.id}`} />
             </div>
           </div>
         </section>
 
-        <aside style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <aside className="studio-aside" style={{ display: "flex", flexDirection: "column", gap: 16, position: "sticky", top: 84 }}>
           <div className="card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 12 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
               <span className="label">{t.category} · {idx + 1} of {templates.length}</span>
