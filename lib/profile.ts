@@ -9,6 +9,8 @@ export type HotelProfile = HotelBrand & {
   voice: string;
   loves: string;
   bookingUrl: string;
+  /** Hotel homepage, used for "Visit our website" in the footer. */
+  website?: string;
   /** Where guest replies and the sent-copy go. */
   replyEmail?: string;
 };
@@ -19,7 +21,8 @@ export const defaultProfile: HotelProfile = {
   type: "Boutique hotel",
   voice: "Warm and intimate",
   loves: "Vineyard views, wood-fired restaurant, outdoor soaking tubs, fire pit in the courtyard, walk to the town square",
-  bookingUrl: "https://example.com/book",
+  bookingUrl: "",
+  website: "",
 };
 
 /** Hotel profile, stored in Firestore at hotels/{uid}.profile (this browser in demo mode). */
@@ -28,3 +31,6 @@ export function useProfile(uid: string | undefined) {
   const profile = useMemo(() => (value ? { ...defaultProfile, ...value } : null), [value]);
   return { profile, ready: !!uid && ready, save: (p: HotelProfile) => save(p) };
 }
+
+/** A real, public https link (not empty, not a placeholder like example.com). */
+export const isRealUrl = (u?: string) => !!u && /^https:\/\/[^\s/]+\.[^\s/]+/i.test(u) && !/\/\/([^/]*\.)?example\.(com|org|net)\b|yourhotel|your-hotel/i.test(u);

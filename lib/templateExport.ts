@@ -6,7 +6,7 @@ import { resolveSlot, TemplateEmail, type Slot } from "@/components/email/Templa
 import { bakePhoto, bakeSvg, loadImage, type Photo } from "./photos";
 import { googleFontsHref, type Template } from "./templates";
 
-type Opts = { t: Template; c: LetterContent; brand: HotelBrand; fontId?: string; accent?: string; photos: Photo[]; bookingUrl: string };
+type Opts = { t: Template; c: LetterContent; brand: HotelBrand; fontId?: string; accent?: string; photos: Photo[]; bookingUrl: string; websiteUrl?: string };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 

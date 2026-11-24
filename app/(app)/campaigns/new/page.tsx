@@ -11,7 +11,7 @@ import { useAuth } from "@/lib/auth";
 import { evergreen, upcoming } from "@/lib/calendar";
 import { emailText } from "@/lib/emailHtml";
 import { usePhotos } from "@/lib/photos";
-import { useProfile } from "@/lib/profile";
+import { isRealUrl, useProfile } from "@/lib/profile";
 import { writeEmail } from "@/lib/writer";
 import { getDefaultDesign, useCampaigns, useGuests } from "@/lib/store";
 import { exportTemplateHtml } from "@/lib/templateExport";
@@ -90,14 +90,14 @@ function Composer() {
     try { await navigator.clipboard.writeText(text); flash(`${label} copied`); } catch { flash("Copy failed. Select and copy manually."); }
   };
   const prepareHtml = async () => {
-    const r = await exportTemplateHtml({ t, c: letter, brand: profile, fontId: design.fontId, accent, photos, bookingUrl: profile.bookingUrl });
+    const r = await exportTemplateHtml({ t, c: letter, brand: profile, fontId: design.fontId, accent, photos, bookingUrl: profile.bookingUrl, websiteUrl: profile.website });
     setBaked(r.baked);
     return r.html;
   };
   const copyHtml = async () => {
     setExporting(true);
     try {
-      const { html, baked } = await exportTemplateHtml({ t, c: letter, brand: profile, fontId: design.fontId, accent, photos, bookingUrl: profile.bookingUrl });
+      const { html, baked } = await exportTemplateHtml({ t, c: letter, brand: profile, fontId: design.fontId, accent, photos, bookingUrl: profile.bookingUrl, websiteUrl: profile.website });
       setBaked(baked);
       await copy(html, "Email HTML");
     } catch (e) { flash(`Could not prepare the email: ${(e as Error).message}`); } finally { setExporting(false); }
@@ -121,7 +121,7 @@ function Composer() {
     ["Unsubscribe link included", true, ""],
     ["Mailing address in footer", addressOk, "/settings"],
     ["Subject under 50 characters", letter.subject.length <= 50, "text"],
-    ["Booking link set", /^https:\/\//.test(profile.bookingUrl), "/settings"],
+    ["Booking link set", isRealUrl(profile.bookingUrl), "/settings"],
     ["Your own photo added", photos.length > 0, "design"],
   ] as const;
   const ready = checks.filter(([, ok]) => ok).length;
@@ -274,7 +274,7 @@ function Composer() {
       {sending && user && (
         <BrevoSend uid={user.uid} userEmail={user.email ?? ""} hotelName={profile.name} guests={guests} subject={letter.subject} preheader={letter.preheader} campaignName={`${profile.name} · ${occasion}`}
           replyTo={profile.replyEmail || user.email || ""} getToken={getToken}
-          prepareHtml={prepareHtml} blocker={addressOk ? undefined : "Add your hotel's real mailing address first. US law requires it in every marketing email."} onClose={() => setSending(false)}
+          prepareHtml={prepareHtml} blocker={!addressOk ? "Add your hotel's real mailing address first. US law requires it in every marketing email." : !isRealUrl(profile.bookingUrl) ? "Add your real booking link first, so the email button takes guests to your booking page." : undefined} onClose={() => setSending(false)}
           onSent={(r) => { save(r); flash(r.scheduled ? `Scheduled for ${new Date(r.at!).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} to ${r.count} guests. It's on your Campaigns page.` : `Sent to ${r.count} guests. A copy is on its way to your inbox, and opens and clicks will show on your Campaigns page.`); }} />
       )}
       {picker && (

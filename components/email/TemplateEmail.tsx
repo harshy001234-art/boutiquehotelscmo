@@ -8,7 +8,7 @@ export type Slot = { key: string; idx: number; aspect: number };
 type Props = {
   t: Template; c: LetterContent; brand: HotelBrand;
   fontId?: string; accent?: string; photos?: Photo[];
-  greeting?: string; bookingUrl?: string; uid?: string;
+  greeting?: string; bookingUrl?: string; websiteUrl?: string; uid?: string;
   mode?: "preview" | "export"; baked?: Record<string, string>; collect?: Slot[];
 };
 
@@ -28,11 +28,11 @@ export function resolveSlot(photos: Photo[] | undefined, idx: number) {
 
 type Ctx = {
   t: Template; p: Palette; f: FontPair; c: LetterContent; b: HotelBrand;
-  greet: string; book: string; unsub: string; exp: boolean;
+  greet: string; book: string; site: string; unsub: string; exp: boolean;
   img: (idx: number, aspect: number, style?: CSSProperties) => ReactNode;
 };
 
-export function TemplateEmail({ t, c, brand, fontId, accent, photos, greeting = "Sarah", bookingUrl = "#", uid = "t", mode = "preview", baked, collect }: Props) {
+export function TemplateEmail({ t, c, brand, fontId, accent, photos, greeting = "Sarah", bookingUrl = "#", websiteUrl, uid = "t", mode = "preview", baked, collect }: Props) {
   const p: Palette = accent ? { ...t.p, accent } : t.p;
   const f = fontById(fontId ?? t.font);
   const exp = mode === "export";
@@ -52,7 +52,7 @@ export function TemplateEmail({ t, c, brand, fontId, accent, photos, greeting = 
       </div>
     );
   };
-  const ctx: Ctx = { t, p, f, c, b: brand, greet: exp ? "{{first_name}}" : greeting, book: exp ? bookingUrl : "#", unsub: exp ? "{{unsubscribe_url}}" : "#", exp, img };
+  const ctx: Ctx = { t, p, f, c, b: brand, greet: exp ? "{{first_name}}" : greeting, book: exp ? bookingUrl || "#" : "#", site: exp ? websiteUrl || bookingUrl || "#" : "#", unsub: exp ? "{{unsubscribe_url}}" : "#", exp, img };
   const L = layouts[t.layout];
   return (
     <div style={{ background: p.page, padding: exp ? "24px 0" : "28px 0", width: "100%" }}>
@@ -90,7 +90,7 @@ function Foot({ x, bg, color, align = "center" }: { x: Ctx; bg?: string; color?:
       <div style={{ fontFamily: x.f.head, fontSize: 17, color: x.t.layout === "invitation" && x.p.page === "#0d0d0d" ? x.p.ink : x.p.ink, marginBottom: 6, fontWeight: x.f.headWeight }}>{x.b.name}</div>
       {x.b.address}<br />
       You&apos;re receiving this because you stayed with us or asked to hear from us.<br />
-      <a href={x.unsub} style={{ color: col, textDecoration: "underline" }}>Unsubscribe</a> · <a href={x.book} style={{ color: col, textDecoration: "underline" }}>Visit our website</a>
+      <a href={x.unsub} style={{ color: col, textDecoration: "underline" }}>Unsubscribe</a> · <a href={x.site} style={{ color: col, textDecoration: "underline" }}>Visit our website</a>
     </div>
   );
 }

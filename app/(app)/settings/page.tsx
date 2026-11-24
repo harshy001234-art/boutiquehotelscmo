@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { EmailLetter } from "@/components/EmailLetter";
 import { useAuth } from "@/lib/auth";
-import { defaultProfile, useProfile, type HotelProfile } from "@/lib/profile";
+import { defaultProfile, isRealUrl, useProfile, type HotelProfile } from "@/lib/profile";
 import { sampleLetters } from "@/lib/samples";
 import { BrevoConnect, useBrevo } from "@/components/BrevoSend";
 
@@ -38,7 +38,8 @@ export default function SettingsPage() {
         </div>
         <label className="field">Mailing address <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Required by US law in every marketing email</span><input className="input" value={p.address} onChange={set("address")} /></label>
         <label className="field">Reply-to email <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Guest replies and a copy of every send come here</span><input className="input" type="email" value={p.replyEmail ?? ""} onChange={set("replyEmail")} placeholder={user?.email ?? "you@yourhotel.com"} /></label>
-        <label className="field">Booking link<input className="input" type="url" value={p.bookingUrl} onChange={set("bookingUrl")} placeholder="https://" /></label>
+        <label className="field">Website <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Your homepage, for &quot;Visit our website&quot; in every email</span><input className="input" type="url" value={p.website ?? ""} onChange={set("website")} placeholder="https://yourhotel.com" /></label>
+        <label className="field">Booking link <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Where the email button goes: your booking engine or reservations page</span><input className="input" type="url" value={p.bookingUrl} onChange={set("bookingUrl")} placeholder="https://yourhotel.com/book" />{p.bookingUrl && !isRealUrl(p.bookingUrl) && <span className="error" style={{ fontSize: 12 }}>This looks like a placeholder. Add your real booking page (starting with https://).</span>}</label>
         <div className="field"><span>Brand colour</span>
           <div className="chips">{swatches.map((c) => <button key={c} type="button" aria-label={c} aria-pressed={p.color === c} onClick={() => setP({ ...p, color: c })} style={{ width: 40, height: 40, borderRadius: "50%", background: c, border: 0, cursor: "pointer", boxShadow: p.color === c ? "0 0 0 3px #fff, 0 0 0 5px var(--ink)" : "none" }} />)}
             <input type="color" aria-label="Custom colour" value={p.color} onChange={set("color")} style={{ width: 40, height: 40, border: 0, background: "none", padding: 0, cursor: "pointer" }} /></div>
