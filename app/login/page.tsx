@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { Divider, GoogleButton, PasswordField } from "@/components/auth/PasswordField";
@@ -20,7 +20,9 @@ function LoginInner() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
-  useEffect(() => { if (user) router.replace("/dashboard"); }, [user, router]);
+  const nextParam = useSearchParams().get("next");
+  const next = nextParam && /^\/[a-z0-9/_-]*$/i.test(nextParam) && !nextParam.startsWith("//") ? nextParam : "/dashboard";
+  useEffect(() => { if (user) router.replace(next); }, [user, router, next]);
   const linkTried = useRef(false);
   useEffect(() => {
     if (linkTried.current) return;

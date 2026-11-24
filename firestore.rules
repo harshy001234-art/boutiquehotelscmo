@@ -1,9 +1,27 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Blog admins: keep this list in sync with NEXT_PUBLIC_ADMIN_EMAILS (default in lib/blogCms.ts).
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in ['editsmedia.pvt@gmail.com'];
+    }
+
     // Each hotel can read and write only its own data, under hotels/{its user id}.
     match /hotels/{uid}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Blog: anyone can read published posts; only admins can see drafts or write.
+    match /posts/{postId} {
+      allow read: if resource.data.status == 'published' || isAdmin();
+      allow write: if isAdmin();
+
+      match /images/{imgId} {
+        allow read: if isAdmin() || get(/databases/$(database)/documents/posts/$(postId)).data.status == 'published';
+        allow write: if isAdmin();
+      }
     }
   }
 }
