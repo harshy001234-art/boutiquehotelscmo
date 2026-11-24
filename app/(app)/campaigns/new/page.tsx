@@ -6,7 +6,7 @@ import { PhotoEditor } from "@/components/email/PhotoEditor";
 import { TemplateEmail } from "@/components/email/TemplateEmail";
 import { TemplateStudio, TemplateThumb } from "@/components/email/TemplateStudio";
 import { TextEditor } from "@/components/email/TextEditor";
-import { BrevoSend } from "@/components/BrevoSend";
+import { BrevoSend, type SendResult } from "@/components/BrevoSend";
 import { useAuth } from "@/lib/auth";
 import { evergreen, upcoming } from "@/lib/calendar";
 import { emailText } from "@/lib/emailHtml";
@@ -22,7 +22,7 @@ const voices = ["Warm and intimate", "Refined and formal", "Relaxed and modern",
 
 function Composer() {
   const params = useSearchParams();
-  const { user } = useAuth();
+  const { user, getToken } = useAuth();
   const { profile } = useProfile(user?.uid);
   const [guests] = useGuests(user?.uid);
   const [campaigns, saveCampaigns] = useCampaigns(user?.uid);
@@ -105,12 +105,16 @@ function Composer() {
   const downloadImages = () => {
     Object.values(baked ?? {}).forEach((src, i) => { const a = document.createElement("a"); a.href = src; a.download = `${profile.name.replace(/\W+/g, "-").toLowerCase()}-photo-${i + 1}.jpg`; a.click(); });
   };
-  const save = () => {
-    const id = draftId ?? crypto.randomUUID();
+  const save = (sent?: SendResult) => {
+    const prev = draftId ? campaigns.find((c) => c.id === draftId) : undefined;
+    const id = prev?.brevoId ? crypto.randomUUID() : draftId ?? crypto.randomUUID();
     const rest = campaigns.filter((c) => c.id !== id);
-    saveCampaigns([...rest, { id, occasion, audience, subject: letter.subject, subjects, content: letter, design, savedAt: new Date().toISOString() }]);
-    setDraftId(id); flash("Draft saved");
+    const now = new Date().toISOString();
+    saveCampaigns([...rest, { id, occasion, audience, subject: letter.subject, subjects, content: letter, design, savedAt: now,
+      ...(sent ? { status: sent.scheduled ? "scheduled" : "sent", sentAt: sent.at ?? now, brevoId: sent.campaignId, recipients: sent.count, via: sent.mode } : { status: "draft" as const }) }]);
+    setDraftId(id); if (!sent) flash("Draft saved");
   };
+  const sentBefore = draftId ? campaigns.find((c) => c.id === draftId && c.brevoId) : undefined;
   const addressOk = !!profile.address && !/your street|example/i.test(profile.address);
   const checks = [
     ["Unsubscribe link included", true, ""],
@@ -131,12 +135,13 @@ function Composer() {
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <button type="button" onClick={() => setTab("send")} className="pill" style={{ border: 0, cursor: "pointer", background: ready === checks.length ? "var(--meadow)" : "var(--butter)", color: ready === checks.length ? "var(--forest)" : "#6b4a0f", padding: "8px 14px", fontSize: 13 }}>{ready === checks.length ? "✓ Ready to send" : `${ready}/${checks.length} ready`}</button>
-          <button type="button" className="btn btn-o" onClick={save}>Save draft</button>
+          <button type="button" className="btn btn-o" onClick={() => save()}>Save draft</button>
           <button type="button" className="btn btn-o hide-sm" onClick={copyHtml} disabled={exporting}>{exporting ? "Preparing…" : "Copy HTML"}</button>
           <button type="button" className="btn" onClick={() => setSending(true)}>Send with Brevo</button>
         </div>
       </section>
       {note && <p className="notice fade-up" role="status">{note}</p>}
+      {sentBefore && <p className="notice">This email was already {sentBefore.status === "scheduled" ? "scheduled" : "sent"} on {new Date(sentBefore.sentAt!).toLocaleDateString("en-US", { month: "short", day: "numeric" })}. Sending it again creates a new send.</p>}
 
       <div className="composer-grid">
         <aside className="composer-side card">
@@ -267,7 +272,9 @@ function Composer() {
 
       {sending && user && (
         <BrevoSend uid={user.uid} userEmail={user.email ?? ""} hotelName={profile.name} guests={guests} subject={letter.subject} preheader={letter.preheader} campaignName={`${profile.name} · ${occasion}`}
-          prepareHtml={prepareHtml} blocker={addressOk ? undefined : "Add your hotel's real mailing address first. US law requires it in every marketing email."} onClose={() => setSending(false)} onSent={(m) => { save(); flash(m); }} />
+          replyTo={profile.replyEmail || user.email || ""} getToken={getToken}
+          prepareHtml={prepareHtml} blocker={addressOk ? undefined : "Add your hotel's real mailing address first. US law requires it in every marketing email."} onClose={() => setSending(false)}
+          onSent={(r) => { save(r); flash(r.scheduled ? `Scheduled for ${new Date(r.at!).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} to ${r.count} guests. It's on your Campaigns page.` : `Sent to ${r.count} guests. A copy is on its way to your inbox, and opens and clicks will show on your Campaigns page.`); }} />
       )}
       {picker && (
         <div className="gallery-overlay" role="dialog" aria-modal="true" aria-label="Choose a design">

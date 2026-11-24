@@ -172,3 +172,7 @@ details.more summary { cursor: pointer; font-size: 14px; font-weight: 500; paddi
   .composer-side { position: static; max-height: none; }
   .composer-tab { font-size: 13px; }
 }
+.campaign-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 20px; align-items: center; padding: 18px 20px; border-bottom: 1px solid #f4f2ec; }
+.campaign-row:last-child { border-bottom: 0; }
+.campaign-stats { display: flex; gap: 22px; }
+@media (max-width: 860px) { .campaign-row { grid-template-columns: minmax(0, 1fr); gap: 12px; } .campaign-stats { justify-content: space-between; } }

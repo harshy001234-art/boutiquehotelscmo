@@ -31,6 +31,8 @@ type AuthCtx = {
   sendLoginLink: (email: string) => Promise<void>;
   completeLinkSignIn: (url: string) => Promise<boolean>;
   signOut: () => Promise<void>;
+  /** Firebase ID token for server calls; null in demo mode. */
+  getToken: () => Promise<string | null>;
 };
 
 const Ctx = createContext<AuthCtx | null>(null);
@@ -110,6 +112,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await signInWithEmailLink(auth, email, url);
         try { localStorage.removeItem(LINK_EMAIL_KEY); } catch {}
         return true;
+      },
+      async getToken() {
+        const auth = getFirebaseAuth();
+        return auth?.currentUser ? auth.currentUser.getIdToken() : null;
       },
       async signOut() {
         const auth = getFirebaseAuth();

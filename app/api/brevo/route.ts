@@ -4,24 +4,45 @@ import { putImage } from "@/lib/imageCache";
 export const runtime = "nodejs";
 export const maxDuration = 120;
 
+/*
+ * Two ways to send:
+ *  - "platform": our own Brevo account (BREVO_API_KEY on the server). The hotel just presses Send.
+ *    The email goes out as "<Hotel name> <BREVO_SENDER_EMAIL>" with Reply-To set to the hotel.
+ *    Requires a signed-in Firebase user (or SENDING_ALLOW_DEMO=1 for local testing).
+ *  - "own": the hotel's own Brevo API key (advanced option).
+ */
+
 const BASE = process.env.BREVO_API_BASE || "https://api.brevo.com/v3";
+const PLATFORM_KEY = process.env.BREVO_API_KEY || "";
+const PLATFORM_SENDER = process.env.BREVO_SENDER_EMAIL || "";
+const SENDER_DOMAIN = process.env.BREVO_SENDER_DOMAIN || ""; // optional: authenticated domain, gives each hotel its own address
+const MAX_PER_SEND = Number(process.env.SEND_MAX_RECIPIENTS || 2000);
+const MAX_PER_DAY = Number(process.env.SEND_MAX_PER_DAY || 5000);
+const MAX_TESTS_PER_DAY = 20;
+const ALLOW_DEMO = process.env.SENDING_ALLOW_DEMO === "1";
+const FIREBASE_KEY = process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "";
+
 type Sender = { name: string; email: string };
 type Contact = { email: string; name?: string };
-type Body =
-  | { action: "check"; apiKey: string }
-  | { action: "test"; apiKey: string; sender: Sender; replyTo?: string; to: string; subject: string; preheader?: string; html: string }
-  | { action: "send"; apiKey: string; sender: Sender; replyTo?: string; name: string; subject: string; preheader?: string; html: string; contacts: Contact[]; scheduledAt?: string };
+type Common = { mode?: "platform" | "own"; apiKey?: string; idToken?: string; hotelName?: string; replyTo?: string };
+type Body = Common & (
+  | { action: "check" }
+  | { action: "test"; sender?: Sender; to: string; subject: string; preheader?: string; html: string }
+  | { action: "send"; sender?: Sender; name: string; subject: string; preheader?: string; html: string; contacts: Contact[]; scheduledAt?: string; consent?: boolean }
+  | { action: "stats"; ids: number[] }
+);
 
 class BrevoError extends Error { constructor(msg: string, public status = 400) { super(msg); } }
 
 async function brevo<T = Record<string, unknown>>(key: string, path: string, init: RequestInit = {}): Promise<T> {
   const r = await fetch(BASE + path, { ...init, headers: { "api-key": key, accept: "application/json", "content-type": "application/json", ...(init.headers || {}) }, cache: "no-store" });
   const text = await r.text();
-  const data = text ? JSON.parse(text) : {};
+  let data: Record<string, unknown> = {};
+  try { data = text ? JSON.parse(text) : {}; } catch { data = { message: text }; }
   if (!r.ok) {
-    if (r.status === 401) throw new BrevoError("Brevo didn't accept this API key. Copy it again from Brevo: SMTP & API → API keys.", 401);
-    if (r.status === 402) throw new BrevoError("Your Brevo account doesn't have enough email credits for this send.", 402);
-    throw new BrevoError(`Brevo: ${data.message || r.statusText}`, r.status);
+    if (r.status === 401) throw new BrevoError("Brevo didn't accept the API key.", 401);
+    if (r.status === 402) throw new BrevoError("Not enough email credits in the Brevo account for this send.", 402);
+    throw new BrevoError(`Brevo: ${(data.message as string) || r.statusText}`, r.status);
   }
   return data as T;
 }
@@ -49,55 +70,132 @@ async function hostImages(req: Request, key: string, html: string) {
   return html;
 }
 
+/** Verify a Firebase ID token with the Identity Toolkit REST API; returns the user's uid. */
+async function verifyUser(idToken?: string): Promise<{ uid: string; email?: string }> {
+  if (!FIREBASE_KEY) {
+    if (ALLOW_DEMO) return { uid: "demo" };
+    throw new BrevoError("Sending is switched on once real accounts are set up (Firebase).", 403);
+  }
+  if (!idToken) throw new BrevoError("Please log in again to send.", 401);
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_KEY}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idToken }) });
+  const d = await r.json().catch(() => ({}));
+  const u = d.users?.[0];
+  if (!r.ok || !u?.localId) throw new BrevoError("Your session has expired. Please log in again.", 401);
+  return { uid: u.localId, email: u.email };
+}
+
+/** Simple per-user daily limits (in memory; resets when the server restarts). */
+const g = globalThis as unknown as { __bhcmoQuota?: Map<string, { day: string; sent: number; tests: number }> };
+const quota = (g.__bhcmoQuota ??= new Map());
+function useQuota(uid: string, kind: "sent" | "tests", n: number) {
+  const day = new Date().toISOString().slice(0, 10);
+  const q = quota.get(uid);
+  const cur = q && q.day === day ? q : { day, sent: 0, tests: 0 };
+  const limit = kind === "sent" ? MAX_PER_DAY : MAX_TESTS_PER_DAY;
+  if (cur[kind] + n > limit) throw new BrevoError(kind === "sent" ? `Daily limit reached (${MAX_PER_DAY.toLocaleString("en-US")} emails a day). Try again tomorrow or contact us to raise it.` : "Too many test emails today. Try again tomorrow.", 429);
+  cur[kind] += n; quota.set(uid, cur);
+}
+
 const firstName = (n?: string) => (n || "").trim().split(/\s+/)[0] || "";
+const slug = (s: string) => s.toLowerCase().replace(/^the\s+/, "").replace(/[^a-z0-9]+/g, "").slice(0, 30) || "hotel";
+const isEmail = (s?: string) => !!s && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+
+export async function GET() {
+  return NextResponse.json({ platform: !!(PLATFORM_KEY && PLATFORM_SENDER), maxPerSend: MAX_PER_SEND, accounts: !!FIREBASE_KEY || ALLOW_DEMO });
+}
 
 export async function POST(req: Request) {
   let b: Body;
   try { b = await req.json(); } catch { return NextResponse.json({ error: "Bad request" }, { status: 400 }); }
-  if (!b.apiKey?.trim()) return NextResponse.json({ error: "Add your Brevo API key first." }, { status: 400 });
-  const key = b.apiKey.trim();
+  const platform = b.mode !== "own";
   try {
+    let key: string, sender: Sender, uid = "own";
+    if (platform) {
+      if (!PLATFORM_KEY || !PLATFORM_SENDER) throw new BrevoError("Sending isn't set up on this server yet.", 503);
+      uid = (await verifyUser(b.idToken)).uid;
+      key = PLATFORM_KEY;
+      const name = (b.hotelName || "Your hotel").slice(0, 70);
+      sender = { name, email: SENDER_DOMAIN ? `${slug(name)}@${SENDER_DOMAIN}` : PLATFORM_SENDER };
+    } else {
+      if (!b.apiKey?.trim()) throw new BrevoError("Add your Brevo API key first.");
+      key = b.apiKey.trim();
+      sender = ("sender" in b && b.sender) || { name: b.hotelName || "", email: "" };
+    }
+    const replyTo = isEmail(b.replyTo) ? b.replyTo : undefined;
+
     if (b.action === "check") {
-      const acc = await brevo<{ email: string; companyName?: string; plan?: { type: string; credits?: number; creditsType?: string }[] }>(key, "/account");
-      const s = await brevo<{ senders?: { id: number; name: string; email: string; active: boolean }[] }>(key, "/senders");
-      const credits = acc.plan?.find((p) => p.creditsType === "sendLimit" || p.type)?.credits;
-      return NextResponse.json({ email: acc.email, company: acc.companyName, credits, senders: (s.senders || []).map(({ name, email, active }) => ({ name, email, active })) });
+      if (platform) return NextResponse.json({ ok: true, sender });
+      const acc = await brevo<{ email: string; companyName?: string }>(key, "/account");
+      const s = await brevo<{ senders?: { name: string; email: string; active: boolean }[] }>(key, "/senders");
+      return NextResponse.json({ email: acc.email, company: acc.companyName, senders: (s.senders || []).map(({ name, email, active }) => ({ name, email, active })) });
+    }
+
+    if (b.action === "stats") {
+      const ids = (b.ids || []).slice(0, 30);
+      const out: Record<number, unknown> = {};
+      for (const id of ids) {
+        try {
+          const c = await brevo<{ status: string; tag?: string; sentDate?: string; scheduledAt?: string; statistics?: { globalStats?: Record<string, number> } }>(key, `/emailCampaigns/${id}?statistics=globalStats`);
+          if (platform && c.tag !== `hotel-${uid}`) continue; // only your own campaigns
+          const s = c.statistics?.globalStats || {};
+          out[id] = { status: c.status, sentDate: c.sentDate, scheduledAt: c.scheduledAt, sent: s.sent ?? 0, delivered: s.delivered ?? 0, opens: s.uniqueViews ?? 0, clicks: s.uniqueClicks ?? 0, unsubscribes: s.unsubscriptions ?? 0, bounces: (s.hardBounces ?? 0) + (s.softBounces ?? 0) };
+        } catch { /* skip campaigns we can't read */ }
+      }
+      return NextResponse.json({ stats: out });
     }
 
     if (b.action === "test") {
+      if (!isEmail(b.to)) throw new BrevoError("Enter a valid email for the test.");
+      if (platform) useQuota(uid, "tests", 1);
       let html = b.html.replace(/\{\{first_name\}\}/g, "friend").replace(/\{\{unsubscribe_url\}\}/g, "#");
       html = await hostImages(req, key, html);
-      await brevo(key, "/smtp/email", { method: "POST", body: JSON.stringify({ sender: b.sender, to: [{ email: b.to }], replyTo: b.replyTo ? { email: b.replyTo } : undefined, subject: `[Test] ${b.subject}`, htmlContent: html }) });
+      await brevo(key, "/smtp/email", { method: "POST", body: JSON.stringify({ sender, to: [{ email: b.to }], replyTo: replyTo ? { email: replyTo } : undefined, subject: `[Test] ${b.subject}`, htmlContent: html, tags: [`hotel-${uid}`, "test"] }) });
       return NextResponse.json({ ok: true });
     }
 
     if (b.action === "send") {
-      const contacts = (b.contacts || []).filter((c) => /.+@.+\..+/.test(c.email));
+      if (platform && !b.consent) throw new BrevoError("Please confirm these guests agreed to hear from you.");
+      if (platform && !replyTo) throw new BrevoError("Add a reply-to email in your hotel profile so guests can reply to you.");
+      const contacts = [...new Map((b.contacts || []).filter((c) => isEmail(c.email)).map((c) => [c.email.toLowerCase(), c])).values()];
       if (!contacts.length) throw new BrevoError("There are no guests to send to.");
-      // 1. A folder and a fresh list for this send
+      if (contacts.length > MAX_PER_SEND) throw new BrevoError(`One send can go to up to ${MAX_PER_SEND.toLocaleString("en-US")} guests. Pick a smaller group.`);
+      if (platform) useQuota(uid, "sent", contacts.length);
+
+      // 1. A folder per hotel and a fresh list for this send
+      const folderName = platform ? `hotel-${uid}` : "boutiquehotelscmo";
       const folders = await brevo<{ folders?: { id: number; name: string }[] }>(key, "/contacts/folders?limit=50&offset=0");
-      let folderId = folders.folders?.find((f) => f.name === "boutiquehotelscmo")?.id;
-      if (!folderId) folderId = (await brevo<{ id: number }>(key, "/contacts/folders", { method: "POST", body: JSON.stringify({ name: "boutiquehotelscmo" }) })).id;
+      let folderId = folders.folders?.find((f) => f.name === folderName)?.id;
+      if (!folderId) folderId = (await brevo<{ id: number }>(key, "/contacts/folders", { method: "POST", body: JSON.stringify({ name: folderName }) })).id;
       const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
       const list = await brevo<{ id: number }>(key, "/contacts/lists", { method: "POST", body: JSON.stringify({ name: `${b.name} · ${stamp}`, folderId }) });
-      // 2. Import the guests and wait until Brevo has added them
+
+      // 2. Import guests and wait until Brevo has added them
       const imp = await brevo<{ processId: number }>(key, "/contacts/import", { method: "POST", body: JSON.stringify({ listIds: [list.id], updateExistingContacts: true, emptyContactsAttributes: false, jsonBody: contacts.map((c) => ({ email: c.email.toLowerCase(), attributes: firstName(c.name) ? { FIRSTNAME: firstName(c.name) } : {} })) }) });
       for (let i = 0; i < 40; i++) {
         const p = await brevo<{ status: string }>(key, `/processes/${imp.processId}`);
         if (p.status === "completed") break;
-        if (i === 39) throw new BrevoError("Brevo is still importing your guests. Try sending again in a minute.");
+        if (i === 39) throw new BrevoError("Brevo is still importing your guests. Try again in a minute.");
         await new Promise((r) => setTimeout(r, 1500));
       }
+
       // 3. Photos, merge tags, campaign
       let html = b.html.replace(/\{\{first_name\}\}/g, "{{ contact.FIRSTNAME | default : 'friend' }}").replace(/\{\{unsubscribe_url\}\}/g, "{{ unsubscribe }}");
       html = await hostImages(req, key, html);
-      const camp = await brevo<{ id: number }>(key, "/emailCampaigns", { method: "POST", body: JSON.stringify({ name: b.name, subject: b.subject, previewText: b.preheader, sender: b.sender, replyTo: b.replyTo || b.sender.email, htmlContent: html, recipients: { listIds: [list.id] }, ...(b.scheduledAt ? { scheduledAt: b.scheduledAt } : {}) }) });
+      const camp = await brevo<{ id: number }>(key, "/emailCampaigns", { method: "POST", body: JSON.stringify({ name: b.name, subject: b.subject, previewText: b.preheader, sender, replyTo: replyTo || sender.email, htmlContent: html, tag: `hotel-${uid}`, recipients: { listIds: [list.id] }, ...(b.scheduledAt ? { scheduledAt: b.scheduledAt } : {}) }) });
       if (!b.scheduledAt) await brevo(key, `/emailCampaigns/${camp.id}/sendNow`, { method: "POST" });
+
+      // 4. A copy for the hotel's own inbox
+      if (replyTo) {
+        const when = b.scheduledAt ? `scheduled for ${new Date(b.scheduledAt).toUTCString()}` : "sent just now";
+        const note = `<div style="font-family:Helvetica,Arial,sans-serif;font-size:14px;color:#33413f;background:#e8f7e1;padding:14px 18px;margin:0 0 0;border-bottom:1px solid #cfe7c4">Your email <b>&ldquo;${b.subject.replace(/</g, "&lt;")}&rdquo;</b> was ${when} to <b>${contacts.length.toLocaleString("en-US")}</b> guest${contacts.length === 1 ? "" : "s"}. This is your copy. Opens and clicks are on your Campaigns page.</div>`;
+        const copy = html.replace(/\{\{ contact\.FIRSTNAME \| default : 'friend' \}\}/g, "friend").replace(/\{\{ unsubscribe \}\}/g, "#").replace(/<body([^>]*)>/, `<body$1>${note}`);
+        await brevo(key, "/smtp/email", { method: "POST", body: JSON.stringify({ sender, to: [{ email: replyTo }], subject: `[Sent] ${b.subject}`, htmlContent: copy, tags: [`hotel-${uid}`, "sent-copy"] }) }).catch(() => undefined);
+      }
       return NextResponse.json({ ok: true, campaignId: camp.id, listId: list.id, count: contacts.length, scheduled: !!b.scheduledAt });
     }
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });
   } catch (e) {
     const err = e as BrevoError;
-    return NextResponse.json({ error: err.message || "Brevo request failed" }, { status: err.status && err.status >= 400 ? err.status : 502 });
+    return NextResponse.json({ error: err.message || "Sending failed" }, { status: err.status && err.status >= 400 ? err.status : 502 });
   }
 }

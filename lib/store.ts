@@ -4,7 +4,9 @@ import type { LetterContent } from "@/components/EmailLetter";
 import type { Design } from "./templates";
 
 export type Guest = { email: string; name: string; tag: string; added: string };
-export type Campaign = { id: string; occasion: string; audience: string; subject: string; content: LetterContent; subjects: string[]; savedAt: string; design?: Design };
+export type Campaign = { id: string; occasion: string; audience: string; subject: string; content: LetterContent; subjects: string[]; savedAt: string; design?: Design;
+  /** Set once sent through the app. */
+  status?: "draft" | "sent" | "scheduled"; sentAt?: string; brevoId?: number; recipients?: number; via?: "platform" | "own" };
 
 /** Small per-user store in this browser. Replace with Firestore collections later. */
 function useStored<T>(uid: string | undefined, name: string, initial: T) {

@@ -64,7 +64,7 @@ export default function Dashboard() {
 
       <div className="grid-2" style={{ gridTemplateColumns: "minmax(0,1.4fr) minmax(0,1fr)", alignItems: "start" }}>
         <section className="card" style={{ padding: 26 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}><h2 style={{ fontSize: 24 }}>Your campaigns</h2><Link href="/campaigns/new" style={{ fontSize: 14, fontWeight: 500 }}>New →</Link></div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}><h2 style={{ fontSize: 24 }}>Your campaigns</h2><Link href="/campaigns" style={{ fontSize: 14, fontWeight: 500 }}>All campaigns →</Link></div>
           {campaigns.length === 0 ? (
             <div style={{ padding: "28px 0", display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>
               <p className="muted">No campaigns yet. Pick an occasion and the studio will write the first draft in your voice.</p>

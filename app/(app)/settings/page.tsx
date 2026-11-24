@@ -37,6 +37,7 @@ export default function SettingsPage() {
           <label className="field">Their role<input className="input" value={p.signerRole} onChange={set("signerRole")} /></label>
         </div>
         <label className="field">Mailing address <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Required by US law in every marketing email</span><input className="input" value={p.address} onChange={set("address")} /></label>
+        <label className="field">Reply-to email <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Guest replies and a copy of every send come here</span><input className="input" type="email" value={p.replyEmail ?? ""} onChange={set("replyEmail")} placeholder={user?.email ?? "you@yourhotel.com"} /></label>
         <label className="field">Booking link<input className="input" type="url" value={p.bookingUrl} onChange={set("bookingUrl")} placeholder="https://" /></label>
         <div className="field"><span>Brand colour</span>
           <div className="chips">{swatches.map((c) => <button key={c} type="button" aria-label={c} aria-pressed={p.color === c} onClick={() => setP({ ...p, color: c })} style={{ width: 40, height: 40, borderRadius: "50%", background: c, border: 0, cursor: "pointer", boxShadow: p.color === c ? "0 0 0 3px #fff, 0 0 0 5px var(--ink)" : "none" }} />)}
@@ -45,8 +46,12 @@ export default function SettingsPage() {
         <button type="submit" className="btn" style={{ minHeight: 52 }}>{saved ? "Saved ✓" : "Save profile"}</button>
         <div style={{ borderTop: "1px solid #f0eee8", paddingTop: 20, marginTop: 4, display: "flex", flexDirection: "column", gap: 12 }}>
           <span className="label">Sending</span>
-          <h2 style={{ fontSize: 24 }}>Brevo</h2>
-          <BrevoConnect value={brevo} onSave={setBrevo} defaultName={p.name} />
+          <h2 style={{ fontSize: 24 }}>Emails are sent for you</h2>
+          <p className="muted" style={{ fontSize: 14 }}>Press Send in any email and we deliver it as {p.name || "your hotel"}. Guest replies and a copy of every send go to your reply-to email above. Nothing to set up.</p>
+          <details className="more">
+            <summary>Advanced: send through my own Brevo account</summary>
+            <div style={{ paddingTop: 10 }}><BrevoConnect value={brevo} onSave={setBrevo} defaultName={p.name} /></div>
+          </details>
         </div>
       </form>
       <div style={{ position: "sticky", top: 100, display: "flex", flexDirection: "column", gap: 10 }}>

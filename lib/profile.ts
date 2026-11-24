@@ -8,6 +8,8 @@ export type HotelProfile = HotelBrand & {
   voice: string;
   loves: string;
   bookingUrl: string;
+  /** Where guest replies and the sent-copy go. */
+  replyEmail?: string;
 };
 
 export const defaultProfile: HotelProfile = {
