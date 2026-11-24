@@ -19,7 +19,7 @@ export function BillingPanel() {
     const q = new URLSearchParams(location.search);
     if (!q.has("billing")) return;
     const clean = () => history.replaceState(null, "", location.pathname + "#billing");
-    if (q.get("status") && q.get("status") !== "active" && q.get("status") !== "succeeded") {
+    if (["failed", "cancelled", "expired"].includes(q.get("status") || "")) {
       setMsg("The payment didn't go through, so nothing was charged. Please try again, or use a different card.");
       clean();
       return;
