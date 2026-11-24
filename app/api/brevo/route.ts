@@ -147,8 +147,8 @@ export async function POST(req: Request) {
       const out: Record<number, unknown> = {};
       for (const id of ids) {
         try {
-          const c = await brevo<{ status: string; tag?: string; sentDate?: string; scheduledAt?: string; statistics?: { globalStats?: Record<string, number> } }>(key, `/emailCampaigns/${id}?statistics=globalStats`);
-          if (platform && c.tag !== `hotel-${uid}`) continue; // only your own campaigns
+          const c = await brevo<{ status: string; name?: string; tag?: string; sentDate?: string; scheduledAt?: string; statistics?: { globalStats?: Record<string, number> } }>(key, `/emailCampaigns/${id}?statistics=globalStats`);
+          if (platform && !(c.name?.endsWith(`#${uid}`) || c.tag === `hotel-${uid}`)) continue; // only your own campaigns
           const s = c.statistics?.globalStats || {};
           out[id] = { status: c.status, sentDate: c.sentDate, scheduledAt: c.scheduledAt, sent: s.sent ?? 0, delivered: s.delivered ?? 0, opens: s.uniqueViews ?? 0, clicks: s.uniqueClicks ?? 0, unsubscribes: s.unsubscriptions ?? 0, bounces: (s.hardBounces ?? 0) + (s.softBounces ?? 0) };
         } catch { /* skip campaigns we can't read */ }
@@ -194,7 +194,7 @@ export async function POST(req: Request) {
       let html = b.html.replace(/\{\{first_name\}\}/g, "{{ contact.FIRSTNAME | default : 'friend' }}").replace(/\{\{unsubscribe_url\}\}/g, "{{ unsubscribe }}");
       html = await hostImages(req, key, html);
       const campSender = await campaignSender(key, sender);
-      const camp = await brevo<{ id: number }>(key, "/emailCampaigns", { method: "POST", body: JSON.stringify({ name: b.name, subject: b.subject, previewText: b.preheader, sender: campSender, replyTo: replyTo || campSender.email, htmlContent: html, tag: `hotel-${uid}`, recipients: { listIds: [list.id] }, ...(b.scheduledAt ? { scheduledAt: b.scheduledAt } : {}) }) });
+      const camp = await brevo<{ id: number }>(key, "/emailCampaigns", { method: "POST", body: JSON.stringify({ name: `${b.name} #${uid}`, subject: b.subject, previewText: b.preheader, sender: campSender, replyTo: replyTo || campSender.email, htmlContent: html, recipients: { listIds: [list.id] }, ...(b.scheduledAt ? { scheduledAt: b.scheduledAt } : {}) }) });
       if (!b.scheduledAt) await brevo(key, `/emailCampaigns/${camp.id}/sendNow`, { method: "POST" });
 
       // 4. A copy for the hotel's own inbox
