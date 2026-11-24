@@ -18,8 +18,16 @@ export function SmoothScroll() {
       prevent: (node) => !!node.closest?.(".gallery-overlay, textarea, select, [data-lenis-prevent], .thumb-strip"),
     });
     document.documentElement.classList.add("lenis");
+    // Mark the page as scrolling so hover effects and looping animations pause until it settles.
+    const root = document.documentElement;
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    lenis.on("scroll", () => {
+      if (!root.classList.contains("is-scrolling")) root.classList.add("is-scrolling");
+      clearTimeout(idle);
+      idle = setTimeout(() => root.classList.remove("is-scrolling"), 160);
+    });
     let raf = requestAnimationFrame(function loop(t) { lenis.raf(t); raf = requestAnimationFrame(loop); });
-    return () => { cancelAnimationFrame(raf); lenis.destroy(); document.documentElement.classList.remove("lenis"); };
+    return () => { cancelAnimationFrame(raf); clearTimeout(idle); lenis.destroy(); root.classList.remove("lenis", "is-scrolling"); };
   }, []);
   // New page: start at the top without a long glide.
   useEffect(() => { window.scrollTo(0, 0); }, [path]);

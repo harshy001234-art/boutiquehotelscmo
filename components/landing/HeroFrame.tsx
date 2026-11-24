@@ -87,7 +87,7 @@ export function HeroFrame() {
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 <span style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--slate)" }}><span>Sending to past guests</span><b style={{ fontWeight: 500, color: "var(--ink)" }}>2,418</b></span>
-                <span style={{ height: 6, borderRadius: 3, background: "#e6e2d8", overflow: "hidden" }}><span style={{ display: "block", height: "100%", borderRadius: 3, background: "linear-gradient(90deg,#67e2eb,#a9eba9)", animation: "send 5s ease-in-out infinite" }} /></span>
+                <span style={{ height: 6, borderRadius: 3, background: "#e6e2d8", overflow: "hidden" }}><span style={{ display: "block", height: "100%", borderRadius: 3, background: "linear-gradient(90deg,#67e2eb,#a9eba9)", transformOrigin: "left", animation: "sendx 5s ease-in-out infinite" }} /></span>
               </div>
             </div>
           </div>

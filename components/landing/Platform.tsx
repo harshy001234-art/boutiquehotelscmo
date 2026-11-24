@@ -10,7 +10,7 @@ import { useInView } from "@/lib/useInView";
 const TOTAL = 2418;
 function useTick(run: boolean, ms: number, next: (n: number) => number, still: number) {
   const [n, setN] = useState(still);
-  useEffect(() => { if (!run) return; const id = setInterval(() => setN(next), ms); return () => clearInterval(id); }, [run, ms, next]);
+  useEffect(() => { if (!run) return; const id = setInterval(() => { if (!document.documentElement.classList.contains("is-scrolling")) setN(next); }, ms); return () => clearInterval(id); }, [run, ms, next]);
   return run ? n : still;
 }
 const nextSent = (s: number) => (s >= TOTAL ? 0 : Math.min(TOTAL, s + 53));

@@ -104,6 +104,7 @@ textarea.input { padding: 12px 14px; min-height: 96px; resize: vertical; line-he
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes send { 0% { width: 0; } 70%, 100% { width: 100%; } }
+@keyframes sendx { 0% { transform: scaleX(0); } 70%, 100% { transform: scaleX(1); } }
 @keyframes blink { 50% { opacity: 0; } }
 @keyframes blobA { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(140px, 90px); } }
 @keyframes blobB { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-160px, -70px); } }
@@ -258,3 +259,7 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 .post-grid > .col { grid-column: 2; }
 .post-grid > .side { grid-column: 3; }
 @media (max-width: 1180px) { .post-grid { grid-template-columns: minmax(0, 720px); justify-content: center; } .post-grid > .col { grid-column: 1; } .post-grid > .side { display: none; } }
+
+/* While the page is scrolling: no hover effects or decorative animations competing with the scroll */
+html.is-scrolling body * { pointer-events: none !important; }
+html.is-scrolling main *, html.is-scrolling main *::before, html.is-scrolling main *::after { animation-play-state: paused !important; transition: none !important; }
