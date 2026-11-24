@@ -5,3 +5,7 @@ out
 .env.local
 *.tsbuildinfo
 next-env.d.ts
+
+# generated Next config artifacts
+*.next.config.*
+*.next.config.compiled.js
