@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
-import { WillowArt } from "@/components/WillowArt";
+import { TemplateThumb } from "@/components/email/TemplateStudio";
+import { sampleFor } from "@/lib/templateSamples";
 import { Divider, GoogleButton, PasswordField, strength } from "@/components/auth/PasswordField";
 import { useAuth } from "@/lib/auth";
 import { authMessage } from "@/lib/firebase";
@@ -12,6 +13,8 @@ import { setDefaultDesign } from "@/lib/store";
 import { templateById } from "@/lib/templates";
 
 const types = ["Boutique hotel", "Luxury inn", "Bed and breakfast", "Resort", "Spa resort", "Mountain lodge"];
+
+const fan = ["harbor-letter", "willow-letter", "alpine-card"];
 
 export default function SignupPage() {
   const router = useRouter();
@@ -75,7 +78,7 @@ export default function SignupPage() {
               </div>
               <GoogleButton onClick={google} busy={busy} />
               <Divider text="or with email" />
-              <label className="field">Work email<input className="input" type="email" autoComplete="email" required placeholder="maya@yourhotel.com" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+              <label className="field">Email<input className="input" type="email" autoComplete="email" required placeholder="maya@yourhotel.com" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
               <PasswordField value={pw} onChange={setPw} meter autoComplete="new-password" />
               {err && <p className="error" role="alert">{err}</p>}
               <button type="submit" className="btn" disabled={busy} style={{ minHeight: 52 }}>{busy ? "Creating your account…" : "Create account"}</button>
@@ -101,24 +104,32 @@ export default function SignupPage() {
           )}
         </div>
       </section>
-      <aside aria-label="What you get" className="hide-sm" style={{ flex: "1 1 520px", padding: 20 }}>
-        <div style={{ position: "relative", height: "100%", minHeight: 720, borderRadius: 29, overflow: "hidden", background: "linear-gradient(140deg,#fbd5ef 0%,#fde9f6 30%,#e4f7f9 64%,#9fe9e4 100%)", padding: "56px 48px", display: "flex", flexDirection: "column", gap: 28 }}>
+      <aside aria-label="What you get" className="hide-sm" style={{ flex: "1 1 520px", padding: 20, position: "sticky", top: 0, height: "100vh", minHeight: 760 }}>
+        <div style={{ position: "relative", height: "100%", borderRadius: 29, overflow: "hidden", background: "linear-gradient(140deg,#fbd5ef 0%,#fde9f6 30%,#e4f7f9 64%,#9fe9e4 100%)", padding: "52px 48px 44px", display: "flex", flexDirection: "column", gap: 26 }}>
           <div aria-hidden style={{ position: "absolute", width: 460, height: 460, left: -120, top: -140, borderRadius: "50%", background: "radial-gradient(circle,rgba(250,180,230,.7),rgba(250,180,230,0) 65%)", animation: "blobA 14s ease-in-out infinite" }} />
           <h2 style={{ position: "relative", fontSize: 36, lineHeight: 1.05, maxWidth: 420 }}>In five minutes you&apos;ll have</h2>
           <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: 12, maxWidth: 440 }}>
-            {[["A studio that sounds like you", "Your voice, colours and lettering on every email.", "var(--mint)"], ["A year of campaigns planned", "Every US holiday with a send date, drafted ahead.", "var(--lime)"], ["Your first email, ready to send", "Sent from your own address to your past guests.", "var(--lav)"]].map(([t, d, bg], i) => (
+            {[["A studio that sounds like you", "Your voice, colours and lettering on every email.", "var(--mint)"], ["A year of campaigns planned", "Every US holiday, plus your own dates, each with a send-by date.", "var(--lime)"], ["Your first email, ready to send", "Sent in your hotel\u2019s name, with guest replies going to you.", "var(--lav)"]].map(([t, d, bg], i) => (
               <div key={t} style={{ display: "flex", gap: 14, alignItems: "center", background: "rgba(255,255,255,.75)", borderRadius: 16, padding: "14px 16px", opacity: 0, animation: `fadeUp .5s ease forwards ${0.2 + i * 0.2}s` }}>
                 <span style={{ flex: "none", width: 36, height: 36, borderRadius: "50%", background: bg, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 500 }}>{i + 1}</span>
                 <span style={{ display: "flex", flexDirection: "column", gap: 2 }}><b style={{ fontWeight: 500 }}>{t}</b><span style={{ fontSize: 14, color: "var(--slate)" }}>{d}</span></span>
               </div>
             ))}
           </div>
-          <div style={{ position: "relative", width: 290, background: "#fbf7f0", boxShadow: "0 20px 40px -18px rgba(43,32,35,.45)", fontFamily: "var(--serif)", textAlign: "center", animation: "float 7s ease-in-out infinite", transform: "rotate(-2deg)" }}>
-            <div style={{ padding: "14px 10px 6px", fontSize: 20, fontStyle: "italic", fontWeight: 500, color: "var(--oxblood)" }}>The Willow House</div>
-            <WillowArt height={110} />
-            <div style={{ padding: "10px 16px 18px", fontSize: 20, fontWeight: 600 }}>December slows down here</div>
+          <div aria-hidden className="su-fan" style={{ position: "relative", flex: 1, minHeight: 330, display: "flex", justifyContent: "center", alignItems: "flex-end", pointerEvents: "none" }}>
+            {fan.map((id, i) => {
+              const t = templateById(id)!;
+              const base = sampleFor(t).brand;
+              const brand = hotel.name.trim() ? { ...base, name: hotel.name.trim(), town: hotel.town.trim() || base.town } : undefined;
+              const pose = [{ r: -9, x: -150, y: 26, z: 1 }, { r: 0, x: 0, y: 0, z: 3 }, { r: 8, x: 150, y: 30, z: 2 }][i];
+              return (
+                <div key={id} style={{ position: "absolute", bottom: pose.y, left: "50%", zIndex: pose.z, transform: `translateX(calc(-50% + ${pose.x}px)) rotate(${pose.r}deg)`, filter: "drop-shadow(0 24px 30px rgba(43,32,35,.22))" }}>
+                  <div style={{ animation: `float ${7 + i}s ease-in-out infinite ${i * 0.6}s` }}><TemplateThumb t={t} brand={brand} width={i === 1 ? 230 : 196} hideName /></div>
+                </div>
+              );
+            })}
           </div>
-          <span style={{ position: "relative", fontSize: 12, color: "var(--slate)", marginTop: "auto" }}>Sample hotel shown.</span>
+          {step === 2 && <span style={{ position: "relative", textAlign: "center", fontSize: 14, color: "var(--slate)" }}>{hotel.name.trim() ? `Previewing your emails as ${hotel.name.trim()}.` : "Type your hotel's name to see it on your emails."}</span>}
         </div>
       </aside>
     </div>

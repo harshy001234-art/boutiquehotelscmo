@@ -191,3 +191,8 @@ details.more summary { cursor: pointer; font-size: 14px; font-weight: 500; paddi
 .acct-btn:hover, .acct-btn[aria-expanded="true"] { background: #fff; border-color: #e4e0d6; }
 .acct-menu a, .acct-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 10px; background: transparent; font: 15px var(--sans); color: var(--ink); text-decoration: none; text-align: left; cursor: pointer; }
 .acct-menu a:hover, .acct-menu button:hover { background: #f6f4ee; }
+
+/* Signup: shrink the design fan on shorter screens so it stays in view */
+.su-fan { transform-origin: 50% 100%; }
+@media (max-height: 860px) { .su-fan { transform: scale(.82); min-height: 280px !important; } }
+@media (max-height: 760px) { .su-fan { transform: scale(.68); min-height: 230px !important; } }
