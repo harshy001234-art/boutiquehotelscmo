@@ -116,6 +116,19 @@ export async function GET() {
   return NextResponse.json({ platform: !!(PLATFORM_KEY && PLATFORM_SENDER), maxPerSend: MAX_PER_SEND, accounts: !!FIREBASE_KEY || ALLOW_DEMO });
 }
 
+
+// Gmail hides repeated content ("Show trimmed content") when an email looks like an earlier one in the
+// same thread. A hidden code that is different on every send keeps the whole email visible.
+function uniquify(html: string) {
+  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  let n = 0;
+  const tag = () => `<span style="display:none;font-size:0;line-height:0;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">${id}${n++}</span>`;
+  return html
+    .replace(/<body([^>]*)>/, (m) => `${m}${tag()}`)
+    .replace(/<\/table>/g, (m) => `${m}${tag()}`)
+    .replace(/<\/body>/, (m) => `${tag()}${m}`);
+}
+
 export async function POST(req: Request) {
   let b: Body;
   try { b = await req.json(); } catch { return NextResponse.json({ error: "Bad request" }, { status: 400 }); }
@@ -160,7 +173,7 @@ export async function POST(req: Request) {
       if (!isEmail(b.to)) throw new BrevoError("Enter a valid email for the test.");
       if (platform) useQuota(uid, "tests", 1);
       let html = b.html.replace(/\{\{first_name\}\}/g, "friend").replace(/\{\{unsubscribe_url\}\}/g, "#");
-      html = await hostImages(req, key, html);
+      html = uniquify(await hostImages(req, key, html));
       await brevo(key, "/smtp/email", { method: "POST", body: JSON.stringify({ sender, to: [{ email: b.to }], replyTo: replyTo ? { email: replyTo } : undefined, subject: `[Test] ${b.subject}`, htmlContent: html, tags: [`hotel-${uid}`, "test"] }) });
       return NextResponse.json({ ok: true });
     }
@@ -192,7 +205,7 @@ export async function POST(req: Request) {
 
       // 3. Photos, merge tags, campaign
       let html = b.html.replace(/\{\{first_name\}\}/g, "{{ contact.FIRSTNAME | default : 'friend' }}").replace(/\{\{unsubscribe_url\}\}/g, "{{ unsubscribe }}");
-      html = await hostImages(req, key, html);
+      html = uniquify(await hostImages(req, key, html));
       const campSender = await campaignSender(key, sender);
       const camp = await brevo<{ id: number }>(key, "/emailCampaigns", { method: "POST", body: JSON.stringify({ name: `${b.name} #${uid}`, subject: b.subject, previewText: b.preheader, sender: campSender, replyTo: replyTo || campSender.email, htmlContent: html, recipients: { listIds: [list.id] }, ...(b.scheduledAt ? { scheduledAt: b.scheduledAt } : {}) }) });
       if (!b.scheduledAt) await brevo(key, `/emailCampaigns/${camp.id}/sendNow`, { method: "POST" });
@@ -202,7 +215,8 @@ export async function POST(req: Request) {
         const when = b.scheduledAt ? `scheduled for ${new Date(b.scheduledAt).toUTCString()}` : "sent just now";
         const note = `<div style="font-family:Helvetica,Arial,sans-serif;font-size:14px;color:#33413f;background:#e8f7e1;padding:14px 18px;margin:0 0 0;border-bottom:1px solid #cfe7c4">Your email <b>&ldquo;${b.subject.replace(/</g, "&lt;")}&rdquo;</b> was ${when} to <b>${contacts.length.toLocaleString("en-US")}</b> guest${contacts.length === 1 ? "" : "s"}. This is your copy. Opens and clicks are on your Campaigns page.</div>`;
         const copy = html.replace(/\{\{ contact\.FIRSTNAME \| default : 'friend' \}\}/g, "friend").replace(/\{\{ unsubscribe \}\}/g, "#").replace(/<body([^>]*)>/, `<body$1>${note}`);
-        await brevo(key, "/smtp/email", { method: "POST", body: JSON.stringify({ sender, to: [{ email: replyTo }], subject: `[Sent] ${b.subject}`, htmlContent: copy, tags: [`hotel-${uid}`, "sent-copy"] }) }).catch(() => undefined);
+        const copyHtml = uniquify(copy);
+        await brevo(key, "/smtp/email", { method: "POST", body: JSON.stringify({ sender, to: [{ email: replyTo }], subject: `[Sent] ${b.subject}`, htmlContent: copyHtml, tags: [`hotel-${uid}`, "sent-copy"] }) }).catch(() => undefined);
       }
       return NextResponse.json({ ok: true, campaignId: camp.id, listId: list.id, count: contacts.length, scheduled: !!b.scheduledAt });
     }
