@@ -11,6 +11,7 @@ const nav = [
   ["/campaigns", "Campaigns"],
   ["/templates", "Designs"],
   ["/guests", "Guests"],
+  ["/reviews", "Reviews"],
   ["/calendar", "Calendar"],
   ["/settings", "Hotel profile"],
 ];
