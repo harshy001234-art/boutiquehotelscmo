@@ -7,7 +7,7 @@ import { SampleButton } from "./SampleGallery";
 const steps = [
   { t: "Tell us about your hotel", d: "Your rooms, your town, what guests love and how you sound. About five minutes, once.", stat: "5 min" },
   { t: "Pick an occasion", d: "Choose from the calendar or start a blank brief. The studio writes, picks subject lines and designs it in your colours.", stat: "30 sec" },
-  { t: "Send to the right guests", d: "Send from your Gmail or paste into your email platform, then watch the direct bookings come in.", stat: "0% OTA fee" },
+  { t: "Send to the right guests", d: "Press Send and we deliver it in your hotel\u2019s name, or paste it into your email platform. Then watch the direct bookings come in.", stat: "0% OTA fee" },
 ];
 
 export function HowItWorks() {
@@ -155,7 +155,7 @@ export function Tools() {
       <div style={{ borderRadius: 29, padding: "52px 0", background: "linear-gradient(120deg,#7c6cf2 0%,#6d74f6 40%,#5b9cf3 75%,#8fc8f7 100%)", display: "flex", flexDirection: "column", alignItems: "center", gap: 18, textAlign: "center", overflow: "hidden" }}>
         <span className="badge" style={{ alignSelf: "center", background: "#fff", border: 0 }}>Works with<span className="dot" style={{ color: "#fff" }}>→</span></span>
         <h2 className="h2" style={{ color: "#fff", padding: "0 24px" }}>Use the tools you already have</h2>
-        <p style={{ fontSize: 19, color: "#eef0ff", maxWidth: 640, padding: "0 24px" }}>Send from your Gmail, paste into your email platform, post to social and reply to reviews without switching tabs.</p>
+        <p style={{ fontSize: 19, color: "#eef0ff", maxWidth: 640, padding: "0 24px" }}>Paste into your email platform or send in one click, and reply to Google and Tripadvisor reviews without switching tabs.</p>
         <div style={{ width: "100%", overflow: "hidden", marginTop: 10 }}>
           <div className="marquee" style={{ gap: 10, animationDuration: "45s" }}>
             {row.map(([n, f, soon], i) => (
@@ -173,17 +173,18 @@ export function Tools() {
 }
 
 const plans = [
-  { name: "Starter", price: "$29", per: "/ month", for: "For inns and B&Bs getting started.", feat: ["20 campaigns a month", "Up to 1,000 guests", "Campaign calendar", "Review replies"], cta: "Start free", pop: false },
-  { name: "Pro", price: "$79", per: "/ month", for: "For boutique hotels sending every month.", feat: ["Unlimited campaigns", "Up to 10,000 guests", "Send from your Gmail", "Brand kit and booking reports"], cta: "Start free", pop: true },
-  { name: "Group", price: "Custom", per: "", for: "For collections of several properties.", feat: ["Everything in Pro", "Multiple hotels", "Shared brand kits", "Priority support"], cta: "Talk to us", pop: false },
+  { name: "Essential", price: "$39", per: "/ month", for: "For inns and B&Bs.", guests: "Up to 1,000 guests", feat: ["30 hotel email designs", "Emails written in your voice", "Send, schedule and test emails", "Holiday calendar and your own dates", "Review replies", "Opens and clicks for every send"], cta: "Start 3-day free trial", pop: false },
+  { name: "Pro", price: "$89", per: "/ month", for: "For boutique hotels that email every month.", guests: "Up to 10,000 guests", feat: ["Everything in Essential", "Photo editor and all fonts", "Send through your own Brevo account", "Priority email support"], cta: "Start 3-day free trial", pop: true },
+  { name: "Group", price: "Custom", per: "", for: "For more than 10,000 guests or several hotels.", guests: "10,000+ guests", feat: ["Everything in Pro", "Pricing for your guest list", "Help setting up", "Talk to a real person"], cta: "Talk to us", pop: false },
 ];
 
 export function Pricing() {
   return (
     <section id="pricing" className="container" style={{ paddingBottom: 116, display: "flex", flexDirection: "column", gap: 36 }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 20, alignItems: "center", textAlign: "center" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: "center", textAlign: "center" }}>
         <span className="badge" style={{ alignSelf: "center" }}>Pricing<span className="dot">→</span></span>
         <h2 className="h2">Less than one OTA booking a month</h2>
+        <p className="lead" style={{ maxWidth: 560 }}>Try everything free for 3 days. Then pick a plan by the size of your guest list. Cancel anytime.</p>
       </div>
       <div className="grid-3">
         {plans.map((p) => (
@@ -191,11 +192,13 @@ export function Pricing() {
             <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><span style={{ fontSize: 22, fontWeight: 500 }}>{p.name}</span>{p.pop && <span className="pill" style={{ background: "var(--meadow)", border: "1px solid var(--ink)" }}>Most chosen</span>}</span>
             <span><span style={{ fontSize: 47, fontWeight: 500, letterSpacing: "-0.024em" }}>{p.price}</span><span className="muted"> {p.per}</span></span>
             <span className="muted">{p.for}</span>
+            <span style={{ alignSelf: "flex-start", fontSize: 15, fontWeight: 500, background: p.pop ? "#fff" : "var(--mint)", borderRadius: 12, padding: "8px 12px" }}>{p.guests}</span>
             <div style={{ display: "flex", flexDirection: "column" }}>{p.feat.map((f) => <span key={f} style={{ padding: "11px 0", borderTop: "1px solid rgba(0,31,31,.1)", fontSize: 15 }}>✓ {f}</span>)}</div>
             <Link href={p.cta === "Talk to us" ? "/contact" : "/signup"} className={p.pop ? "btn" : "btn btn-o"} style={{ marginTop: "auto" }}>{p.cta}</Link>
           </div>
         ))}
       </div>
+      <p className="muted" style={{ textAlign: "center", fontSize: 14 }}>Prices in US dollars. Every plan includes an unsubscribe link and your address in each email, as US law requires.</p>
     </section>
   );
 }
@@ -204,8 +207,8 @@ const faq = [
   ["Do I need marketing experience?", "No. Describe your hotel once, pick an occasion, and the studio writes and designs the email. You can edit anything before it goes out."],
   ["Where do my guest emails come from?", "Upload a CSV from your booking system or paste a list. Property management system sync is coming soon. Only guests who stayed with you or signed up should be emailed."],
   ["Are the emails legal to send in the US?", "Every email includes your mailing address and an unsubscribe link, as the CAN-SPAM Act requires, and unsubscribes are removed automatically."],
-  ["Can I use my own Mailchimp or Klaviyo?", "Yes. Copy the finished HTML into any email platform, or send directly from your Gmail on the Pro plan."],
-  ["Can I cancel anytime?", "Yes. Plans are month to month, and your first 3 campaigns are free."],
+  ["Can I use my own Mailchimp or Klaviyo?", "Yes. Copy the finished HTML into any email platform. Or press Send and we deliver it for you, in your hotel\u2019s name."],
+  ["How does the free trial work?", "You get 3 days to try everything. After that, choose Essential (up to 1,000 guests) or Pro (up to 10,000 guests). Plans are month to month and you can cancel anytime."],
 ];
 
 export function Faq() {
