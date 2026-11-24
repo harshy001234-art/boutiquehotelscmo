@@ -42,35 +42,41 @@ function LoginInner() {
         <Logo />
         <span className="muted" style={{ fontSize: 14 }}>New here? <Link href="/signup" style={{ fontWeight: 500, color: "var(--ink)" }}>Start free</Link></span>
       </header>
-      <main style={{ position: "relative", flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: "24px 24px 72px" }}>
+      <main style={{ position: "relative", flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 20, padding: "24px 24px 72px" }}>
         <div className="card" style={{ width: "100%", maxWidth: 440, borderRadius: 29, padding: "40px 36px", animation: "rise .8s cubic-bezier(.2,.8,.2,1) both" }}>
           {demo && <p className="notice" style={{ marginBottom: 16 }}>Demo mode: Firebase keys aren&apos;t set, so any email and password will sign you in.</p>}
           {view === "signin" && (
             <form key="in" className="fade-up" onSubmit={(e) => { e.preventDefault(); run(() => signIn(email.trim(), pw, remember)); }} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 10, textAlign: "center", alignItems: "center" }}>
                 <h1 style={{ fontSize: 36, lineHeight: 1 }}>Welcome back</h1>
-                <p className="muted">Log in to your hotel&apos;s studio.</p>
+                <p className="muted">Log in to your hotel&apos;s marketing studio.</p>
               </div>
               <GoogleButton onClick={() => run(signInWithGoogle)} busy={busy} />
               <Divider />
               <label className="field">Email<input className="input" type="email" autoComplete="email" required placeholder="maya@yourhotel.com" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-              <PasswordField value={pw} onChange={setPw} placeholder="Your password" extra={<button type="button" onClick={() => { setErr(""); setView("forgot"); }} style={{ border: 0, background: "none", padding: 0, font: "500 14px var(--sans)", color: "var(--iris)", cursor: "pointer" }}>Forgot password?</button>} />
+              <PasswordField value={pw} onChange={setPw} placeholder="Your password" />
               <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, color: "var(--slate)", cursor: "pointer" }}><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} style={{ width: 18, height: 18, accentColor: "#001f1f" }} />Keep me logged in</label>
               {err && <p className="error" role="alert">{err}</p>}
-              <button type="submit" className="btn" disabled={busy} style={{ minHeight: 52 }}>{busy ? "Logging in…" : "Log in"}</button>
-              <button type="button" disabled={busy} onClick={() => needEmail() && run(async () => { await sendLoginLink(email.trim()); setKind("magic"); setView("sent"); })} style={{ border: 0, background: "none", font: "500 14px var(--sans)", color: "var(--ink)", cursor: "pointer" }}>Email me a sign-in link instead</button>
+              <button type="submit" className="btn" disabled={busy} style={{ minHeight: 52 }}>{busy ? "Logging in…" : "Log in →"}</button>
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, paddingTop: 4, borderTop: "1px solid #f0eee8" }}>
+                <button type="button" disabled={busy} onClick={() => needEmail() && run(async () => { await sendLoginLink(email.trim()); setKind("magic"); setView("sent"); })} className="auth-link" style={{ marginTop: 12 }}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></svg>Email me a sign-in link instead
+                </button>
+                <button type="button" onClick={() => { setErr(""); setView("forgot"); }} className="auth-link" style={{ color: "var(--slate)", fontWeight: 400 }}>Forgot your password?</button>
+              </div>
             </form>
           )}
           {view === "forgot" && (
             <form key="fg" className="fade-up" onSubmit={(e) => { e.preventDefault(); run(async () => { await resetPassword(email.trim()); setKind("reset"); setView("sent"); }); }} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 10, textAlign: "center" }}>
+                <span style={{ alignSelf: "center", width: 56, height: 56, borderRadius: "50%", background: "var(--lav)", display: "flex", alignItems: "center", justifyContent: "center" }}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--iris)" strokeWidth="1.8" aria-hidden><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg></span>
                 <h1 style={{ fontSize: 36, lineHeight: 1 }}>Reset your password</h1>
                 <p className="muted">We&apos;ll email you a link to choose a new one.</p>
               </div>
               <label className="field">Email<input className="input" type="email" required placeholder="maya@yourhotel.com" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
               {err && <p className="error" role="alert">{err}</p>}
               <button type="submit" className="btn" disabled={busy} style={{ minHeight: 52 }}>{busy ? "Sending…" : "Send reset link"}</button>
-              <button type="button" onClick={() => setView("signin")} style={{ border: 0, background: "none", font: "500 14px var(--sans)", cursor: "pointer" }}>← Back to log in</button>
+              <button type="button" onClick={() => { setErr(""); setView("signin"); }} className="auth-link" style={{ alignSelf: "center" }}>← Back to log in</button>
             </form>
           )}
           {view === "sent" && (

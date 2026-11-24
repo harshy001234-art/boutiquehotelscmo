@@ -196,3 +196,7 @@ details.more summary { cursor: pointer; font-size: 14px; font-weight: 500; paddi
 .su-fan { transform-origin: 50% 100%; }
 @media (max-height: 860px) { .su-fan { transform: scale(.82); min-height: 280px !important; } }
 @media (max-height: 760px) { .su-fan { transform: scale(.68); min-height: 230px !important; } }
+
+.auth-link { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 4px 6px; border-radius: 8px; font: 500 14px var(--sans); color: var(--ink); cursor: pointer; text-decoration: underline; text-decoration-color: rgba(0,31,31,.25); text-underline-offset: 3px; transition: text-decoration-color .2s ease; }
+.auth-link:hover { text-decoration-color: currentColor; }
+.auth-link:disabled { opacity: .5; cursor: not-allowed; }
