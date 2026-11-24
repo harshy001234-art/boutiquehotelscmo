@@ -59,10 +59,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
       return;
     }
-    return onAuthStateChanged(auth, (u) => {
+    // Never leave pages stuck on "loading" if the auth check is slow (e.g. blocked storage).
+    const slow = setTimeout(() => {
+      const u = auth.currentUser;
       setUser(u ? { uid: u.uid, email: u.email, name: u.displayName } : null);
       setLoading(false);
-    });
+    }, 4000);
+    const off = onAuthStateChanged(auth, (u) => {
+      clearTimeout(slow);
+      setUser(u ? { uid: u.uid, email: u.email, name: u.displayName } : null);
+      setLoading(false);
+    }, () => { clearTimeout(slow); setLoading(false); });
+    return () => { clearTimeout(slow); off(); };
   }, []);
 
   const value = useMemo<AuthCtx>(() => {

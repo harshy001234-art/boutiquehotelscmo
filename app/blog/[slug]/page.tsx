@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { postBySlug, publishedPosts } from "@/lib/blogServer";
+import { WillowArt } from "@/components/WillowArt";
+import { ReadingProgress, Share } from "@/components/blog/PostExtras";
 import { colorsFor, fmtPostDate, headingsOf, imageUrl, renderMarkdown, siteUrl } from "@/lib/blogCms";
 
 export const revalidate = 300;
@@ -59,34 +61,49 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
       <SiteHeader />
       <main>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
-        <article style={{ maxWidth: 1080, margin: "0 auto", padding: "48px 24px 80px" }}>
-          <header style={{ maxWidth: 760, margin: "0 auto", display: "flex", flexDirection: "column", gap: 20 }}>
-            <nav aria-label="Breadcrumb" style={{ fontSize: 14 }}><Link href="/blog" style={{ fontWeight: 500, textDecoration: "none", color: "var(--lichen)" }}>← All articles</Link></nav>
-            <span style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, flexWrap: "wrap" }}><span className="pill" style={{ background: bg, color: ink }}>{post.category}</span><span style={{ color: "var(--mist)" }}><time dateTime={post.publishedAt}>{fmtPostDate(post.publishedAt)}</time> · {post.readMins} min read</span></span>
-            <h1 style={{ fontSize: "clamp(36px,4.8vw,58px)", lineHeight: 1.02, letterSpacing: "-0.03em" }}>{post.title}</h1>
-            {post.excerpt && <p className="lead" style={{ fontSize: 20 }}>{post.excerpt}</p>}
-            <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <span style={{ width: 36, height: 36, borderRadius: "50%", background: "var(--mint)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 500 }}>{(post.author || "B").charAt(0)}</span>
-              <span style={{ fontSize: 15, fontWeight: 500 }}>{post.author || "boutiquehotelscmo team"}</span>
-            </span>
+        <ReadingProgress />
+        <article style={{ padding: "40px 24px 72px" }}>
+          <header className="post-grid">
+            <div className="col" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+              <nav aria-label="Breadcrumb" style={{ fontSize: 14, display: "flex", gap: 8, color: "var(--mist)" }}><Link href="/blog" style={{ fontWeight: 500, textDecoration: "none", color: "var(--lichen)" }}>Blog</Link><span aria-hidden>/</span><span>{post.category}</span></nav>
+              <h1 style={{ fontSize: "clamp(36px,4.6vw,54px)", lineHeight: 1.04, letterSpacing: "-0.03em" }}>{post.title}</h1>
+              {post.excerpt && <p className="lead" style={{ fontSize: 20, lineHeight: 1.45 }}>{post.excerpt}</p>}
+              <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", paddingTop: 6 }}>
+                <span style={{ width: 40, height: 40, borderRadius: "50%", background: "var(--mint)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 500 }}>{(post.author || "B").charAt(0).toUpperCase()}</span>
+                <span style={{ display: "flex", flexDirection: "column" }}>
+                  <span style={{ fontSize: 15, fontWeight: 500 }}>{post.author || "boutiquehotelscmo team"}</span>
+                  <span style={{ fontSize: 13, color: "var(--mist)" }}><time dateTime={post.publishedAt}>{fmtPostDate(post.publishedAt)}</time> · {post.readMins} min read</span>
+                </span>
+                <span className="pill" style={{ marginLeft: "auto", background: bg, color: ink }}>{post.category}</span>
+              </div>
+            </div>
           </header>
-          {cover && <figure style={{ margin: "36px 0 0" }}><img src={cover} alt={post.coverAlt || post.title} fetchPriority="high" style={{ display: "block", width: "100%", maxHeight: 560, objectFit: "cover", borderRadius: 24 }} /></figure>}
 
-          <div className="post-layout" style={{ marginTop: 44 }}>
-            {toc.length >= 3 ? (
-              <aside className="post-toc" aria-label="In this article">
+          <figure style={{ maxWidth: 1080, margin: "36px auto 0" }}>
+            {cover
+              ? <img src={cover} alt={post.coverAlt || post.title} fetchPriority="high" style={{ display: "block", width: "100%", aspectRatio: "16/8", objectFit: "cover", borderRadius: 26 }} />
+              : <div style={{ background: bg, borderRadius: 26, height: "clamp(180px, 24vw, 300px)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}><WillowArt height={190} color={ink} /></div>}
+          </figure>
+
+          <div className="post-grid" style={{ marginTop: 48 }}>
+            <div className="col">
+              <div className="prose" dangerouslySetInnerHTML={{ __html: html }} />
+              {post.tags?.length > 0 && <div className="chips" style={{ marginTop: 36 }}>{post.tags.map((t) => <span key={t} className="pill" style={{ background: "#f3f1ea", fontSize: 13 }}>#{t}</span>)}</div>}
+              <div style={{ marginTop: 36, paddingTop: 24, borderTop: "1px solid #e6e2d8" }}><Share url={url} title={post.title} /></div>
+              <div style={{ marginTop: 32, background: "var(--meadow)", borderRadius: 22, padding: 28, display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", justifyContent: "space-between" }}>
+                <span style={{ display: "flex", flexDirection: "column", gap: 6, maxWidth: 440 }}>
+                  <span style={{ fontSize: 22, fontWeight: 500, lineHeight: 1.2 }}>Write your next guest email in minutes</span>
+                  <span style={{ fontSize: 15, color: "var(--forest)" }}>In your hotel&apos;s voice, with a design that looks like your front desk wrote it.</span>
+                </span>
+                <Link href="/signup" className="btn">Start free</Link>
+              </div>
+            </div>
+            {toc.length >= 2 && (
+              <aside className="side post-toc" aria-label="In this article">
                 <span className="label">In this article</span>
                 {toc.map((h) => <a key={h.id} href={`#${h.id}`}>{h.text}</a>)}
               </aside>
-            ) : <span />}
-            <div className="prose" dangerouslySetInnerHTML={{ __html: html }} />
-          </div>
-
-          {post.tags?.length > 0 && <div className="chips" style={{ maxWidth: 760, margin: "36px auto 0" }}>{post.tags.map((t) => <span key={t} className="pill" style={{ background: "#f3f1ea", fontSize: 13 }}>#{t}</span>)}</div>}
-
-          <div style={{ maxWidth: 760, margin: "40px auto 0", background: "var(--meadow)", borderRadius: 22, padding: 28, display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", justifyContent: "space-between" }}>
-            <span style={{ fontSize: 22, fontWeight: 500, maxWidth: 420 }}>Write your next guest email in minutes, in your hotel&apos;s voice</span>
-            <Link href="/signup" className="btn">Start free</Link>
+            )}
           </div>
         </article>
 

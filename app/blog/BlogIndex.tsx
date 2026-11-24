@@ -49,7 +49,7 @@ export function BlogIndex({ posts }: { posts: PostCard[] }) {
               <h2 style={{ fontSize: "clamp(30px,3.2vw,40px)", fontWeight: 500, lineHeight: 1, letterSpacing: "-0.024em" }}>{featured.title}</h2>
               <span className="muted" style={{ fontSize: 17, lineHeight: 1.4 }}>{featured.excerpt}</span>
               <span style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 6 }}>
-                <span style={{ width: 34, height: 34, borderRadius: "50%", background: "var(--mint)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 500 }}>{(featured.author || "B").charAt(0)}</span>
+                <span style={{ width: 34, height: 34, borderRadius: "50%", background: "var(--mint)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 500 }}>{(featured.author || "B").charAt(0).toUpperCase()}</span>
                 <span style={{ display: "flex", flexDirection: "column" }}><span style={{ fontSize: 14, fontWeight: 500 }}>{featured.author || "boutiquehotelscmo team"}</span><span style={{ fontSize: 13, color: "var(--mist)" }}>{fmtPostDate(featured.publishedAt)}</span></span>
                 <span style={{ marginLeft: "auto", width: 40, height: 40, borderRadius: "50%", background: "var(--ink)", color: "var(--meadow)", display: "flex", alignItems: "center", justifyContent: "center" }}>→</span>
               </span>

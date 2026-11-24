@@ -251,3 +251,10 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 .md-tool:hover { background: #ecebe4; }
 .side-card { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .side-h { font-size: 15px; font-weight: 500; }
+.share-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 18px; border: 1.5px solid #e4e0d6; background: #fff; color: var(--ink); text-decoration: none; cursor: pointer; font: 500 13px var(--sans); transition: border-color .2s ease, background-color .2s ease; }
+.share-btn:hover { border-color: var(--ink); }
+/* Article grid: content centred, contents list on the right on wide screens */
+.post-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 720px) minmax(0, 1fr); column-gap: 48px; }
+.post-grid > .col { grid-column: 2; }
+.post-grid > .side { grid-column: 3; }
+@media (max-width: 1180px) { .post-grid { grid-template-columns: minmax(0, 720px); justify-content: center; } .post-grid > .col { grid-column: 1; } .post-grid > .side { display: none; } }
