@@ -40,7 +40,7 @@ export function HeroFrame() {
   ];
   return (
     <section aria-label="Product" className="container" style={{ paddingBottom: 116 }}>
-      <div style={{ position: "relative", borderRadius: 29, padding: "72px clamp(16px,5vw,80px) 0", background: "linear-gradient(100deg,#fbd5ef 0%,#fde9f6 30%,#e4f7f9 62%,#9fe9e4 100%)", overflow: "hidden" }}>
+      <div className="anim-layer" style={{ position: "relative", borderRadius: 29, padding: "72px clamp(16px,5vw,80px) 0", background: "linear-gradient(100deg,#fbd5ef 0%,#fde9f6 30%,#e4f7f9 62%,#9fe9e4 100%)", overflow: "hidden" }}>
         <div aria-hidden style={{ position: "absolute", width: 520, height: 520, left: -120, top: -180, borderRadius: "50%", background: "radial-gradient(circle,rgba(250,180,230,.7),rgba(250,180,230,0) 65%)", animation: "blobA 14s ease-in-out infinite" }} />
         <div aria-hidden style={{ position: "absolute", width: 560, height: 560, right: -140, bottom: -220, borderRadius: "50%", background: "radial-gradient(circle,rgba(103,226,235,.65),rgba(103,226,235,0) 65%)", animation: "blobB 16s ease-in-out infinite" }} />
         <FloatCard style={{ left: "clamp(8px,2vw,28px)", top: 150 }} bg="var(--meadow)" icon="$" title="New direct booking" sub="3 nights · $1,140 · no OTA fee" />

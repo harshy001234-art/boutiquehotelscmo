@@ -76,7 +76,7 @@ export function Platform() {
         </div>
       </div>
 
-      <article className="sh lift" style={{ background: "var(--mint)", borderRadius: 29, padding: "32px 32px 0", display: "flex", flexDirection: "column", gap: 22, overflow: "hidden" }}>
+      <article className="sh lift anim-layer" style={{ background: "var(--mint)", borderRadius: 29, padding: "32px 32px 0", display: "flex", flexDirection: "column", gap: 22, overflow: "hidden" }}>
         <CardHead title="Email campaigns" desc="Designed in your brand, written in your voice, ready for US inboxes." href="/signup" ink="#003d3d" deep="#bdebf0" icon={ico("M3 5h18v14H3zM3 7l9 6 9-6", "#003d3d")} />
         <div className="sh grid-2" style={{ background: "#fff", borderRadius: "22px 22px 0 0", padding: 24, gridTemplateColumns: "minmax(0,1fr) minmax(0,1.15fr)", gap: 24 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -104,7 +104,7 @@ export function Platform() {
       </article>
 
       <div className="grid-2">
-        <article className="sh lift" style={{ background: "var(--lime)", borderRadius: 29, padding: "30px 30px 0", display: "flex", flexDirection: "column", gap: 20, overflow: "hidden" }}>
+        <article className="sh lift anim-layer" style={{ background: "var(--lime)", borderRadius: 29, padding: "30px 30px 0", display: "flex", flexDirection: "column", gap: 20, overflow: "hidden" }}>
           <CardHead title="Campaign calendar" desc="Every US holiday with a send date, drafted ahead." href="/signup" ink="#515c0b" deep="#e6efb8" icon={ico("M3 5h18v16H3zM3 10h18M8 3v4M16 3v4", "#515c0b")} />
           <div className="sh" style={{ background: "#fff", borderRadius: "22px 22px 0 0", padding: "20px 20px 24px", display: "flex", flexDirection: "column", gap: 12, flex: 1 }}>
             <div style={{ position: "relative", height: 58 }}>
@@ -124,7 +124,7 @@ export function Platform() {
           </div>
         </article>
 
-        <article className="sh lift" style={{ background: "var(--petal)", borderRadius: 29, padding: "30px 30px 0", display: "flex", flexDirection: "column", gap: 20, overflow: "hidden" }}>
+        <article className="sh lift anim-layer" style={{ background: "var(--petal)", borderRadius: 29, padding: "30px 30px 0", display: "flex", flexDirection: "column", gap: 20, overflow: "hidden" }}>
           <CardHead title="Guest lists" desc="Import past guests and send to the right segment." href="/signup" ink="#7a2251" deep="#f5c7f8" icon={ico("M9 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5", "#7a2251")} />
           <div className="sh" style={{ background: "#fff", borderRadius: "22px 22px 0 0", padding: "20px 20px 24px", display: "flex", flexDirection: "column", gap: 14, flex: 1 }}>
             <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
@@ -143,7 +143,7 @@ export function Platform() {
           </div>
         </article>
 
-        <article className="sh lift" style={{ background: "var(--blush)", borderRadius: 29, padding: "30px 30px 0", display: "flex", flexDirection: "column", gap: 20, overflow: "hidden" }}>
+        <article className="sh lift anim-layer" style={{ background: "var(--blush)", borderRadius: 29, padding: "30px 30px 0", display: "flex", flexDirection: "column", gap: 20, overflow: "hidden" }}>
           <CardHead title="Review replies" desc="Thoughtful answers to every Google and Tripadvisor review." href="/signup" ink="#652ea3" deep="#efd9f5" icon={<span style={{ fontSize: 15 }}>★</span>} />
           <div className="sh" style={{ background: "#fff", borderRadius: "22px 22px 0 0", padding: "20px 20px 24px", display: "flex", flexDirection: "column", gap: 12, flex: 1 }}>
             <div style={{ display: "flex", gap: 10 }}>
@@ -158,7 +158,7 @@ export function Platform() {
           </div>
         </article>
 
-        <article className="sh lift" style={{ background: "var(--leaf)", borderRadius: 29, padding: "30px 30px 0", display: "flex", flexDirection: "column", gap: 20, overflow: "hidden" }}>
+        <article className="sh lift anim-layer" style={{ background: "var(--leaf)", borderRadius: 29, padding: "30px 30px 0", display: "flex", flexDirection: "column", gap: 20, overflow: "hidden" }}>
           <CardHead title="Social posts" desc="Instagram captions and Google posts for every occasion." href="/signup" ink="#2a4e1c" deep="#c4efc8" icon={ico("M4 4h16v16H4zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "#2a4e1c")} />
           <div className="sh grid-2" style={{ background: "#fff", borderRadius: "22px 22px 0 0", padding: "16px 16px 20px", gap: 14, flex: 1 }}>
             <div style={{ background: "#fbf7f0", borderRadius: 12, overflow: "hidden" }}>

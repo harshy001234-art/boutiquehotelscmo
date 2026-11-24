@@ -59,7 +59,7 @@ button { font-family: inherit; }
 .btn-meadow:hover { background: #b9f0bb; }
 
 .badge { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; background: var(--meadow); border: 1px solid var(--ink); border-radius: 22px; padding: 7px 8px 7px 12px; font-size: 13px; font-weight: 500; text-decoration: none; }
-.badge::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.75) 50%, transparent 70%); transform: translateX(-100%); animation: shimmer 2.5s ease-in-out infinite; }
+.badge::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.75) 50%, transparent 70%); transform: translateX(-100%); animation: shimmer 2.5s ease-in-out infinite; will-change: transform; }
 .badge .dot { width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: var(--meadow); display: flex; align-items: center; justify-content: center; font-size: 12px; }
 .pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 22px; padding: 4px 10px; font-size: 12px; font-weight: 500; white-space: nowrap; }
 
@@ -79,11 +79,17 @@ textarea.input { padding: 12px 14px; min-height: 96px; resize: vertical; line-he
 .chip-btn[aria-pressed="true"] { border-color: var(--ink); background: var(--meadow); }
 .chip-dark[aria-pressed="true"] { background: var(--ink); color: #fff; }
 
-.skel { display: block; border-radius: 6px; background: linear-gradient(90deg, #efe8df 25%, #f9f4ee 50%, #efe8df 75%); background-size: 200% 100%; animation: skel 1.2s linear infinite; }
+.skel { display: block; position: relative; overflow: hidden; border-radius: 6px; background: #efe8df; }
+.skel::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); transform: translateX(-100%); animation: skelx 1.2s linear infinite; will-change: transform; }
+@keyframes skelx { to { transform: translateX(100%); } }
 
 .ink path, .ink circle { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ink 3.5s ease forwards .3s; }
 
-.marquee-mask { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
+/* Edge fades are painted on top (not a mask), so the moving strip never forces the page to re-layer each frame. */
+.marquee-mask { position: relative; overflow: hidden; isolation: isolate; }
+.marquee-mask::before, .marquee-mask::after { content: ""; position: absolute; top: 0; bottom: 0; width: 10%; z-index: 2; pointer-events: none; }
+.marquee-mask::before { left: 0; background: linear-gradient(90deg, var(--parch), rgba(247,246,242,0)); }
+.marquee-mask::after { right: 0; background: linear-gradient(270deg, var(--parch), rgba(247,246,242,0)); }
 .marquee { display: flex; gap: 12px; width: max-content; animation: marquee 90s linear infinite; }
 .marquee:hover { animation-play-state: paused; }
 
@@ -112,9 +118,10 @@ textarea.input { padding: 12px 14px; min-height: 96px; resize: vertical; line-he
 @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 @keyframes heart { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.3); } 30% { transform: scale(1); } }
 @keyframes bar { from { width: 0; } to { width: 100%; } }
+@keyframes barx { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes ring { to { stroke-dashoffset: .46; } }
 @keyframes sparkle { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.25) rotate(20deg); } }
-.spk { transform-box: fill-box; transform-origin: center; animation: sparkle 3s ease-in-out infinite; }
+.spk { display: block; transform-origin: center; animation: sparkle 3s ease-in-out infinite; will-change: transform; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -262,3 +269,7 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 
 /* While the page is scrolling: no hover effects (cards passing under the cursor) competing with the scroll */
 html.is-scrolling body * { pointer-events: none !important; }
+
+/* Cards with live demos get their own GPU layer, so their updates never repaint the rest of the page */
+.anim-layer { will-change: transform; contain: layout paint; }
+.badge, .marquee-mask { will-change: transform; contain: paint; }

@@ -20,7 +20,7 @@ export function HowItWorks() {
   }, [tick]);
   const go = (i: number) => { setStep(i); setTick((x) => x + 1); };
   return (
-    <section id="how" className="container" style={{ paddingBottom: 116, display: "flex", flexDirection: "column", gap: 36 }}>
+    <section id="how" className="container anim-layer" style={{ paddingBottom: 116, display: "flex", flexDirection: "column", gap: 36 }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "20px 48px", justifyContent: "space-between", alignItems: "flex-end" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 20, flex: "1 1 460px" }}>
           <span className="badge">How it works<span className="dot">→</span></span>
@@ -40,7 +40,7 @@ export function HowItWorks() {
               {i === step && (
                 <span key={`${step}-${tick}`} className="fade-up" style={{ display: "flex", flexDirection: "column", gap: 12, paddingLeft: 48 }}>
                   <span style={{ fontSize: 16, color: "var(--slate)", lineHeight: 1.4 }}>{s.d}</span>
-                  <span style={{ height: 4, borderRadius: 2, background: "rgba(0,31,31,.08)", overflow: "hidden" }}><span style={{ display: "block", height: "100%", background: "var(--ink)", borderRadius: 2, animation: "bar 6s linear both" }} /></span>
+                  <span style={{ height: 4, borderRadius: 2, background: "rgba(0,31,31,.08)", overflow: "hidden" }}><span style={{ display: "block", height: "100%", background: "var(--ink)", borderRadius: 2, transformOrigin: "left", animation: "barx 6s linear both" }} /></span>
                 </span>
               )}
             </button>

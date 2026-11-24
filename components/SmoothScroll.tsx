@@ -9,10 +9,11 @@ export function SmoothScroll() {
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const lenis = new Lenis({
-      duration: 1.15,
-      easing: (t) => 1 - Math.pow(1 - t, 4),
+      // Frame-rate independent easing: stays smooth even if a frame is late.
+      lerp: 0.11,
       smoothWheel: true,
-      wheelMultiplier: 0.95,
+      wheelMultiplier: 1,
+      touchMultiplier: 1,
       anchors: { offset: -84 },
       // Let modals, text boxes and side-scrolling strips scroll on their own.
       prevent: (node) => !!node.closest?.(".gallery-overlay, textarea, select, [data-lenis-prevent], .thumb-strip"),
