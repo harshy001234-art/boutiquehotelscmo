@@ -52,7 +52,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       {demo && <div style={{ background: "var(--butter)", color: "#6b4a0f", fontSize: 13, textAlign: "center", padding: "8px 16px" }}>Demo mode: add your Firebase keys to .env.local to turn on real accounts.</div>}
       <header style={{ background: "var(--parch)", borderBottom: "1px solid rgba(0,31,31,.06)", position: "sticky", top: 0, zIndex: 20 }}>
         <div className="container" style={{ minHeight: 64, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 32px", paddingTop: 8 }}>
-          <Logo href="/dashboard" size={19} />
+          <Logo href="/" size={19} />
           <nav aria-label="App" className="app-nav" style={{ display: "flex", flexWrap: "wrap", gap: 4, flex: 1, fontSize: 14, fontWeight: 500 }}>
             {nav.map(([href, label]) => {
               const active = path === href || (href !== "/dashboard" && path?.startsWith(href.split("/").slice(0, 2).join("/")));
