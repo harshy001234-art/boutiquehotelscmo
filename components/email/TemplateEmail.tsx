@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import type { HotelBrand, LetterContent } from "@/components/EmailLetter";
 import { filterCss, type Photo } from "@/lib/photos";
 import { fontById, handFont, scriptFont, type FontPair, type Palette, type Template } from "@/lib/templates";
-import { Scene } from "./Scenes";
+import { Scene, Vignette, type VignetteId } from "./Scenes";
 
 export type Slot = { key: string; idx: number; aspect: number };
 type Props = {
@@ -17,12 +17,13 @@ const LBL = '"DM Sans",Helvetica,Arial,sans-serif';
 /** Which photo fills slot idx, and how it is framed. Extra slots reuse the first photo with a different crop. */
 export function resolveSlot(photos: Photo[] | undefined, idx: number) {
   const own = photos?.[idx];
-  if (own) return { photo: own, zoom: own.zoom, x: own.x, y: own.y };
+  if (own) return { photo: own, zoom: own.zoom, x: own.x, y: own.y, vignette: undefined as VignetteId | undefined };
   const base = photos?.[0];
   const crops = [{ zoom: 1, x: 50, y: 50 }, { zoom: 1.7, x: 20, y: 70 }, { zoom: 1.8, x: 85, y: 40 }, { zoom: 1.5, x: 50, y: 85 }];
   const k = crops[idx % crops.length];
-  if (base) return { photo: base, zoom: Math.max(base.zoom, k.zoom), x: k.x, y: k.y };
-  return { photo: null, ...k };
+  if (base) return { photo: base, zoom: Math.max(base.zoom, k.zoom), x: k.x, y: k.y, vignette: undefined };
+  const vignettes: VignetteId[] = ["room", "table", "morning"];
+  return { photo: null, zoom: 1, x: 50, y: 50, vignette: idx > 0 ? vignettes[(idx - 1) % 3] : undefined };
 }
 
 type Ctx = {
@@ -46,7 +47,7 @@ export function TemplateEmail({ t, c, brand, fontId, accent, photos, greeting = 
           // eslint-disable-next-line @next/next/no-img-element
           <img src={s.photo.src} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: `${s.x}% ${s.y}%`, transform: `scale(${s.zoom})`, transformOrigin: `${s.x}% ${s.y}%`, filter: filterCss(s.photo) }} />
         ) : (
-          <div style={{ position: "absolute", inset: 0, transform: `scale(${s.zoom})`, transformOrigin: `${s.x}% ${s.y}%` }}><Scene id={t.scene} p={p} uid={`${uid}-${idx}`} /></div>
+          <div style={{ position: "absolute", inset: 0 }}>{s.vignette ? <Vignette id={s.vignette} p={p} /> : <Scene id={t.scene} p={p} uid={`${uid}-${idx}`} />}</div>
         )}
       </div>
     );
@@ -97,7 +98,7 @@ const H = ({ x, size, children, style }: { x: Ctx; size: number; children: React
   <h1 style={{ margin: 0, fontFamily: x.f.head, fontWeight: x.f.headWeight, fontSize: size, lineHeight: 1.08, letterSpacing: x.f.caps ? ".04em" : "-0.01em", color: x.p.ink, ...style }}>{children}</h1>
 );
 const initials = (n: string) => n.replace(/^the\s+/i, "").split(/\s+|&/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
-const townOnly = (b: HotelBrand) => b.town.split(",")[0];
+const townOnly = (b: HotelBrand) => { const t = b.town.split(",")[0].trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
 
 /* ---------- 10 layouts ---------- */
 const layouts: Record<Template["layout"], (x: Ctx) => ReactNode> = {

@@ -1,18 +1,18 @@
 "use client";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { LetterContent } from "@/components/EmailLetter";
 import { PhotoEditor } from "@/components/email/PhotoEditor";
 import { TemplateEmail } from "@/components/email/TemplateEmail";
 import { TemplateStudio, TemplateThumb } from "@/components/email/TemplateStudio";
 import { TextEditor } from "@/components/email/TextEditor";
+import { BrevoSend } from "@/components/BrevoSend";
 import { useAuth } from "@/lib/auth";
 import { evergreen, upcoming } from "@/lib/calendar";
 import { emailText } from "@/lib/emailHtml";
 import { usePhotos } from "@/lib/photos";
 import { useProfile } from "@/lib/profile";
-import { sampleLetters } from "@/lib/samples";
-import { sampleContent } from "@/lib/templateSamples";
+import { writeEmail } from "@/lib/writer";
 import { getDefaultDesign, useCampaigns, useGuests } from "@/lib/store";
 import { exportTemplateHtml } from "@/lib/templateExport";
 import { fonts, photoSlots, templateById, type Design } from "@/lib/templates";
@@ -33,18 +33,21 @@ function Composer() {
   const [audience, setAudience] = useState(audiences[0]);
   const [offer, setOffer] = useState("Stay 3 nights, first dinner on us");
   const [voice, setVoice] = useState(profile?.voice ?? voices[0]);
-  const [subjects, setSubjects] = useState<string[]>(sampleLetters.map((l) => l.subject));
+  const [subjects, setSubjects] = useState<string[]>([]);
   const [pick, setPick] = useState(0);
-  const [content, setContent] = useState<LetterContent>(sampleLetters[0]);
+  const [content, setContent] = useState<LetterContent | null>(null);
+  const [variant, setVariant] = useState(0);
+  const [edited, setEdited] = useState(false);
   const [design, setDesign] = useState<Design>({ templateId: "willow-letter" });
   const [picker, setPicker] = useState(false);
+  const [sending, setSending] = useState(false);
+  const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [baked, setBaked] = useState<Record<string, string> | null>(null);
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
   const [view, setView] = useState<"desktop" | "mobile">("desktop");
-  const [isSample, setIsSample] = useState(true);
   const [draftId, setDraftId] = useState<string | null>(params.get("draft"));
 
   useEffect(() => {
@@ -54,40 +57,41 @@ function Composer() {
   useEffect(() => {
     const id = params.get("draft");
     const d = id && campaigns.find((c) => c.id === id);
-    if (d) { setOccasion(d.occasion); setAudience(d.audience); setSubjects(d.subjects); setContent(d.content); setPick(Math.max(0, d.subjects.indexOf(d.subject))); setIsSample(false); if (d.design) setDesign(d.design); }
+    if (d) { setOccasion(d.occasion); setAudience(d.audience); setSubjects(d.subjects); setContent(d.content); setPick(Math.max(0, d.subjects.indexOf(d.subject))); setEdited(true); if (d.design) setDesign(d.design); }
   }, [params, campaigns]);
+  useEffect(() => {
+    if (!profile || edited || params.get("draft")) return;
+    const r = writeEmail({ hotel: profile, occasion, audience, offer, voice }, variant);
+    setSubjects(r.subjects); setContent(r.content); setPick(0); setBaked(null);
+  }, [profile, occasion, audience, offer, voice, variant, edited, params]);
   useEffect(() => {
     document.body.style.overflow = picker ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
   }, [picker]);
 
-  if (!profile) return null;
+  if (!profile || !content) return null;
   const t = templateById(design.templateId);
-  const sample = isSample ? sampleContent(t.sample, profile) : null;
-  const shownSubjects = sample ? [sample.subject] : subjects;
-  const letter = sample ?? { ...content, subject: subjects[pick] ?? content.subject };
+  const shownSubjects = subjects;
+  const letter = { ...content, subject: subjects[pick] ?? content.subject };
   const accent = design.accent;
-  const flash = (m: string) => { setNote(m); setTimeout(() => setNote(""), 2600); };
+  const flash = (m: string) => { setNote(m); if (noteTimer.current) clearTimeout(noteTimer.current); noteTimer.current = setTimeout(() => setNote(""), m.length > 60 ? 8000 : 2600); };
   const editPhotos = (p: typeof photos) => { if (!setPhotos(p)) flash("This browser is out of space for more photos. Remove one and try again."); setBaked(null); };
 
   const editText = (c: LetterContent) => {
-    const subs = sample ? [c.subject] : subjects.map((x, i) => (i === pick ? c.subject : x));
-    setSubjects(subs); if (sample) setPick(0);
-    setContent(c); setIsSample(false); setBaked(null);
+    setSubjects(subjects.map((x, i) => (i === pick ? c.subject : x)));
+    setContent(c); setEdited(true); setBaked(null);
   };
-
-  const write = async () => {
-    setErr(""); setBusy(true);
-    try {
-      const r = await fetch("/api/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hotel: { name: profile.name, town: profile.town, rooms: profile.rooms, type: profile.type, loves: profile.loves, voice }, occasion, audience, offer }) });
-      const data = await r.json();
-      if (!r.ok) throw new Error(data.error || "Something went wrong");
-      setSubjects(data.subjects); setContent(data.content); setPick(0); setIsSample(!!data.demo); setBaked(null);
-      if (data.demo) flash("Sample copy shown. Add ANTHROPIC_API_KEY to write real emails.");
-    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  const write = () => {
+    setBusy(true); setErr("");
+    setTimeout(() => { setEdited(false); setVariant((v) => v + 1); setBusy(false); flash("New version written. Your edits were replaced."); }, 350);
   };
   const copy = async (text: string, label: string) => {
     try { await navigator.clipboard.writeText(text); flash(`${label} copied`); } catch { flash("Copy failed. Select and copy manually."); }
+  };
+  const prepareHtml = async () => {
+    const r = await exportTemplateHtml({ t, c: letter, brand: profile, fontId: design.fontId, accent, photos, bookingUrl: profile.bookingUrl });
+    setBaked(r.baked);
+    return r.html;
   };
   const copyHtml = async () => {
     setExporting(true);
@@ -137,7 +141,7 @@ function Composer() {
             <label className="field">Offer or news<textarea className="input" rows={3} value={offer} onChange={(e) => setOffer(e.target.value)} placeholder="Leave empty to lead with an experience" /></label>
             <label className="field">Voice<select className="input" value={voice} onChange={(e) => setVoice(e.target.value)}>{voices.map((v) => <option key={v}>{v}</option>)}</select></label>
             {err && <p className="error" role="alert">{err}</p>}
-            <button type="button" className="btn" onClick={write} disabled={busy} style={{ minHeight: 52 }}>{busy ? "Writing in your voice…" : isSample ? "✦ Write with AI" : "✦ Rewrite"}</button>
+            <button type="button" className="btn" onClick={write} disabled={busy} style={{ minHeight: 52 }}>{busy ? "Writing…" : "✦ Write a new version"}</button>
           </section>
 
           <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
@@ -171,7 +175,7 @@ function Composer() {
 
         <section style={{ flex: "999 1 460px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <span className="label">Preview · {t.name}{isSample ? " · sample copy" : ""}</span>
+            <span className="label">Preview · {t.name}</span>
             <div role="group" aria-label="Preview size" className="chips">
               {(["desktop", "mobile"] as const).map((v) => <button key={v} type="button" className="chip-btn chip-dark" aria-pressed={view === v} onClick={() => setView(v)} style={{ minHeight: 36, textTransform: "capitalize" }}>{v}</button>)}
             </div>
@@ -180,7 +184,7 @@ function Composer() {
             <div style={{ maxWidth: view === "mobile" ? 380 : 640, margin: "0 auto", transition: "max-width .4s ease", opacity: busy ? 0.45 : 1 }}>
               <TemplateEmail t={t} c={letter} brand={profile} photos={photos} fontId={design.fontId} accent={accent} uid="composer" />
             </div>
-            {busy && <span className="pill fade-up" style={{ position: "absolute", top: 20, left: "50%", transform: "translateX(-50%)", background: "var(--ink)", color: "#fff" }}>✦ Writing in your voice…</span>}
+            
           </div>
         </section>
 
@@ -188,7 +192,7 @@ function Composer() {
           <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 10 }}>
             <h2 style={{ fontSize: 20, marginBottom: 4 }}>Subject line</h2>
             {shownSubjects.map((s, i) => (
-              <button key={i} type="button" onClick={() => setPick(i)} aria-pressed={sample ? true : i === pick} style={{ textAlign: "left", border: `1.5px solid ${(sample || i === pick) ? "var(--ink)" : "#ece9e1"}`, background: (sample || i === pick) ? "var(--meadow)" : "#fff", borderRadius: 12, padding: "12px 14px", font: "15px var(--sans)", color: "var(--ink)", cursor: "pointer", display: "flex", justifyContent: "space-between", gap: 10 }}>
+              <button key={i} type="button" onClick={() => setPick(i)} aria-pressed={i === pick} style={{ textAlign: "left", border: `1.5px solid ${i === pick ? "var(--ink)" : "#ece9e1"}`, background: i === pick ? "var(--meadow)" : "#fff", borderRadius: 12, padding: "12px 14px", font: "15px var(--sans)", color: "var(--ink)", cursor: "pointer", display: "flex", justifyContent: "space-between", gap: 10 }}>
                 <span>{s}</span><span className="muted" style={{ fontSize: 12, flexShrink: 0 }}>{s.length}</span>
               </button>
             ))}
@@ -204,7 +208,9 @@ function Composer() {
           </section>
           <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 10 }}>
             <h2 style={{ fontSize: 20 }}>Send</h2>
-            <span className="muted" style={{ fontSize: 14 }}>{guests.length ? `${guests.length.toLocaleString("en-US")} guests on your list.` : "No guests imported yet."} Paste the HTML into Mailchimp, Klaviyo or Brevo; they fill in {"{{first_name}}"} and the unsubscribe link.</span>
+            <button type="button" className="btn" style={{ minHeight: 52 }} onClick={() => setSending(true)}>Send with Brevo</button>
+            <span className="muted" style={{ fontSize: 13, textAlign: "center" }}>or copy it into another email platform:</span>
+            <span className="muted" style={{ fontSize: 14 }}>{guests.length ? `${guests.length.toLocaleString("en-US")} guest${guests.length === 1 ? "" : "s"} on your list.` : "No guests imported yet."} Paste the HTML into Mailchimp, Klaviyo or Brevo; they fill in {"{{first_name}}"} and the unsubscribe link.</span>
             <span className="muted" style={{ fontSize: 13, background: "#f6f4ee", borderRadius: 10, padding: "10px 12px" }}>Photos are embedded in the HTML. If your email platform asks for hosted images, use <b style={{ fontWeight: 600 }}>Download photos</b> and upload them there.</span>
             <button type="button" className="btn btn-o btn-sm" onClick={() => copy(emailText(letter, profile, profile.bookingUrl), "Plain text")}>Copy plain text</button>
             <button type="button" className="btn btn-o btn-sm" onClick={() => copy(letter.subject, "Subject")}>Copy subject</button>
@@ -214,12 +220,16 @@ function Composer() {
         </aside>
       </div>
 
+      {sending && user && (
+        <BrevoSend uid={user.uid} userEmail={user.email ?? ""} hotelName={profile.name} guests={guests} subject={letter.subject} preheader={letter.preheader} campaignName={`${profile.name} · ${occasion}`}
+          prepareHtml={prepareHtml} blocker={!profile.address || /your street|example/i.test(profile.address) ? "Add your hotel's real mailing address first. US law requires it in every marketing email." : undefined} onClose={() => setSending(false)} onSent={(m) => { save(); flash(m); }} />
+      )}
       {picker && (
         <div className="gallery-overlay" role="dialog" aria-modal="true" aria-label="Choose a design">
           <div className="container" style={{ padding: "20px 24px 60px" }}>
             <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}><button type="button" className="btn btn-o btn-sm" onClick={() => setPicker(false)} style={{ border: "1.5px solid var(--ink)" }}>Close ✕</button></div>
             <TemplateStudio variant="app" brand={profile} photos={photos} onPhotos={editPhotos} initialId={t.id} onClose={() => setPicker(false)}
-              onUse={(nt, f, c) => { setDesign({ ...design, templateId: nt.id, fontId: f }); if (c) editText(c); setBaked(null); setPicker(false); }} />
+              onUse={(nt, f) => { setDesign({ ...design, templateId: nt.id, fontId: f }); setBaked(null); setPicker(false); }} />
           </div>
         </div>
       )}

@@ -4,6 +4,7 @@ import { EmailLetter } from "@/components/EmailLetter";
 import { useAuth } from "@/lib/auth";
 import { defaultProfile, useProfile, type HotelProfile } from "@/lib/profile";
 import { sampleLetters } from "@/lib/samples";
+import { BrevoConnect, useBrevo } from "@/components/BrevoSend";
 
 const swatches = ["#5b1a2b", "#1f3b33", "#23324f", "#3b2f2a", "#6b4a2b", "#2f4f6f"];
 
@@ -12,6 +13,7 @@ export default function SettingsPage() {
   const { profile, save } = useProfile(user?.uid);
   const [p, setP] = useState<HotelProfile>(profile ?? defaultProfile);
   const [saved, setSaved] = useState(false);
+  const [brevo, setBrevo] = useBrevo(user?.uid);
   useEffect(() => { if (profile) setP(profile); }, [profile]);
   const set = (k: keyof HotelProfile) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setP({ ...p, [k]: e.target.value });
 
@@ -41,6 +43,11 @@ export default function SettingsPage() {
             <input type="color" aria-label="Custom colour" value={p.color} onChange={set("color")} style={{ width: 40, height: 40, border: 0, background: "none", padding: 0, cursor: "pointer" }} /></div>
         </div>
         <button type="submit" className="btn" style={{ minHeight: 52 }}>{saved ? "Saved ✓" : "Save profile"}</button>
+        <div style={{ borderTop: "1px solid #f0eee8", paddingTop: 20, marginTop: 4, display: "flex", flexDirection: "column", gap: 12 }}>
+          <span className="label">Sending</span>
+          <h2 style={{ fontSize: 24 }}>Brevo</h2>
+          <BrevoConnect value={brevo} onSave={setBrevo} defaultName={p.name} />
+        </div>
       </form>
       <div style={{ position: "sticky", top: 100, display: "flex", flexDirection: "column", gap: 10 }}>
         <span className="label">Live preview</span>

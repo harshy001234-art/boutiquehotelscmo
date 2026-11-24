@@ -30,14 +30,21 @@ NEXT_PUBLIC_FIREBASE_APP_ID=
 
 Restart the dev server. The demo banner disappears and real accounts are used.
 
-## Turn on AI writing
+## Writing emails
 
-```
-ANTHROPIC_API_KEY=
-ANTHROPIC_MODEL=claude-sonnet-5-5
-```
+The studio writes every email from a built-in copy library (`lib/writer.ts`): hand-written text for each US occasion, filled in with the hotel's name, town, highlights, offer, audience and voice. No outside AI service or API key is used. Every word can be edited in the composer.
 
-`/api/generate` writes subject lines and the letter in the hotel's voice. Without a key it returns sample copy.
+## Sending with Brevo
+
+Each hotel connects its own Brevo account in **Hotel profile → Sending** (or from the composer's **Send with Brevo** button):
+
+1. In Brevo, create an API key under **SMTP & API → API keys**.
+2. Verify the hotel's sender email under **Senders, domains & dedicated IPs**.
+3. Paste the key in the app and pick the sender.
+
+When sending, the app creates a list in a `boutiquehotelscmo` folder, imports the guests, uploads the email photos to the Brevo image gallery, creates the campaign and sends it (or schedules it). Brevo handles unsubscribes and tracking. Test emails go through Brevo's transactional API.
+
+Photos are handed to Brevo by URL, so the site must be reachable on the internet (it is on Hostinger). Set `PUBLIC_URL` if the address isn't detected correctly.
 
 ## Data
 

@@ -13,7 +13,7 @@ export function Scene({ id, p }: { id: SceneId; p: Palette; uid?: string }) {
   const birds = (x: number, y: number) => <path d={`M${x} ${y} q5 6 10 0 M${x + 22} ${y - 10} q4 5 8 0`} {...thin} />;
   return (
     <svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style={{ display: "block" }}>
-      <rect width="600" height="400" fill={p.paper} />
+      <rect width="600" height="400" fill={p.soft} />
       {id === "vineyard" && (
         <g>
           {birds(210, 150)}
@@ -124,6 +124,56 @@ export function Scene({ id, p }: { id: SceneId; p: Palette; uid?: string }) {
           <path d="M214 262 L214 262 M222 270 H300 M232 270 V286 M262 270 V286 M292 270 V286" {...s} />
           <path d="M318 296 q32 12 64 0 q-32 -4 -64 0 Z" {...s} />
           <path d="M340 290 l18 12" {...thin} />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+export type VignetteId = "room" | "table" | "morning";
+
+/** Small line drawings for the extra photo tiles: a room, a set table, a morning coffee. */
+export function Vignette({ id, p }: { id: VignetteId; p: Palette }) {
+  const ink = p.accent;
+  const s = { fill: "none", stroke: ink, strokeWidth: 2.4, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const thin = { ...s, strokeWidth: 1.6, opacity: 0.75 };
+  const lit = { fill: p.glow, stroke: ink, strokeWidth: 2 };
+  return (
+    <svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style={{ display: "block" }}>
+      <rect width="400" height="400" fill={p.soft} />
+      {id === "room" && (
+        <g>
+          <path d="M126 92 h148 v96 h-148 Z M200 92 v96 M126 140 h148" {...s} />
+          <path d="M140 104 q30 30 52 76 M260 104 q-30 30 -52 76" {...thin} />
+          <path d="M92 300 V244 q0 -12 12 -12 H296 q12 0 12 12 V300" {...s} />
+          <path d="M84 300 H316 M96 300 v20 M304 300 v20" {...s} />
+          <rect x="114" y="216" width="70" height="28" rx="12" {...s} /><rect x="216" y="216" width="70" height="28" rx="12" {...s} />
+          <path d="M92 262 H308" {...thin} />
+          <path d="M330 300 V250 M316 250 h28 l-6 -26 h-16 Z" {...s} /><path d="M322 230 h16" stroke={p.glow} strokeWidth="6" strokeLinecap="round" />
+        </g>
+      )}
+      {id === "table" && (
+        <g>
+          <path d="M60 268 H340" {...s} /><path d="M80 268 v60 M320 268 v60" {...s} />
+          <ellipse cx="200" cy="244" rx="56" ry="14" {...s} /><ellipse cx="200" cy="242" rx="34" ry="8" {...thin} />
+          <path d="M128 222 v40 M120 222 v14 a8 8 0 0 0 16 0 v-14" {...s} />
+          <path d="M268 220 v42 M262 220 q12 6 0 20" {...s} />
+          <path d="M150 168 q-14 0 -14 22 q0 18 14 18 q14 0 14 -18 q0 -22 -14 -22 Z M150 208 v50 M138 258 h24" {...s} />
+          <path d="M250 168 q-14 0 -14 22 q0 18 14 18 q14 0 14 -18 q0 -22 -14 -22 Z M250 208 v50 M238 258 h24" {...s} />
+          <path d="M141 192 h18 M241 192 h18" stroke={p.glow} strokeWidth="5" strokeLinecap="round" />
+          <path d="M200 150 v80 M190 230 h20" {...s} /><path d="M200 136 q-8 -12 0 -22 q8 10 0 22 Z" {...lit} />
+        </g>
+      )}
+      {id === "morning" && (
+        <g>
+          <path d="M70 290 H330" {...s} />
+          <path d="M148 290 q-36 -4 -36 -12 h176 q0 8 -36 12" {...thin} />
+          <path d="M150 276 V196 h100 v58 q0 22 -22 22 h-56 q-22 0 -22 -22" {...s} />
+          <path d="M250 214 h14 q18 0 18 18 q0 18 -18 18 h-14" {...s} />
+          <path d="M162 210 h76" fill="none" stroke={p.glow} strokeWidth="8" strokeLinecap="round" />
+          <path d="M178 176 q-12 -16 0 -30 q12 -14 0 -30 M200 172 q-12 -16 0 -30 q12 -14 0 -30 M222 176 q-12 -16 0 -30 q12 -14 0 -30" {...thin} />
+          <circle cx="318" cy="112" r="22" {...s} />
+          {[0, 60, 120, 180, 240, 300].map((a) => { const r = (a * Math.PI) / 180; return <path key={a} d={`M${318 + Math.cos(r) * 30} ${112 + Math.sin(r) * 30} L${318 + Math.cos(r) * 40} ${112 + Math.sin(r) * 40}`} {...thin} />; })}
         </g>
       )}
     </svg>

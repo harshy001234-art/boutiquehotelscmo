@@ -1,7 +1,7 @@
 "use client";
 import { createElement } from "react";
 import type { HotelBrand, LetterContent } from "@/components/EmailLetter";
-import { Scene } from "@/components/email/Scenes";
+import { Scene, Vignette } from "@/components/email/Scenes";
 import { resolveSlot, TemplateEmail, type Slot } from "@/components/email/TemplateEmail";
 import { bakePhoto, bakeSvg, loadImage, type Photo } from "./photos";
 import { googleFontsHref, type Template } from "./templates";
@@ -34,6 +34,9 @@ export async function bakeSlots(o: Opts) {
     const r = resolveSlot(o.photos, s.idx);
     if (r.photo) {
       baked[s.key] = await bakePhoto({ ...r.photo, zoom: r.zoom, x: r.x, y: r.y }, s.aspect);
+    } else if (r.vignette) {
+      const p = o.accent ? { ...o.t.p, accent: o.accent } : o.t.p;
+      baked[s.key] = await bakeSvg(renderToStaticMarkup(createElement(Vignette, { id: r.vignette, p })), s.aspect, 800);
     } else {
       const p = o.accent ? { ...o.t.p, accent: o.accent } : o.t.p;
       sceneSvg ??= await bakeSvg(renderToStaticMarkup(createElement(Scene, { id: o.t.scene, p, uid: "x" })), 3 / 2, 1500);
