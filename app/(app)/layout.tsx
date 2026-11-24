@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
-import { BillingBanner } from "@/components/BillingPanel";
+import { BillingBanner, PlanBadge } from "@/components/BillingPanel";
+import { useBilling } from "@/lib/useBilling";
 
 const nav = [
   ["/dashboard", "Dashboard"],
@@ -24,6 +25,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, signOut, demo } = useAuth();
   const { profile, ready } = useProfile(user?.uid);
   const [menu, setMenu] = useState(false);
+  const { billing } = useBilling();
   const acct = useRef<HTMLDivElement>(null);
   const leaving = useRef(false);
   const logOut = async () => { leaving.current = true; setMenu(false); try { await signOut(); } finally { window.location.replace("/"); } };
@@ -51,7 +53,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div style={{ minHeight: "100vh" }}>
       {demo && <div style={{ background: "var(--butter)", color: "#6b4a0f", fontSize: 13, textAlign: "center", padding: "8px 16px" }}>Demo mode: add your Firebase keys to .env.local to turn on real accounts.</div>}
-      <BillingBanner />
+      <BillingBanner billing={billing} />
       <header style={{ background: "var(--parch)", borderBottom: "1px solid rgba(0,31,31,.06)", position: "sticky", top: 0, zIndex: 20 }}>
         <div className="container" style={{ minHeight: 64, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 32px", paddingTop: 8 }}>
           <Logo href="/" size={19} />
@@ -64,6 +66,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <div className="app-account" ref={acct} style={{ position: "relative" }}>
             <button type="button" className="acct-btn" onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu}>
               <span className="hide-sm" style={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{profile.name}</span>
+              <PlanBadge billing={billing} />
               <span style={{ width: 34, height: 34, borderRadius: "50%", background: profile.color || "var(--forest)", color: "#fff", fontWeight: 500, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--serif)", fontStyle: "italic", fontSize: 16 }}>{hotelInitial}</span>
               <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden style={{ transform: menu ? "rotate(180deg)" : "none", transition: "transform .2s ease" }}><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
             </button>
@@ -74,11 +77,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                   <span style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
                     <b style={{ fontWeight: 500, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{user.name || profile.name}</b>
                     <span style={{ fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{profile.name}</span>
+                    <span style={{ marginTop: 4 }}><PlanBadge billing={billing} big /></span>
                     <span className="muted" style={{ fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{user.email}</span>
                   </span>
                 </div>
                 <div style={{ height: 1, background: "#f0eee8", margin: "0 4px 6px" }} />
                 <Link role="menuitem" href="/settings" onClick={() => setMenu(false)}>{mi("M3 21V8l9-5 9 5v13M9 21v-6h6v6")}Hotel profile</Link>
+                <Link role="menuitem" href="/settings#billing" onClick={() => setMenu(false)}>{mi("M3 6h18v12H3zM3 10h18M7 15h3")}Plan &amp; billing</Link>
                 <Link role="menuitem" href="/calendar" onClick={() => setMenu(false)}>{mi("M4 6h16v15H4zM4 10h16M8 3v4M16 3v4")}Calendar &amp; dates</Link>
                 <Link role="menuitem" href="/" onClick={() => setMenu(false)}>{mi("M3 11l9-7 9 7M5 10v10h14V10")}Go to website</Link>
                 <div style={{ height: 1, background: "#f0eee8", margin: "6px 4px" }} />

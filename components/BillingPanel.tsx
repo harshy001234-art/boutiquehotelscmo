@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { PLAN_INFO, timeLeft, useBilling } from "@/lib/useBilling";
+import { PLAN_INFO, timeLeft, useBilling, type ClientBilling } from "@/lib/useBilling";
 
 const plans = [
   { id: "essential" as const, for: "For inns and B&Bs", feat: ["Up to 1,000 guests", "No 12-hour sending limit", "All designs, writing and review replies"] },
@@ -84,8 +84,7 @@ export function BillingPanel() {
 }
 
 /** Thin banner at the top of the app during the trial or after it ends. */
-export function BillingBanner() {
-  const { billing } = useBilling();
+export function BillingBanner({ billing }: { billing: ClientBilling | null }) {
   if (!billing?.enabled || billing.plan === "essential" || billing.plan === "pro") return null;
   const ended = billing.plan === "expired";
   return (
@@ -94,4 +93,13 @@ export function BillingBanner() {
       <a href="/settings#billing" style={{ fontWeight: 600, color: "inherit" }}>{ended ? "Choose a plan →" : "See plans →"}</a>
     </div>
   );
+}
+
+/** Small plan label for the account button and menu. */
+export function PlanBadge({ billing, big }: { billing: ClientBilling | null; big?: boolean }) {
+  if (!billing?.enabled) return null;
+  const paid = billing.plan === "essential" || billing.plan === "pro";
+  const label = paid ? PLAN_INFO[billing.plan as "essential" | "pro"].name : billing.plan === "trial" ? (big ? `Free trial · ${timeLeft(billing.trialEndsAt)}` : "Trial") : "Trial ended";
+  const [bg, fg] = billing.plan === "pro" ? ["var(--ink)", "var(--meadow)"] : billing.plan === "essential" ? ["var(--meadow)", "var(--forest)"] : billing.plan === "trial" ? ["var(--butter)", "#6b4a0f"] : ["#fbe9ec", "var(--oxblood)"];
+  return <span className="pill" style={{ background: bg, color: fg, fontSize: big ? 12 : 11, padding: big ? "3px 9px" : "2px 8px", fontWeight: 600, letterSpacing: ".02em" }}>{billing.plan === "pro" ? "✦ " : ""}{label}</span>;
 }
