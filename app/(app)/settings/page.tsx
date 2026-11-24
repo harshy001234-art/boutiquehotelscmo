@@ -6,6 +6,7 @@ import { defaultProfile, isRealUrl, useProfile, type HotelProfile } from "@/lib/
 import { sampleLetters } from "@/lib/samples";
 import { defaultLeads } from "@/lib/calendar";
 import { CustomOccasions } from "@/components/CustomOccasions";
+import { BillingPanel } from "@/components/BillingPanel";
 import { BrevoConnect, useBrevo } from "@/components/BrevoSend";
 
 const swatches = ["#5b1a2b", "#1f3b33", "#23324f", "#3b2f2a", "#6b4a2b", "#2f4f6f"];
@@ -71,6 +72,11 @@ export default function SettingsPage() {
           </div>
         </details>
         <button type="submit" className="btn" style={{ minHeight: 52 }}>{saved ? "Saved ✓" : "Save profile"}</button>
+        <div id="billing" style={{ borderTop: "1px solid #f0eee8", paddingTop: 20, marginTop: 4, display: "flex", flexDirection: "column", gap: 12, scrollMarginTop: 90 }}>
+          <span className="label">Billing</span>
+          <h2 style={{ fontSize: 24 }}>Your plan</h2>
+          <BillingPanel />
+        </div>
         <div style={{ borderTop: "1px solid #f0eee8", paddingTop: 20, marginTop: 4, display: "flex", flexDirection: "column", gap: 12 }}>
           <span className="label">Sending</span>
           <h2 style={{ fontSize: 24 }}>Emails are sent for you</h2>

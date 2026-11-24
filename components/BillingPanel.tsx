@@ -1,0 +1,89 @@
+"use client";
+import { useEffect, useState } from "react";
+import { PLAN_INFO, timeLeft, useBilling } from "@/lib/useBilling";
+
+const plans = [
+  { id: "essential" as const, for: "For inns and B&Bs", feat: ["Up to 1,000 guests", "No 12-hour sending limit", "All designs, writing and review replies"] },
+  { id: "pro" as const, for: "For boutique hotels that email every month", feat: ["Up to 10,000 guests", "Photo editor and all fonts", "Priority email support"] },
+];
+
+/** Hotel profile → Billing: current plan, choose a plan, manage the subscription. */
+export function BillingPanel() {
+  const { billing, refresh, checkout, portal } = useBilling();
+  const [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState("");
+
+  // Back from checkout: the plan arrives from Dodo a few seconds later, so check a few times.
+  useEffect(() => {
+    if (typeof window === "undefined" || !new URLSearchParams(location.search).has("billing")) return;
+    setMsg("Thank you! Confirming your payment…");
+    let n = 0;
+    const t = setInterval(async () => {
+      const d = await refresh();
+      if ((d && (d.plan === "essential" || d.plan === "pro")) || ++n > 10) {
+        clearInterval(t);
+        setMsg(d && (d.plan === "essential" || d.plan === "pro") ? `You're on ${PLAN_INFO[d.plan].name}. Thank you!` : "Payment received. Your plan can take a minute to appear; refresh this page shortly.");
+        history.replaceState(null, "", location.pathname + "#billing");
+      }
+    }, 3000);
+    return () => clearInterval(t);
+  }, [refresh]);
+
+  if (!billing) return <p className="muted" style={{ fontSize: 14 }}>Loading your plan…</p>;
+  if (!billing.enabled) return <p className="muted" style={{ fontSize: 14 }}>Billing isn&apos;t switched on yet. Every feature is open for now.</p>;
+
+  const paid = billing.plan === "essential" || billing.plan === "pro";
+  const act = async (key: string, fn: () => Promise<string>) => { setBusy(key); setMsg(""); const e = await fn(); if (e) { setMsg(e); setBusy(""); } };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ background: paid ? "var(--meadow)" : billing.plan === "expired" ? "#fbe9ec" : "var(--butter)", borderRadius: 14, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 4 }}>
+        <span style={{ fontSize: 17, fontWeight: 500 }}>
+          {paid ? `${PLAN_INFO[billing.plan as "essential" | "pro"].name} plan` : billing.plan === "trial" ? `Free trial · ${timeLeft(billing.trialEndsAt)}` : "Your free trial has ended"}
+        </span>
+        <span style={{ fontSize: 13, color: "var(--slate)" }}>
+          {paid
+            ? billing.subscription?.cancelAtPeriodEnd
+              ? `Cancelled. Your plan stays active until ${new Date(billing.subscription.renewsAt || "").toLocaleDateString("en-US", { month: "long", day: "numeric" })}.`
+              : `Up to ${PLAN_INFO[billing.plan as "essential" | "pro"].guests.toLocaleString("en-US")} guests.${billing.subscription?.renewsAt ? ` Renews ${new Date(billing.subscription.renewsAt).toLocaleDateString("en-US", { month: "long", day: "numeric" })}.` : ""}${billing.subscription?.status === "past_due" ? " Your last payment didn't go through; please update your card." : ""}`
+            : billing.plan === "trial"
+              ? "Up to 300 guests and 100 emails every 12 hours. Choose a plan any time to remove the limits."
+              : "Choose a plan to keep sending. Your designs, drafts and guests are all saved."}
+        </span>
+      </div>
+
+      {paid ? (
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => act("portal", portal)}>{busy === "portal" ? "Opening…" : "Manage billing"}</button>
+          <a href="/contact" className="btn btn-o btn-sm">Change plan</a>
+        </div>
+      ) : (
+        <div className="grid-2" style={{ gap: 12 }}>
+          {plans.map((p) => (
+            <div key={p.id} style={{ border: p.id === "pro" ? "1.5px solid var(--ink)" : "1.5px solid #e4e0d6", borderRadius: 16, padding: 16, display: "flex", flexDirection: "column", gap: 8, background: p.id === "pro" ? "var(--lav)" : "#fff" }}>
+              <span style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><b style={{ fontWeight: 500, fontSize: 17 }}>{PLAN_INFO[p.id].name}</b><span><b style={{ fontWeight: 500, fontSize: 22 }}>{PLAN_INFO[p.id].price}</b><span className="muted" style={{ fontSize: 13 }}>/mo</span></span></span>
+              <span className="muted" style={{ fontSize: 13 }}>{p.for}</span>
+              {p.feat.map((f) => <span key={f} style={{ fontSize: 13 }}>✓ {f}</span>)}
+              <button type="button" className={p.id === "pro" ? "btn btn-sm" : "btn btn-o btn-sm"} style={{ marginTop: 6 }} disabled={!!busy} onClick={() => act(p.id, () => checkout(p.id))}>{busy === p.id ? "Opening checkout…" : `Choose ${PLAN_INFO[p.id].name}`}</button>
+            </div>
+          ))}
+        </div>
+      )}
+      {msg && <p className="notice" role="status">{msg}</p>}
+      <span className="muted" style={{ fontSize: 12 }}>Payments are handled securely by Dodo Payments, our reseller, who also takes care of sales tax.</span>
+    </div>
+  );
+}
+
+/** Thin banner at the top of the app during the trial or after it ends. */
+export function BillingBanner() {
+  const { billing } = useBilling();
+  if (!billing?.enabled || billing.plan === "essential" || billing.plan === "pro") return null;
+  const ended = billing.plan === "expired";
+  return (
+    <div style={{ background: ended ? "#fbe9ec" : "var(--butter)", color: ended ? "var(--oxblood)" : "#6b4a0f", fontSize: 14, textAlign: "center", padding: "9px 16px" }}>
+      {ended ? "Your 3-day free trial has ended. " : `Free trial: ${timeLeft(billing.trialEndsAt)} · up to 300 guests · 100 emails every 12 hours. `}
+      <a href="/settings#billing" style={{ fontWeight: 600, color: "inherit" }}>{ended ? "Choose a plan →" : "See plans →"}</a>
+    </div>
+  );
+}

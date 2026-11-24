@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { BillingError, billingEnabled, billingFor, checkSendAllowed, verifyFirebaseUser, type BillingStatus } from "@/lib/billing";
 import { demoMode, firebaseConfig } from "@/lib/firebaseConfig";
 import { putImage } from "@/lib/imageCache";
 
@@ -135,9 +136,15 @@ export async function POST(req: Request) {
   const platform = b.mode !== "own";
   try {
     let key: string, sender: Sender, uid = "own";
+    let plan: BillingStatus | null = null;
     if (platform) {
       if (!PLATFORM_KEY || !PLATFORM_SENDER) throw new BrevoError("Sending isn't set up on this server yet.", 503);
       uid = (await verifyUser(b.idToken)).uid;
+      // Plan limits (free trial, Essential, Pro) apply to emails we send for the hotel.
+      if (billingEnabled() && (b.action === "send" || b.action === "test")) {
+        try { plan = await billingFor(await verifyFirebaseUser(b.idToken)); }
+        catch (e) { if (e instanceof BillingError) throw new BrevoError(e.message, e.status); console.error("billing", e); }
+      }
       key = PLATFORM_KEY;
       const name = (b.hotelName || "Your hotel").slice(0, 70);
       sender = { name, email: SENDER_DOMAIN ? `${slug(name)}@${SENDER_DOMAIN}` : PLATFORM_SENDER };
@@ -171,6 +178,7 @@ export async function POST(req: Request) {
 
     if (b.action === "test") {
       if (!isEmail(b.to)) throw new BrevoError("Enter a valid email for the test.");
+      if (plan) { try { checkSendAllowed(uid, plan, 1, "test"); } catch (e) { if (e instanceof BillingError) throw new BrevoError(e.message, e.status); throw e; } }
       if (platform) useQuota(uid, "tests", 1);
       let html = b.html.replace(/\{\{first_name\}\}/g, "friend").replace(/\{\{unsubscribe_url\}\}/g, "#");
       html = uniquify(await hostImages(req, key, html));
@@ -184,6 +192,7 @@ export async function POST(req: Request) {
       const contacts = [...new Map((b.contacts || []).filter((c) => isEmail(c.email)).map((c) => [c.email.toLowerCase(), c])).values()];
       if (!contacts.length) throw new BrevoError("There are no guests to send to.");
       if (contacts.length > MAX_PER_SEND) throw new BrevoError(`One send can go to up to ${MAX_PER_SEND.toLocaleString("en-US")} guests. Pick a smaller group.`);
+      if (plan) { try { checkSendAllowed(uid, plan, contacts.length, "send"); } catch (e) { if (e instanceof BillingError) throw new BrevoError(e.message, e.status); throw e; } }
       if (platform) useQuota(uid, "sent", contacts.length);
 
       // 1. A folder per hotel and a fresh list for this send

@@ -2,6 +2,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { parseGuests, useGuests, type Guest } from "@/lib/store";
+import { PLAN_INFO, useBilling } from "@/lib/useBilling";
 
 const tags = ["Past guest", "VIP", "Repeat", "Came via OTA", "Newsletter"];
 const plural = (n: number, w: string) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
@@ -10,6 +11,8 @@ const csvCell = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` 
 export default function GuestsPage() {
   const { user } = useAuth();
   const [guests, save] = useGuests(user?.uid);
+  const { billing } = useBilling();
+  const limit = billing?.enabled && billing.plan !== "expired" ? PLAN_INFO[billing.plan].guests : null;
   const [text, setText] = useState("");
   const [tag, setTag] = useState(tags[0]);
   const [filter, setFilter] = useState("All");
@@ -51,6 +54,9 @@ export default function GuestsPage() {
         )}
       </section>
 
+      {limit !== null && guests.length > limit && (
+        <p className="notice" role="status">Your {PLAN_INFO[billing!.plan as keyof typeof PLAN_INFO].name} plan sends to up to {limit.toLocaleString("en-US")} guests at a time. Send to one tag at a time, or <a href="/settings#billing" style={{ color: "inherit", fontWeight: 600 }}>upgrade your plan</a>.</p>
+      )}
       <section className="grid-2" style={{ gridTemplateColumns: "minmax(0,1.3fr) minmax(0,1fr)", alignItems: "stretch" }}>
         <div className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14, background: "var(--mint)" }}>
           <h2 style={{ fontSize: 22 }}>Add guests</h2>
