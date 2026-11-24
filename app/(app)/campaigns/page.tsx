@@ -41,7 +41,7 @@ export default function CampaignsPage() {
   const status = (c: Campaign) => (c.status === "scheduled" && stats[c.brevoId!]?.status === "sent" ? "sent" : c.status ?? "draft");
   const rows = campaigns.slice().sort((a, b) => +new Date(b.sentAt ?? b.savedAt) - +new Date(a.sentAt ?? a.savedAt))
     .filter((c) => f === "All" || (f === "Sent" && status(c) === "sent") || (f === "Scheduled" && status(c) === "scheduled") || (f === "Drafts" && status(c) === "draft"));
-  const totals = sent.reduce((t, c) => { const s = stats[c.brevoId!]; if (s) { t.sent += s.sent; t.opens += s.opens; t.clicks += s.clicks; } else t.sent += c.recipients ?? 0; return t; }, { sent: 0, opens: 0, clicks: 0 });
+  const totals = sent.reduce((t, c) => { const s = stats[c.brevoId!]; t.sent += Math.max(s?.sent ?? 0, c.recipients ?? 0); if (s) { t.opens += s.opens; t.clicks += s.clicks; } return t; }, { sent: 0, opens: 0, clicks: 0 });
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 26 }}>
@@ -83,7 +83,7 @@ export default function CampaignsPage() {
                 <span className="muted" style={{ fontSize: 13 }}>{c.occasion} · {c.audience}</span>
               </div>
               <div className="campaign-stats">
-                {st === "draft" ? null : [["Delivered", s ? pct(s.delivered, s.sent) : "…"], ["Opened", s ? pct(s.opens, s.sent) : "…"], ["Clicked", s ? pct(s.clicks, s.sent) : "…"], ["Unsubscribed", s ? String(s.unsubscribes) : "…"]].map(([l, v]) => (
+                {st === "draft" ? null : [["Delivered", s && s.sent ? pct(s.delivered, s.sent) : "…"], ["Opened", s && s.sent ? pct(s.opens, s.sent) : "…"], ["Clicked", s && s.sent ? pct(s.clicks, s.sent) : "…"], ["Unsubscribed", s ? String(s.unsubscribes) : "…"]].map(([l, v]) => (
                   <span key={l} style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}><b style={{ fontWeight: 500, fontSize: 18 }}>{st === "scheduled" ? "–" : v}</b><span className="muted" style={{ fontSize: 11 }}>{l}</span></span>
                 ))}
               </div>
