@@ -57,14 +57,13 @@ function LoginInner() {
               <Divider />
               <label className="field">Email<input className="input" type="email" autoComplete="email" required placeholder="maya@yourhotel.com" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
               <PasswordField value={pw} onChange={setPw} placeholder="Your password" />
-              <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, color: "var(--slate)", cursor: "pointer" }}><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} style={{ width: 18, height: 18, accentColor: "#001f1f" }} />Keep me logged in</label>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: -6 }}><label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, color: "var(--slate)", cursor: "pointer" }}><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} style={{ width: 18, height: 18, accentColor: "#001f1f" }} />Keep me logged in</label><button type="button" onClick={() => { setErr(""); setView("forgot"); }} className="auth-link" style={{ padding: 0, fontWeight: 500 }}>Forgot password?</button></div>
               {err && <p className="error" role="alert">{err}</p>}
               <button type="submit" className="btn" disabled={busy} style={{ minHeight: 52 }}>{busy ? "Logging in…" : "Log in →"}</button>
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, paddingTop: 4, borderTop: "1px solid #f0eee8" }}>
                 <button type="button" disabled={busy} onClick={() => needEmail() && run(async () => { await sendLoginLink(email.trim()); setKind("magic"); setView("sent"); })} className="auth-link" style={{ marginTop: 12 }}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></svg>Email me a sign-in link instead
                 </button>
-                <button type="button" onClick={() => { setErr(""); setView("forgot"); }} className="auth-link" style={{ color: "var(--slate)", fontWeight: 400 }}>Forgot your password?</button>
               </div>
             </form>
           )}
