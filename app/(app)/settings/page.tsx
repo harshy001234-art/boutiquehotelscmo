@@ -1,0 +1,51 @@
+"use client";
+import { useEffect, useState } from "react";
+import { EmailLetter } from "@/components/EmailLetter";
+import { useAuth } from "@/lib/auth";
+import { defaultProfile, useProfile, type HotelProfile } from "@/lib/profile";
+import { sampleLetters } from "@/lib/samples";
+
+const swatches = ["#5b1a2b", "#1f3b33", "#23324f", "#3b2f2a", "#6b4a2b", "#2f4f6f"];
+
+export default function SettingsPage() {
+  const { user } = useAuth();
+  const { profile, save } = useProfile(user?.uid);
+  const [p, setP] = useState<HotelProfile>(profile ?? defaultProfile);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => { if (profile) setP(profile); }, [profile]);
+  const set = (k: keyof HotelProfile) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setP({ ...p, [k]: e.target.value });
+
+  return (
+    <div className="grid-2" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", alignItems: "start", gap: 28 }}>
+      <form onSubmit={(e) => { e.preventDefault(); save(p); setSaved(true); setTimeout(() => setSaved(false), 2000); }} className="card" style={{ padding: 28, display: "flex", flexDirection: "column", gap: 16 }}>
+        <span className="label">Hotel profile</span>
+        <h1 style={{ fontSize: 36, lineHeight: 1 }}>How your emails sound and look</h1>
+        <label className="field">Hotel name<input className="input" value={p.name} onChange={set("name")} required /></label>
+        <div className="grid-2" style={{ gap: 12 }}>
+          <label className="field">Town, state<input className="input" value={p.town} onChange={set("town")} /></label>
+          <label className="field">Rooms<input className="input" type="number" value={p.rooms} onChange={set("rooms")} /></label>
+        </div>
+        <label className="field">What guests love<textarea className="input" rows={3} value={p.loves} onChange={set("loves")} /></label>
+        <div className="grid-2" style={{ gap: 12 }}>
+          <label className="field">Voice<select className="input" value={p.voice} onChange={set("voice")}>{["Warm and intimate", "Refined and formal", "Relaxed and modern", "Adventurous and outdoorsy"].map((v) => <option key={v}>{v}</option>)}</select></label>
+          <label className="field">Property type<input className="input" value={p.type} onChange={set("type")} /></label>
+        </div>
+        <div className="grid-2" style={{ gap: 12 }}>
+          <label className="field">Signed by<input className="input" value={p.signer} onChange={set("signer")} /></label>
+          <label className="field">Their role<input className="input" value={p.signerRole} onChange={set("signerRole")} /></label>
+        </div>
+        <label className="field">Mailing address <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Required by US law in every marketing email</span><input className="input" value={p.address} onChange={set("address")} /></label>
+        <label className="field">Booking link<input className="input" type="url" value={p.bookingUrl} onChange={set("bookingUrl")} placeholder="https://" /></label>
+        <div className="field"><span>Brand colour</span>
+          <div className="chips">{swatches.map((c) => <button key={c} type="button" aria-label={c} aria-pressed={p.color === c} onClick={() => setP({ ...p, color: c })} style={{ width: 40, height: 40, borderRadius: "50%", background: c, border: 0, cursor: "pointer", boxShadow: p.color === c ? "0 0 0 3px #fff, 0 0 0 5px var(--ink)" : "none" }} />)}
+            <input type="color" aria-label="Custom colour" value={p.color} onChange={set("color")} style={{ width: 40, height: 40, border: 0, background: "none", padding: 0, cursor: "pointer" }} /></div>
+        </div>
+        <button type="submit" className="btn" style={{ minHeight: 52 }}>{saved ? "Saved ✓" : "Save profile"}</button>
+      </form>
+      <div style={{ position: "sticky", top: 100, display: "flex", flexDirection: "column", gap: 10 }}>
+        <span className="label">Live preview</span>
+        <div style={{ background: "#efe9df", borderRadius: 22, padding: 18 }}><EmailLetter c={sampleLetters[0]} brand={p} compact /></div>
+      </div>
+    </div>
+  );
+}

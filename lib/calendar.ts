@@ -1,0 +1,38 @@
+export type Occasion = { name: string; date: Date; lead: number; idea: string; sendBy: Date };
+
+const nth = (y: number, m: number, wd: number, n: number) => { const d = new Date(y, m, 1); d.setDate(1 + ((wd - d.getDay() + 7) % 7) + 7 * (n - 1)); return d; };
+const last = (y: number, m: number, wd: number) => { const d = new Date(y, m + 1, 0); d.setDate(d.getDate() - ((d.getDay() - wd + 7) % 7)); return d; };
+
+function events(y: number): [string, Date, number, string][] {
+  const tg = nth(y, 10, 4, 4);
+  return [
+    ["Valentine's Day", new Date(y, 1, 14), 28, "Couples packages, in-room extras"],
+    ["Presidents' Day weekend", nth(y, 1, 1, 3), 28, "Long-weekend escape"],
+    ["Spring getaway season", new Date(y, 2, 15), 30, "Spring break and early-season stays"],
+    ["Mother's Day", nth(y, 4, 0, 2), 28, "Spa days, brunch, gift cards"],
+    ["Memorial Day weekend", last(y, 4, 1), 35, "Summer kickoff"],
+    ["Father's Day", nth(y, 5, 0, 3), 21, "Dinner, outdoor experiences"],
+    ["Fourth of July", new Date(y, 6, 4), 35, "Holiday weekend stays"],
+    ["Labor Day weekend", nth(y, 8, 1, 1), 35, "Last summer weekend"],
+    ["Fall foliage and harvest season", new Date(y, 9, 1), 35, "Autumn getaways"],
+    ["Thanksgiving", tg, 35, "Holiday dinner and family stays"],
+    ["Black Friday and Cyber Monday", new Date(y, 10, tg.getDate() + 1), 7, "Gift card and package sale"],
+    ["Holiday gift cards", new Date(y, 11, 10), 14, "Last-minute gifting"],
+    ["Christmas and holiday stays", new Date(y, 11, 25), 42, "Festive stays and dining"],
+    ["New Year's Eve", new Date(y, 11, 31), 42, "Celebration packages"],
+  ];
+}
+
+/** US marketing occasions in the next 12 months, with the date the email should go out. */
+export function upcoming(from = new Date()): Occasion[] {
+  const today = new Date(from); today.setHours(0, 0, 0, 0);
+  const end = new Date(today); end.setFullYear(end.getFullYear() + 1);
+  return [...events(today.getFullYear()), ...events(today.getFullYear() + 1)]
+    .filter(([, d]) => d >= today && d < end)
+    .sort((a, b) => +a[1] - +b[1])
+    .map(([name, date, lead, idea]) => { const sendBy = new Date(date); sendBy.setDate(sendBy.getDate() - lead); return { name, date, lead, idea, sendBy }; });
+}
+
+export const evergreen = ["Pre-arrival welcome", "Post-stay thank you and review request", "Win-back for lapsed guests", "Midweek or off-season escape", "New package or experience", "Gift cards"];
+
+export const fmtDate = (d: Date, opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" }) => d.toLocaleDateString("en-US", opts);

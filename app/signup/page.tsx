@@ -1,0 +1,117 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Logo } from "@/components/Logo";
+import { WillowArt } from "@/components/WillowArt";
+import { Divider, GoogleButton, PasswordField, strength } from "@/components/auth/PasswordField";
+import { useAuth } from "@/lib/auth";
+import { authMessage } from "@/lib/firebase";
+import { defaultProfile, useProfile } from "@/lib/profile";
+
+const types = ["Boutique hotel", "Luxury inn", "Bed and breakfast", "Resort", "Spa resort", "Mountain lodge"];
+
+export default function SignupPage() {
+  const router = useRouter();
+  const { user, loading, demo, signUp, signInWithGoogle } = useAuth();
+  const { profile, ready, save } = useProfile(user?.uid);
+  const [email, setEmail] = useState("");
+  const [pw, setPw] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [hotel, setHotel] = useState({ name: "", town: "", rooms: "", type: "Boutique hotel" });
+
+  useEffect(() => {
+    if (user && ready && profile) router.replace("/dashboard");
+  }, [user, ready, profile, router]);
+
+  const step = user ? 2 : 1;
+
+  const create = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr("");
+    if (strength(pw).score < 2 || pw.length < 8) { setErr("Please choose a password with at least 8 characters and a mix of letters and numbers."); return; }
+    setBusy(true);
+    try { await signUp(email.trim(), pw); } catch (x) { setErr(authMessage(x)); } finally { setBusy(false); }
+  };
+  const google = async () => {
+    setErr(""); setBusy(true);
+    try { await signInWithGoogle(); } catch (x) { setErr(authMessage(x)); } finally { setBusy(false); }
+  };
+  const finish = (e: React.FormEvent) => {
+    e.preventDefault();
+    save({ ...defaultProfile, name: hotel.name || defaultProfile.name, town: hotel.town || defaultProfile.town, rooms: hotel.rooms || defaultProfile.rooms, type: hotel.type, address: hotel.town ? `Your street address, ${hotel.town}` : defaultProfile.address, signer: user?.name?.split(" ")[0] || "The team" });
+    router.push("/dashboard");
+  };
+
+  return (
+    <div style={{ minHeight: "100vh", display: "flex", flexWrap: "wrap" }}>
+      <section style={{ flex: "1 1 520px", padding: "32px clamp(20px,5vw,72px) 40px", display: "flex", flexDirection: "column", gap: 40 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+          <Logo />
+          <span className="muted" style={{ fontSize: 14 }}>Have an account? <Link href="/login" style={{ fontWeight: 500, color: "var(--ink)" }}>Log in</Link></span>
+        </div>
+        <div style={{ width: "100%", maxWidth: 460, margin: "0 auto", display: "flex", flexDirection: "column", gap: 24 }}>
+          <div style={{ display: "flex", gap: 6 }} aria-label={`Step ${step} of 2`}>
+            <span style={{ flex: 1, height: 4, borderRadius: 2, background: "var(--ink)" }} />
+            <span style={{ flex: 1, height: 4, borderRadius: 2, background: step === 2 ? "var(--ink)" : "var(--line)", transition: "background-color .4s" }} />
+          </div>
+          {demo && <p className="notice">Demo mode: Firebase keys aren&apos;t set yet, so any email and password will sign you in on this device only.</p>}
+          {loading ? <span className="skel" style={{ height: 300 }} /> : step === 1 ? (
+            <form key="s1" className="fade-up" onSubmit={create} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <span className="pill" style={{ background: "var(--meadow)", border: "1px solid var(--ink)", fontSize: 13, padding: "5px 12px", alignSelf: "flex-start" }}>First 3 campaigns free</span>
+                <h1 style={{ fontSize: 47, lineHeight: 1 }}>Start your hotel&apos;s studio</h1>
+                <p className="muted" style={{ fontSize: 17 }}>No card needed. Your first holiday email is about five minutes away.</p>
+              </div>
+              <GoogleButton onClick={google} busy={busy} />
+              <Divider text="or with email" />
+              <label className="field">Work email<input className="input" type="email" autoComplete="email" required placeholder="maya@yourhotel.com" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+              <PasswordField value={pw} onChange={setPw} meter autoComplete="new-password" />
+              {err && <p className="error" role="alert">{err}</p>}
+              <button type="submit" className="btn" disabled={busy} style={{ minHeight: 52 }}>{busy ? "Creating your account…" : "Create account"}</button>
+              <span style={{ fontSize: 12, color: "var(--mist)", textAlign: "center", lineHeight: 1.5 }}>By continuing you agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.</span>
+            </form>
+          ) : (
+            <form key="s2" className="fade-up" onSubmit={finish} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <span className="pill" style={{ background: "var(--lav)", color: "var(--iris)", fontSize: 13, padding: "5px 12px", alignSelf: "flex-start" }}>Step 2 · About your hotel</span>
+                <h1 style={{ fontSize: 47, lineHeight: 1 }}>Tell us about your hotel</h1>
+                <p className="muted" style={{ fontSize: 17 }}>We use this to write every email in your voice.</p>
+              </div>
+              <label className="field">Hotel name<input className="input" required placeholder="The Willow House" value={hotel.name} onChange={(e) => setHotel({ ...hotel, name: e.target.value })} /></label>
+              <div className="grid-2" style={{ gridTemplateColumns: "minmax(0,1.4fr) minmax(0,1fr)", gap: 12 }}>
+                <label className="field">Town, state<input className="input" placeholder="Healdsburg, CA" value={hotel.town} onChange={(e) => setHotel({ ...hotel, town: e.target.value })} /></label>
+                <label className="field">Rooms<input className="input" type="number" min={1} placeholder="24" value={hotel.rooms} onChange={(e) => setHotel({ ...hotel, rooms: e.target.value })} /></label>
+              </div>
+              <div className="field"><span>Type of property</span>
+                <div className="chips" role="group" aria-label="Type of property">{types.map((t) => <button key={t} type="button" className="chip-btn" aria-pressed={t === hotel.type} onClick={() => setHotel({ ...hotel, type: t })}>{t}</button>)}</div>
+              </div>
+              <button type="submit" className="btn" style={{ minHeight: 52 }}>Open my studio →</button>
+            </form>
+          )}
+        </div>
+      </section>
+      <aside aria-label="What you get" className="hide-sm" style={{ flex: "1 1 520px", padding: 20 }}>
+        <div style={{ position: "relative", height: "100%", minHeight: 720, borderRadius: 29, overflow: "hidden", background: "linear-gradient(140deg,#fbd5ef 0%,#fde9f6 30%,#e4f7f9 64%,#9fe9e4 100%)", padding: "56px 48px", display: "flex", flexDirection: "column", gap: 28 }}>
+          <div aria-hidden style={{ position: "absolute", width: 460, height: 460, left: -120, top: -140, borderRadius: "50%", background: "radial-gradient(circle,rgba(250,180,230,.7),rgba(250,180,230,0) 65%)", animation: "blobA 14s ease-in-out infinite" }} />
+          <h2 style={{ position: "relative", fontSize: 36, lineHeight: 1.05, maxWidth: 420 }}>In five minutes you&apos;ll have</h2>
+          <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: 12, maxWidth: 440 }}>
+            {[["A studio that sounds like you", "Your voice, colours and lettering on every email.", "var(--mint)"], ["A year of campaigns planned", "Every US holiday with a send date, drafted ahead.", "var(--lime)"], ["Your first email, ready to send", "Sent from your own address to your past guests.", "var(--lav)"]].map(([t, d, bg], i) => (
+              <div key={t} style={{ display: "flex", gap: 14, alignItems: "center", background: "rgba(255,255,255,.75)", borderRadius: 16, padding: "14px 16px", opacity: 0, animation: `fadeUp .5s ease forwards ${0.2 + i * 0.2}s` }}>
+                <span style={{ flex: "none", width: 36, height: 36, borderRadius: "50%", background: bg, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 500 }}>{i + 1}</span>
+                <span style={{ display: "flex", flexDirection: "column", gap: 2 }}><b style={{ fontWeight: 500 }}>{t}</b><span style={{ fontSize: 14, color: "var(--slate)" }}>{d}</span></span>
+              </div>
+            ))}
+          </div>
+          <div style={{ position: "relative", width: 290, background: "#fbf7f0", boxShadow: "0 20px 40px -18px rgba(43,32,35,.45)", fontFamily: "var(--serif)", textAlign: "center", animation: "float 7s ease-in-out infinite", transform: "rotate(-2deg)" }}>
+            <div style={{ padding: "14px 10px 6px", fontSize: 20, fontStyle: "italic", fontWeight: 500, color: "var(--oxblood)" }}>The Willow House</div>
+            <WillowArt height={110} />
+            <div style={{ padding: "10px 16px 18px", fontSize: 20, fontWeight: 600 }}>December slows down here</div>
+          </div>
+          <span style={{ position: "relative", fontSize: 12, color: "var(--slate)", marginTop: "auto" }}>Sample hotel shown.</span>
+        </div>
+      </aside>
+    </div>
+  );
+}

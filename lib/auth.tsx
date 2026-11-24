@@ -1,0 +1,133 @@
+"use client";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import {
+  GoogleAuthProvider,
+  createUserWithEmailAndPassword,
+  isSignInWithEmailLink,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  sendSignInLinkToEmail,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+  signInWithEmailAndPassword,
+  signInWithEmailLink,
+  signInWithPopup,
+  signOut as fbSignOut,
+  updateProfile,
+} from "firebase/auth";
+import { firebaseEnabled, getFirebaseAuth } from "./firebase";
+
+export type AppUser = { uid: string; email: string | null; name: string | null };
+
+type AuthCtx = {
+  user: AppUser | null;
+  loading: boolean;
+  demo: boolean;
+  signUp: (email: string, password: string, name?: string) => Promise<void>;
+  signIn: (email: string, password: string, remember?: boolean) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
+  sendLoginLink: (email: string) => Promise<void>;
+  completeLinkSignIn: (url: string) => Promise<boolean>;
+  signOut: () => Promise<void>;
+};
+
+const Ctx = createContext<AuthCtx | null>(null);
+const DEMO_KEY = "bhcmo-demo-user";
+const LINK_EMAIL_KEY = "bhcmo-link-email";
+
+function readDemo(): AppUser | null {
+  try {
+    const raw = localStorage.getItem(DEMO_KEY);
+    return raw ? (JSON.parse(raw) as AppUser) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<AppUser | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const auth = getFirebaseAuth();
+    if (!auth) {
+      setUser(readDemo());
+      setLoading(false);
+      return;
+    }
+    return onAuthStateChanged(auth, (u) => {
+      setUser(u ? { uid: u.uid, email: u.email, name: u.displayName } : null);
+      setLoading(false);
+    });
+  }, []);
+
+  const value = useMemo<AuthCtx>(() => {
+    const demoLogin = (email: string, name?: string) => {
+      const u = { uid: "demo", email, name: name ?? null };
+      try { localStorage.setItem(DEMO_KEY, JSON.stringify(u)); } catch {}
+      setUser(u);
+    };
+    return {
+      user,
+      loading,
+      demo: !firebaseEnabled,
+      async signUp(email, password, name) {
+        const auth = getFirebaseAuth();
+        if (!auth) return demoLogin(email, name);
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        if (name) await updateProfile(cred.user, { displayName: name });
+      },
+      async signIn(email, password, remember = true) {
+        const auth = getFirebaseAuth();
+        if (!auth) return demoLogin(email);
+        await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
+        await signInWithEmailAndPassword(auth, email, password);
+      },
+      async signInWithGoogle() {
+        const auth = getFirebaseAuth();
+        if (!auth) return demoLogin("demo@google.com", "Demo user");
+        await signInWithPopup(auth, new GoogleAuthProvider());
+      },
+      async resetPassword(email) {
+        const auth = getFirebaseAuth();
+        if (!auth) return;
+        await sendPasswordResetEmail(auth, email);
+      },
+      async sendLoginLink(email) {
+        const auth = getFirebaseAuth();
+        if (!auth) return;
+        await sendSignInLinkToEmail(auth, email, { url: `${window.location.origin}/login?link=1`, handleCodeInApp: true });
+        try { localStorage.setItem(LINK_EMAIL_KEY, email); } catch {}
+      },
+      async completeLinkSignIn(url) {
+        const auth = getFirebaseAuth();
+        if (!auth || !isSignInWithEmailLink(auth, url)) return false;
+        let email: string | null = null;
+        try { email = localStorage.getItem(LINK_EMAIL_KEY); } catch {}
+        if (!email) email = window.prompt("Please confirm your email to finish signing in") ?? "";
+        await signInWithEmailLink(auth, email, url);
+        try { localStorage.removeItem(LINK_EMAIL_KEY); } catch {}
+        return true;
+      },
+      async signOut() {
+        const auth = getFirebaseAuth();
+        if (!auth) {
+          try { localStorage.removeItem(DEMO_KEY); } catch {}
+          setUser(null);
+          return;
+        }
+        await fbSignOut(auth);
+      },
+    };
+  }, [user, loading]);
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useAuth(): AuthCtx {
+  const ctx = useContext(Ctx);
+  if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
+  return ctx;
+}

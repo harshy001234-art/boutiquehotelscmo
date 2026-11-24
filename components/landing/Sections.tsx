@@ -1,0 +1,236 @@
+"use client";
+import Link from "next/link";
+import Image from "next/image";
+import { useEffect, useState } from "react";
+
+const steps = [
+  { t: "Tell us about your hotel", d: "Your rooms, your town, what guests love and how you sound. About five minutes, once.", stat: "5 min" },
+  { t: "Pick an occasion", d: "Choose from the calendar or start a blank brief. The studio writes, picks subject lines and designs it in your colours.", stat: "30 sec" },
+  { t: "Send to the right guests", d: "Send from your Gmail or paste into your email platform, then watch the direct bookings come in.", stat: "0% OTA fee" },
+];
+
+export function HowItWorks() {
+  const [step, setStep] = useState(0);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = setInterval(() => setStep((s) => (s + 1) % 3), 6000);
+    return () => clearInterval(id);
+  }, [tick]);
+  const go = (i: number) => { setStep(i); setTick((x) => x + 1); };
+  return (
+    <section id="how" className="container" style={{ paddingBottom: 116, display: "flex", flexDirection: "column", gap: 36 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "20px 48px", justifyContent: "space-between", alignItems: "flex-end" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 20, flex: "1 1 460px" }}>
+          <span className="badge">How it works<span className="dot">→</span></span>
+          <h2 className="h2">From blank page to booked in three steps</h2>
+        </div>
+        <p className="lead" style={{ flex: "1 1 320px", maxWidth: 400 }}>No agency, no designer, no copywriter. Just your hotel, your guests and about five minutes.</p>
+      </div>
+      <div className="grid-2" style={{ background: "var(--butter)", borderRadius: 29, padding: 28, gridTemplateColumns: "minmax(0,.9fr) minmax(0,1.1fr)", gap: 28 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {steps.map((s, i) => (
+            <button key={s.t} type="button" onClick={() => go(i)} aria-pressed={i === step} style={{ textAlign: "left", border: 0, cursor: "pointer", borderRadius: 20, padding: "20px 22px", background: i === step ? "#fff" : "transparent", color: "var(--ink)", display: "flex", flexDirection: "column", gap: 8, transition: "background-color .3s ease" }}>
+              <span style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                <span style={{ flex: "none", width: 34, height: 34, borderRadius: "50%", background: i === step ? "var(--ink)" : "rgba(0,31,31,.08)", color: i === step ? "#fff" : "var(--ink)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 500 }}>{i + 1}</span>
+                <span style={{ fontSize: 22, fontWeight: 500 }}>{s.t}</span>
+                <span style={{ marginLeft: "auto", fontSize: 13, color: "var(--saffron)", fontWeight: 500, whiteSpace: "nowrap" }}>{s.stat}</span>
+              </span>
+              {i === step && (
+                <span key={`${step}-${tick}`} className="fade-up" style={{ display: "flex", flexDirection: "column", gap: 12, paddingLeft: 48 }}>
+                  <span style={{ fontSize: 16, color: "var(--slate)", lineHeight: 1.4 }}>{s.d}</span>
+                  <span style={{ height: 4, borderRadius: 2, background: "rgba(0,31,31,.08)", overflow: "hidden" }}><span style={{ display: "block", height: "100%", background: "var(--ink)", borderRadius: 2, animation: "bar 6s linear both" }} /></span>
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+        <div className="sh" style={{ background: "#fff", borderRadius: 22, padding: 26, minHeight: 360 }}>
+          {step === 0 && (
+            <div key="s0" className="fade-up" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <span className="label">Your hotel</span>
+              <div className="grid-2" style={{ gap: 10 }}>
+                <Field label="Hotel name" value="The Willow House" />
+                <Field label="Town" value="Healdsburg, CA" />
+              </div>
+              <span style={{ border: "1.5px solid var(--ink)", borderRadius: 12, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 6 }}>
+                <span className="muted" style={{ fontSize: 11 }}>What guests love</span>
+                <span className="chips">{[["Vineyard views", "var(--lime)"], ["Wood-fired dinners", "var(--petal)"], ["Outdoor soaking tubs", "var(--mint)"], ["Fire pit at four", "var(--butter)"]].map(([t, bg], i) => <span key={t} className="pill" style={{ background: bg, fontSize: 13, fontWeight: 400, opacity: 0, animation: `fadeUp .4s ease forwards ${0.2 + i * 0.2}s` }}>{t}</span>)}</span>
+              </span>
+              <Field label="Voice" value="Warm and intimate" />
+            </div>
+          )}
+          {step === 1 && (
+            <div key="s1" className="fade-up" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <span className="label">Pick an occasion</span>
+              <div className="grid-3" style={{ gap: 10 }}>
+                {[["31", "New Year's Eve"], ["14", "Valentine's"], ["15", "Presidents' Day"], ["9", "Mother's Day"], ["31", "Memorial Day"], ["4", "Fourth of July"]].map(([d, n], i) => (
+                  <span key={n} style={{ border: `1.5px solid ${i ? "#ece9e1" : "var(--ink)"}`, background: i ? "#fff" : "var(--meadow)", borderRadius: 14, padding: "14px 12px", display: "flex", flexDirection: "column", gap: 4 }}><span style={{ fontSize: 24, fontWeight: 500 }}>{d}</span><span style={{ fontSize: 13 }}>{n}</span></span>
+                ))}
+              </div>
+              <span className="btn btn-sm" style={{ alignSelf: "flex-end" }}>✦ Write the New Year&apos;s email</span>
+            </div>
+          )}
+          {step === 2 && (
+            <div key="s2" className="fade-up" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <span className="label">Send to the right guests</span>
+              <div className="chips"><span className="pill" style={{ background: "var(--ink)", color: "#fff", padding: "6px 12px", fontSize: 13 }}>Past guests · 2,418</span><span className="pill" style={{ border: "1px solid #e6e2d8", padding: "6px 12px", fontSize: 13 }}>VIP · 86</span><span className="pill" style={{ border: "1px solid #e6e2d8", padding: "6px 12px", fontSize: 13 }}>Lapsed · 644</span></div>
+              <div style={{ display: "flex", alignItems: "center", gap: 22, flexWrap: "wrap" }}>
+                <svg width="120" height="120" viewBox="0 0 120 120" aria-hidden><circle cx="60" cy="60" r="50" fill="none" stroke="#f3f1ea" strokeWidth="12" /><circle cx="60" cy="60" r="50" fill="none" stroke="#a9eba9" strokeWidth="12" strokeLinecap="round" pathLength={1} strokeDasharray="1" strokeDashoffset="1" transform="rotate(-90 60 60)" style={{ animation: "ring 3s ease forwards .3s" }} /><text x="60" y="66" textAnchor="middle" fontSize="20" fontWeight="500" fill="#001f1f">54%</text></svg>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}><span className="muted" style={{ fontSize: 13 }}>Opened in the first 24 hours</span><span style={{ fontSize: 40, fontWeight: 500, lineHeight: 1 }}>$7,960</span><span style={{ fontSize: 13, color: "var(--forest)", fontWeight: 500 }}>in direct bookings · $0 OTA commission</span></div>
+              </div>
+              <span style={{ background: "var(--parch)", borderRadius: 12, padding: "10px 14px", fontSize: 13, color: "var(--slate)" }}>✓ Sent from your own address at 10:00 AM in each guest&apos;s time zone</span>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Field({ label, value }: { label: string; value: string }) {
+  return <span style={{ border: "1px solid #e6e2d8", borderRadius: 12, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 2 }}><span className="muted" style={{ fontSize: 11 }}>{label}</span><span style={{ fontSize: 15 }}>{value}</span></span>;
+}
+
+export function Calculator() {
+  const [rooms, setRooms] = useState(24);
+  const [rate, setRate] = useState(380);
+  const [share, setShare] = useState(60);
+  const cost = Math.round(rooms * 365 * 0.65 * (share / 100) * rate * 0.18);
+  const fmt = (n: number) => n.toLocaleString("en-US");
+  const range = (label: string, v: string, val: number, min: number, max: number, step: number, set: (n: number) => void) => (
+    <label style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 14, color: "var(--lichen)" }}>{label} <b style={{ color: "var(--ink)", fontSize: 22, fontWeight: 500 }}>{v}</b>
+      <input type="range" min={min} max={max} step={step} value={val} onChange={(e) => set(+e.target.value)} style={{ accentColor: "#001f1f", width: "100%" }} />
+    </label>
+  );
+  return (
+    <section id="calc" className="container" style={{ paddingBottom: 116 }}>
+      <div className="sh" style={{ background: "#fff", borderRadius: 29, padding: "clamp(24px,4vw,48px)", display: "flex", flexWrap: "wrap", gap: 48 }}>
+        <div style={{ flex: "1 1 400px", display: "flex", flexDirection: "column", gap: 24 }}>
+          <span className="badge">OTA calculator<span className="dot">→</span></span>
+          <h2 className="h2">What do booking sites cost you each year?</h2>
+          {range("Rooms", String(rooms), rooms, 5, 150, 1, setRooms)}
+          {range("Average nightly rate", `$${rate}`, rate, 100, 1200, 10, setRate)}
+          {range("Share of bookings from OTAs", `${share}%`, share, 10, 90, 5, setShare)}
+        </div>
+        <div style={{ flex: "1 1 400px", background: "var(--lav)", borderRadius: 18, padding: 40, display: "flex", flexDirection: "column", justifyContent: "center", gap: 16 }}>
+          <span className="label" style={{ color: "var(--slate)" }}>Commission paid to OTAs per year</span>
+          <span style={{ fontSize: "clamp(52px,6vw,76px)", fontWeight: 500, lineHeight: 0.95, letterSpacing: "-0.024em" }}>${fmt(cost)}</span>
+          <span style={{ fontSize: 17, color: "var(--slate)" }}>Move 1 in 10 of those bookings to direct and you keep <b style={{ color: "var(--ink)", fontWeight: 500 }}>${fmt(Math.round(cost * 0.1))}</b> a year.</span>
+          <span className="muted" style={{ fontSize: 13 }}>Assumes 65% occupancy and an 18% average commission.</span>
+          <Link href="/signup" className="btn" style={{ alignSelf: "flex-start" }}>Start winning them back</Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const occasions = [["Valentine's Day", "Feb 14"], ["Presidents' Day", "Feb 15"], ["Spring getaways", "Mar 15"], ["Mother's Day", "May 9"], ["Memorial Day", "May 31"], ["Father's Day", "Jun 20"], ["Fourth of July", "Jul 4"], ["Labor Day", "Sep 6"], ["Fall foliage", "Oct 1"], ["Thanksgiving", "Nov 25"], ["Black Friday", "Nov 26"], ["Holiday gift cards", "Dec 10"], ["Christmas", "Dec 25"], ["New Year's Eve", "Dec 31"]];
+const pal = [["#e4f7f9", "#003d3d"], ["#f8fbe7", "#515c0b"], ["#e1e1fa", "#652ea3"], ["#fde5ff", "#7a2251"], ["#fff3c2", "#a36a14"], ["#cdface", "#2a4e1c"]];
+
+export function Occasions() {
+  const row = [...occasions, ...occasions];
+  return (
+    <section aria-label="Occasions" className="marquee-mask" style={{ padding: "44px 0 52px" }}>
+      <div className="marquee">
+        {row.map(([n, d], i) => (
+          <span key={i} className="lift" aria-hidden={i >= occasions.length} style={{ flex: "none", display: "inline-flex", alignItems: "center", gap: 10, background: "#fff", borderRadius: 29, padding: "12px 20px 12px 16px", boxShadow: "rgba(0,31,31,.04) 0 3px 3px -1.5px, rgba(0,31,31,.06) 0 0 0 1px", whiteSpace: "nowrap" }}>
+            <span style={{ width: 10, height: 10, borderRadius: "50%", background: pal[i % 6][1], boxShadow: `0 0 0 4px ${pal[i % 6][0]}` }} />
+            <span style={{ fontSize: 16, fontWeight: 500 }}>{n}</span>
+            <span style={{ fontSize: 14, color: "var(--mist)" }}>{d}</span>
+          </span>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const tools = [["Gmail", "gmail"], ["Mailchimp", "mailchimp"], ["Klaviyo", "klaviyo"], ["Brevo", "brevo"], ["Instagram", "instagram"], ["Facebook", "facebook"], ["Google Business", "google"], ["Tripadvisor", "tripadvisor"], ["Cloudbeds", "cloudbeds", "soon"], ["Mews", "mews", "soon"]];
+
+export function Tools() {
+  const row = [...tools, ...tools];
+  return (
+    <section aria-label="Works with your tools" className="container" style={{ paddingBottom: 116 }}>
+      <div style={{ borderRadius: 29, padding: "72px 0", background: "linear-gradient(120deg,#7c6cf2 0%,#6d74f6 40%,#5b9cf3 75%,#8fc8f7 100%)", display: "flex", flexDirection: "column", alignItems: "center", gap: 22, textAlign: "center", overflow: "hidden" }}>
+        <span className="badge" style={{ alignSelf: "center", background: "#fff", border: 0 }}>Works with<span className="dot" style={{ color: "#fff" }}>→</span></span>
+        <h2 className="h2" style={{ color: "#fff", padding: "0 24px" }}>Use the tools you already have</h2>
+        <p style={{ fontSize: 19, color: "#eef0ff", maxWidth: 640, padding: "0 24px" }}>Send from your Gmail, paste into your email platform, post to social and reply to reviews without switching tabs.</p>
+        <div style={{ width: "100%", overflow: "hidden", marginTop: 18 }}>
+          <div className="marquee" style={{ gap: 14, animationDuration: "45s" }}>
+            {row.map(([n, f, soon], i) => (
+              <span key={i} aria-hidden={i >= tools.length} style={{ position: "relative", width: 140, height: 132, borderRadius: 24, background: "rgba(255,255,255,.94)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, flex: "none" }}>
+                <Image src={`/logos/${f}.png`} alt={n} width={64} height={64} style={{ borderRadius: 16, objectFit: "cover", boxShadow: "0 0 0 1px rgba(0,31,31,.06), 0 8px 16px -8px rgba(0,31,31,.25)" }} />
+                <span style={{ fontSize: 13, fontWeight: 500 }}>{n}</span>
+                {soon && <span className="pill" style={{ position: "absolute", top: 8, right: 8, background: "var(--butter)", color: "var(--saffron)", padding: "1px 7px", fontSize: 10 }}>Soon</span>}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const plans = [
+  { name: "Starter", price: "$29", per: "/ month", for: "For inns and B&Bs getting started.", feat: ["20 AI campaigns a month", "Up to 1,000 guests", "Campaign calendar", "Review replies"], cta: "Start free", pop: false },
+  { name: "Pro", price: "$79", per: "/ month", for: "For boutique hotels sending every month.", feat: ["Unlimited campaigns", "Up to 10,000 guests", "Send from your Gmail", "Brand kit and booking reports"], cta: "Start free", pop: true },
+  { name: "Group", price: "Custom", per: "", for: "For collections of several properties.", feat: ["Everything in Pro", "Multiple hotels", "Shared brand kits", "Priority support"], cta: "Talk to us", pop: false },
+];
+
+export function Pricing() {
+  return (
+    <section id="pricing" className="container" style={{ paddingBottom: 116, display: "flex", flexDirection: "column", gap: 36 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 20, alignItems: "center", textAlign: "center" }}>
+        <span className="badge" style={{ alignSelf: "center" }}>Pricing<span className="dot">→</span></span>
+        <h2 className="h2">Less than one OTA booking a month</h2>
+      </div>
+      <div className="grid-3">
+        {plans.map((p) => (
+          <div key={p.name} className="sh lift" style={{ background: p.pop ? "var(--lav)" : "#fff", borderRadius: 29, padding: 34, display: "flex", flexDirection: "column", gap: 16 }}>
+            <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><span style={{ fontSize: 22, fontWeight: 500 }}>{p.name}</span>{p.pop && <span className="pill" style={{ background: "var(--meadow)", border: "1px solid var(--ink)" }}>Most chosen</span>}</span>
+            <span><span style={{ fontSize: 47, fontWeight: 500, letterSpacing: "-0.024em" }}>{p.price}</span><span className="muted"> {p.per}</span></span>
+            <span className="muted">{p.for}</span>
+            <div style={{ display: "flex", flexDirection: "column" }}>{p.feat.map((f) => <span key={f} style={{ padding: "11px 0", borderTop: "1px solid rgba(0,31,31,.1)", fontSize: 15 }}>✓ {f}</span>)}</div>
+            <Link href="/signup" className={p.pop ? "btn" : "btn btn-o"} style={{ marginTop: "auto" }}>{p.cta}</Link>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const faq = [
+  ["Do I need marketing experience?", "No. Describe your hotel once, pick an occasion, and the studio writes and designs the email. You can edit anything before it goes out."],
+  ["Where do my guest emails come from?", "Upload a CSV from your booking system or paste a list. Property management system sync is coming soon. Only guests who stayed with you or signed up should be emailed."],
+  ["Are the emails legal to send in the US?", "Every email includes your mailing address and an unsubscribe link, as the CAN-SPAM Act requires, and unsubscribes are removed automatically."],
+  ["Can I use my own Mailchimp or Klaviyo?", "Yes. Copy the finished HTML into any email platform, or send directly from your Gmail on the Pro plan."],
+  ["Can I cancel anytime?", "Yes. Plans are month to month, and your first 3 campaigns are free."],
+];
+
+export function Faq() {
+  return (
+    <section id="faq" style={{ maxWidth: 860, margin: "0 auto", padding: "0 24px 116px" }}>
+      <h2 className="h2" style={{ marginBottom: 24 }}>Questions</h2>
+      {faq.map(([q, a]) => (
+        <details key={q} style={{ borderTop: "1px solid rgba(0,31,31,.12)", padding: "6px 0 18px" }}>
+          <summary style={{ display: "flex", justifyContent: "space-between", gap: 16, fontSize: 19, fontWeight: 500, minHeight: 52, alignItems: "center", cursor: "pointer", listStyle: "none" }}>{q}<span aria-hidden style={{ width: 28, height: 28, borderRadius: "50%", background: "var(--meadow)", display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>+</span></summary>
+          <p style={{ marginTop: 4, lineHeight: 1.45, color: "var(--lichen)", fontSize: 17 }}>{a}</p>
+        </details>
+      ))}
+    </section>
+  );
+}
+
+export function FinalCta() {
+  return (
+    <section className="container" style={{ paddingBottom: 72 }}>
+      <div style={{ background: "var(--ink)", borderRadius: 29, padding: "72px clamp(24px,4vw,48px)", display: "flex", flexWrap: "wrap", gap: 28, alignItems: "center", justifyContent: "space-between" }}>
+        <h2 style={{ fontSize: "clamp(40px,4.6vw,64px)", lineHeight: 0.95, color: "#fff", maxWidth: 720 }}>Your next holiday email is 30 seconds away</h2>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <Link href="/signup" className="btn btn-meadow">Start free</Link>
+          <a href="#platform" className="btn btn-o" style={{ color: "#fff", borderColor: "#fff" }}>See a sample email</a>
+        </div>
+      </div>
+    </section>
+  );
+}
