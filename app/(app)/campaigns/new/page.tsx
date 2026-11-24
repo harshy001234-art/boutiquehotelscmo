@@ -137,7 +137,7 @@ function Composer() {
           <button type="button" onClick={() => setTab("send")} className="pill" style={{ border: 0, cursor: "pointer", background: ready === checks.length ? "var(--meadow)" : "var(--butter)", color: ready === checks.length ? "var(--forest)" : "#6b4a0f", padding: "8px 14px", fontSize: 13 }}>{ready === checks.length ? "✓ Ready to send" : `${ready}/${checks.length} ready`}</button>
           <button type="button" className="btn btn-o" onClick={() => save()}>Save draft</button>
           <button type="button" className="btn btn-o hide-sm" onClick={copyHtml} disabled={exporting}>{exporting ? "Preparing…" : "Copy HTML"}</button>
-          <button type="button" className="btn" onClick={() => setSending(true)}>Send with Brevo</button>
+          <button type="button" className="btn" onClick={() => setSending(true)}>Send to guests</button>
         </div>
       </section>
       {note && <p className="notice fade-up" role="status">{note}</p>}
@@ -228,7 +228,7 @@ function Composer() {
                 </Group>
                 <Group title="Send">
                   <span className="muted" style={{ fontSize: 14 }}>{guests.length ? `${guests.length.toLocaleString("en-US")} guest${guests.length === 1 ? "" : "s"} on your list.` : "No guests imported yet."} <a href="/guests">Manage guests</a></span>
-                  <button type="button" className="btn" style={{ minHeight: 52 }} onClick={() => setSending(true)}>Send with Brevo</button>
+                  <button type="button" className="btn" style={{ minHeight: 52 }} onClick={() => setSending(true)}>Send to guests</button>
                   <details className="more">
                     <summary>Use another email platform</summary>
                     <p className="muted" style={{ fontSize: 13, margin: "8px 0" }}>Paste the HTML into Mailchimp, Klaviyo or any platform. They fill in {"{{first_name}}"} and the unsubscribe link. Photos are embedded; if your platform needs hosted images, download them and upload them there.</p>
