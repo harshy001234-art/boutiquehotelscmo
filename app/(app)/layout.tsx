@@ -9,6 +9,7 @@ import { useProfile } from "@/lib/profile";
 const nav = [
   ["/dashboard", "Dashboard"],
   ["/campaigns/new", "Campaigns"],
+  ["/templates", "Designs"],
   ["/guests", "Guests"],
   ["/calendar", "Calendar"],
   ["/settings", "Hotel profile"],

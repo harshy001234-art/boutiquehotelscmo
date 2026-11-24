@@ -139,3 +139,10 @@ textarea.input { padding: 12px 14px; min-height: 96px; resize: vertical; line-he
   .stack-sm { flex-direction: column !important; align-items: stretch !important; }
   main.container { padding-top: 24px !important; }
 }
+
+/* Template studio */
+.thumb-strip { scrollbar-width: thin; scrollbar-color: #cfcabe transparent; }
+.thumb-strip::-webkit-scrollbar { height: 6px; }
+.thumb-strip::-webkit-scrollbar-thumb { background: #cfcabe; border-radius: 3px; }
+@media (max-width: 900px) { .studio-grid { grid-template-columns: minmax(0, 1fr) !important; } }
+.gallery-overlay { position: fixed; inset: 0; z-index: 100; text-align: left; background: var(--parch); overflow-y: auto; animation: fadeUp .3s ease both; }

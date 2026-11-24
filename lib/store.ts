@@ -1,9 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import type { LetterContent } from "@/components/EmailLetter";
+import type { Design } from "./templates";
 
 export type Guest = { email: string; name: string; tag: string; added: string };
-export type Campaign = { id: string; occasion: string; audience: string; subject: string; content: LetterContent; subjects: string[]; savedAt: string };
+export type Campaign = { id: string; occasion: string; audience: string; subject: string; content: LetterContent; subjects: string[]; savedAt: string; design?: Design };
 
 /** Small per-user store in this browser. Replace with Firestore collections later. */
 function useStored<T>(uid: string | undefined, name: string, initial: T) {
@@ -42,3 +43,10 @@ export function parseGuests(text: string, existing: Guest[], tag: string) {
   }
   return { added, dup, bad };
 }
+
+const DEF = "bhcmo-default-design";
+export function getDefaultDesign(): Design {
+  try { const d = JSON.parse(localStorage.getItem(DEF) || "null"); if (d?.templateId) return d; } catch {}
+  return { templateId: "willow-letter" };
+}
+export function setDefaultDesign(d: Design) { try { localStorage.setItem(DEF, JSON.stringify(d)); } catch {} }

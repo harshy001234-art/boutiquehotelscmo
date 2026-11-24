@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { HeroFrame } from "@/components/landing/HeroFrame";
 import { Platform } from "@/components/landing/Platform";
+import { Designs, SampleButton } from "@/components/landing/SampleGallery";
 import { Calculator, Faq, FinalCta, HowItWorks, Occasions, Pricing, Tools } from "@/components/landing/Sections";
 
 export default function Home() {
@@ -14,12 +15,13 @@ export default function Home() {
           <p className="lead" style={{ maxWidth: 640 }}>Join boutique hotels using one studio for emails, social posts and review replies, all in your own voice and sent to the guests who already love you.</p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center" }}>
             <Link href="/signup" className="btn">Start free</Link>
-            <a href="#platform" className="btn btn-o">See a sample email</a>
+            <SampleButton />
           </div>
         </section>
         <Occasions />
         <HeroFrame />
         <Platform />
+        <Designs />
         <HowItWorks />
         <Calculator />
         <Tools />

@@ -1,0 +1,69 @@
+"use client";
+import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Logo } from "@/components/Logo";
+import { TemplateThumb } from "@/components/email/TemplateStudio";
+import { templates } from "@/lib/templates";
+
+const Studio = dynamic(() => import("@/components/email/TemplateStudio").then((m) => m.TemplateStudio), {
+  ssr: false,
+  loading: () => <p className="muted" style={{ padding: 40, textAlign: "center" }}>Laying out the designs…</p>,
+});
+
+function useGallery() {
+  const [open, setOpen] = useState<string | null>(null);
+  const router = useRouter();
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [open]);
+  const node = open && (
+    <div className="gallery-overlay" role="dialog" aria-modal="true" aria-label="Email designs">
+      <div style={{ position: "sticky", top: 0, zIndex: 5, background: "rgba(247,246,242,.92)", backdropFilter: "blur(10px)", borderBottom: "1px solid rgba(0,31,31,.06)" }}>
+        <div className="container" style={{ minHeight: 64, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <Logo href="/" size={19} />
+          <button type="button" className="btn btn-o btn-sm" onClick={() => setOpen(null)} style={{ border: "1.5px solid var(--ink)" }}>Close ✕</button>
+        </div>
+      </div>
+      <div className="container" style={{ padding: "28px 24px 60px" }}>
+        <Studio variant="landing" initialId={open} onClose={() => setOpen(null)} onUse={(t, f) => router.push(`/signup?template=${t.id}${f ? `&font=${f}` : ""}`)} />
+      </div>
+    </div>
+  );
+  return { show: (id?: string) => setOpen(id ?? templates[0].id), node };
+}
+
+/** "See a sample email" button that opens the full gallery of designs. */
+export function SampleButton({ className = "btn btn-o", style, children = "See a sample email" }: { className?: string; style?: React.CSSProperties; children?: React.ReactNode }) {
+  const g = useGallery();
+  return <><button type="button" className={className} style={style} onClick={() => g.show()}>{children}</button>{g.node}</>;
+}
+
+/** Landing section: a moving shelf of designs, each opens the gallery. */
+export function Designs() {
+  const g = useGallery();
+  const row = templates.filter((_, i) => i % 3 === 0 || i % 3 === 1).slice(0, 14);
+  return (
+    <section id="designs" style={{ paddingBottom: 116, display: "flex", flexDirection: "column", gap: 36 }}>
+      <div className="container" style={{ display: "flex", flexWrap: "wrap", gap: "20px 48px", justifyContent: "space-between", alignItems: "flex-end" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 20, flex: "1 1 460px" }}>
+          <span className="badge">{templates.length} email designs<span className="dot">✦</span></span>
+          <h2 className="h2">Designed like a hotel, not a template</h2>
+        </div>
+        <div style={{ flex: "1 1 320px", maxWidth: 420, display: "flex", flexDirection: "column", gap: 18, alignItems: "flex-start" }}>
+          <p className="lead">Letters, postcards, menus, invitations and magazines. Add your photo, choose a font, and it looks like it came from your front desk.</p>
+          <button type="button" className="btn" onClick={() => g.show()}>Browse all {templates.length} designs</button>
+        </div>
+      </div>
+      <div className="marquee-mask" style={{ overflow: "hidden" }}>
+        <div className="marquee" style={{ display: "flex", gap: 22, width: "max-content", animationDuration: "90s", padding: "10px 0 18px" }}>
+          {[...row, ...row].map((t, i) => <TemplateThumb key={i} t={t} width={200} onClick={() => g.show(t.id)} />)}
+        </div>
+      </div>
+      {g.node}
+    </section>
+  );
+}

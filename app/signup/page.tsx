@@ -8,6 +8,8 @@ import { Divider, GoogleButton, PasswordField, strength } from "@/components/aut
 import { useAuth } from "@/lib/auth";
 import { authMessage } from "@/lib/firebase";
 import { defaultProfile, useProfile } from "@/lib/profile";
+import { setDefaultDesign } from "@/lib/store";
+import { templateById } from "@/lib/templates";
 
 const types = ["Boutique hotel", "Luxury inn", "Bed and breakfast", "Resort", "Spa resort", "Mountain lodge"];
 
@@ -21,6 +23,12 @@ export default function SignupPage() {
   const [err, setErr] = useState("");
   const [hotel, setHotel] = useState({ name: "", town: "", rooms: "", type: "Boutique hotel" });
 
+  const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const t = q.get("template");
+    if (t) { setDefaultDesign({ templateId: t, fontId: q.get("font") || undefined }); setPicked(templateById(t).name); }
+  }, []);
   useEffect(() => {
     if (user && ready && profile) router.replace("/dashboard");
   }, [user, ready, profile, router]);
@@ -56,6 +64,7 @@ export default function SignupPage() {
             <span style={{ flex: 1, height: 4, borderRadius: 2, background: "var(--ink)" }} />
             <span style={{ flex: 1, height: 4, borderRadius: 2, background: step === 2 ? "var(--ink)" : "var(--line)", transition: "background-color .4s" }} />
           </div>
+          {picked && <p className="notice" style={{ background: "var(--meadow)", color: "var(--forest)" }}>✦ Your first email will use the <b style={{ fontWeight: 600 }}>{picked}</b> design.</p>}
           {demo && <p className="notice">Demo mode: Firebase keys aren&apos;t set yet, so any email and password will sign you in on this device only.</p>}
           {loading ? <span className="skel" style={{ height: 300 }} /> : step === 1 ? (
             <form key="s1" className="fade-up" onSubmit={create} style={{ display: "flex", flexDirection: "column", gap: 20 }}>

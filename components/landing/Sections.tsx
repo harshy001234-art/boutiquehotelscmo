@@ -2,6 +2,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { SampleButton } from "./SampleGallery";
 
 const steps = [
   { t: "Tell us about your hotel", d: "Your rooms, your town, what guests love and how you sound. About five minutes, once.", stat: "5 min" },
@@ -228,7 +229,7 @@ export function FinalCta() {
         <h2 style={{ fontSize: "clamp(40px,4.6vw,64px)", lineHeight: 0.95, color: "#fff", maxWidth: 720 }}>Your next holiday email is 30 seconds away</h2>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <Link href="/signup" className="btn btn-meadow">Start free</Link>
-          <a href="#platform" className="btn btn-o" style={{ color: "#fff", borderColor: "#fff" }}>See a sample email</a>
+          <SampleButton className="btn btn-o" style={{ color: "#fff", borderColor: "#fff", background: "transparent" }} />
         </div>
       </div>
     </section>

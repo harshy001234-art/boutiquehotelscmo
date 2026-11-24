@@ -1,13 +1,20 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { EmailLetter, type LetterContent } from "@/components/EmailLetter";
+import type { LetterContent } from "@/components/EmailLetter";
+import { PhotoEditor } from "@/components/email/PhotoEditor";
+import { TemplateEmail } from "@/components/email/TemplateEmail";
+import { TemplateStudio, TemplateThumb } from "@/components/email/TemplateStudio";
 import { useAuth } from "@/lib/auth";
 import { evergreen, upcoming } from "@/lib/calendar";
-import { emailHtml, emailText } from "@/lib/emailHtml";
+import { emailText } from "@/lib/emailHtml";
+import { usePhotos } from "@/lib/photos";
 import { useProfile } from "@/lib/profile";
 import { sampleLetters } from "@/lib/samples";
-import { useCampaigns, useGuests } from "@/lib/store";
+import { sampleContent } from "@/lib/templateSamples";
+import { getDefaultDesign, useCampaigns, useGuests } from "@/lib/store";
+import { exportTemplateHtml } from "@/lib/templateExport";
+import { fonts, templateById, type Design } from "@/lib/templates";
 
 const audiences = ["Past guests", "VIP and repeat guests", "Guests who booked via OTAs", "Lapsed guests (12+ months)", "Newsletter subscribers"];
 const voices = ["Warm and intimate", "Refined and formal", "Relaxed and modern", "Adventurous and outdoorsy"];
@@ -18,6 +25,7 @@ function Composer() {
   const { profile } = useProfile(user?.uid);
   const [guests] = useGuests(user?.uid);
   const [campaigns, saveCampaigns] = useCampaigns(user?.uid);
+  const [photos, setPhotos] = usePhotos(user?.uid);
   const occasions = useMemo(() => [...new Set([...upcoming().map((o) => o.name), ...evergreen])], []);
 
   const [occasion, setOccasion] = useState(params.get("occasion") || occasions[0]);
@@ -27,7 +35,11 @@ function Composer() {
   const [subjects, setSubjects] = useState<string[]>(sampleLetters.map((l) => l.subject));
   const [pick, setPick] = useState(0);
   const [content, setContent] = useState<LetterContent>(sampleLetters[0]);
+  const [design, setDesign] = useState<Design>({ templateId: "willow-letter" });
+  const [picker, setPicker] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [baked, setBaked] = useState<Record<string, string> | null>(null);
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
   const [view, setView] = useState<"desktop" | "mobile">("desktop");
@@ -35,15 +47,27 @@ function Composer() {
   const [draftId, setDraftId] = useState<string | null>(params.get("draft"));
 
   useEffect(() => {
+    const t = params.get("template");
+    setDesign(t ? { templateId: t, fontId: params.get("font") || undefined } : getDefaultDesign());
+  }, [params]);
+  useEffect(() => {
     const id = params.get("draft");
     const d = id && campaigns.find((c) => c.id === id);
-    if (d) { setOccasion(d.occasion); setAudience(d.audience); setSubjects(d.subjects); setContent(d.content); setPick(Math.max(0, d.subjects.indexOf(d.subject))); setIsSample(false); }
+    if (d) { setOccasion(d.occasion); setAudience(d.audience); setSubjects(d.subjects); setContent(d.content); setPick(Math.max(0, d.subjects.indexOf(d.subject))); setIsSample(false); if (d.design) setDesign(d.design); }
   }, [params, campaigns]);
+  useEffect(() => {
+    document.body.style.overflow = picker ? "hidden" : "";
+    return () => { document.body.style.overflow = ""; };
+  }, [picker]);
 
   if (!profile) return null;
-  const brand = profile;
-  const letter = { ...content, subject: subjects[pick] ?? content.subject };
-  const flash = (m: string) => { setNote(m); setTimeout(() => setNote(""), 2200); };
+  const t = templateById(design.templateId);
+  const sample = isSample ? sampleContent(t.sample, profile) : null;
+  const shownSubjects = sample ? [sample.subject] : subjects;
+  const letter = sample ?? { ...content, subject: subjects[pick] ?? content.subject };
+  const accent = design.accent;
+  const flash = (m: string) => { setNote(m); setTimeout(() => setNote(""), 2600); };
+  const editPhotos = (p: typeof photos) => { if (!setPhotos(p)) flash("This browser is out of space for more photos. Remove one and try again."); setBaked(null); };
 
   const write = async () => {
     setErr(""); setBusy(true);
@@ -51,20 +75,28 @@ function Composer() {
       const r = await fetch("/api/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hotel: { name: profile.name, town: profile.town, rooms: profile.rooms, type: profile.type, loves: profile.loves, voice }, occasion, audience, offer }) });
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || "Something went wrong");
-      setSubjects(data.subjects); setContent(data.content); setPick(0); setIsSample(!!data.demo);
+      setSubjects(data.subjects); setContent(data.content); setPick(0); setIsSample(!!data.demo); setBaked(null);
       if (data.demo) flash("Sample copy shown. Add ANTHROPIC_API_KEY to write real emails.");
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally { setBusy(false); }
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
-
   const copy = async (text: string, label: string) => {
     try { await navigator.clipboard.writeText(text); flash(`${label} copied`); } catch { flash("Copy failed. Select and copy manually."); }
+  };
+  const copyHtml = async () => {
+    setExporting(true);
+    try {
+      const { html, baked } = await exportTemplateHtml({ t, c: letter, brand: profile, fontId: design.fontId, accent, photos, bookingUrl: profile.bookingUrl });
+      setBaked(baked);
+      await copy(html, "Email HTML");
+    } catch (e) { flash(`Could not prepare the email: ${(e as Error).message}`); } finally { setExporting(false); }
+  };
+  const downloadImages = () => {
+    Object.values(baked ?? {}).forEach((src, i) => { const a = document.createElement("a"); a.href = src; a.download = `${profile.name.replace(/\W+/g, "-").toLowerCase()}-photo-${i + 1}.jpg`; a.click(); });
   };
   const save = () => {
     const id = draftId ?? crypto.randomUUID();
     const rest = campaigns.filter((c) => c.id !== id);
-    saveCampaigns([...rest, { id, occasion, audience, subject: letter.subject, subjects, content: letter, savedAt: new Date().toISOString() }]);
+    saveCampaigns([...rest, { id, occasion, audience, subject: letter.subject, subjects, content: letter, design, savedAt: new Date().toISOString() }]);
     setDraftId(id); flash("Draft saved");
   };
   const checks = [
@@ -72,6 +104,7 @@ function Composer() {
     ["Mailing address in footer", !!profile.address && !profile.address.startsWith("Your street")],
     ["Subject under 50 characters", letter.subject.length <= 50],
     ["Booking link set", /^https:\/\//.test(profile.bookingUrl)],
+    ["Your own photo added", photos.length > 0],
   ] as const;
 
   return (
@@ -83,64 +116,101 @@ function Composer() {
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <button type="button" className="btn btn-o" onClick={save}>Save draft</button>
-          <button type="button" className="btn" onClick={() => copy(emailHtml(letter, brand, { bookingUrl: profile.bookingUrl, artUrl: `${window.location.origin}/email/willow.png` }), "Email HTML")}>Copy HTML</button>
+          <button type="button" className="btn" onClick={copyHtml} disabled={exporting}>{exporting ? "Preparing…" : "Copy HTML"}</button>
         </div>
       </section>
       {note && <p className="notice fade-up" role="status">{note}</p>}
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "flex-start" }}>
-        <section className="card" style={{ flex: "1 1 280px", padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
-          <h2 style={{ fontSize: 20 }}>Brief</h2>
-          <label className="field">Occasion<select className="input" value={occasion} onChange={(e) => setOccasion(e.target.value)}>{occasions.map((o) => <option key={o}>{o}</option>)}</select></label>
-          <label className="field">Send to<select className="input" value={audience} onChange={(e) => setAudience(e.target.value)}>{audiences.map((a) => <option key={a}>{a}</option>)}</select></label>
-          <label className="field">Offer or news<textarea className="input" rows={3} value={offer} onChange={(e) => setOffer(e.target.value)} placeholder="Leave empty to lead with an experience" /></label>
-          <label className="field">Voice<select className="input" value={voice} onChange={(e) => setVoice(e.target.value)}>{voices.map((v) => <option key={v}>{v}</option>)}</select></label>
-          {err && <p className="error" role="alert">{err}</p>}
-          <button type="button" className="btn" onClick={write} disabled={busy} style={{ minHeight: 52 }}>{busy ? "Writing in your voice…" : isSample ? "✦ Write with AI" : "✦ Rewrite"}</button>
-          <span className="muted" style={{ fontSize: 13 }}>Uses your hotel profile: {profile.name}, {profile.town}.</span>
-        </section>
+        <div style={{ flex: "1 1 300px", display: "flex", flexDirection: "column", gap: 16 }}>
+          <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
+            <h2 style={{ fontSize: 20 }}>Brief</h2>
+            <label className="field">Occasion<select className="input" value={occasion} onChange={(e) => setOccasion(e.target.value)}>{occasions.map((o) => <option key={o}>{o}</option>)}</select></label>
+            <label className="field">Send to<select className="input" value={audience} onChange={(e) => setAudience(e.target.value)}>{audiences.map((a) => <option key={a}>{a}</option>)}</select></label>
+            <label className="field">Offer or news<textarea className="input" rows={3} value={offer} onChange={(e) => setOffer(e.target.value)} placeholder="Leave empty to lead with an experience" /></label>
+            <label className="field">Voice<select className="input" value={voice} onChange={(e) => setVoice(e.target.value)}>{voices.map((v) => <option key={v}>{v}</option>)}</select></label>
+            {err && <p className="error" role="alert">{err}</p>}
+            <button type="button" className="btn" onClick={write} disabled={busy} style={{ minHeight: 52 }}>{busy ? "Writing in your voice…" : isSample ? "✦ Write with AI" : "✦ Rewrite"}</button>
+          </section>
 
-        <section style={{ flex: "999 1 460px", display: "flex", flexDirection: "column", gap: 12 }}>
+          <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
+            <h2 style={{ fontSize: 20 }}>Design</h2>
+            <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
+              <TemplateThumb t={t} photos={photos} brand={profile} fontId={design.fontId} width={86} onClick={() => setPicker(true)} />
+              <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
+                <span className="muted" style={{ fontSize: 13 }}>{t.mood}</span>
+                <button type="button" className="btn btn-o btn-sm" onClick={() => setPicker(true)} style={{ minHeight: 38 }}>Change design</button>
+              </div>
+            </div>
+            <label className="field">Font
+              <select className="input" value={design.fontId ?? t.font} onChange={(e) => { setDesign({ ...design, fontId: e.target.value === t.font ? undefined : e.target.value }); setBaked(null); }}>
+                {fonts.map((f) => <option key={f.id} value={f.id}>{f.name}{f.id === t.font ? " (design default)" : ""}</option>)}
+              </select>
+            </label>
+            <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, cursor: "pointer" }}>
+              <input type="checkbox" checked={!!accent} onChange={(e) => { setDesign({ ...design, accent: e.target.checked ? profile.color : undefined }); setBaked(null); }} style={{ width: 18, height: 18, accentColor: "#001f1f" }} />
+              Use my brand colour <span style={{ width: 18, height: 18, borderRadius: "50%", background: profile.color }} />
+            </label>
+            <div className="field"><span>Photos <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Up to 3, used in every design</span></span>
+              <PhotoEditor photos={photos} onChange={editPhotos} />
+            </div>
+          </section>
+        </div>
+
+        <section style={{ flex: "999 1 460px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <span className="label">Preview{isSample ? " · sample copy" : ""}</span>
+            <span className="label">Preview · {t.name}{isSample ? " · sample copy" : ""}</span>
             <div role="group" aria-label="Preview size" className="chips">
               {(["desktop", "mobile"] as const).map((v) => <button key={v} type="button" className="chip-btn chip-dark" aria-pressed={view === v} onClick={() => setView(v)} style={{ minHeight: 36, textTransform: "capitalize" }}>{v}</button>)}
             </div>
           </div>
-          <div style={{ background: "#efe9df", borderRadius: 22, padding: "28px 16px", display: "flex", justifyContent: "center" }}>
-            <div style={{ width: "100%", maxWidth: view === "mobile" ? 375 : 620, transition: "max-width .4s ease" }}>
-              <EmailLetter c={letter} brand={brand} writing={busy} compact={view === "mobile"} />
+          <div style={{ borderRadius: 22, overflow: "hidden", background: t.p.page, position: "relative" }}>
+            <div style={{ maxWidth: view === "mobile" ? 380 : 640, margin: "0 auto", transition: "max-width .4s ease", opacity: busy ? 0.45 : 1 }}>
+              <TemplateEmail t={t} c={letter} brand={profile} photos={photos} fontId={design.fontId} accent={accent} uid="composer" />
             </div>
+            {busy && <span className="pill fade-up" style={{ position: "absolute", top: 20, left: "50%", transform: "translateX(-50%)", background: "var(--ink)", color: "#fff" }}>✦ Writing in your voice…</span>}
           </div>
         </section>
 
         <aside style={{ flex: "1 1 280px", display: "flex", flexDirection: "column", gap: 16 }}>
           <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 10 }}>
             <h2 style={{ fontSize: 20, marginBottom: 4 }}>Subject line</h2>
-            {subjects.map((s, i) => (
-              <button key={i} type="button" onClick={() => setPick(i)} aria-pressed={i === pick} style={{ textAlign: "left", border: `1.5px solid ${i === pick ? "var(--ink)" : "#ece9e1"}`, background: i === pick ? "var(--meadow)" : "#fff", borderRadius: 12, padding: "12px 14px", font: "15px var(--sans)", color: "var(--ink)", cursor: "pointer", display: "flex", justifyContent: "space-between", gap: 10 }}>
+            {shownSubjects.map((s, i) => (
+              <button key={i} type="button" onClick={() => setPick(i)} aria-pressed={sample ? true : i === pick} style={{ textAlign: "left", border: `1.5px solid ${(sample || i === pick) ? "var(--ink)" : "#ece9e1"}`, background: (sample || i === pick) ? "var(--meadow)" : "#fff", borderRadius: 12, padding: "12px 14px", font: "15px var(--sans)", color: "var(--ink)", cursor: "pointer", display: "flex", justifyContent: "space-between", gap: 10 }}>
                 <span>{s}</span><span className="muted" style={{ fontSize: 12, flexShrink: 0 }}>{s.length}</span>
               </button>
             ))}
           </section>
           <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column" }}>
             <h2 style={{ fontSize: 20, marginBottom: 8 }}>Ready to send</h2>
-            {checks.map(([t, ok]) => (
-              <span key={t} style={{ display: "flex", gap: 10, alignItems: "center", padding: "10px 0", borderTop: "1px solid #f0eee8", fontSize: 14, color: ok ? "var(--forest)" : "#9b1c1c" }}>
-                <span style={{ width: 20, height: 20, borderRadius: "50%", background: ok ? "var(--meadow)" : "#fdecec", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11 }}>{ok ? "✓" : "!"}</span>{t}
+            {checks.map(([label, ok]) => (
+              <span key={label} style={{ display: "flex", gap: 10, alignItems: "center", padding: "10px 0", borderTop: "1px solid #f0eee8", fontSize: 14, color: ok ? "var(--forest)" : "#9b1c1c" }}>
+                <span style={{ width: 20, height: 20, borderRadius: "50%", background: ok ? "var(--meadow)" : "#fdecec", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11 }}>{ok ? "✓" : "!"}</span>{label}
               </span>
             ))}
-            {!checks.every(([, ok]) => ok) && <a href="/settings" style={{ fontSize: 13, fontWeight: 500, marginTop: 8 }}>Fix in hotel profile →</a>}
+            {!checks.slice(0, 4).every(([, ok]) => ok) && <a href="/settings" style={{ fontSize: 13, fontWeight: 500, marginTop: 8 }}>Fix in hotel profile →</a>}
           </section>
           <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 10 }}>
             <h2 style={{ fontSize: 20 }}>Send</h2>
             <span className="muted" style={{ fontSize: 14 }}>{guests.length ? `${guests.length.toLocaleString("en-US")} guests on your list.` : "No guests imported yet."} Paste the HTML into Mailchimp, Klaviyo or Brevo; they fill in {"{{first_name}}"} and the unsubscribe link.</span>
-            <button type="button" className="btn btn-o btn-sm" onClick={() => copy(emailText(letter, brand, profile.bookingUrl), "Plain text")}>Copy plain text</button>
+            <span className="muted" style={{ fontSize: 13, background: "#f6f4ee", borderRadius: 10, padding: "10px 12px" }}>Photos are embedded in the HTML. If your email platform asks for hosted images, use <b style={{ fontWeight: 600 }}>Download photos</b> and upload them there.</span>
+            <button type="button" className="btn btn-o btn-sm" onClick={() => copy(emailText(letter, profile, profile.bookingUrl), "Plain text")}>Copy plain text</button>
             <button type="button" className="btn btn-o btn-sm" onClick={() => copy(letter.subject, "Subject")}>Copy subject</button>
+            {baked && <button type="button" className="btn btn-o btn-sm" onClick={downloadImages}>Download photos</button>}
             {guests.length > 0 && <button type="button" className="btn btn-o btn-sm" onClick={() => copy(guests.map((g) => g.email).join("\n"), "Guest emails")}>Copy guest emails</button>}
           </section>
         </aside>
       </div>
+
+      {picker && (
+        <div className="gallery-overlay" role="dialog" aria-modal="true" aria-label="Choose a design">
+          <div className="container" style={{ padding: "20px 24px 60px" }}>
+            <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}><button type="button" className="btn btn-o btn-sm" onClick={() => setPicker(false)} style={{ border: "1.5px solid var(--ink)" }}>Close ✕</button></div>
+            <TemplateStudio variant="app" brand={profile} photos={photos} onPhotos={editPhotos} initialId={t.id} onClose={() => setPicker(false)}
+              onUse={(nt, f) => { setDesign({ ...design, templateId: nt.id, fontId: f }); setBaked(null); setPicker(false); }} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
