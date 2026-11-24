@@ -89,7 +89,7 @@ textarea.input { padding: 12px 14px; min-height: 96px; resize: vertical; line-he
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 900px) { .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid-2 { grid-template-columns: minmax(0, 1fr) !important; } }
-@media (max-width: 600px) { .grid-3, .grid-4 { grid-template-columns: minmax(0, 1fr); } .hide-sm { display: none !important; } }
+@media (max-width: 600px) { .grid-3 { grid-template-columns: minmax(0, 1fr); } .grid-4 > * { padding: 16px !important; } .hide-sm { display: none !important; } }
 
 .fade-up { animation: fadeUp .5s ease both; }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }

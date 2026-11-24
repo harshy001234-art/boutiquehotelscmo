@@ -1,11 +1,10 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
-import { useHotelCollection } from "@/lib/db";
 import { useProfile } from "@/lib/profile";
 import { firstName, platformLinks, platforms, replyVariants, writeReply, type Platform, type Review } from "@/lib/reviewReply";
+import { useReviews } from "@/lib/store";
 
-const useReviews = (uid?: string) => useHotelCollection<Review>(uid, "reviews", { idOf: (r) => r.id });
 const starsText = (n: number) => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n);
 
 export default function ReviewsPage() {

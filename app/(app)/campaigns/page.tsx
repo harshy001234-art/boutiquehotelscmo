@@ -57,8 +57,13 @@ export default function CampaignsPage() {
       </section>
 
       <section className="grid-4">
-        {[["Emails sent", totals.sent.toLocaleString("en-US"), "var(--mint)"], ["Opened", totals.sent ? `${totals.opens.toLocaleString("en-US")} · ${pct(totals.opens, totals.sent)}` : "–", "var(--lime)"], ["Clicked", totals.sent ? `${totals.clicks.toLocaleString("en-US")} · ${pct(totals.clicks, totals.sent)}` : "–", "var(--lav)"], ["Drafts", String(campaigns.filter((c) => status(c) === "draft").length), "var(--petal)"]].map(([l, v, bg]) => (
-          <div key={l} className="card" style={{ background: bg, padding: 22, display: "flex", flexDirection: "column", gap: 6 }}><span className="label">{l}</span><span style={{ fontSize: 30, fontWeight: 500, letterSpacing: "-0.02em" }}>{v}</span></div>
+        {[
+          ["Emails sent", totals.sent.toLocaleString("en-US"), `${sent.length} campaign${sent.length === 1 ? "" : "s"}`, "var(--mint)"],
+          ["Open rate", totals.sent ? pct(totals.opens, totals.sent) : "–", totals.sent ? `${totals.opens.toLocaleString("en-US")} of ${totals.sent.toLocaleString("en-US")} opened` : "No sends yet", "var(--lime)"],
+          ["Click rate", totals.sent ? pct(totals.clicks, totals.sent) : "–", totals.sent ? `${totals.clicks.toLocaleString("en-US")} clicked a link` : "No sends yet", "var(--lav)"],
+          ["Drafts", String(campaigns.filter((c) => status(c) === "draft").length), "Not sent yet", "var(--petal)"],
+        ].map(([l, v, d, bg]) => (
+          <div key={l} className="card" style={{ background: bg, padding: 22, display: "flex", flexDirection: "column", gap: 8 }}><span className="label">{l}</span><span style={{ fontSize: 40, fontWeight: 500, letterSpacing: "-0.024em", lineHeight: 1 }}>{v}</span><span style={{ fontSize: 13, color: "var(--slate)" }}>{d}</span></div>
         ))}
       </section>
 
@@ -95,7 +100,7 @@ export default function CampaignsPage() {
           );
         })}
       </section>
-      {sent.length > 0 && <p className="muted" style={{ fontSize: 13 }}>Stats come from Brevo and can take a few minutes to appear after a send. Bounced: {Object.values(stats).reduce((a, s) => a + s.bounces, 0)}.</p>}
+      {sent.length > 0 && <p className="muted" style={{ fontSize: 13 }}>Opens and clicks can take a few minutes to update after a send. Bounced: {Object.values(stats).reduce((a, s) => a + s.bounces, 0)}.</p>}
     </div>
   );
 }

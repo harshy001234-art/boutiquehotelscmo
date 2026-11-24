@@ -158,12 +158,11 @@ export function BrevoSend({ uid, userEmail, hotelName, replyTo, guests, subject,
                 <div>From: <b style={{ fontWeight: 600 }}>{hotelName}</b></div>
                 <div>Replies go to: <b style={{ fontWeight: 600 }}>{replyTo || "not set"}</b> · <a href="/settings">change</a></div>
                 <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>A copy of every send is emailed to you.</div>
-                <button type="button" onClick={() => setUseOwn(true)} style={{ border: 0, background: "none", padding: 0, marginTop: 8, textDecoration: "underline", cursor: "pointer", fontSize: 13, color: "var(--lichen)" }}>Use my own Brevo account instead</button>
               </div>
             ) : (
               <>
                 <BrevoConnect value={own} onSave={saveOwn} defaultName={hotelName} />
-                {status.platform && <button type="button" onClick={() => { setUseOwn(false); }} style={{ border: 0, background: "none", padding: 0, textDecoration: "underline", cursor: "pointer", fontSize: 13, color: "var(--lichen)", alignSelf: "flex-start" }}>Back to simple sending (no Brevo account needed)</button>}
+                {status.platform && <button type="button" onClick={() => { setUseOwn(false); }} style={{ border: 0, background: "none", padding: 0, textDecoration: "underline", cursor: "pointer", fontSize: 13, color: "var(--lichen)", alignSelf: "flex-start" }}>Back to simple sending</button>}
               </>
             )}
 

@@ -42,8 +42,8 @@ async function brevo<T = Record<string, unknown>>(key: string, path: string, ini
   try { data = text ? JSON.parse(text) : {}; } catch { data = { message: text }; }
   if (!r.ok) {
     if (r.status === 401) throw new BrevoError("Brevo didn't accept the API key.", 401);
-    if (r.status === 402) throw new BrevoError("Not enough email credits in the Brevo account for this send.", 402);
-    throw new BrevoError(`Brevo: ${(data.message as string) || r.statusText}`, r.status);
+    if (r.status === 402) throw new BrevoError("Not enough email credits for this send.", 402);
+    throw new BrevoError(`Sending failed: ${(data.message as string) || r.statusText}`, r.status);
   }
   return data as T;
 }
@@ -63,7 +63,7 @@ async function hostImages(req: Request, key: string, html: string) {
   for (const [i, uri] of found.entries()) {
     const [, type, b64] = uri.match(/^data:(image\/\w+);base64,(.*)$/)!;
     const buf = Buffer.from(b64, "base64");
-    if (buf.length > 2_000_000) throw new BrevoError("One of the photos is larger than 2 MB, Brevo's limit. Try a smaller photo.");
+    if (buf.length > 2_000_000) throw new BrevoError("One of the photos is larger than 2 MB, the email limit. Try a smaller photo.");
     const id = putImage(buf, type);
     const up = await brevo<{ url: string }>(key, "/emailCampaigns/images", { method: "POST", body: JSON.stringify({ imageUrl: `${base}/api/brevo/img/${id}.jpg`, name: `bhcmo-${Date.now()}-${i + 1}.jpg` }) });
     html = html.split(uri).join(up.url);
@@ -104,7 +104,7 @@ async function campaignSender(key: string, wanted: Sender): Promise<Sender> {
   const pick = active.find((x) => x.email.toLowerCase() === wanted.email.toLowerCase())
     || active.find((x) => x.email.toLowerCase() === PLATFORM_SENDER)
     || active.find((x) => SENDER_DOMAIN && x.email.toLowerCase().endsWith("@" + SENDER_DOMAIN));
-  if (!pick) throw new BrevoError(`The sender ${wanted.email} isn't verified in Brevo. Add it under Senders, domains & dedicated IPs.`, 400);
+  if (!pick) throw new BrevoError(`The sender ${wanted.email} isn't verified yet.`, 400);
   return { name: wanted.name, email: pick.email };
 }
 
@@ -199,7 +199,7 @@ export async function POST(req: Request) {
       for (let i = 0; i < 40; i++) {
         const p = await brevo<{ status: string }>(key, `/processes/${imp.processId}`);
         if (p.status === "completed") break;
-        if (i === 39) throw new BrevoError("Brevo is still importing your guests. Try again in a minute.");
+        if (i === 39) throw new BrevoError("Still adding your guests. Try again in a minute.");
         await new Promise((r) => setTimeout(r, 1500));
       }
 

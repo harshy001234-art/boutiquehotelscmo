@@ -2,29 +2,42 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { useAuth } from "@/lib/auth";
-import { fmtDate, upcoming } from "@/lib/calendar";
+import { fmtDate, upcoming, type Occasion } from "@/lib/calendar";
 import { useProfile } from "@/lib/profile";
-import { useCampaigns, useGuests } from "@/lib/store";
+import { useCampaigns, useGuests, useReviews, type Campaign } from "@/lib/store";
+
+const dayMs = 86_400_000;
 
 export default function Dashboard() {
   const { user } = useAuth();
   const { profile } = useProfile(user?.uid);
   const [guests] = useGuests(user?.uid);
   const [campaigns] = useCampaigns(user?.uid);
+  const [reviews] = useReviews(user?.uid);
   const occ = useMemo(() => upcoming(), []);
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  const due = occ.filter((o) => o.sendBy <= today).slice(0, 2);
-  const next = occ.find((o) => o.sendBy > today);
+
+  const sentList = campaigns.filter((c) => c.status === "sent" || c.status === "scheduled");
+  /** A campaign for this occasion already went out (or is scheduled) this season. */
+  const doneFor = (o: Occasion) => sentList.find((c) => c.occasion === o.name && c.sentAt && +new Date(c.sentAt) >= +o.sendBy - 30 * dayMs && +new Date(c.sentAt) <= +o.date);
+  const due = occ.filter((o) => o.sendBy <= today && !doneFor(o));
+  const next = occ.find((o) => o.sendBy > today && !doneFor(o));
   const first = (user?.name || "").split(" ")[0];
   const hour = new Date().getHours();
   const greet = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const emailsSent = sentList.filter((c) => c.status === "sent").reduce((a, c) => a + (c.recipients ?? 0), 0);
+  const lastSent = sentList.map((c) => c.sentAt!).filter(Boolean).sort().pop();
+  const drafts = campaigns.filter((c) => !c.status || c.status === "draft").length;
+  const toPost = reviews.filter((r) => r.status !== "posted").length;
 
   const kpis = [
     { l: "Guests on your list", v: guests.length.toLocaleString("en-US"), d: guests.length ? "Ready to email" : "Import your first list", bg: "var(--mint)", href: "/guests" },
-    { l: "Campaigns drafted", v: String(campaigns.length), d: campaigns.length ? "Saved in your studio" : "Write your first one", bg: "var(--lime)", href: "/campaigns/new" },
-    { l: "Due now", v: String(due.length), d: due.length ? due.map((o) => o.name.split(" ")[0]).join(", ") : "You're on schedule", bg: "var(--lav)", href: "/calendar" },
-    { l: "Next send date", v: next ? fmtDate(next.sendBy) : "–", d: next ? next.name : "", bg: "var(--blush)", href: "/calendar" },
+    { l: "Emails sent", v: emailsSent.toLocaleString("en-US"), d: lastSent ? `Last sent ${fmtDate(new Date(lastSent))}` : "Nothing sent yet", bg: "var(--lime)", href: "/campaigns" },
+    { l: "Drafts", v: String(drafts), d: drafts ? "Waiting to be sent" : "All caught up", bg: "var(--lav)", href: "/campaigns" },
+    { l: "Review replies", v: String(toPost), d: toPost ? "Written, not posted yet" : reviews.length ? "All posted" : "Reply to your first review", bg: "var(--blush)", href: "/reviews" },
   ];
+  const statusPill = (c: Campaign) => c.status === "sent" ? ["Sent", "var(--meadow)", "var(--forest)", c.sentAt] : c.status === "scheduled" ? ["Scheduled", "var(--lav)", "var(--iris)", c.sentAt] : ["Draft", "#f3f1ea", "var(--slate)", c.savedAt];
+  const recent = campaigns.slice().sort((a, b) => +new Date(b.sentAt ?? b.savedAt) - +new Date(a.sentAt ?? a.savedAt)).slice(0, 5);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
@@ -35,22 +48,30 @@ export default function Dashboard() {
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <Link href="/guests" className="btn btn-o">Import guests</Link>
-          <Link href="/campaigns/new" className="btn">+ New campaign</Link>
+          <Link href="/campaigns/new" className="btn">+ New email</Link>
         </div>
       </section>
 
-      {due.length > 0 && (
+      {due.length > 0 ? (
         <section className="fade-up" style={{ background: "var(--ink)", color: "#fff", borderRadius: 29, padding: "32px 36px", display: "flex", flexWrap: "wrap", gap: 20, alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: "1 1 420px" }}>
             <span className="pill" style={{ background: "var(--meadow)", color: "var(--forest)", alignSelf: "flex-start", gap: 8 }}>
               <span style={{ position: "relative", width: 8, height: 8 }}><span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--forest)" }} /><span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--forest)", animation: "ping 1.6s ease-out infinite" }} /></span>Send this week
             </span>
-            <span style={{ fontSize: 28, fontWeight: 500, letterSpacing: "-0.02em" }}>{due.map((o) => o.name).join(" and ")} {due.length > 1 ? "are" : "is"} due now</span>
-            <span style={{ color: "#b9cbc9" }}>Guests book {due[0].lead >= 35 ? "four to six weeks" : "a few weeks"} out. Write it today and it can go out tomorrow morning.</span>
+            <span style={{ fontSize: 28, fontWeight: 500, letterSpacing: "-0.02em" }}>Your {due[0].name} email is due</span>
+            <span style={{ color: "#b9cbc9" }}>{due[0].name} is {fmtDate(due[0].date, { month: "long", day: "numeric" })}. Guests plan {due[0].lead >= 35 ? "four to six weeks" : "a few weeks"} ahead, so send it today.{due.length > 1 ? ` Also due: ${due.slice(1, 3).map((o) => o.name).join(", ")}.` : ""}</span>
           </div>
-          <Link href={`/campaigns/new?occasion=${encodeURIComponent(due[0].name)}`} className="btn btn-meadow">Write the {due[0].name.split(" ")[0]} email →</Link>
+          <Link href={`/campaigns/new?occasion=${encodeURIComponent(due[0].name)}`} className="btn btn-meadow">Write it now →</Link>
         </section>
-      )}
+      ) : next ? (
+        <section className="fade-up" style={{ background: "var(--meadow)", borderRadius: 29, padding: "26px 32px", display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", justifyContent: "space-between" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, flex: "1 1 380px" }}>
+            <span style={{ fontSize: 24, fontWeight: 500, letterSpacing: "-0.02em", color: "var(--forest)" }}>✓ You&apos;re on schedule</span>
+            <span style={{ color: "var(--forest)" }}>Next up: {next.name}, send by {fmtDate(next.sendBy, { month: "long", day: "numeric" })}.</span>
+          </div>
+          <Link href={`/campaigns/new?occasion=${encodeURIComponent(next.name)}`} className="btn">Write it early →</Link>
+        </section>
+      ) : null}
 
       <section className="grid-4">
         {kpis.map((k, i) => (
@@ -64,19 +85,22 @@ export default function Dashboard() {
 
       <div className="grid-2" style={{ gridTemplateColumns: "minmax(0,1.4fr) minmax(0,1fr)", alignItems: "start" }}>
         <section className="card" style={{ padding: 26 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}><h2 style={{ fontSize: 24 }}>Your campaigns</h2><Link href="/campaigns" style={{ fontSize: 14, fontWeight: 500 }}>All campaigns →</Link></div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}><h2 style={{ fontSize: 24 }}>Your emails</h2><Link href="/campaigns" style={{ fontSize: 14, fontWeight: 500 }}>All emails →</Link></div>
           {campaigns.length === 0 ? (
             <div style={{ padding: "28px 0", display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>
-              <p className="muted">No campaigns yet. Pick an occasion and the studio will write the first draft in your voice.</p>
+              <p className="muted">No emails yet. Pick an occasion and the studio writes the first draft in your voice.</p>
               <Link href="/campaigns/new" className="btn btn-sm">Write your first email</Link>
             </div>
           ) : (
-            campaigns.slice().reverse().slice(0, 6).map((c) => (
-              <Link key={c.id} href={`/campaigns/new?draft=${c.id}`} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "14px 0", borderTop: "1px solid #f0eee8", textDecoration: "none" }}>
-                <span style={{ display: "flex", flexDirection: "column", gap: 2 }}><span style={{ fontWeight: 500 }}>{c.subject}</span><span className="muted" style={{ fontSize: 13 }}>{c.occasion} · {c.audience}</span></span>
-                <span className="pill" style={{ background: "#f3f1ea", alignSelf: "center" }}>Draft · {fmtDate(new Date(c.savedAt))}</span>
-              </Link>
-            ))
+            recent.map((c) => {
+              const [label, bg, fg, at] = statusPill(c);
+              return (
+                <Link key={c.id} href={c.status === "sent" || c.status === "scheduled" ? "/campaigns" : `/campaigns/new?draft=${c.id}`} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "14px 0", borderTop: "1px solid #f0eee8", textDecoration: "none" }}>
+                  <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}><span style={{ fontWeight: 500 }}>{c.subject}</span><span className="muted" style={{ fontSize: 13 }}>{c.occasion} · {c.status === "sent" || c.status === "scheduled" ? `${(c.recipients ?? 0).toLocaleString("en-US")} guests` : c.audience}</span></span>
+                  <span className="pill" style={{ flex: "none", background: bg, color: fg, fontSize: 12 }}>{label}{at ? ` · ${fmtDate(new Date(at))}` : ""}</span>
+                </Link>
+              );
+            })
           )}
         </section>
         <section className="card" style={{ padding: 26, display: "flex", flexDirection: "column", gap: 4 }}>
@@ -84,7 +108,7 @@ export default function Dashboard() {
           {occ.slice(0, 5).map((o) => (
             <Link key={o.name} href={`/campaigns/new?occasion=${encodeURIComponent(o.name)}`} style={{ display: "flex", gap: 14, alignItems: "center", padding: "12px 0", borderTop: "1px solid #f0eee8", textDecoration: "none" }}>
               <span style={{ width: 48, textAlign: "center" }}><span className="label" style={{ display: "block" }}>{fmtDate(o.date, { month: "short" })}</span><span style={{ fontSize: 22, fontWeight: 500 }}>{o.date.getDate()}</span></span>
-              <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}><span style={{ fontWeight: 500 }}>{o.name}</span><span className="muted" style={{ fontSize: 13 }}>{o.sendBy <= today ? "Send now" : `Send by ${fmtDate(o.sendBy)}`}</span></span>
+              <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}><span style={{ fontWeight: 500 }}>{o.name}</span>{(() => { const d = doneFor(o); return d ? <span style={{ fontSize: 13, color: "var(--forest)" }}>✓ {d.status === "scheduled" ? "Scheduled" : "Sent"} {fmtDate(new Date(d.sentAt!))}</span> : o.sendBy <= today ? <span style={{ fontSize: 13, color: "var(--oxblood)", fontWeight: 500 }}>Send now</span> : <span className="muted" style={{ fontSize: 13 }}>Send by {fmtDate(o.sendBy)}</span>; })()}</span>
               <span aria-hidden>→</span>
             </Link>
           ))}
