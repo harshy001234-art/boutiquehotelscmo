@@ -45,7 +45,7 @@ export function SampleButton({ className = "btn btn-o", style, children = "See a
 /** Landing section: a moving shelf of designs, each opens the gallery. */
 export function Designs() {
   const g = useGallery();
-  const row = templates.filter((_, i) => i % 3 === 0 || i % 3 === 1).slice(0, 14);
+  const row = templates.filter((_, i) => i % 3 === 0 || i % 3 === 1).slice(0, 10);
   return (
     <section id="designs" style={{ paddingBottom: 116, display: "flex", flexDirection: "column", gap: 36 }}>
       <div className="container" style={{ display: "flex", flexWrap: "wrap", gap: "20px 48px", justifyContent: "space-between", alignItems: "flex-end" }}>

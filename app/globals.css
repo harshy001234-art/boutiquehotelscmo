@@ -208,3 +208,9 @@ html { -webkit-tap-highlight-color: transparent; }
 button, .btn, .pill, .chip-btn, nav a, label, [role="button"], .marquee, .lift, h1, h2 { -webkit-user-select: none; user-select: none; }
 input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
 :focus-visible { outline: 2px solid #001f1f; outline-offset: 3px; border-radius: 6px; }
+
+/* Scroll performance */
+[data-off] *, [data-off] *::before, [data-off] *::after { animation-play-state: paused !important; }
+.marquee { will-change: transform; backface-visibility: hidden; }
+.marquee > * { contain: layout paint style; }
+.lift { will-change: auto; }

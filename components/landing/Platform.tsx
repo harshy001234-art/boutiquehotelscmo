@@ -4,6 +4,20 @@ import { useEffect, useRef, useState } from "react";
 import { EmailLetter } from "../EmailLetter";
 import { WillowArt } from "../WillowArt";
 import { sampleLetters } from "@/lib/samples";
+import { useInView } from "@/lib/useInView";
+
+/* Small self-updating pieces, so the ticking numbers and typing don't re-render the whole section. */
+const TOTAL = 2418;
+function useTick(run: boolean, ms: number, next: (n: number) => number, still: number) {
+  const [n, setN] = useState(still);
+  useEffect(() => { if (!run) return; const id = setInterval(() => setN(next), ms); return () => clearInterval(id); }, [run, ms, next]);
+  return run ? n : still;
+}
+const nextSent = (s: number) => (s >= TOTAL ? 0 : Math.min(TOTAL, s + 53));
+function SendCounter({ run }: { run: boolean }) { const n = useTick(run, 90, nextSent, TOTAL); return <b style={{ fontWeight: 500 }}>{n.toLocaleString("en-US")} / 2,418</b>; }
+function SendBar({ run }: { run: boolean }) { const n = useTick(run, 90, nextSent, TOTAL); return <span style={{ height: 6, borderRadius: 3, background: "#e6e2d8", overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: "100%", transformOrigin: "left", transform: `scaleX(${n / TOTAL})`, transition: "transform .09s linear", borderRadius: 3, background: "linear-gradient(90deg,#67e2eb,#a9eba9)" }} /></span>; }
+const nextTy = (n: number) => (n > reply.length + 70 ? 0 : n + 1);
+function Typer({ run }: { run: boolean }) { const n = useTick(run, 38, nextTy, reply.length); return <>{reply.slice(0, n)}</>; }
 
 const reply = "Thank you, Jordan. We're so glad the tubs were a highlight. You're right about Saturday dinner, and we've added a second cook on weekends. We'd love to welcome you back. Maya, GM";
 
@@ -31,28 +45,26 @@ export function Platform() {
   const reduced = useReduced();
   const [pick, setPick] = useState(0);
   const [writing, setWriting] = useState(false);
-  const [sent, setSent] = useState(0);
-  const [ty, setTy] = useState(0);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
+  const root = useRef<HTMLElement>(null);
+  const visible = useInView(root);
   useEffect(() => {
-    if (reduced) { setSent(2418); setTy(reply.length); return; }
+    if (reduced || !visible) return;
     const a = setInterval(() => {
       setPick((p) => (p + 1) % 3);
       setWriting(true);
       timers.current.push(setTimeout(() => setWriting(false), 1100));
     }, 4200);
-    const b = setInterval(() => setSent((s) => (s >= 2418 ? 0 : Math.min(2418, s + 53))), 90);
-    const c = setInterval(() => setTy((n) => (n > reply.length + 70 ? 0 : n + 1)), 38);
-    return () => { clearInterval(a); clearInterval(b); clearInterval(c); timers.current.forEach(clearTimeout); };
-  }, [reduced]);
+    return () => { clearInterval(a); timers.current.forEach(clearTimeout); };
+  }, [reduced, visible]);
 
   const choose = (i: number) => { setPick(i); setWriting(true); timers.current.push(setTimeout(() => setWriting(false), 900)); };
   const opens = ["54% open", "49% open", "47% open"];
   const checks = ["Unsubscribe link and address added", "No spam-trigger words", "Reads well on phones", "Sends at 10 AM in each guest's time zone"];
 
   return (
-    <section id="platform" className="container" style={{ paddingBottom: 116, display: "flex", flexDirection: "column", gap: 20 }}>
+    <section ref={root} id="platform" className="container" style={{ paddingBottom: 116, display: "flex", flexDirection: "column", gap: 20 }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "24px 48px", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 28 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 20, flex: "1 1 460px" }}>
           <a href="#platform" className="badge">Platform overview<span className="dot">→</span></a>
@@ -68,7 +80,7 @@ export function Platform() {
         <CardHead title="Email campaigns" desc="Designed in your brand, written in your voice, ready for US inboxes." href="/signup" ink="#003d3d" deep="#bdebf0" icon={ico("M3 5h18v14H3zM3 7l9 6 9-6", "#003d3d")} />
         <div className="sh grid-2" style={{ background: "#fff", borderRadius: "22px 22px 0 0", padding: 24, gridTemplateColumns: "minmax(0,1fr) minmax(0,1.15fr)", gap: 24 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}><span className="label">Pick a subject line</span><span className="pill" style={{ background: "var(--lav)", color: "var(--iris)" }}>✦ AI · Warm and intimate</span></span>
+            <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}><span className="label">Pick a subject line</span><span className="pill" style={{ background: "var(--lav)", color: "var(--iris)" }}>✦ Warm and intimate</span></span>
             {sampleLetters.map((l, i) => (
               <button key={i} type="button" onClick={() => choose(i)} aria-pressed={i === pick} style={{ textAlign: "left", border: `1.5px solid ${i === pick ? "var(--ink)" : "#ece9e1"}`, background: i === pick ? "var(--meadow)" : "#fff", borderRadius: 12, padding: "12px 14px", font: "15px var(--sans)", color: "var(--ink)", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, transition: "background-color .35s ease, border-color .35s ease" }}>
                 <span>{l.subject}{i === pick && writing && <span style={{ display: "inline-block", width: 1.5, height: 15, background: "var(--ink)", marginLeft: 3, verticalAlign: -2, animation: "blink 1s steps(1) infinite" }} />}</span>
@@ -81,8 +93,8 @@ export function Platform() {
               ))}
             </div>
             <div style={{ marginTop: "auto", background: "var(--parch)", borderRadius: 14, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 8 }}>
-              <span style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}><span style={{ color: "var(--slate)" }}>Past guests · Tue 10:00 AM</span><b style={{ fontWeight: 500 }}>{sent.toLocaleString("en-US")} / 2,418</b></span>
-              <span style={{ height: 6, borderRadius: 3, background: "#e6e2d8", overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: `${(sent / 2418) * 100}%`, borderRadius: 3, background: "linear-gradient(90deg,#67e2eb,#a9eba9)" }} /></span>
+              <span style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}><span style={{ color: "var(--slate)" }}>Past guests · Tue 10:00 AM</span><SendCounter run={visible && !reduced} /></span>
+              <SendBar run={visible && !reduced} />
             </div>
           </div>
           <div style={{ background: "#efe9df", borderRadius: 16, padding: 18, display: "flex", justifyContent: "center" }}>
@@ -140,7 +152,7 @@ export function Platform() {
             </div>
             <div style={{ display: "flex", gap: 10, flexDirection: "row-reverse" }}>
               <span style={{ flex: "none", width: 32, height: 32, borderRadius: "50%", background: "var(--lav)", color: "var(--iris)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13 }}>✦</span>
-              <div style={{ background: "var(--lav)", borderRadius: "14px 4px 14px 14px", padding: "10px 14px", fontSize: 14, lineHeight: 1.4, maxWidth: "86%", minHeight: 62 }}>{reply.slice(0, ty)}<span style={{ display: "inline-block", width: 1.5, height: 14, background: "var(--iris)", marginLeft: 2, verticalAlign: -2, animation: "blink 1s steps(1) infinite" }} /></div>
+              <div style={{ background: "var(--lav)", borderRadius: "14px 4px 14px 14px", padding: "10px 14px", fontSize: 14, lineHeight: 1.4, maxWidth: "86%", minHeight: 62 }}><Typer run={visible && !reduced} /><span style={{ display: "inline-block", width: 1.5, height: 14, background: "var(--iris)", marginLeft: 2, verticalAlign: -2, animation: "blink 1s steps(1) infinite" }} /></div>
             </div>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}><span className="pill" style={{ border: "1.5px solid var(--ink)", padding: "6px 12px" }}>Edit</span><span className="pill" style={{ background: "var(--ink)", color: "#fff", padding: "7px 13px" }}>Post reply</span></div>
           </div>

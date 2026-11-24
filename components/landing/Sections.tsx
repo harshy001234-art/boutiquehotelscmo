@@ -173,7 +173,7 @@ export function Tools() {
 }
 
 const plans = [
-  { name: "Starter", price: "$29", per: "/ month", for: "For inns and B&Bs getting started.", feat: ["20 AI campaigns a month", "Up to 1,000 guests", "Campaign calendar", "Review replies"], cta: "Start free", pop: false },
+  { name: "Starter", price: "$29", per: "/ month", for: "For inns and B&Bs getting started.", feat: ["20 campaigns a month", "Up to 1,000 guests", "Campaign calendar", "Review replies"], cta: "Start free", pop: false },
   { name: "Pro", price: "$79", per: "/ month", for: "For boutique hotels sending every month.", feat: ["Unlimited campaigns", "Up to 10,000 guests", "Send from your Gmail", "Brand kit and booking reports"], cta: "Start free", pop: true },
   { name: "Group", price: "Custom", per: "", for: "For collections of several properties.", feat: ["Everything in Pro", "Multiple hotels", "Shared brand kits", "Priority support"], cta: "Talk to us", pop: false },
 ];

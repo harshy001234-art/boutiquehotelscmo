@@ -23,5 +23,12 @@ export function SmoothScroll() {
   }, []);
   // New page: start at the top without a long glide.
   useEffect(() => { window.scrollTo(0, 0); }, [path]);
+  // Pause looping CSS animations in sections that are off screen, so scrolling has the whole frame budget.
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.target.toggleAttribute("data-off", !e.isIntersecting)), { rootMargin: "200px 0px" });
+    const t = setTimeout(() => document.querySelectorAll("main > *, body > div > header").forEach((el) => io.observe(el)), 50);
+    return () => { clearTimeout(t); io.disconnect(); };
+  }, [path]);
   return null;
 }
