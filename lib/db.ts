@@ -28,8 +28,18 @@ export function getDb(): Firestore | null {
   return db;
 }
 
-/** Firestore rejects undefined values; drop them. */
-const clean = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+/** Firestore rejects undefined values and arrays inside arrays: drop the first, wrap the second. */
+const encode = (v: unknown, inArray = false): unknown => {
+  if (Array.isArray(v)) { const a = v.map((x) => encode(x, true)); return inArray ? { __a: a } : a; }
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, encode(x)]));
+  return v;
+};
+const decode = (v: unknown): unknown => {
+  if (Array.isArray(v)) return v.map(decode);
+  if (v && typeof v === "object") { const o = v as Record<string, unknown>; if (Array.isArray(o.__a) && Object.keys(o).length === 1) return (o.__a as unknown[]).map(decode); return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, decode(x)])); }
+  return v;
+};
+const clean = <T,>(v: T): T => encode(JSON.parse(JSON.stringify(v))) as T;
 const localKey = (name: string, uid: string) => `bhcmo-${name}-${uid}`;
 const readLocal = <T,>(k: string): T | null => { try { const r = localStorage.getItem(k); return r ? (JSON.parse(r) as T) : null; } catch { return null; } };
 
@@ -58,7 +68,7 @@ export function useHotelCollection<T extends object>(uid: string | undefined, na
     }
     let migrated = false;
     return onSnapshot(collection(fs, "hotels", uid, name), (snap) => {
-      let list = snap.docs.map((d) => d.data() as T & { _order?: number });
+      let list = snap.docs.map((d) => decode(d.data()) as T & { _order?: number });
       if (optsRef.current.ordered) list = list.sort((a, b) => (a._order ?? 0) - (b._order ?? 0));
       const out = list.map(({ _order, ...rest }) => rest as unknown as T); // eslint-disable-line @typescript-eslint/no-unused-vars
       // One-time move of anything saved in this browser before the database existed.
@@ -121,7 +131,7 @@ export function useHotelDoc<T extends object>(uid: string | undefined, path: { s
     const ref = p.sub ? doc(fs, "hotels", uid, ...p.sub) : doc(fs, "hotels", uid);
     let migrated = false;
     return onSnapshot(ref, (snap) => {
-      const data = snap.data();
+      const data = decode(snap.data()) as Record<string, unknown> | undefined;
       const v = (p.field ? data?.[p.field] : data) as T | undefined;
       if (!v && !migrated && !snap.metadata.fromCache) {
         migrated = true;

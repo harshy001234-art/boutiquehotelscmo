@@ -111,8 +111,9 @@ function Composer() {
     const rest = campaigns.filter((c) => c.id !== id);
     const now = new Date().toISOString();
     saveCampaigns([...rest, { id, occasion, audience, subject: letter.subject, subjects, content: letter, design, savedAt: now,
-      ...(sent ? { status: sent.scheduled ? "scheduled" : "sent", sentAt: sent.at ?? now, brevoId: sent.campaignId, recipients: sent.count, via: sent.mode } : { status: "draft" as const }) }]);
-    setDraftId(id); if (!sent) flash("Draft saved");
+      ...(sent ? { status: sent.scheduled ? "scheduled" : "sent", sentAt: sent.at ?? now, brevoId: sent.campaignId, recipients: sent.count, via: sent.mode } : { status: "draft" as const }) }])
+      .then((ok) => { if (!sent) flash(ok ? "Draft saved" : "Couldn't save the draft. Check your connection and try again."); });
+    setDraftId(id);
   };
   const sentBefore = draftId ? campaigns.find((c) => c.id === draftId && c.brevoId) : undefined;
   const addressOk = !!profile.address && !/your street|example/i.test(profile.address);
