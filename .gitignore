@@ -7,5 +7,5 @@ out
 next-env.d.ts
 
 # generated Next config artifacts
-*.next.config.*
+*.next.config*
 *.next.config.compiled.js
