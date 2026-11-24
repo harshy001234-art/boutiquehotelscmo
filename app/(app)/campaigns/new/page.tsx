@@ -41,6 +41,7 @@ function Composer() {
   const [design, setDesign] = useState<Design>({ templateId: "willow-letter" });
   const [picker, setPicker] = useState(false);
   const [sending, setSending] = useState(false);
+  const [tab, setTab] = useState<Tab>("write");
   const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -110,119 +111,163 @@ function Composer() {
     saveCampaigns([...rest, { id, occasion, audience, subject: letter.subject, subjects, content: letter, design, savedAt: new Date().toISOString() }]);
     setDraftId(id); flash("Draft saved");
   };
+  const addressOk = !!profile.address && !/your street|example/i.test(profile.address);
   const checks = [
-    ["Unsubscribe link included", true],
-    ["Mailing address in footer", !!profile.address && !profile.address.startsWith("Your street")],
-    ["Subject under 50 characters", letter.subject.length <= 50],
-    ["Booking link set", /^https:\/\//.test(profile.bookingUrl)],
-    ["Your own photo added", photos.length > 0],
+    ["Unsubscribe link included", true, ""],
+    ["Mailing address in footer", addressOk, "/settings"],
+    ["Subject under 50 characters", letter.subject.length <= 50, "text"],
+    ["Booking link set", /^https:\/\//.test(profile.bookingUrl), "/settings"],
+    ["Your own photo added", photos.length > 0, "design"],
   ] as const;
+  const ready = checks.filter(([, ok]) => ok).length;
+  const tabs = [["write", "Write"], ["design", "Design"], ["text", "Text"], ["send", "Send"]] as const;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
       <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-end", justifyContent: "space-between" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <span className="label">New email{draftId ? " · Draft" : ""}</span>
-          <h1 style={{ fontSize: "clamp(34px,4vw,48px)", lineHeight: 1 }}>{occasion}</h1>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+          <span className="label">{draftId ? "Draft" : "New email"} · {audience}</span>
+          <h1 style={{ fontSize: "clamp(30px,3.6vw,44px)", lineHeight: 1 }}>{occasion}</h1>
         </div>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <button type="button" onClick={() => setTab("send")} className="pill" style={{ border: 0, cursor: "pointer", background: ready === checks.length ? "var(--meadow)" : "var(--butter)", color: ready === checks.length ? "var(--forest)" : "#6b4a0f", padding: "8px 14px", fontSize: 13 }}>{ready === checks.length ? "✓ Ready to send" : `${ready}/${checks.length} ready`}</button>
           <button type="button" className="btn btn-o" onClick={save}>Save draft</button>
-          <button type="button" className="btn" onClick={copyHtml} disabled={exporting}>{exporting ? "Preparing…" : "Copy HTML"}</button>
+          <button type="button" className="btn btn-o hide-sm" onClick={copyHtml} disabled={exporting}>{exporting ? "Preparing…" : "Copy HTML"}</button>
+          <button type="button" className="btn" onClick={() => setSending(true)}>Send with Brevo</button>
         </div>
       </section>
       {note && <p className="notice fade-up" role="status">{note}</p>}
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "flex-start" }}>
-        <div style={{ flex: "1 1 300px", display: "flex", flexDirection: "column", gap: 16 }}>
-          <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
-            <h2 style={{ fontSize: 20 }}>Brief</h2>
-            <label className="field">Occasion<select className="input" value={occasion} onChange={(e) => setOccasion(e.target.value)}>{occasions.map((o) => <option key={o}>{o}</option>)}</select></label>
-            <label className="field">Send to<select className="input" value={audience} onChange={(e) => setAudience(e.target.value)}>{audiences.map((a) => <option key={a}>{a}</option>)}</select></label>
-            <label className="field">Offer or news<textarea className="input" rows={3} value={offer} onChange={(e) => setOffer(e.target.value)} placeholder="Leave empty to lead with an experience" /></label>
-            <label className="field">Voice<select className="input" value={voice} onChange={(e) => setVoice(e.target.value)}>{voices.map((v) => <option key={v}>{v}</option>)}</select></label>
-            {err && <p className="error" role="alert">{err}</p>}
-            <button type="button" className="btn" onClick={write} disabled={busy} style={{ minHeight: 52 }}>{busy ? "Writing…" : "✦ Write a new version"}</button>
-          </section>
+      <div className="composer-grid">
+        <aside className="composer-side card">
+          <div role="tablist" aria-label="Editor" className="composer-tabs">
+            {tabs.map(([id, label], k) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className="composer-tab">
+                <span className="composer-step">{k + 1}</span>{label}
+              </button>
+            ))}
+          </div>
+          <div className="composer-panel" key={tab}>
+            {tab === "write" && (
+              <>
+                <Group title="What is this email for?">
+                  <label className="field">Occasion<select className="input" value={occasion} onChange={(e) => setOccasion(e.target.value)}>{occasions.map((o) => <option key={o}>{o}</option>)}</select></label>
+                  <label className="field">Send to<select className="input" value={audience} onChange={(e) => setAudience(e.target.value)}>{audiences.map((a) => <option key={a}>{a}</option>)}</select></label>
+                  <label className="field">Offer or news <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>optional</span><textarea className="input" rows={2} value={offer} onChange={(e) => setOffer(e.target.value)} placeholder="e.g. Stay 3 nights, dinner on us" /></label>
+                  <label className="field">Voice<select className="input" value={voice} onChange={(e) => setVoice(e.target.value)}>{voices.map((v) => <option key={v}>{v}</option>)}</select></label>
+                  {err && <p className="error" role="alert">{err}</p>}
+                  <button type="button" className="btn btn-o" onClick={write} disabled={busy}>{busy ? "Writing…" : "✦ Write a new version"}</button>
+                </Group>
+                <Group title="Subject line" hint="Pick one. Under 50 characters reads best on phones.">
+                  {shownSubjects.map((sub, i) => (
+                    <button key={i} type="button" onClick={() => setPick(i)} aria-pressed={i === pick} className="subject-opt">
+                      <span className="subject-radio" aria-hidden />
+                      <span style={{ flex: 1 }}>{sub}</span>
+                      <span className="muted" style={{ fontSize: 12, color: sub.length > 50 ? "#9b1c1c" : undefined }}>{sub.length}</span>
+                    </button>
+                  ))}
+                </Group>
+                <button type="button" className="btn" onClick={() => setTab("design")}>Next: choose the design →</button>
+              </>
+            )}
 
-          <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
-            <h2 style={{ fontSize: 20 }}>Design</h2>
-            <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
-              <TemplateThumb t={t} photos={photos} brand={profile} fontId={design.fontId} width={86} onClick={() => setPicker(true)} />
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
-                <span className="muted" style={{ fontSize: 13 }}>{t.mood}</span>
-                <button type="button" className="btn btn-o btn-sm" onClick={() => setPicker(true)} style={{ minHeight: 38 }}>Change design</button>
-              </div>
-            </div>
-            <label className="field">Font
-              <select className="input" value={design.fontId ?? t.font} onChange={(e) => { setDesign({ ...design, fontId: e.target.value === t.font ? undefined : e.target.value }); setBaked(null); }}>
-                {fonts.map((f) => <option key={f.id} value={f.id}>{f.name}{f.id === t.font ? " (design default)" : ""}</option>)}
-              </select>
-            </label>
-            <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, cursor: "pointer" }}>
-              <input type="checkbox" checked={!!accent} onChange={(e) => { setDesign({ ...design, accent: e.target.checked ? profile.color : undefined }); setBaked(null); }} style={{ width: 18, height: 18, accentColor: "#001f1f" }} />
-              Use my brand colour <span style={{ width: 18, height: 18, borderRadius: "50%", background: profile.color }} />
-            </label>
-            <div className="field"><span>Photos <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Up to 4. This design shows {photoSlots(t)}.</span></span>
-              <PhotoEditor photos={photos} onChange={editPhotos} />
-            </div>
-          </section>
+            {tab === "design" && (
+              <>
+                <Group title="Design">
+                  <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
+                    <TemplateThumb t={t} photos={photos} brand={profile} fontId={design.fontId} width={92} hideName onClick={() => setPicker(true)} />
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start", minWidth: 0 }}>
+                      <b style={{ fontWeight: 500, fontSize: 17 }}>{t.name}</b>
+                      <span className="muted" style={{ fontSize: 13 }}>{t.mood}</span>
+                      <button type="button" className="btn btn-o btn-sm" onClick={() => setPicker(true)} style={{ minHeight: 36 }}>Browse 30 designs</button>
+                    </div>
+                  </div>
+                </Group>
+                <Group title="Font and colour">
+                  <select className="input" aria-label="Font" value={design.fontId ?? t.font} onChange={(e) => { setDesign({ ...design, fontId: e.target.value === t.font ? undefined : e.target.value }); setBaked(null); }}>
+                    {fonts.map((f) => <option key={f.id} value={f.id}>{f.name}{f.id === t.font ? " (design default)" : ""}</option>)}
+                  </select>
+                  <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, cursor: "pointer" }}>
+                    <input type="checkbox" checked={!!accent} onChange={(e) => { setDesign({ ...design, accent: e.target.checked ? profile.color : undefined }); setBaked(null); }} style={{ width: 18, height: 18, accentColor: "#001f1f" }} />
+                    Use my brand colour <span style={{ width: 18, height: 18, borderRadius: "50%", background: profile.color }} />
+                  </label>
+                </Group>
+                <Group title="Photos" hint={`Up to 4. This design shows ${photoSlots(t)}.`}>
+                  <PhotoEditor photos={photos} onChange={editPhotos} />
+                </Group>
+                <button type="button" className="btn" onClick={() => setTab("text")}>Next: check the text →</button>
+              </>
+            )}
 
-          <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
-            <h2 style={{ fontSize: 20 }}>Edit the text</h2>
-            <TextEditor c={letter} onChange={editText} />
-          </section>
-        </div>
+            {tab === "text" && (
+              <>
+                <Group title="Edit the text" hint="Changes show in the preview as you type.">
+                  <TextEditor c={letter} onChange={editText} />
+                </Group>
+                <button type="button" className="btn" onClick={() => setTab("send")}>Next: send →</button>
+              </>
+            )}
 
-        <section style={{ flex: "999 1 460px", display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+            {tab === "send" && (
+              <>
+                <Group title="Ready to send">
+                  <div style={{ display: "flex", flexDirection: "column" }}>
+                    {checks.map(([label, ok, fix]) => (
+                      <span key={label} style={{ display: "flex", gap: 10, alignItems: "center", padding: "10px 0", borderTop: "1px solid #f0eee8", fontSize: 14, color: ok ? "var(--forest)" : "#9b1c1c" }}>
+                        <span style={{ width: 20, height: 20, flex: "none", borderRadius: "50%", background: ok ? "var(--meadow)" : "#fdecec", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11 }}>{ok ? "✓" : "!"}</span>
+                        <span style={{ flex: 1 }}>{label}</span>
+                        {!ok && fix && (fix.startsWith("/") ? <a href={fix} style={{ fontSize: 13, fontWeight: 500 }}>Fix</a> : <button type="button" onClick={() => setTab(fix as Tab)} style={{ border: 0, background: "none", textDecoration: "underline", fontSize: 13, fontWeight: 500, cursor: "pointer", color: "var(--ink)" }}>Fix</button>)}
+                      </span>
+                    ))}
+                  </div>
+                </Group>
+                <Group title="Send">
+                  <span className="muted" style={{ fontSize: 14 }}>{guests.length ? `${guests.length.toLocaleString("en-US")} guest${guests.length === 1 ? "" : "s"} on your list.` : "No guests imported yet."} <a href="/guests">Manage guests</a></span>
+                  <button type="button" className="btn" style={{ minHeight: 52 }} onClick={() => setSending(true)}>Send with Brevo</button>
+                  <details className="more">
+                    <summary>Use another email platform</summary>
+                    <p className="muted" style={{ fontSize: 13, margin: "8px 0" }}>Paste the HTML into Mailchimp, Klaviyo or any platform. They fill in {"{{first_name}}"} and the unsubscribe link. Photos are embedded; if your platform needs hosted images, download them and upload them there.</p>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                      <button type="button" className="btn btn-o btn-sm" onClick={copyHtml} disabled={exporting}>{exporting ? "Preparing…" : "Copy HTML"}</button>
+                      <button type="button" className="btn btn-o btn-sm" onClick={() => copy(emailText(letter, profile, profile.bookingUrl), "Plain text")}>Copy plain text</button>
+                      <button type="button" className="btn btn-o btn-sm" onClick={() => copy(letter.subject, "Subject")}>Copy subject</button>
+                      {baked ? <button type="button" className="btn btn-o btn-sm" onClick={downloadImages}>Download photos</button> : guests.length > 0 ? <button type="button" className="btn btn-o btn-sm" onClick={() => copy(guests.map((g) => g.email).join("\n"), "Guest emails")}>Copy guest emails</button> : null}
+                    </div>
+                  </details>
+                </Group>
+              </>
+            )}
+          </div>
+        </aside>
+
+        <section className="composer-preview" aria-label="Email preview">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <span className="label">Preview · {t.name}</span>
             <div role="group" aria-label="Preview size" className="chips">
-              {(["desktop", "mobile"] as const).map((v) => <button key={v} type="button" className="chip-btn chip-dark" aria-pressed={view === v} onClick={() => setView(v)} style={{ minHeight: 36, textTransform: "capitalize" }}>{v}</button>)}
+              {(["desktop", "mobile"] as const).map((v) => <button key={v} type="button" className="chip-btn chip-dark" aria-pressed={view === v} onClick={() => setView(v)} style={{ minHeight: 34, fontSize: 13, textTransform: "capitalize" }}>{v}</button>)}
             </div>
           </div>
-          <div style={{ borderRadius: 22, overflow: "hidden", background: t.p.page, position: "relative" }}>
-            <div style={{ maxWidth: view === "mobile" ? 380 : 640, margin: "0 auto", transition: "max-width .4s ease", opacity: busy ? 0.45 : 1 }}>
-              <TemplateEmail t={t} c={letter} brand={profile} photos={photos} fontId={design.fontId} accent={accent} uid="composer" />
+          <div className="inbox">
+            <div className="inbox-head">
+              <span className="inbox-avatar" style={{ background: accent ?? t.p.accent }}>{profile.name.replace(/^the\s+/i, "").charAt(0).toUpperCase()}</span>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><b style={{ fontWeight: 600, fontSize: 14 }}>{profile.name}</b><span className="muted" style={{ fontSize: 12 }}>now</span></div>
+                <div style={{ fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{letter.subject}</div>
+                <div className="muted" style={{ fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{letter.preheader}</div>
+              </div>
             </div>
-            
+            <div style={{ background: t.p.page }}>
+              <div style={{ maxWidth: view === "mobile" ? 390 : 640, margin: "0 auto", transition: "max-width .4s ease", opacity: busy ? 0.45 : 1 }}>
+                <TemplateEmail t={t} c={letter} brand={profile} photos={photos} fontId={design.fontId} accent={accent} uid="composer" />
+              </div>
+            </div>
           </div>
         </section>
-
-        <aside style={{ flex: "1 1 280px", display: "flex", flexDirection: "column", gap: 16 }}>
-          <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 10 }}>
-            <h2 style={{ fontSize: 20, marginBottom: 4 }}>Subject line</h2>
-            {shownSubjects.map((s, i) => (
-              <button key={i} type="button" onClick={() => setPick(i)} aria-pressed={i === pick} style={{ textAlign: "left", border: `1.5px solid ${i === pick ? "var(--ink)" : "#ece9e1"}`, background: i === pick ? "var(--meadow)" : "#fff", borderRadius: 12, padding: "12px 14px", font: "15px var(--sans)", color: "var(--ink)", cursor: "pointer", display: "flex", justifyContent: "space-between", gap: 10 }}>
-                <span>{s}</span><span className="muted" style={{ fontSize: 12, flexShrink: 0 }}>{s.length}</span>
-              </button>
-            ))}
-          </section>
-          <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column" }}>
-            <h2 style={{ fontSize: 20, marginBottom: 8 }}>Ready to send</h2>
-            {checks.map(([label, ok]) => (
-              <span key={label} style={{ display: "flex", gap: 10, alignItems: "center", padding: "10px 0", borderTop: "1px solid #f0eee8", fontSize: 14, color: ok ? "var(--forest)" : "#9b1c1c" }}>
-                <span style={{ width: 20, height: 20, borderRadius: "50%", background: ok ? "var(--meadow)" : "#fdecec", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11 }}>{ok ? "✓" : "!"}</span>{label}
-              </span>
-            ))}
-            {!checks.slice(0, 4).every(([, ok]) => ok) && <a href="/settings" style={{ fontSize: 13, fontWeight: 500, marginTop: 8 }}>Fix in hotel profile →</a>}
-          </section>
-          <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 10 }}>
-            <h2 style={{ fontSize: 20 }}>Send</h2>
-            <button type="button" className="btn" style={{ minHeight: 52 }} onClick={() => setSending(true)}>Send with Brevo</button>
-            <span className="muted" style={{ fontSize: 13, textAlign: "center" }}>or copy it into another email platform:</span>
-            <span className="muted" style={{ fontSize: 14 }}>{guests.length ? `${guests.length.toLocaleString("en-US")} guest${guests.length === 1 ? "" : "s"} on your list.` : "No guests imported yet."} Paste the HTML into Mailchimp, Klaviyo or Brevo; they fill in {"{{first_name}}"} and the unsubscribe link.</span>
-            <span className="muted" style={{ fontSize: 13, background: "#f6f4ee", borderRadius: 10, padding: "10px 12px" }}>Photos are embedded in the HTML. If your email platform asks for hosted images, use <b style={{ fontWeight: 600 }}>Download photos</b> and upload them there.</span>
-            <button type="button" className="btn btn-o btn-sm" onClick={() => copy(emailText(letter, profile, profile.bookingUrl), "Plain text")}>Copy plain text</button>
-            <button type="button" className="btn btn-o btn-sm" onClick={() => copy(letter.subject, "Subject")}>Copy subject</button>
-            {baked && <button type="button" className="btn btn-o btn-sm" onClick={downloadImages}>Download photos</button>}
-            {guests.length > 0 && <button type="button" className="btn btn-o btn-sm" onClick={() => copy(guests.map((g) => g.email).join("\n"), "Guest emails")}>Copy guest emails</button>}
-          </section>
-        </aside>
       </div>
 
       {sending && user && (
         <BrevoSend uid={user.uid} userEmail={user.email ?? ""} hotelName={profile.name} guests={guests} subject={letter.subject} preheader={letter.preheader} campaignName={`${profile.name} · ${occasion}`}
-          prepareHtml={prepareHtml} blocker={!profile.address || /your street|example/i.test(profile.address) ? "Add your hotel's real mailing address first. US law requires it in every marketing email." : undefined} onClose={() => setSending(false)} onSent={(m) => { save(); flash(m); }} />
+          prepareHtml={prepareHtml} blocker={addressOk ? undefined : "Add your hotel's real mailing address first. US law requires it in every marketing email."} onClose={() => setSending(false)} onSent={(m) => { save(); flash(m); }} />
       )}
       {picker && (
         <div className="gallery-overlay" role="dialog" aria-modal="true" aria-label="Choose a design">
@@ -234,6 +279,17 @@ function Composer() {
         </div>
       )}
     </div>
+  );
+}
+
+type Tab = "write" | "design" | "text" | "send";
+
+function Group({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <section style={{ display: "flex", flexDirection: "column", gap: 12, paddingBottom: 18, borderBottom: "1px solid #f0eee8" }}>
+      <div><h2 style={{ fontSize: 17, fontWeight: 500 }}>{title}</h2>{hint && <p className="muted" style={{ fontSize: 13, marginTop: 2 }}>{hint}</p>}</div>
+      {children}
+    </section>
   );
 }
 

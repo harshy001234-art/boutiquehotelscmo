@@ -134,7 +134,7 @@ const layouts: Record<Template["layout"], (x: Ctx) => ReactNode> = {
         )}
         <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} style={{ margin: "30px 0 34px" }}><tbody><tr>
           <td style={{ fontStyle: "italic", fontSize: 15, color: p.muted, verticalAlign: "bottom", paddingLeft: 48 }}>Until then, warmly,<br />from all of us in {townOnly(b)}.</td>
-          <td align="right" style={{ paddingRight: 48, verticalAlign: "bottom" }}><div style={{ fontFamily: scriptFont, fontSize: 42, color: p.accent, lineHeight: 1 }}>{b.signer}</div><Label color={p.muted} style={{ fontSize: 9 }}>{b.signerRole}</Label></td>
+          <td align="right" style={{ paddingRight: 48, verticalAlign: "bottom" }}><div style={{ fontFamily: scriptFont, fontSize: b.signer.length > 8 ? 32 : 42, color: p.accent, lineHeight: 1, whiteSpace: "nowrap" }}>{b.signer}</div><Label color={p.muted} style={{ fontSize: 9 }}>{b.signerRole}</Label></td>
         </tr></tbody></table>
         {c.ps && <div style={{ padding: "0 48px 28px", fontSize: 14, color: p.muted, fontStyle: "italic" }}>P.S. {c.ps}</div>}
         <Foot x={x} />

@@ -9,7 +9,7 @@ import { TextEditor } from "./TextEditor";
 import { PhotoEditor } from "./PhotoEditor";
 import { TemplateEmail } from "./TemplateEmail";
 
-export function TemplateThumb({ t, photos, fontId, brand, active, onClick, width = 150 }: { t: Template; photos?: Photo[]; fontId?: string; brand?: HotelBrand; active?: boolean; onClick?: () => void; width?: number }) {
+export function TemplateThumb({ t, photos, fontId, brand, active, onClick, width = 150, hideName }: { t: Template; photos?: Photo[]; fontId?: string; brand?: HotelBrand; active?: boolean; onClick?: () => void; width?: number; hideName?: boolean }) {
   const s = sampleFor(t, brand);
   const scale = width / 600;
   return (
@@ -20,7 +20,7 @@ export function TemplateThumb({ t, photos, fontId, brand, active, onClick, width
           <TemplateEmail t={t} c={s.content} brand={s.brand} photos={photos} fontId={fontId} uid={`th-${t.id}`} />
         </span>
       </span>
-      <span style={{ fontSize: 13, fontWeight: active ? 600 : 500, paddingLeft: 2 }}>{t.name}</span>
+      {!hideName && <span style={{ fontSize: 13, fontWeight: active ? 600 : 500, paddingLeft: 2 }}>{t.name}</span>}
     </button>
   );
 }
