@@ -96,5 +96,5 @@ function LoginInner() {
 }
 
 export default function LoginPage() {
-  return <Suspense><LoginInner /></Suspense>;
+  return <Suspense fallback={<div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}><span className="muted">Loading…</span></div>}><LoginInner /></Suspense>;
 }

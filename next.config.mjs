@@ -1,6 +1,21 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  async headers() {
+    return [
+      {
+        // Pages: never let the hosting CDN or the browser keep an old page for long. After a deploy the old
+        // page points at script files that no longer exist, which shows as a blank or stuck screen.
+        source: "/((?!_next/static|_next/image|favicon|apple-touch-icon|.*\\.(?:png|jpg|jpeg|svg|webp|ico|woff2?)$).*)",
+        headers: [{ key: "Cache-Control", value: "public, max-age=0, s-maxage=60, must-revalidate" }],
+      },
+      {
+        // Script and style files have unique names per build, so they can be cached forever.
+        source: "/_next/static/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

@@ -23,6 +23,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link href={googleFontsHref} rel="stylesheet" />
       </head>
       <body>
+        {/* If a script file is missing (old page after a new deploy), reload once to get the fresh page. */}
+        <script dangerouslySetInnerHTML={{ __html: `window.addEventListener("error",function(e){var t=e&&e.target;if(t&&t.tagName==="SCRIPT"&&/\\/_next\\/static\\//.test(t.src||"")){try{if(sessionStorage.getItem("bhcmo-reloaded"))return;sessionStorage.setItem("bhcmo-reloaded","1");setTimeout(function(){sessionStorage.removeItem("bhcmo-reloaded")},30000)}catch(_){}location.reload()}},true);` }} />
         <SmoothScroll />
         <AuthProvider>{children}</AuthProvider>
       </body>
