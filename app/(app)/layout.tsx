@@ -37,15 +37,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <div style={{ minHeight: "100vh" }}>
       {demo && <div style={{ background: "var(--butter)", color: "#6b4a0f", fontSize: 13, textAlign: "center", padding: "8px 16px" }}>Demo mode: add your Firebase keys to .env.local to turn on real accounts.</div>}
       <header style={{ background: "var(--parch)", borderBottom: "1px solid rgba(0,31,31,.06)", position: "sticky", top: 0, zIndex: 20 }}>
-        <div className="container" style={{ minHeight: 68, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px 32px" }}>
+        <div className="container" style={{ minHeight: 64, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 32px", paddingTop: 8 }}>
           <Logo href="/dashboard" size={19} />
-          <nav aria-label="App" style={{ display: "flex", flexWrap: "wrap", gap: 4, flex: 1, fontSize: 14, fontWeight: 500 }}>
+          <nav aria-label="App" className="app-nav" style={{ display: "flex", flexWrap: "wrap", gap: 4, flex: 1, fontSize: 14, fontWeight: 500 }}>
             {nav.map(([href, label]) => {
               const active = path === href || (href !== "/dashboard" && path?.startsWith(href.split("/").slice(0, 2).join("/")));
               return <Link key={href} href={href} style={{ padding: "8px 14px", borderRadius: 22, textDecoration: "none", color: active ? "var(--ink)" : "var(--slate)", background: active ? "var(--meadow)" : "transparent" }}>{label}</Link>;
             })}
           </nav>
-          <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 10, fontSize: 14 }}>
+          <div className="app-account" style={{ position: "relative", display: "flex", alignItems: "center", gap: 10, fontSize: 14 }}>
             <span className="muted hide-sm">{profile.name}</span>
             <button type="button" onClick={() => setMenu((m) => !m)} aria-label="Account menu" aria-expanded={menu} style={{ width: 36, height: 36, borderRadius: "50%", border: 0, background: "var(--butter)", fontWeight: 500, cursor: "pointer" }}>{initial}</button>
             {menu && (

@@ -83,10 +83,10 @@ export function EmailLetter({ c, brand = sampleBrand, greeting = "Sarah", writin
               <div style={{ borderTop: "1px solid #2b2023", borderBottom: "1px solid #2b2023", padding: compact ? "16px 12px" : "22px 18px", display: "flex", flexDirection: "column", alignItems: "center", gap: 12, textAlign: "center" }}>
                 {c.offerTitle && <span style={{ fontFamily: "var(--sans)", fontSize: 10, letterSpacing: ".26em", color: "#8d6420" }}>{c.offerTitle.toUpperCase()}</span>}
                 {c.offerHeadline && <span style={{ fontSize: compact ? 22 : 28, fontWeight: 600, lineHeight: 1.05, color: col }}>{c.offerHeadline}</span>}
-                <div style={{ display: "grid", gridTemplateColumns: `repeat(${c.offerItems.length}, minmax(0,1fr))`, width: "100%", fontFamily: "var(--sans)", fontSize: 11, letterSpacing: ".08em", color: "#3e3235" }}>
+                <div style={{ display: "grid", gridTemplateColumns: `repeat(${c.offerItems.length}, minmax(0,1fr))`, width: "100%", fontFamily: "var(--sans)", fontSize: compact ? 9 : 11, letterSpacing: compact ? ".04em" : ".08em", color: "#3e3235" }}>
                   {c.offerItems.map(([big, small], i) => (
-                    <span key={i} style={{ display: "flex", flexDirection: "column", gap: 2, borderLeft: i ? "1px solid #d9c7b4" : "none" }}>
-                      <b style={{ fontFamily: "var(--serif)", fontSize: compact ? 18 : 22, letterSpacing: 0, fontWeight: 600 }}>{big}</b>{small.toUpperCase()}
+                    <span key={i} style={{ display: "flex", flexDirection: "column", gap: 2, padding: "0 4px", minWidth: 0, borderLeft: i ? "1px solid #d9c7b4" : "none" }}>
+                      <b style={{ fontFamily: "var(--serif)", fontSize: compact ? 14 : "clamp(16px,4.2vw,22px)", letterSpacing: 0, fontWeight: 600, lineHeight: 1.15 }}>{big}</b>{small.toUpperCase()}
                     </span>
                   ))}
                 </div>

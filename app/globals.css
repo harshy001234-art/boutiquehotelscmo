@@ -88,7 +88,7 @@ textarea.input { padding: 12px 14px; min-height: 96px; resize: vertical; line-he
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-@media (max-width: 900px) { .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid-2 { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid-2 { grid-template-columns: minmax(0, 1fr) !important; } }
 @media (max-width: 600px) { .grid-3, .grid-4 { grid-template-columns: minmax(0, 1fr); } .hide-sm { display: none !important; } }
 
 .fade-up { animation: fadeUp .5s ease both; }
@@ -116,4 +116,26 @@ textarea.input { padding: 12px 14px; min-height: 96px; resize: vertical; line-he
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .ink path, .ink circle { stroke-dashoffset: 0; }
+}
+
+/* Mobile navigation */
+.menu-btn { display: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(0,31,31,.14); background: #fff; align-items: center; justify-content: center; cursor: pointer; color: var(--ink); }
+.mobile-menu { display: none; }
+@media (max-width: 860px) {
+  .site-nav, .site-actions { display: none !important; }
+  .menu-btn { display: inline-flex; margin-left: auto; }
+  .mobile-menu { display: flex; flex-direction: column; gap: 4px; padding: 8px 20px 20px; background: var(--parch); border-bottom: 1px solid rgba(0,31,31,.08); animation: fadeUp .25s ease both; }
+  .mobile-menu a { padding: 14px 4px; font-size: 17px; font-weight: 500; text-decoration: none; border-bottom: 1px solid rgba(0,31,31,.06); }
+  .app-nav { order: 3; flex: 1 1 100% !important; flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 0 20px 10px; }
+  .app-nav::-webkit-scrollbar { display: none; }
+  .app-nav a { white-space: nowrap; flex-shrink: 0; }
+  .app-account { margin-left: auto; }
+}
+@media (max-width: 600px) {
+  .container { padding-left: 20px !important; padding-right: 20px !important; }
+  .h1 { font-size: 44px !important; }
+  .h2 { font-size: 34px !important; }
+  .card-pad { padding: 18px !important; }
+  .stack-sm { flex-direction: column !important; align-items: stretch !important; }
+  main.container { padding-top: 24px !important; }
 }

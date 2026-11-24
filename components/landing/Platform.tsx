@@ -72,7 +72,7 @@ export function Platform() {
             {sampleLetters.map((l, i) => (
               <button key={i} type="button" onClick={() => choose(i)} aria-pressed={i === pick} style={{ textAlign: "left", border: `1.5px solid ${i === pick ? "var(--ink)" : "#ece9e1"}`, background: i === pick ? "var(--meadow)" : "#fff", borderRadius: 12, padding: "12px 14px", font: "15px var(--sans)", color: "var(--ink)", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, transition: "background-color .35s ease, border-color .35s ease" }}>
                 <span>{l.subject}{i === pick && writing && <span style={{ display: "inline-block", width: 1.5, height: 15, background: "var(--ink)", marginLeft: 3, verticalAlign: -2, animation: "blink 1s steps(1) infinite" }} />}</span>
-                <span className="muted" style={{ fontSize: 12, whiteSpace: "nowrap" }}>{opens[i]}</span>
+                <span className="muted" style={{ fontSize: 12, flexShrink: 0 }}>{opens[i].replace(" open", "")}</span>
               </button>
             ))}
             <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 6 }}>
@@ -115,7 +115,7 @@ export function Platform() {
         <article className="sh lift" style={{ background: "var(--petal)", borderRadius: 29, padding: "30px 30px 0", display: "flex", flexDirection: "column", gap: 20, overflow: "hidden" }}>
           <CardHead title="Guest lists" desc="Import past guests and send to the right segment." href="/signup" ink="#7a2251" deep="#f5c7f8" icon={ico("M9 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5", "#7a2251")} />
           <div className="sh" style={{ background: "#fff", borderRadius: "22px 22px 0 0", padding: "20px 20px 24px", display: "flex", flexDirection: "column", gap: 14, flex: 1 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
               <span style={{ display: "flex", alignItems: "center", paddingLeft: 8 }}>
                 {[["S", "var(--butter)"], ["J", "var(--mint)"], ["P", "var(--lav)"], ["T", "var(--meadow)"], ["G", "var(--petal)"]].map(([i, bg]) => <span key={i} style={{ width: 30, height: 30, borderRadius: "50%", background: bg, border: "2px solid #fff", marginLeft: -8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 500 }}>{i}</span>)}
                 <span style={{ marginLeft: 10, fontSize: 22, fontWeight: 500 }}>2,418</span><span className="muted" style={{ marginLeft: 6, fontSize: 13 }}>guests</span>

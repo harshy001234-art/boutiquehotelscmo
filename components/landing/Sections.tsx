@@ -27,13 +27,13 @@ export function HowItWorks() {
         </div>
         <p className="lead" style={{ flex: "1 1 320px", maxWidth: 400 }}>No agency, no designer, no copywriter. Just your hotel, your guests and about five minutes.</p>
       </div>
-      <div className="grid-2" style={{ background: "var(--butter)", borderRadius: 29, padding: 28, gridTemplateColumns: "minmax(0,.9fr) minmax(0,1.1fr)", gap: 28 }}>
+      <div className="grid-2 card-pad" style={{ background: "var(--butter)", borderRadius: 29, padding: 28, gridTemplateColumns: "minmax(0,.9fr) minmax(0,1.1fr)", gap: 28 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {steps.map((s, i) => (
             <button key={s.t} type="button" onClick={() => go(i)} aria-pressed={i === step} style={{ textAlign: "left", border: 0, cursor: "pointer", borderRadius: 20, padding: "20px 22px", background: i === step ? "#fff" : "transparent", color: "var(--ink)", display: "flex", flexDirection: "column", gap: 8, transition: "background-color .3s ease" }}>
               <span style={{ display: "flex", alignItems: "center", gap: 14 }}>
                 <span style={{ flex: "none", width: 34, height: 34, borderRadius: "50%", background: i === step ? "var(--ink)" : "rgba(0,31,31,.08)", color: i === step ? "#fff" : "var(--ink)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 500 }}>{i + 1}</span>
-                <span style={{ fontSize: 22, fontWeight: 500 }}>{s.t}</span>
+                <span style={{ fontSize: "clamp(18px,4.6vw,22px)", fontWeight: 500 }}>{s.t}</span>
                 <span style={{ marginLeft: "auto", fontSize: 13, color: "var(--saffron)", fontWeight: 500, whiteSpace: "nowrap" }}>{s.stat}</span>
               </span>
               {i === step && (
@@ -45,7 +45,7 @@ export function HowItWorks() {
             </button>
           ))}
         </div>
-        <div className="sh" style={{ background: "#fff", borderRadius: 22, padding: 26, minHeight: 360 }}>
+        <div className="sh card-pad" style={{ background: "#fff", borderRadius: 22, padding: 26, minHeight: 360 }}>
           {step === 0 && (
             <div key="s0" className="fade-up" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <span className="label">Your hotel</span>
