@@ -24,6 +24,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { profile, ready } = useProfile(user?.uid);
   const [menu, setMenu] = useState(false);
   const acct = useRef<HTMLDivElement>(null);
+  const leaving = useRef(false);
+  const logOut = async () => { leaving.current = true; setMenu(false); try { await signOut(); } finally { window.location.replace("/"); } };
   useEffect(() => {
     if (!menu) return;
     const close = (e: MouseEvent | KeyboardEvent) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : !acct.current?.contains(e.target as Node)) setMenu(false); };
@@ -33,7 +35,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => setMenu(false), [path]);
 
   useEffect(() => {
-    if (!loading && !user) router.replace("/login");
+    if (!loading && !user && !leaving.current) router.replace("/login");
   }, [loading, user, router]);
   useEffect(() => {
     if (user && ready && !profile) router.replace("/signup");
@@ -76,8 +78,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 <div style={{ height: 1, background: "#f0eee8", margin: "0 4px 6px" }} />
                 <Link role="menuitem" href="/settings" onClick={() => setMenu(false)}>{mi("M3 21V8l9-5 9 5v13M9 21v-6h6v6")}Hotel profile</Link>
                 <Link role="menuitem" href="/calendar" onClick={() => setMenu(false)}>{mi("M4 6h16v15H4zM4 10h16M8 3v4M16 3v4")}Calendar &amp; dates</Link>
+                <Link role="menuitem" href="/" onClick={() => setMenu(false)}>{mi("M3 11l9-7 9 7M5 10v10h14V10")}Go to website</Link>
                 <div style={{ height: 1, background: "#f0eee8", margin: "6px 4px" }} />
-                <button role="menuitem" type="button" onClick={async () => { await signOut(); router.replace("/"); }} style={{ color: "var(--oxblood)" }}>{mi("M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10")}Log out</button>
+                <button role="menuitem" type="button" onClick={logOut} style={{ color: "var(--oxblood)" }}>{mi("M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10")}Log out</button>
               </div>
             )}
           </div>
