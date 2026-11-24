@@ -3,7 +3,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { HotelBrand } from "@/components/EmailLetter";
 import type { Photo } from "@/lib/photos";
 import { sampleFor } from "@/lib/templateSamples";
-import { categories, fonts, templateById, templates, type Template } from "@/lib/templates";
+import type { LetterContent } from "@/components/EmailLetter";
+import { categories, fonts, photoSlots, templateById, templates, type Template } from "@/lib/templates";
+import { TextEditor } from "./TextEditor";
 import { PhotoEditor } from "./PhotoEditor";
 import { TemplateEmail } from "./TemplateEmail";
 
@@ -29,7 +31,7 @@ type StudioProps = {
   photos?: Photo[];
   onPhotos?: (p: Photo[]) => void;
   initialId?: string;
-  onUse: (t: Template, fontId?: string) => void;
+  onUse: (t: Template, fontId?: string, content?: LetterContent) => void;
   onClose?: () => void;
 };
 
@@ -46,7 +48,10 @@ export function TemplateStudio({ variant, brand, photos: extPhotos, onPhotos, in
 
   const list = useMemo(() => (cat === "All" ? templates : templates.filter((t) => t.category === cat)), [cat]);
   const t = templateById(id);
-  const s = sampleFor(t, brand);
+  const [edits, setEdits] = useState<Record<string, LetterContent>>({});
+  const [editOpen, setEditOpen] = useState(false);
+  const base = sampleFor(t, brand);
+  const s = { ...base, content: edits[t.id] ?? base.content };
   const idx = templates.indexOf(t);
   const go = (d: number) => { const n = templates[(idx + d + templates.length) % templates.length]; setId(n.id); setFontId(undefined); };
 
@@ -120,11 +125,18 @@ export function TemplateStudio({ variant, brand, photos: extPhotos, onPhotos, in
           </div>
 
           <div className="card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 12 }}>
-            <span className="label">{variant === "landing" ? "Try it with your photo" : "Your photos"}</span>
+            <span className="label" style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>{variant === "landing" ? "Try it with your photos" : "Your photos"}<span style={{ textTransform: "none", letterSpacing: 0 }}>This design shows {photoSlots(t)} photo{photoSlots(t) > 1 ? "s" : ""}{photos.length ? ` · ${photos.length} added` : ""}</span></span>
             <PhotoEditor photos={photos} onChange={setPhotos} hint={variant === "landing" ? "See the design with your own hotel. Your photo stays in this browser." : undefined} />
           </div>
 
-          <button type="button" className="btn" style={{ minHeight: 54 }} onClick={() => onUse(t, fontId)}>{variant === "landing" ? "Start free with this design" : "Use this design"} →</button>
+          <div className="card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 12 }}>
+            <button type="button" onClick={() => setEditOpen((o) => !o)} aria-expanded={editOpen} style={{ border: 0, background: "none", padding: 0, cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", font: "inherit", color: "var(--ink)" }}>
+              <span className="label">Edit the text</span><span style={{ fontSize: 18, transform: editOpen ? "rotate(45deg)" : "none", transition: "transform .2s" }}>+</span>
+            </button>
+            {editOpen && <TextEditor c={s.content} onChange={(c) => setEdits({ ...edits, [t.id]: c })} onReset={edits[t.id] ? () => { const n = { ...edits }; delete n[t.id]; setEdits(n); } : undefined} />}
+          </div>
+
+          <button type="button" className="btn" style={{ minHeight: 54 }} onClick={() => onUse(t, fontId, edits[t.id])}>{variant === "landing" ? "Start free with this design" : "Use this design"} →</button>
         </aside>
       </div>
     </div>

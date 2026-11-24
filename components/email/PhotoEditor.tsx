@@ -4,7 +4,7 @@ import { compressImage, filterCss, newPhoto, presets, type Photo } from "@/lib/p
 
 type Props = { photos: Photo[]; onChange: (p: Photo[]) => void; max?: number; hint?: string };
 
-export function PhotoEditor({ photos, onChange, max = 3, hint }: Props) {
+export function PhotoEditor({ photos, onChange, max = 4, hint }: Props) {
   const [sel, setSel] = useState(0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");

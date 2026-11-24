@@ -5,6 +5,7 @@ import type { LetterContent } from "@/components/EmailLetter";
 import { PhotoEditor } from "@/components/email/PhotoEditor";
 import { TemplateEmail } from "@/components/email/TemplateEmail";
 import { TemplateStudio, TemplateThumb } from "@/components/email/TemplateStudio";
+import { TextEditor } from "@/components/email/TextEditor";
 import { useAuth } from "@/lib/auth";
 import { evergreen, upcoming } from "@/lib/calendar";
 import { emailText } from "@/lib/emailHtml";
@@ -14,7 +15,7 @@ import { sampleLetters } from "@/lib/samples";
 import { sampleContent } from "@/lib/templateSamples";
 import { getDefaultDesign, useCampaigns, useGuests } from "@/lib/store";
 import { exportTemplateHtml } from "@/lib/templateExport";
-import { fonts, templateById, type Design } from "@/lib/templates";
+import { fonts, photoSlots, templateById, type Design } from "@/lib/templates";
 
 const audiences = ["Past guests", "VIP and repeat guests", "Guests who booked via OTAs", "Lapsed guests (12+ months)", "Newsletter subscribers"];
 const voices = ["Warm and intimate", "Refined and formal", "Relaxed and modern", "Adventurous and outdoorsy"];
@@ -68,6 +69,12 @@ function Composer() {
   const accent = design.accent;
   const flash = (m: string) => { setNote(m); setTimeout(() => setNote(""), 2600); };
   const editPhotos = (p: typeof photos) => { if (!setPhotos(p)) flash("This browser is out of space for more photos. Remove one and try again."); setBaked(null); };
+
+  const editText = (c: LetterContent) => {
+    const subs = sample ? [c.subject] : subjects.map((x, i) => (i === pick ? c.subject : x));
+    setSubjects(subs); if (sample) setPick(0);
+    setContent(c); setIsSample(false); setBaked(null);
+  };
 
   const write = async () => {
     setErr(""); setBusy(true);
@@ -151,9 +158,14 @@ function Composer() {
               <input type="checkbox" checked={!!accent} onChange={(e) => { setDesign({ ...design, accent: e.target.checked ? profile.color : undefined }); setBaked(null); }} style={{ width: 18, height: 18, accentColor: "#001f1f" }} />
               Use my brand colour <span style={{ width: 18, height: 18, borderRadius: "50%", background: profile.color }} />
             </label>
-            <div className="field"><span>Photos <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Up to 3, used in every design</span></span>
+            <div className="field"><span>Photos <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Up to 4. This design shows {photoSlots(t)}.</span></span>
               <PhotoEditor photos={photos} onChange={editPhotos} />
             </div>
+          </section>
+
+          <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
+            <h2 style={{ fontSize: 20 }}>Edit the text</h2>
+            <TextEditor c={letter} onChange={editText} />
           </section>
         </div>
 
@@ -207,7 +219,7 @@ function Composer() {
           <div className="container" style={{ padding: "20px 24px 60px" }}>
             <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}><button type="button" className="btn btn-o btn-sm" onClick={() => setPicker(false)} style={{ border: "1.5px solid var(--ink)" }}>Close ✕</button></div>
             <TemplateStudio variant="app" brand={profile} photos={photos} onPhotos={editPhotos} initialId={t.id} onClose={() => setPicker(false)}
-              onUse={(nt, f) => { setDesign({ ...design, templateId: nt.id, fontId: f }); setBaked(null); setPicker(false); }} />
+              onUse={(nt, f, c) => { setDesign({ ...design, templateId: nt.id, fontId: f }); if (c) editText(c); setBaked(null); setPicker(false); }} />
           </div>
         </div>
       )}

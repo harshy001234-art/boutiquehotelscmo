@@ -74,6 +74,9 @@ export const templates: Template[] = [
   { id: "travel-log", name: "Travel Log", layout: "journal", category: "Seasonal", sample: "summer", font: "marcellus", scene: "desert", mood: "Sand-coloured travel diary for road-trip season.", p: P("#efe3d0", "#fbf4e6", "#3a2c1f", "#857360", "#8c5a2b", "#ffffff", "#f5ead6", "#e3d0b2", ["#fae0bd", "#fdf3e2"], "#e1b17e", "#8c5a2b", "#ffcf75") },
 ];
 
+/** How many different photos each layout shows. */
+export const photoSlots = (t: Template) => (t.layout === "gallery" ? 4 : 1);
+
 export const templateById = (id?: string) => templates.find((t) => t.id === id) ?? templates[0];
 export const categories: ("All" | Category)[] = ["All", "Holiday", "Seasonal", "Offers", "Welcome", "Newsletter"];
 

@@ -352,9 +352,9 @@ const layouts: Record<Template["layout"], (x: Ctx) => ReactNode> = {
           {c.paragraphs.map((r, i) => <Para key={i} style={{ color: p.muted }}>{r}</Para>)}
         </div>
         {c.offerItems && (
-          <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} style={{ marginTop: 8 }}><tbody><tr>
-            {c.offerItems.map(([a, bb], i) => <td key={i} width="33%" style={{ padding: "0 8px", paddingLeft: i === 0 ? 40 : 8, paddingRight: i === 2 ? 40 : 8 }}><div style={{ background: p.soft, padding: "20px 10px", textAlign: "center" }}><div style={{ fontFamily: f.head, fontSize: 24, color: p.accent, fontWeight: f.headWeight }}>{a}</div><Label color={p.muted} style={{ fontSize: 9, marginTop: 6 }}>{bb}</Label></div></td>)}
-          </tr></tbody></table>
+          <div style={{ padding: "8px 32px 0" }}><table role="presentation" width="100%" cellPadding={0} cellSpacing={0} style={{ tableLayout: "fixed" }}><tbody><tr>
+            {c.offerItems.map(([a, bb], i) => <td key={i} width="33%" style={{ padding: "0 8px" }}><div style={{ background: p.soft, padding: "20px 10px", textAlign: "center" }}><div style={{ fontFamily: f.head, fontSize: 24, color: p.accent, fontWeight: f.headWeight }}>{a}</div><Label color={p.muted} style={{ fontSize: 9, marginTop: 6 }}>{bb}</Label></div></td>)}
+          </tr></tbody></table></div>
         )}
         <div style={{ padding: "30px 40px 36px", fontSize: 14, color: p.muted }}><b style={{ color: p.ink, fontWeight: 600 }}>{b.signer}</b> · {b.signerRole}{c.ps ? <><br /><br />P.S. {c.ps}</> : null}</div>
         <Foot x={x} />
@@ -376,9 +376,9 @@ const layouts: Record<Template["layout"], (x: Ctx) => ReactNode> = {
           <H x={x} size={36} style={{ marginBottom: 18 }}>{c.headline}</H>
           {c.paragraphs.map((r, i) => <Para key={i} style={{ color: p.muted }}>{i === 0 ? `${x.greet}, ${r.charAt(0).toLowerCase()}${r.slice(1)}` : r}</Para>)}
         </div>
-        <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} style={{ marginTop: 10 }}><tbody><tr>
-          {[1, 2, 3].map((n, i) => <td key={n} width="33%" style={{ padding: "0 6px", paddingLeft: i === 0 ? 18 : 6, paddingRight: i === 2 ? 18 : 6, verticalAlign: "top" }}>{x.img(n, 1)}<Label color={p.ink} style={{ fontSize: 9, marginTop: 9, textAlign: "center" }}>{caps[i]}</Label></td>)}
-        </tr></tbody></table>
+        <div style={{ padding: "10px 12px 0" }}><table role="presentation" width="100%" cellPadding={0} cellSpacing={0} style={{ tableLayout: "fixed" }}><tbody><tr>
+          {[1, 2, 3].map((n, i) => <td key={n} width="33%" style={{ padding: "0 6px", verticalAlign: "top" }}>{x.img(n, 1)}<Label color={p.ink} style={{ fontSize: 9, marginTop: 9, textAlign: "center" }}>{caps[i]}</Label></td>)}
+        </tr></tbody></table></div>
         <div style={{ margin: "26px 18px 0", background: p.accent, color: p.onAccent, padding: "34px 30px", textAlign: "center" }}>
           <Label color={p.onAccent} style={{ opacity: 0.75, marginBottom: 10 }}>{c.offerTitle ?? "This season"}</Label>
           <div style={{ fontFamily: f.head, fontSize: 28, lineHeight: 1.15, marginBottom: 22, fontWeight: f.headWeight }}>{c.offerHeadline ?? c.headline}</div>
