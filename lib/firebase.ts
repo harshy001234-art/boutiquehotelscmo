@@ -9,11 +9,16 @@ export const firebaseEnabled = !demoMode && Boolean(config.apiKey && config.auth
 let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
 
+export function getFirebaseApp(): FirebaseApp | null {
+  if (!firebaseEnabled || typeof window === "undefined") return null;
+  if (!app) app = getApps()[0] ?? initializeApp(config);
+  return app;
+}
+
 export function getFirebaseAuth(): Auth | null {
   if (!firebaseEnabled || typeof window === "undefined") return null;
   if (!auth) {
-    app = getApps()[0] ?? initializeApp(config);
-    auth = getAuth(app);
+    auth = getAuth(getFirebaseApp()!);
   }
   return auth;
 }

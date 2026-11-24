@@ -1,17 +1,15 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useHotelDoc } from "@/lib/db";
 import type { Guest } from "@/lib/store";
 
 export type BrevoSettings = { apiKey: string; senderName: string; senderEmail: string; replyTo?: string; account?: string };
 type Sender = { name: string; email: string; active: boolean };
 
-/** Brevo connection for this hotel, kept in this browser for now. */
+/** The hotel's own Brevo connection (advanced), stored privately in Firestore. */
 export function useBrevo(uid?: string) {
-  const k = uid ? `bhcmo-brevo-${uid}` : "";
-  const [s, setS] = useState<BrevoSettings | null>(null);
-  useEffect(() => { if (!k) return; try { const raw = localStorage.getItem(k); setS(raw ? JSON.parse(raw) : null); } catch {} }, [k]);
-  const save = useCallback((v: BrevoSettings | null) => { setS(v); if (!k) return; try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch {} }, [k]);
-  return [s, save] as const;
+  const { value, save } = useHotelDoc<BrevoSettings>(uid, { sub: ["private", "brevo"], localName: "brevo" });
+  return [value, (v: BrevoSettings | null) => { save(v); }] as const;
 }
 
 async function call<T>(body: object): Promise<T> {

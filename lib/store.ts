@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useHotelCollection } from "./db";
 import type { LetterContent } from "@/components/EmailLetter";
 import type { Design } from "./templates";
 
@@ -8,23 +8,8 @@ export type Campaign = { id: string; occasion: string; audience: string; subject
   /** Set once sent through the app. */
   status?: "draft" | "sent" | "scheduled"; sentAt?: string; brevoId?: number; recipients?: number; via?: "platform" | "own" };
 
-/** Small per-user store in this browser. Replace with Firestore collections later. */
-function useStored<T>(uid: string | undefined, name: string, initial: T) {
-  const [value, setValue] = useState<T>(initial);
-  const k = uid ? `bhcmo-${name}-${uid}` : "";
-  useEffect(() => {
-    if (!k) return;
-    try { const raw = localStorage.getItem(k); if (raw) setValue(JSON.parse(raw)); } catch {}
-  }, [k]);
-  const save = useCallback((v: T) => {
-    setValue(v);
-    if (k) try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
-  }, [k]);
-  return [value, save] as const;
-}
-
-export const useGuests = (uid?: string) => useStored<Guest[]>(uid, "guests", []);
-export const useCampaigns = (uid?: string) => useStored<Campaign[]>(uid, "campaigns", []);
+export const useGuests = (uid?: string) => useHotelCollection<Guest>(uid, "guests", { idOf: (g) => g.email.toLowerCase() });
+export const useCampaigns = (uid?: string) => useHotelCollection<Campaign>(uid, "campaigns", { idOf: (c) => c.id, maxDocBytes: 900_000 });
 
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
 

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useHotelCollection } from "./db";
 
 export type Photo = { id: string; src: string; zoom: number; x: number; y: number; brightness: number; contrast: number; saturate: number; warmth: number; preset: string };
 
@@ -25,7 +25,10 @@ export async function compressImage(file: File, max = 1600): Promise<string> {
     const c = document.createElement("canvas");
     c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
     c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL("image/jpeg", 0.84);
+    // Keep each photo comfortably under the 1 MB database document limit.
+    let q = 0.84, out = c.toDataURL("image/jpeg", q);
+    while (out.length > 880_000 && q > 0.5) { q -= 0.08; out = c.toDataURL("image/jpeg", q); }
+    return out;
   } finally { URL.revokeObjectURL(url); }
 }
 
@@ -80,18 +83,8 @@ export async function bakeSvg(svg: string, aspect: number, width = 1200) {
   return c.toDataURL("image/jpeg", 0.88);
 }
 
-/** The hotel's photo library, stored in this browser for now (Firebase Storage later). */
+/** The hotel's photo library, stored in Firestore (one document per photo, kept under 1 MB). */
 export function usePhotos(uid?: string) {
-  const k = uid ? `bhcmo-photos-${uid}` : "";
-  const [photos, setPhotos] = useState<Photo[]>([]);
-  useEffect(() => {
-    if (!k) return;
-    try { const raw = localStorage.getItem(k); if (raw) setPhotos(JSON.parse(raw)); } catch {}
-  }, [k]);
-  const save = useCallback((v: Photo[]) => {
-    setPhotos(v);
-    if (!k) return true;
-    try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; }
-  }, [k]);
-  return [photos, save] as const;
+  const [photos, save] = useHotelCollection<Photo>(uid, "photos", { idOf: (p) => p.id, ordered: true, maxDocBytes: 950_000 });
+  return [photos, (v: Photo[]) => { save(v); return v.every((p) => p.src.length < 940_000); }] as const;
 }

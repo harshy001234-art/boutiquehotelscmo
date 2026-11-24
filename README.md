@@ -53,9 +53,17 @@ Safety: guests are imported into a list in a per-hotel folder (`hotel-<uid>`), e
 
 Hotels that already use Brevo can still connect their own account under **Hotel profile → Sending → Advanced**.
 
-## Data
+## Data (Firestore)
 
-Hotel profile, guests and campaign drafts are stored per user in the browser (`localStorage`) for now. Next step: move `lib/profile.ts` and `lib/store.ts` to Firestore.
+Each hotel's data lives in Cloud Firestore (project `boutiquehotelscmo-54af2`, location `nam5`, US):
+
+- `hotels/{uid}`: `{ profile }`
+- `hotels/{uid}/guests/{email}`
+- `hotels/{uid}/campaigns/{id}`
+- `hotels/{uid}/photos/{id}` (each photo compressed to stay under the 1 MB document limit)
+- `hotels/{uid}/private/brevo` (only if the hotel connects its own Brevo account)
+
+Security rules (`firestore.rules`, already published) let a signed-in hotel read and write only its own `hotels/{uid}` tree. Data syncs live across devices and is cached offline. Anything a hotel saved in the browser before Firestore is moved over automatically the first time it signs in. With `NEXT_PUBLIC_DEMO_MODE=1` the app uses the browser's localStorage instead.
 
 ## Deploy
 
