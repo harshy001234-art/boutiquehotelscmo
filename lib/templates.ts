@@ -1,22 +1,22 @@
 export type FontPair = { id: string; name: string; head: string; body: string; headWeight: number; caps?: boolean };
 
-const sans = '"DM Sans",Helvetica,Arial,sans-serif';
+const sans = "'DM Sans',Helvetica,Arial,sans-serif";
 export const fonts: FontPair[] = [
-  { id: "cormorant", name: "Cormorant", head: '"Cormorant Garamond",Georgia,serif', body: 'Lora,Georgia,serif', headWeight: 600 },
-  { id: "playfair", name: "Playfair", head: '"Playfair Display",Georgia,serif', body: 'Lora,Georgia,serif', headWeight: 500 },
+  { id: "cormorant", name: "Cormorant", head: "'Cormorant Garamond',Georgia,serif", body: 'Lora,Georgia,serif', headWeight: 600 },
+  { id: "playfair", name: "Playfair", head: "'Playfair Display',Georgia,serif", body: 'Lora,Georgia,serif', headWeight: 500 },
   { id: "fraunces", name: "Fraunces", head: 'Fraunces,Georgia,serif', body: sans, headWeight: 500 },
-  { id: "baskerville", name: "Baskerville", head: '"Libre Baskerville",Georgia,serif', body: '"Libre Baskerville",Georgia,serif', headWeight: 400 },
-  { id: "garamond", name: "Garamond", head: '"EB Garamond",Garamond,Georgia,serif', body: '"EB Garamond",Garamond,Georgia,serif', headWeight: 500 },
-  { id: "bodoni", name: "Bodoni", head: '"Bodoni Moda",Didot,Georgia,serif', body: 'Jost,Helvetica,Arial,sans-serif', headWeight: 500 },
+  { id: "baskerville", name: "Baskerville", head: "'Libre Baskerville',Georgia,serif", body: "'Libre Baskerville',Georgia,serif", headWeight: 400 },
+  { id: "garamond", name: "Garamond", head: "'EB Garamond',Garamond,Georgia,serif", body: "'EB Garamond',Garamond,Georgia,serif", headWeight: 500 },
+  { id: "bodoni", name: "Bodoni", head: "'Bodoni Moda',Didot,Georgia,serif", body: 'Jost,Helvetica,Arial,sans-serif', headWeight: 500 },
   { id: "italiana", name: "Italiana", head: 'Italiana,Didot,Georgia,serif', body: 'Jost,Helvetica,Arial,sans-serif', headWeight: 400 },
-  { id: "cinzel", name: "Cinzel", head: 'Cinzel,"Trajan Pro",Georgia,serif', body: '"EB Garamond",Garamond,Georgia,serif', headWeight: 500, caps: true },
+  { id: "cinzel", name: "Cinzel", head: "Cinzel,'Trajan Pro',Georgia,serif", body: "'EB Garamond',Garamond,Georgia,serif", headWeight: 500, caps: true },
   { id: "marcellus", name: "Marcellus", head: 'Marcellus,Georgia,serif', body: 'Lora,Georgia,serif', headWeight: 400 },
-  { id: "josefin", name: "Josefin", head: '"Josefin Sans",Helvetica,Arial,sans-serif', body: '"Josefin Sans",Helvetica,Arial,sans-serif', headWeight: 400 },
+  { id: "josefin", name: "Josefin", head: "'Josefin Sans',Helvetica,Arial,sans-serif", body: "'Josefin Sans',Helvetica,Arial,sans-serif", headWeight: 400 },
   { id: "montserrat", name: "Montserrat", head: 'Montserrat,Helvetica,Arial,sans-serif', body: sans, headWeight: 500 },
 ];
 export const fontById = (id?: string) => fonts.find((f) => f.id === id) ?? fonts[0];
-export const scriptFont = '"Pinyon Script",cursive';
-export const handFont = 'Caveat,"Bradley Hand",cursive';
+export const scriptFont = "'Pinyon Script',cursive";
+export const handFont = "Caveat,'Bradley Hand',cursive";
 
 export const googleFontsHref =
   "https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,wght@0,400;0,500;1,400&family=Caveat:wght@500&family=Cinzel:wght@400;500&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400&family=Italiana&family=Josefin+Sans:wght@300;400;600&family=Jost:wght@400;500&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,400;0,500;1,400&family=Marcellus&family=Montserrat:wght@400;500;600&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap";

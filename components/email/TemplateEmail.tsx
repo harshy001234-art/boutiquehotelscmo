@@ -12,7 +12,7 @@ type Props = {
   mode?: "preview" | "export"; baked?: Record<string, string>; collect?: Slot[];
 };
 
-const LBL = '"DM Sans",Helvetica,Arial,sans-serif';
+const LBL = "'DM Sans',Helvetica,Arial,sans-serif";
 
 /** Which photo fills slot idx, and how it is framed. Extra slots reuse the first photo with a different crop. */
 export function resolveSlot(photos: Photo[] | undefined, idx: number) {

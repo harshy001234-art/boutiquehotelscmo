@@ -50,7 +50,9 @@ export async function bakeSlots(o: Opts) {
 export async function exportTemplateHtml(o: Opts) {
   const { renderToStaticMarkup } = await import("react-dom/server");
   const baked = await bakeSlots(o);
-  const body = renderToStaticMarkup(createElement(TemplateEmail, { ...o, mode: "export", baked }));
+  // Gmail drops a whole style attribute that contains &quot; (e.g. in font names), so use single quotes.
+  const body = renderToStaticMarkup(createElement(TemplateEmail, { ...o, mode: "export", baked }))
+    .replace(/style="([^"]*)"/g, (_, v: string) => `style="${v.replace(/&quot;/g, "'")}"`);
   return { baked, html: `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting">
 <title>${esc(o.c.subject)}</title>
