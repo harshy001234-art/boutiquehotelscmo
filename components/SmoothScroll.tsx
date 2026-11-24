@@ -1,0 +1,27 @@
+"use client";
+import { useEffect } from "react";
+import { usePathname } from "next/navigation";
+import Lenis from "lenis";
+
+/** Soft, weighted page scrolling (Lenis). Off for people who ask their device for less motion. */
+export function SmoothScroll() {
+  const path = usePathname();
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const lenis = new Lenis({
+      duration: 1.15,
+      easing: (t) => 1 - Math.pow(1 - t, 4),
+      smoothWheel: true,
+      wheelMultiplier: 0.95,
+      anchors: { offset: -84 },
+      // Let modals, text boxes and side-scrolling strips scroll on their own.
+      prevent: (node) => !!node.closest?.(".gallery-overlay, textarea, select, [data-lenis-prevent], .thumb-strip"),
+    });
+    document.documentElement.classList.add("lenis");
+    let raf = requestAnimationFrame(function loop(t) { lenis.raf(t); raf = requestAnimationFrame(loop); });
+    return () => { cancelAnimationFrame(raf); lenis.destroy(); document.documentElement.classList.remove("lenis"); };
+  }, []);
+  // New page: start at the top without a long glide.
+  useEffect(() => { window.scrollTo(0, 0); }, [path]);
+  return null;
+}

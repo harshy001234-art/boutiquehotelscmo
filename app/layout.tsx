@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { googleFontsHref } from "@/lib/templates";
 import { AuthProvider } from "@/lib/auth";
+import { SmoothScroll } from "@/components/SmoothScroll";
+import "lenis/dist/lenis.css";
 
 export const metadata: Metadata = {
   title: { default: "boutiquehotelscmo · Marketing studio for boutique hotels", template: "%s · boutiquehotelscmo" },
@@ -21,6 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link href={googleFontsHref} rel="stylesheet" />
       </head>
       <body>
+        <SmoothScroll />
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
