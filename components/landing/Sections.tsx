@@ -152,17 +152,17 @@ export function Tools() {
   const row = [...tools, ...tools];
   return (
     <section aria-label="Works with your tools" className="container" style={{ paddingBottom: 116 }}>
-      <div style={{ borderRadius: 29, padding: "72px 0", background: "linear-gradient(120deg,#7c6cf2 0%,#6d74f6 40%,#5b9cf3 75%,#8fc8f7 100%)", display: "flex", flexDirection: "column", alignItems: "center", gap: 22, textAlign: "center", overflow: "hidden" }}>
+      <div style={{ borderRadius: 29, padding: "52px 0", background: "linear-gradient(120deg,#7c6cf2 0%,#6d74f6 40%,#5b9cf3 75%,#8fc8f7 100%)", display: "flex", flexDirection: "column", alignItems: "center", gap: 18, textAlign: "center", overflow: "hidden" }}>
         <span className="badge" style={{ alignSelf: "center", background: "#fff", border: 0 }}>Works with<span className="dot" style={{ color: "#fff" }}>→</span></span>
         <h2 className="h2" style={{ color: "#fff", padding: "0 24px" }}>Use the tools you already have</h2>
         <p style={{ fontSize: 19, color: "#eef0ff", maxWidth: 640, padding: "0 24px" }}>Send from your Gmail, paste into your email platform, post to social and reply to reviews without switching tabs.</p>
-        <div style={{ width: "100%", overflow: "hidden", marginTop: 18 }}>
-          <div className="marquee" style={{ gap: 14, animationDuration: "45s" }}>
+        <div style={{ width: "100%", overflow: "hidden", marginTop: 10 }}>
+          <div className="marquee" style={{ gap: 10, animationDuration: "45s" }}>
             {row.map(([n, f, soon], i) => (
-              <span key={i} aria-hidden={i >= tools.length} style={{ position: "relative", width: 140, height: 132, borderRadius: 24, background: "rgba(255,255,255,.94)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, flex: "none" }}>
-                <Image src={`/logos/${f}.png`} alt={n} width={64} height={64} style={{ borderRadius: 16, objectFit: "cover", boxShadow: "0 0 0 1px rgba(0,31,31,.06), 0 8px 16px -8px rgba(0,31,31,.25)" }} />
-                <span style={{ fontSize: 13, fontWeight: 500 }}>{n}</span>
-                {soon && <span className="pill" style={{ position: "absolute", top: 8, right: 8, background: "var(--butter)", color: "var(--saffron)", padding: "1px 7px", fontSize: 10 }}>Soon</span>}
+              <span key={i} aria-hidden={i >= tools.length} style={{ position: "relative", width: 104, height: 96, borderRadius: 18, background: "rgba(255,255,255,.94)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 7, flex: "none" }}>
+                <Image src={`/logos/${f}.png`} alt={n} width={44} height={44} style={{ borderRadius: 12, objectFit: "cover", boxShadow: "0 0 0 1px rgba(0,31,31,.06), 0 8px 16px -8px rgba(0,31,31,.25)" }} />
+                <span style={{ fontSize: 11.5, fontWeight: 500 }}>{n}</span>
+                {soon && <span className="pill" style={{ position: "absolute", top: 6, right: 6, background: "var(--butter)", color: "var(--saffron)", padding: "1px 7px", fontSize: 10 }}>Soon</span>}
               </span>
             ))}
           </div>
@@ -192,7 +192,7 @@ export function Pricing() {
             <span><span style={{ fontSize: 47, fontWeight: 500, letterSpacing: "-0.024em" }}>{p.price}</span><span className="muted"> {p.per}</span></span>
             <span className="muted">{p.for}</span>
             <div style={{ display: "flex", flexDirection: "column" }}>{p.feat.map((f) => <span key={f} style={{ padding: "11px 0", borderTop: "1px solid rgba(0,31,31,.1)", fontSize: 15 }}>✓ {f}</span>)}</div>
-            <Link href="/signup" className={p.pop ? "btn" : "btn btn-o"} style={{ marginTop: "auto" }}>{p.cta}</Link>
+            <Link href={p.cta === "Talk to us" ? "/contact" : "/signup"} className={p.pop ? "btn" : "btn btn-o"} style={{ marginTop: "auto" }}>{p.cta}</Link>
           </div>
         ))}
       </div>

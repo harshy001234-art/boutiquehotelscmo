@@ -68,11 +68,12 @@ export function SiteHeader() {
 export function SiteFooter() {
   return (
     <footer className="container" style={{ padding: "28px 24px 48px", display: "flex", flexWrap: "wrap", gap: "16px 32px", justifyContent: "space-between", fontSize: 14, color: "var(--lichen)", borderTop: "1px solid rgba(0,31,31,.1)" }}>
-      <span>© 2026 boutiquehotelscmo.com</span>
+      <span style={{ display: "flex", flexDirection: "column", gap: 4 }}><span>© 2026 boutiquehotelscmo.com</span><a href="mailto:send@boutiquehotelscmo.com" style={{ textDecoration: "none" }}>send@boutiquehotelscmo.com</a></span>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 24 }}>
         <Link href="/#platform" style={{ textDecoration: "none" }}>Platform</Link>
         <Link href="/#pricing" style={{ textDecoration: "none" }}>Pricing</Link>
         <Link href="/blog" style={{ textDecoration: "none" }}>Blog</Link>
+        <Link href="/contact" style={{ textDecoration: "none" }}>Contact</Link>
         <Link href="/privacy" style={{ textDecoration: "none" }}>Privacy</Link>
         <Link href="/terms" style={{ textDecoration: "none" }}>Terms</Link>
       </div>
