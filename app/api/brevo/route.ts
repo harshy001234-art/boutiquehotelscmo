@@ -14,9 +14,9 @@ export const maxDuration = 120;
  */
 
 const BASE = process.env.BREVO_API_BASE || "https://api.brevo.com/v3";
-const PLATFORM_KEY = process.env.BREVO_API_KEY || "";
-const PLATFORM_SENDER = process.env.BREVO_SENDER_EMAIL || "";
-const SENDER_DOMAIN = process.env.BREVO_SENDER_DOMAIN || ""; // optional: authenticated domain, gives each hotel its own address
+const PLATFORM_KEY = (process.env.BREVO_API_KEY || "").trim().replace(/^["']|["']$/g, "");
+const PLATFORM_SENDER = (process.env.BREVO_SENDER_EMAIL || "").trim().replace(/^["']|["']$/g, "").toLowerCase();
+const SENDER_DOMAIN = (process.env.BREVO_SENDER_DOMAIN || "").trim().toLowerCase(); // optional: authenticated domain, gives each hotel its own address
 const MAX_PER_SEND = Number(process.env.SEND_MAX_RECIPIENTS || 2000);
 const MAX_PER_DAY = Number(process.env.SEND_MAX_PER_DAY || 5000);
 const MAX_TESTS_PER_DAY = 20;
@@ -95,6 +95,17 @@ function useQuota(uid: string, kind: "sent" | "tests", n: number) {
   const limit = kind === "sent" ? MAX_PER_DAY : MAX_TESTS_PER_DAY;
   if (cur[kind] + n > limit) throw new BrevoError(kind === "sent" ? `Daily limit reached (${MAX_PER_DAY.toLocaleString("en-US")} emails a day). Try again tomorrow or contact us to raise it.` : "Too many test emails today. Try again tomorrow.", 429);
   cur[kind] += n; quota.set(uid, cur);
+}
+
+/** Campaigns must use a sender that exists and is active in Brevo's Senders list. */
+async function campaignSender(key: string, wanted: Sender): Promise<Sender> {
+  const s = await brevo<{ senders?: { name: string; email: string; active: boolean }[] }>(key, "/senders");
+  const active = (s.senders || []).filter((x) => x.active);
+  const pick = active.find((x) => x.email.toLowerCase() === wanted.email.toLowerCase())
+    || active.find((x) => x.email.toLowerCase() === PLATFORM_SENDER)
+    || active.find((x) => SENDER_DOMAIN && x.email.toLowerCase().endsWith("@" + SENDER_DOMAIN));
+  if (!pick) throw new BrevoError(`The sender ${wanted.email} isn't verified in Brevo. Add it under Senders, domains & dedicated IPs.`, 400);
+  return { name: wanted.name, email: pick.email };
 }
 
 const firstName = (n?: string) => (n || "").trim().split(/\s+/)[0] || "";
@@ -182,7 +193,8 @@ export async function POST(req: Request) {
       // 3. Photos, merge tags, campaign
       let html = b.html.replace(/\{\{first_name\}\}/g, "{{ contact.FIRSTNAME | default : 'friend' }}").replace(/\{\{unsubscribe_url\}\}/g, "{{ unsubscribe }}");
       html = await hostImages(req, key, html);
-      const camp = await brevo<{ id: number }>(key, "/emailCampaigns", { method: "POST", body: JSON.stringify({ name: b.name, subject: b.subject, previewText: b.preheader, sender, replyTo: replyTo || sender.email, htmlContent: html, tag: `hotel-${uid}`, recipients: { listIds: [list.id] }, ...(b.scheduledAt ? { scheduledAt: b.scheduledAt } : {}) }) });
+      const campSender = await campaignSender(key, sender);
+      const camp = await brevo<{ id: number }>(key, "/emailCampaigns", { method: "POST", body: JSON.stringify({ name: b.name, subject: b.subject, previewText: b.preheader, sender: campSender, replyTo: replyTo || campSender.email, htmlContent: html, tag: `hotel-${uid}`, recipients: { listIds: [list.id] }, ...(b.scheduledAt ? { scheduledAt: b.scheduledAt } : {}) }) });
       if (!b.scheduledAt) await brevo(key, `/emailCampaigns/${camp.id}/sendNow`, { method: "POST" });
 
       // 4. A copy for the hotel's own inbox
