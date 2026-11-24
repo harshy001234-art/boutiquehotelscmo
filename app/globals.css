@@ -49,7 +49,9 @@ button { font-family: inherit; }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 29px; border: 1.5px solid var(--ink); background: var(--ink); color: #fff; font-weight: 500; font-size: 16px; text-decoration: none; cursor: pointer; transition: background-color .2s ease, color .2s ease, transform .2s ease; }
 .btn:hover { background: var(--ink-2); }
-.btn:disabled { opacity: .6; cursor: wait; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn:disabled:hover { background: var(--ink); }
+.btn-o:disabled:hover { background: transparent; color: var(--ink); }
 .btn-o { background: transparent; color: var(--ink); }
 .btn-o:hover { background: var(--ink); color: #fff; }
 .btn-sm { min-height: 38px; padding: 0 16px; font-size: 14px; }
@@ -176,3 +178,16 @@ details.more summary { cursor: pointer; font-size: 14px; font-weight: 500; paddi
 .campaign-row:last-child { border-bottom: 0; }
 .campaign-stats { display: flex; gap: 22px; }
 @media (max-width: 860px) { .campaign-row { grid-template-columns: minmax(0, 1fr); gap: 12px; } .campaign-stats { justify-content: space-between; } }
+
+/* Inputs: placeholders read as examples, not filled values */
+.input::placeholder, textarea::placeholder { color: #a7b1b0; }
+/* Guest list */
+.guest-row { display: flex; align-items: center; gap: 14px; padding: 12px 8px; border-top: 1px solid #f0eee8; border-radius: 12px; transition: background-color .2s ease; }
+.guest-row:hover { background: #faf8f3; }
+.tag-select { flex: none; appearance: none; -webkit-appearance: none; border: 0; border-radius: 22px; padding: 6px 28px 6px 12px; font: 500 12px var(--sans); color: var(--ink); background: #f3f1ea url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235c7070' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 11px center; cursor: pointer; }
+.tag-select:hover { background-color: #ebe8df; }
+/* Account menu */
+.acct-btn { display: flex; align-items: center; gap: 10px; border: 1.5px solid transparent; background: transparent; border-radius: 26px; padding: 3px 10px 3px 14px; font: 14px var(--sans); color: var(--slate); cursor: pointer; transition: background-color .2s ease, border-color .2s ease; }
+.acct-btn:hover, .acct-btn[aria-expanded="true"] { background: #fff; border-color: #e4e0d6; }
+.acct-menu a, .acct-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 10px; background: transparent; font: 15px var(--sans); color: var(--ink); text-decoration: none; text-align: left; cursor: pointer; }
+.acct-menu a:hover, .acct-menu button:hover { background: #f6f4ee; }

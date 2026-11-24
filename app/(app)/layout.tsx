@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
@@ -13,8 +13,9 @@ const nav = [
   ["/guests", "Guests"],
   ["/reviews", "Reviews"],
   ["/calendar", "Calendar"],
-  ["/settings", "Hotel profile"],
 ];
+
+const mi = (d: string) => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden style={{ flex: "none", opacity: 0.75 }}><path d={d} /></svg>;
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -22,6 +23,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, signOut, demo } = useAuth();
   const { profile, ready } = useProfile(user?.uid);
   const [menu, setMenu] = useState(false);
+  const acct = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: MouseEvent | KeyboardEvent) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : !acct.current?.contains(e.target as Node)) setMenu(false); };
+    document.addEventListener("mousedown", close); document.addEventListener("keydown", close);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
+  }, [menu]);
+  useEffect(() => setMenu(false), [path]);
 
   useEffect(() => {
     if (!loading && !user) router.replace("/login");
@@ -35,6 +44,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   const initial = (user.name || user.email || "?").charAt(0).toUpperCase();
+  const hotelInitial = (profile.name.replace(/^the\s+/i, "") || "?").charAt(0).toUpperCase();
   return (
     <div style={{ minHeight: "100vh" }}>
       {demo && <div style={{ background: "var(--butter)", color: "#6b4a0f", fontSize: 13, textAlign: "center", padding: "8px 16px" }}>Demo mode: add your Firebase keys to .env.local to turn on real accounts.</div>}
@@ -47,14 +57,27 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               return <Link key={href} href={href} style={{ padding: "8px 14px", borderRadius: 22, textDecoration: "none", color: active ? "var(--ink)" : "var(--slate)", background: active ? "var(--meadow)" : "transparent" }}>{label}</Link>;
             })}
           </nav>
-          <div className="app-account" style={{ position: "relative", display: "flex", alignItems: "center", gap: 10, fontSize: 14 }}>
-            <span className="muted hide-sm">{profile.name}</span>
-            <button type="button" onClick={() => setMenu((m) => !m)} aria-label="Account menu" aria-expanded={menu} style={{ width: 36, height: 36, borderRadius: "50%", border: 0, background: "var(--butter)", fontWeight: 500, cursor: "pointer" }}>{initial}</button>
+          <div className="app-account" ref={acct} style={{ position: "relative" }}>
+            <button type="button" className="acct-btn" onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu}>
+              <span className="hide-sm" style={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{profile.name}</span>
+              <span style={{ width: 34, height: 34, borderRadius: "50%", background: profile.color || "var(--forest)", color: "#fff", fontWeight: 500, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--serif)", fontStyle: "italic", fontSize: 16 }}>{hotelInitial}</span>
+              <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden style={{ transform: menu ? "rotate(180deg)" : "none", transition: "transform .2s ease" }}><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
+            </button>
             {menu && (
-              <div className="card" style={{ position: "absolute", right: 0, top: 46, width: 220, padding: 8, display: "flex", flexDirection: "column", zIndex: 30 }}>
-                <span className="muted" style={{ fontSize: 13, padding: "8px 10px", overflow: "hidden", textOverflow: "ellipsis" }}>{user.email}</span>
-                <Link href="/settings" onClick={() => setMenu(false)} style={{ padding: "10px", borderRadius: 10, textDecoration: "none" }}>Hotel profile</Link>
-                <button type="button" onClick={async () => { await signOut(); router.replace("/"); }} style={{ textAlign: "left", padding: 10, border: 0, borderRadius: 10, background: "transparent", font: "15px var(--sans)", cursor: "pointer" }}>Log out</button>
+              <div role="menu" className="card acct-menu" style={{ position: "absolute", right: 0, top: 48, width: 260, padding: 8, display: "flex", flexDirection: "column", zIndex: 30, animation: "fadeUp .18s ease both" }}>
+                <div style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 12px 12px" }}>
+                  <span style={{ flex: "none", width: 38, height: 38, borderRadius: "50%", background: "var(--butter)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 500 }}>{initial}</span>
+                  <span style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+                    <b style={{ fontWeight: 500, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{user.name || profile.name}</b>
+                    <span style={{ fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{profile.name}</span>
+                    <span className="muted" style={{ fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{user.email}</span>
+                  </span>
+                </div>
+                <div style={{ height: 1, background: "#f0eee8", margin: "0 4px 6px" }} />
+                <Link role="menuitem" href="/settings" onClick={() => setMenu(false)}>{mi("M3 21V8l9-5 9 5v13M9 21v-6h6v6")}Hotel profile</Link>
+                <Link role="menuitem" href="/calendar" onClick={() => setMenu(false)}>{mi("M4 6h16v15H4zM4 10h16M8 3v4M16 3v4")}Calendar &amp; dates</Link>
+                <div style={{ height: 1, background: "#f0eee8", margin: "6px 4px" }} />
+                <button role="menuitem" type="button" onClick={async () => { await signOut(); router.replace("/"); }} style={{ color: "var(--oxblood)" }}>{mi("M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10")}Log out</button>
               </div>
             )}
           </div>
