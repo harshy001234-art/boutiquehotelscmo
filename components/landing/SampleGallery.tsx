@@ -3,7 +3,6 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
-import { TemplateThumb } from "@/components/email/TemplateStudio";
 import { templates } from "@/lib/templates";
 
 const Studio = dynamic(() => import("@/components/email/TemplateStudio").then((m) => m.TemplateStudio), {
@@ -60,7 +59,15 @@ export function Designs() {
       </div>
       <div className="marquee-mask" style={{ overflow: "hidden" }}>
         <div className="marquee" style={{ display: "flex", gap: 22, width: "max-content", animationDuration: "90s", padding: "10px 0 18px" }}>
-          {[...row, ...row].map((t, i) => <TemplateThumb key={i} t={t} width={200} onClick={() => g.show(t.id)} />)}
+          {[...row, ...row].map((t, i) => (
+            <button key={i} type="button" onClick={() => g.show(t.id)} aria-label={`${t.name} design`} tabIndex={i >= row.length ? -1 : 0} aria-hidden={i >= row.length || undefined}
+              style={{ flex: "none", width: 200, border: 0, background: "none", padding: 0, cursor: "pointer", display: "flex", flexDirection: "column", gap: 8, textAlign: "left", font: "inherit", color: "var(--ink)" }}>
+              {/* Pre-rendered picture of the design: looks the same, far lighter to scroll past than 20 live emails. */}
+              <img src={`/thumbs/${t.id}.webp`} alt="" width={200} height={284} loading="lazy" decoding="async" draggable={false}
+                style={{ display: "block", width: 200, height: 284, objectFit: "cover", objectPosition: "top", borderRadius: 14, background: t.p.page, boxShadow: "0 1px 2px rgba(0,0,0,.06), 0 6px 18px rgba(0,31,31,.08)" }} />
+              <span style={{ fontSize: 13, fontWeight: 500, paddingLeft: 2 }}>{t.name}</span>
+            </button>
+          ))}
         </div>
       </div>
       {g.node}
