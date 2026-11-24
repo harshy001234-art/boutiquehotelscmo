@@ -27,7 +27,7 @@ function Composer() {
   const [guests] = useGuests(user?.uid);
   const [campaigns, saveCampaigns] = useCampaigns(user?.uid);
   const [photos, setPhotos] = usePhotos(user?.uid);
-  const occasions = useMemo(() => [...new Set([...upcoming().map((o) => o.name), ...evergreen])], []);
+  const occasions = useMemo(() => [...new Set([...upcoming(new Date(), undefined, profile?.customOccasions).map((o) => o.name), ...evergreen])], [profile?.customOccasions]);
 
   const [occasion, setOccasion] = useState(params.get("occasion") || occasions[0]);
   const [audience, setAudience] = useState(audiences[0]);

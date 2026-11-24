@@ -1,6 +1,7 @@
 "use client";
 import { useMemo } from "react";
 import { useHotelDoc } from "./db";
+import type { CustomOccasion } from "./calendar";
 import { sampleBrand, type HotelBrand } from "@/components/EmailLetter";
 
 export type HotelProfile = HotelBrand & {
@@ -15,6 +16,8 @@ export type HotelProfile = HotelBrand & {
   replyEmail?: string;
   /** Days before each occasion to send, where the hotel changed the default. */
   leadDays?: Record<string, number>;
+  /** The hotel's own dates (anniversary, local festival…). */
+  customOccasions?: CustomOccasion[];
 };
 
 export const defaultProfile: HotelProfile = {

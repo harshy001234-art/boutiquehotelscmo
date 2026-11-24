@@ -77,6 +77,13 @@ const lib: Lib = {
   ],
 };
 
+/** Copy for a hotel's own occasions (an anniversary, a local festival, a wine harvest…). {occ} is its name. */
+const custom: Entry[] = [
+  { subjects: ["{occ} at {hotel}", "Join us for {occ}", "{occ} is coming to {town}"], pre: "{occ} at {hotel}, and a room waiting for you", eyebrow: "{occ}", headline: "Come for {occ}", p1: "{occ} is one of our favourite times of year in {town}, and we'd love for you to be here for it.", p2: "Stay a night or two, enjoy the {love}, and let us take care of the rest.", title: "{occ}", offer: "Stay with us for {occ}", items: [["2", "Nights"], ["Direct", "Best rate"], ["Book", "Early"]], cta: "Book your stay", ps: "Rooms around {occ} go first, so don't wait too long." },
+  { subjects: ["Save the date: {occ}", "You're invited: {occ}", "A reason to come back: {occ}"], pre: "Something special at {hotel}", eyebrow: "Save the date", headline: "{occ}, with us", p1: "We're marking {occ} here in {town}, and we wanted you to hear first.", p2: "It's a good excuse to come back for the {love} and a slower weekend.", title: "{occ}", offer: "A stay for {occ}", items: [["Limited", "Rooms"], ["Direct", "Best rate"], ["Past", "Guests first"]], cta: "Reserve a room", ps: "Reply to this email if you have any questions. We read every one." },
+  { subjects: ["Your invitation for {occ}", "{occ}: plan your stay", "Make a weekend of {occ}"], pre: "Make a weekend of it at {hotel}", eyebrow: "{occ}", headline: "Make a weekend of it", p1: "{occ} brings {town} to life, and the best way to enjoy it is to stay close by.", p2: "We'll have the {love} ready and a room with your name on it.", title: "{occ} Weekend", offer: "Stay the weekend", items: [["2", "Nights"], ["Late", "Checkout"], ["Direct", "Book"]], cta: "Plan the weekend", ps: "Weekend rooms book quickly around {occ}." },
+];
+
 const audienceLine: Record<string, string> = {
   "VIP and repeat guests": "You've stayed with us more than once, so you're hearing about this first.",
   "Guests who booked via OTAs": "Next time, book with us directly: it's always our best rate, and we can hold the room you liked.",
@@ -100,25 +107,25 @@ export function offerItems(offer: string, fallback: [string, string][]): [string
   return out.slice(0, 3);
 }
 
-export const variantCount = (occasion: string) => (lib[occasion] ?? lib["Christmas and holiday stays"]).length;
+export const variantCount = (occasion: string) => (lib[occasion] ?? custom).length;
 
 export function writeEmail(b: Brief, variant = 0): { subjects: string[]; content: LetterContent } {
-  const list = lib[b.occasion] ?? lib["New package or experience"];
+  const list = lib[b.occasion] ?? custom;
   const e = list[variant % list.length];
   const loves = b.hotel.loves.split(/[,;\n]/).map((s) => s.trim()).filter(Boolean);
   const town = cap((b.hotel.town || "town").split(",")[0].trim());
   const love = (loves[(variant) % Math.max(loves.length, 1)] ?? "the view").replace(/^./, (c) => c.toLowerCase());
-  const fill = (s: string) => s.replace(/\{hotel\}/g, b.hotel.name || "our hotel").replace(/\{town\}/g, town).replace(/\{love\}/g, love);
+  const fill = (s: string) => s.replace(/\{occ\}/g, b.occasion.trim()).replace(/\{hotel\}/g, b.hotel.name || "our hotel").replace(/\{town\}/g, town).replace(/\{love\}/g, love);
   const tone = (s: string) => (b.voice === "Refined and formal" ? formal(fill(s)) : fill(s));
   const offer = b.offer.trim();
   const extra = audienceLine[b.audience];
   const content: LetterContent = {
     subject: tone(e.subjects[0]),
     preheader: tone(offer ? `${cap(offer)}. ${e.pre}` : e.pre).slice(0, 110),
-    eyebrow: e.eyebrow,
+    eyebrow: fill(e.eyebrow),
     headline: tone(e.headline),
     paragraphs: [tone(e.p1), tone(extra ? `${e.p2} ${extra}` : e.p2)],
-    offerTitle: e.title,
+    offerTitle: fill(e.title),
     offerHeadline: offer ? cap(offer.replace(/\.$/, "")) : tone(e.offer),
     offerItems: offer ? offerItems(offer, e.items) : e.items,
     cta: e.cta,

@@ -14,7 +14,7 @@ export default function Dashboard() {
   const [guests] = useGuests(user?.uid);
   const [campaigns] = useCampaigns(user?.uid);
   const [reviews] = useReviews(user?.uid);
-  const occ = useMemo(() => upcoming(new Date(), profile?.leadDays), [profile?.leadDays]);
+  const occ = useMemo(() => upcoming(new Date(), profile?.leadDays, profile?.customOccasions), [profile?.leadDays, profile?.customOccasions]);
   const today = new Date(); today.setHours(0, 0, 0, 0);
 
   const sentList = campaigns.filter((c) => c.status === "sent" || c.status === "scheduled");

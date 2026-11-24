@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { defaultProfile, isRealUrl, useProfile, type HotelProfile } from "@/lib/profile";
 import { sampleLetters } from "@/lib/samples";
 import { defaultLeads } from "@/lib/calendar";
+import { CustomOccasions } from "@/components/CustomOccasions";
 import { BrevoConnect, useBrevo } from "@/components/BrevoSend";
 
 const swatches = ["#5b1a2b", "#1f3b33", "#23324f", "#3b2f2a", "#6b4a2b", "#2f4f6f"];
@@ -44,6 +45,11 @@ export default function SettingsPage() {
         <div className="field"><span>Brand colour</span>
           <div className="chips">{swatches.map((c) => <button key={c} type="button" aria-label={c} aria-pressed={p.color === c} onClick={() => setP({ ...p, color: c })} style={{ width: 40, height: 40, borderRadius: "50%", background: c, border: 0, cursor: "pointer", boxShadow: p.color === c ? "0 0 0 3px #fff, 0 0 0 5px var(--ink)" : "none" }} />)}
             <input type="color" aria-label="Custom colour" value={p.color} onChange={set("color")} style={{ width: 40, height: 40, border: 0, background: "none", padding: 0, cursor: "pointer" }} /></div>
+        </div>
+        <div style={{ borderTop: "1px solid #f0eee8", paddingTop: 16, display: "flex", flexDirection: "column", gap: 8 }}>
+          <span style={{ fontSize: 15, fontWeight: 500 }}>Your own dates</span>
+          <p className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Anniversaries, local festivals, harvest weekends: add them and they show up on your calendar and dashboard with a send date.</p>
+          <CustomOccasions value={p.customOccasions || []} onChange={(list) => { const next = { ...p, customOccasions: list }; setP(next); save(next); }} />
         </div>
         <details className="more" style={{ borderTop: "1px solid #f0eee8", paddingTop: 16 }}>
           <summary>When to send each email</summary>
