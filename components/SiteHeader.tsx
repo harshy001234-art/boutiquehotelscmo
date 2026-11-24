@@ -31,7 +31,7 @@ export function SiteHeader() {
             {link("/#platform", <>Platform{chevron}</>)}
             {link("/#how", "How it works")}
             {link("/#pricing", "Pricing")}
-            {link("/blog", <>Blog <span className="pill" style={{ background: "var(--meadow)", color: "var(--forest)", padding: "1px 7px", fontSize: 11 }}>New</span></>, path?.startsWith("/blog"))}
+            {link("/blog", <>Blogs <span className="pill" style={{ background: "var(--meadow)", color: "var(--forest)", padding: "1px 7px", fontSize: 11 }}>New</span></>, path?.startsWith("/blog"))}
             {link("/#faq", "FAQ")}
           </nav>
           <div className="site-actions" style={{ display: "flex", alignItems: "center", gap: 18, fontSize: 14, fontWeight: 500 }}>
@@ -53,7 +53,7 @@ export function SiteHeader() {
             <Link href="/#platform">Platform</Link>
             <Link href="/#how">How it works</Link>
             <Link href="/#pricing">Pricing</Link>
-            <Link href="/blog">Blog</Link>
+            <Link href="/blog">Blogs</Link>
             <Link href="/#faq">FAQ</Link>
             <div style={{ display: "flex", gap: 10, paddingTop: 14 }}>
               {user ? <Link href="/dashboard" className="btn" style={{ flex: 1, border: 0 }}>Open studio</Link> : <><Link href="/login" className="btn btn-o" style={{ flex: 1, border: "1.5px solid var(--ink)" }}>Log in</Link><Link href="/signup" className="btn" style={{ flex: 1, border: 0 }}>Start free</Link></>}
@@ -72,7 +72,7 @@ export function SiteFooter() {
       <div style={{ display: "flex", flexWrap: "wrap", gap: 24 }}>
         <Link href="/#platform" style={{ textDecoration: "none" }}>Platform</Link>
         <Link href="/#pricing" style={{ textDecoration: "none" }}>Pricing</Link>
-        <Link href="/blog" style={{ textDecoration: "none" }}>Blog</Link>
+        <Link href="/blog" style={{ textDecoration: "none" }}>Blogs</Link>
         <Link href="/contact" style={{ textDecoration: "none" }}>Contact</Link>
         <Link href="/privacy" style={{ textDecoration: "none" }}>Privacy</Link>
         <Link href="/terms" style={{ textDecoration: "none" }}>Terms</Link>

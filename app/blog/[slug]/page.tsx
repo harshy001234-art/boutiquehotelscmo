@@ -65,7 +65,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
         <article style={{ padding: "40px 24px 72px" }}>
           <header className="post-grid">
             <div className="col" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-              <nav aria-label="Breadcrumb" style={{ fontSize: 14, display: "flex", gap: 8, color: "var(--mist)" }}><Link href="/blog" style={{ fontWeight: 500, textDecoration: "none", color: "var(--lichen)" }}>Blog</Link><span aria-hidden>/</span><span>{post.category}</span></nav>
+              <nav aria-label="Breadcrumb" style={{ fontSize: 14, display: "flex", gap: 8, color: "var(--mist)" }}><Link href="/blog" style={{ fontWeight: 500, textDecoration: "none", color: "var(--lichen)" }}>Blogs</Link><span aria-hidden>/</span><span>{post.category}</span></nav>
               <h1 style={{ fontSize: "clamp(36px,4.6vw,54px)", lineHeight: 1.04, letterSpacing: "-0.03em" }}>{post.title}</h1>
               {post.excerpt && <p className="lead" style={{ fontSize: 20, lineHeight: 1.45 }}>{post.excerpt}</p>}
               <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", paddingTop: 6 }}>

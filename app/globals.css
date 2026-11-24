@@ -273,3 +273,6 @@ html.is-scrolling body * { pointer-events: none !important; }
 /* Cards with live demos get their own GPU layer, so their updates never repaint the rest of the page */
 .anim-layer { will-change: transform; contain: layout paint; }
 .badge, .marquee-mask { will-change: transform; contain: paint; }
+
+@media (max-width: 1180px) { .pricing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+@media (max-width: 600px) { .pricing-grid { grid-template-columns: minmax(0, 1fr) !important; } }

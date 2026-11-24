@@ -19,7 +19,7 @@ const sections: LegalSection[] = [
     "You must give accurate information and keep your sign-in details secure. You are responsible for activity under your account. Tell us right away at send@boutiquehotelscmo.com if you think your account has been used without permission.",
   ] },
   { h: "Free trial and plans", p: [
-    "New accounts get a 3-day free trial with access to the service. After the trial, continued use requires a paid plan.",
+    "New accounts get a free 3-day trial at no cost. During the trial you can add up to 300 guests and send up to 100 emails every 12 hours; the sending limit resets every 12 hours. After the trial, continued use requires a paid plan.",
     ["Essential: up to 1,000 guests.", "Pro: up to 10,000 guests.", "Group: for more guests or several hotels, priced on request."],
     "Current prices are shown on our pricing page in US dollars. Plans renew each month until cancelled. You can cancel at any time and your plan stays active until the end of the period you paid for. Except where the law requires, payments are not refundable. We will give at least 30 days’ notice before changing the price of an existing plan.",
   ] },

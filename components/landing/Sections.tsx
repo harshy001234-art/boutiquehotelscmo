@@ -173,9 +173,10 @@ export function Tools() {
 }
 
 const plans = [
-  { name: "Essential", price: "$39", per: "/ month", for: "For inns and B&Bs.", guests: "Up to 1,000 guests", feat: ["30 hotel email designs", "Emails written in your voice", "Send, schedule and test emails", "Holiday calendar and your own dates", "Review replies", "Opens and clicks for every send"], cta: "Start 3-day free trial", pop: false },
-  { name: "Pro", price: "$89", per: "/ month", for: "For boutique hotels that email every month.", guests: "Up to 10,000 guests", feat: ["Everything in Essential", "Photo editor and all fonts", "Send through your own Brevo account", "Priority email support"], cta: "Start 3-day free trial", pop: true },
-  { name: "Group", price: "Custom", per: "", for: "For more than 10,000 guests or several hotels.", guests: "10,000+ guests", feat: ["Everything in Pro", "Pricing for your guest list", "Help setting up", "Talk to a real person"], cta: "Talk to us", pop: false },
+  { name: "Free trial", price: "$0", per: "for 3 days", for: "Try the whole studio with your own guests.", guests: "Up to 300 guests", feat: ["100 emails every 12 hours", "Limit resets every 12 hours", "30 hotel email designs", "Emails written in your voice", "Holiday calendar and review replies"], cta: "Start free trial", pop: false, tint: "var(--meadow)" },
+  { name: "Essential", price: "$39", per: "/ month", for: "For inns and B&Bs.", guests: "Up to 1,000 guests", feat: ["30 hotel email designs", "Emails written in your voice", "Send, schedule and test emails", "Holiday calendar and your own dates", "Review replies", "Opens and clicks for every send"], cta: "Choose Essential", pop: false, tint: "" },
+  { name: "Pro", price: "$89", per: "/ month", for: "For boutique hotels that email every month.", guests: "Up to 10,000 guests", feat: ["Everything in Essential", "Photo editor and all fonts", "Send through your own Brevo account", "Priority email support"], cta: "Choose Pro", pop: true, tint: "" },
+  { name: "Group", price: "Custom", per: "", for: "For more than 10,000 guests or several hotels.", guests: "10,000+ guests", feat: ["Everything in Pro", "Pricing for your guest list", "Help setting up", "Talk to a real person"], cta: "Talk to us", pop: false, tint: "" },
 ];
 
 export function Pricing() {
@@ -184,21 +185,21 @@ export function Pricing() {
       <div style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: "center", textAlign: "center" }}>
         <span className="badge" style={{ alignSelf: "center" }}>Pricing<span className="dot">→</span></span>
         <h2 className="h2">Less than one OTA booking a month</h2>
-        <p className="lead" style={{ maxWidth: 560 }}>Try everything free for 3 days. Then pick a plan by the size of your guest list. Cancel anytime.</p>
+        <p className="lead" style={{ maxWidth: 560 }}>Start with a free 3-day trial, then pick a plan by the size of your guest list. Cancel anytime.</p>
       </div>
-      <div className="grid-3">
+      <div className="grid-4 pricing-grid">
         {plans.map((p) => (
-          <div key={p.name} className="sh lift" style={{ background: p.pop ? "var(--lav)" : "#fff", borderRadius: 29, padding: 34, display: "flex", flexDirection: "column", gap: 16 }}>
-            <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><span style={{ fontSize: 22, fontWeight: 500 }}>{p.name}</span>{p.pop && <span className="pill" style={{ background: "var(--meadow)", border: "1px solid var(--ink)" }}>Most chosen</span>}</span>
-            <span><span style={{ fontSize: 47, fontWeight: 500, letterSpacing: "-0.024em" }}>{p.price}</span><span className="muted"> {p.per}</span></span>
-            <span className="muted">{p.for}</span>
-            <span style={{ alignSelf: "flex-start", fontSize: 15, fontWeight: 500, background: p.pop ? "#fff" : "var(--mint)", borderRadius: 12, padding: "8px 12px" }}>{p.guests}</span>
-            <div style={{ display: "flex", flexDirection: "column" }}>{p.feat.map((f) => <span key={f} style={{ padding: "11px 0", borderTop: "1px solid rgba(0,31,31,.1)", fontSize: 15 }}>✓ {f}</span>)}</div>
+          <div key={p.name} className="sh lift" style={{ background: p.pop ? "var(--lav)" : "#fff", border: p.tint ? "1.5px dashed var(--forest)" : undefined, borderRadius: 26, padding: 26, display: "flex", flexDirection: "column", gap: 14 }}>
+            <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}><span style={{ fontSize: 20, fontWeight: 500 }}>{p.name}</span>{p.pop && <span className="pill" style={{ background: "var(--meadow)", border: "1px solid var(--ink)" }}>Most chosen</span>}</span>
+            <span><span style={{ fontSize: 42, fontWeight: 500, letterSpacing: "-0.024em" }}>{p.price}</span><span className="muted"> {p.per}</span></span>
+            <span className="muted" style={{ fontSize: 15, minHeight: 42 }}>{p.for}</span>
+            <span style={{ alignSelf: "flex-start", fontSize: 14, fontWeight: 500, background: p.pop ? "#fff" : p.tint || "var(--mint)", borderRadius: 12, padding: "7px 11px" }}>{p.guests}</span>
+            <div style={{ display: "flex", flexDirection: "column" }}>{p.feat.map((f) => <span key={f} style={{ padding: "10px 0", borderTop: "1px solid rgba(0,31,31,.1)", fontSize: 14 }}>✓ {f}</span>)}</div>
             <Link href={p.cta === "Talk to us" ? "/contact" : "/signup"} className={p.pop ? "btn" : "btn btn-o"} style={{ marginTop: "auto" }}>{p.cta}</Link>
           </div>
         ))}
       </div>
-      <p className="muted" style={{ textAlign: "center", fontSize: 14 }}>Prices in US dollars. Every plan includes an unsubscribe link and your address in each email, as US law requires.</p>
+      <p className="muted" style={{ textAlign: "center", fontSize: 14 }}>Prices in US dollars. Every email includes an unsubscribe link and your address, as US law requires.</p>
     </section>
   );
 }
@@ -208,7 +209,7 @@ const faq = [
   ["Where do my guest emails come from?", "Upload a CSV from your booking system or paste a list. Property management system sync is coming soon. Only guests who stayed with you or signed up should be emailed."],
   ["Are the emails legal to send in the US?", "Every email includes your mailing address and an unsubscribe link, as the CAN-SPAM Act requires, and unsubscribes are removed automatically."],
   ["Can I use my own Mailchimp or Klaviyo?", "Yes. Copy the finished HTML into any email platform. Or press Send and we deliver it for you, in your hotel\u2019s name."],
-  ["How does the free trial work?", "You get 3 days to try everything. After that, choose Essential (up to 1,000 guests) or Pro (up to 10,000 guests). Plans are month to month and you can cancel anytime."],
+  ["How does the free trial work?", "The free trial lasts 3 days and costs $0: up to 300 guests and 100 emails every 12 hours. After that, choose Essential (up to 1,000 guests) or Pro (up to 10,000 guests). Plans are month to month and you can cancel anytime."],
 ];
 
 export function Faq() {
