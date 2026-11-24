@@ -1,15 +1,10 @@
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
 import { getAuth, type Auth } from "firebase/auth";
 
-const config = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
-};
+import { demoMode, firebaseConfig as config } from "./firebaseConfig";
 
-/** True when Firebase keys are present. Without them the app runs in demo mode. */
-export const firebaseEnabled = Boolean(config.apiKey && config.authDomain && config.projectId);
+/** Real accounts are on unless NEXT_PUBLIC_DEMO_MODE=1 (local testing). */
+export const firebaseEnabled = !demoMode && Boolean(config.apiKey && config.authDomain && config.projectId);
 
 let app: FirebaseApp | null = null;
 let auth: Auth | null = null;

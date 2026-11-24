@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { demoMode, firebaseConfig } from "@/lib/firebaseConfig";
 import { putImage } from "@/lib/imageCache";
 
 export const runtime = "nodejs";
@@ -20,7 +21,7 @@ const MAX_PER_SEND = Number(process.env.SEND_MAX_RECIPIENTS || 2000);
 const MAX_PER_DAY = Number(process.env.SEND_MAX_PER_DAY || 5000);
 const MAX_TESTS_PER_DAY = 20;
 const ALLOW_DEMO = process.env.SENDING_ALLOW_DEMO === "1";
-const FIREBASE_KEY = process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "";
+const FIREBASE_KEY = demoMode ? "" : firebaseConfig.apiKey;
 
 type Sender = { name: string; email: string };
 type Contact = { email: string; name?: string };
