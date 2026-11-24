@@ -2,9 +2,13 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { fmtDate, upcoming } from "@/lib/calendar";
+import { useAuth } from "@/lib/auth";
+import { useProfile } from "@/lib/profile";
 
 export default function CalendarPage() {
-  const occ = useMemo(() => upcoming(), []);
+  const { user } = useAuth();
+  const { profile } = useProfile(user?.uid);
+  const occ = useMemo(() => upcoming(new Date(), profile?.leadDays), [profile?.leadDays]);
   const [f, setF] = useState<"all" | "now">("all");
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const soon = new Date(today); soon.setDate(soon.getDate() + 21);

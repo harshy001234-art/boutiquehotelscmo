@@ -4,6 +4,7 @@ import { EmailLetter } from "@/components/EmailLetter";
 import { useAuth } from "@/lib/auth";
 import { defaultProfile, isRealUrl, useProfile, type HotelProfile } from "@/lib/profile";
 import { sampleLetters } from "@/lib/samples";
+import { defaultLeads } from "@/lib/calendar";
 import { BrevoConnect, useBrevo } from "@/components/BrevoSend";
 
 const swatches = ["#5b1a2b", "#1f3b33", "#23324f", "#3b2f2a", "#6b4a2b", "#2f4f6f"];
@@ -44,6 +45,25 @@ export default function SettingsPage() {
           <div className="chips">{swatches.map((c) => <button key={c} type="button" aria-label={c} aria-pressed={p.color === c} onClick={() => setP({ ...p, color: c })} style={{ width: 40, height: 40, borderRadius: "50%", background: c, border: 0, cursor: "pointer", boxShadow: p.color === c ? "0 0 0 3px #fff, 0 0 0 5px var(--ink)" : "none" }} />)}
             <input type="color" aria-label="Custom colour" value={p.color} onChange={set("color")} style={{ width: 40, height: 40, border: 0, background: "none", padding: 0, cursor: "pointer" }} /></div>
         </div>
+        <details className="more" style={{ borderTop: "1px solid #f0eee8", paddingTop: 16 }}>
+          <summary>When to send each email</summary>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 12 }}>
+            <p className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>How many days before each occasion your email should go out. Your dashboard and calendar show &quot;Send by&quot; with this date. If your guests book late, use fewer days; if they plan far ahead, use more.</p>
+            {defaultLeads().map(({ name, lead }) => {
+              const v = p.leadDays?.[name];
+              const changed = typeof v === "number" && v !== lead;
+              const setLead = (n: number | null) => { const next = { ...(p.leadDays || {}) }; if (n === null || n === lead) delete next[name]; else next[name] = n; setP({ ...p, leadDays: next }); };
+              return (
+                <div key={name} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14 }}>
+                  <span style={{ flex: 1, minWidth: 0 }}>{name}</span>
+                  <input className="input" type="number" min={0} max={120} aria-label={`Days before ${name}`} value={v ?? lead} onChange={(e) => { const n = Math.round(Number(e.target.value)); if (e.target.value !== "" && n >= 0 && n <= 120) setLead(n); }} style={{ width: 76, minHeight: 40, padding: "0 10px" }} />
+                  <span className="muted" style={{ width: 82, fontSize: 13 }}>days before</span>
+                  <button type="button" onClick={() => setLead(null)} disabled={!changed} style={{ width: 44, border: 0, background: "none", padding: 0, fontSize: 12, textDecoration: changed ? "underline" : "none", color: changed ? "var(--lichen)" : "transparent", cursor: changed ? "pointer" : "default" }}>Reset</button>
+                </div>
+              );
+            })}
+          </div>
+        </details>
         <button type="submit" className="btn" style={{ minHeight: 52 }}>{saved ? "Saved ✓" : "Save profile"}</button>
         <div style={{ borderTop: "1px solid #f0eee8", paddingTop: 20, marginTop: 4, display: "flex", flexDirection: "column", gap: 12 }}>
           <span className="label">Sending</span>

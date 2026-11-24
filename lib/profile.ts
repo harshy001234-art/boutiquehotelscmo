@@ -13,6 +13,8 @@ export type HotelProfile = HotelBrand & {
   website?: string;
   /** Where guest replies and the sent-copy go. */
   replyEmail?: string;
+  /** Days before each occasion to send, where the hotel changed the default. */
+  leadDays?: Record<string, number>;
 };
 
 export const defaultProfile: HotelProfile = {

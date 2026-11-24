@@ -23,14 +23,18 @@ function events(y: number): [string, Date, number, string][] {
   ];
 }
 
-/** US marketing occasions in the next 12 months, with the date the email should go out. */
-export function upcoming(from = new Date()): Occasion[] {
+/** Each occasion with its default "send this many days before" lead time. */
+export const defaultLeads = (): { name: string; lead: number }[] => events(2026).map(([name, , lead]) => ({ name, lead }));
+
+/** US marketing occasions in the next 12 months, with the date the email should go out.
+ *  `leads` lets a hotel change how many days before each occasion to send. */
+export function upcoming(from = new Date(), leads?: Record<string, number>): Occasion[] {
   const today = new Date(from); today.setHours(0, 0, 0, 0);
   const end = new Date(today); end.setFullYear(end.getFullYear() + 1);
   return [...events(today.getFullYear()), ...events(today.getFullYear() + 1)]
     .filter(([, d]) => d >= today && d < end)
     .sort((a, b) => +a[1] - +b[1])
-    .map(([name, date, lead, idea]) => { const sendBy = new Date(date); sendBy.setDate(sendBy.getDate() - lead); return { name, date, lead, idea, sendBy }; });
+    .map(([name, date, dflt, idea]) => { const l = leads?.[name]; const lead = typeof l === "number" && l >= 0 ? l : dflt; const sendBy = new Date(date); sendBy.setDate(sendBy.getDate() - lead); return { name, date, lead, idea, sendBy }; });
 }
 
 export const evergreen = ["Pre-arrival welcome", "Post-stay thank you and review request", "Win-back for lapsed guests", "Midweek or off-season escape", "New package or experience", "Gift cards"];
