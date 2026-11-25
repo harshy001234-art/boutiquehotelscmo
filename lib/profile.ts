@@ -16,6 +16,8 @@ export type HotelProfile = HotelBrand & {
   replyEmail?: string;
   /** Days before each occasion to send, where the hotel changed the default. */
   leadDays?: Record<string, number>;
+  /** Average nightly rate in USD, used for enquiry value estimates. */
+  avgRate?: number;
   /** The hotel's own dates (anniversary, local festival…). */
   customOccasions?: CustomOccasion[];
 };

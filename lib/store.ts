@@ -1,5 +1,6 @@
 "use client";
 import type { Review } from "./reviewReply";
+import type { Lead } from "./inbox/analyze";
 import { useHotelCollection } from "./db";
 import type { LetterContent } from "@/components/EmailLetter";
 import type { Design } from "./templates";
@@ -11,6 +12,7 @@ export type Campaign = { id: string; occasion: string; audience: string; subject
 
 export const useGuests = (uid?: string) => useHotelCollection<Guest>(uid, "guests", { idOf: (g) => g.email.toLowerCase() });
 export const useReviews = (uid?: string) => useHotelCollection<Review>(uid, "reviews", { idOf: (r) => r.id });
+export const useLeads = (uid?: string) => useHotelCollection<Lead>(uid, "leads", { idOf: (l) => l.id });
 export const useCampaigns = (uid?: string) => useHotelCollection<Campaign>(uid, "campaigns", { idOf: (c) => c.id, maxDocBytes: 900_000 });
 
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;

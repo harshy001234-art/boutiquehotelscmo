@@ -1,0 +1,222 @@
+/**
+ * Reads hotel emails without any paid AI: rules that spot booking enquiries, pull out
+ * dates, rooms and guests, and work out which guests are still waiting for a reply.
+ * Pure functions, shared by the server scan and the tests.
+ */
+import * as chrono from "chrono-node";
+
+export type EnquiryType = "wedding" | "corporate" | "group" | "booking" | "cancellation" | "general";
+export type LeadState = "needs-reply" | "follow-up" | "replied" | "cancellation";
+export type Stage = "new" | "replied" | "quoted" | "confirmed" | "lost";
+
+export type Msg = {
+  dir: "in" | "out";
+  date: number;
+  from: string;
+  fromName?: string;
+  to: string[];
+  subject: string;
+  text: string;
+  messageId?: string;
+  references?: string[];
+};
+
+export type Lead = {
+  id: string;
+  guestEmail: string;
+  guestName: string;
+  type: EnquiryType;
+  subject: string;
+  firstAt: number;
+  lastInAt: number;
+  lastOutAt: number | null;
+  state: LeadState;
+  /** Where the hotel has it in its pipeline. Set by the scan until staff change it. */
+  stage: Stage;
+  stageByHand?: boolean;
+  quoted: boolean;
+  rooms: number | null;
+  nights: number | null;
+  guests: number | null;
+  arrival: string | null; // yyyy-mm-dd
+  departure: string | null;
+  datesText: string;
+  budget: number | null;
+  value: number | null;
+  valueByHand?: boolean;
+  priority: "high" | "medium" | "low";
+  snippet: string;
+  lastInMessageId: string | null;
+  references: string[];
+  messages: number;
+  notes?: string;
+  updatedAt: number;
+};
+
+const WORDNUM: Record<string, number> = { a: 1, an: 1, one: 1, single: 1, two: 2, couple: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, "a couple of": 2, few: 3 };
+const NUM = String.raw`(\d{1,3}|a couple of|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)`;
+const toNum = (s: string) => (/^\d+$/.test(s) ? Number(s) : WORDNUM[s.toLowerCase()] ?? null);
+
+/** Senders and mail that are never a guest enquiry. */
+const SYSTEM_SENDER = /(^|[._-])(no-?reply|do-?not-?reply|notifications?|mailer-daemon|postmaster|bounce|news(letter)?|marketing|billing|invoice|alerts?|updates?)([._-]|@)/i;
+const SYSTEM_DOMAIN = /@([a-z0-9-]+\.)*(booking\.com|expedia\.com|expediapartnercentral\.com|airbnb\.com|tripadvisor\.com|google\.com|googlemail\.com|youtube\.com|facebook\.com|facebookmail\.com|instagram\.com|linkedin\.com|stripe\.com|paypal\.com|amazon\.com|apple\.com|microsoft\.com|brevo\.com|sendinblue\.com|mailchimp\.com|hubspot\.com|shopify\.com|squareup\.com|cloudbeds\.com|mews\.com|siteminder\.com|hostinger\.com|godaddy\.com|wix\.com|zoom\.us|slack\.com|canva\.com|dodopayments\.com|boutiquehotelscmo\.com)$/i;
+
+const TYPE_RULES: [EnquiryType, RegExp][] = [
+  ["cancellation", /\b(cancel(l?ed|l?ing|lation)?|refund|can'?t make it|no longer (able|coming))\b/i],
+  ["wedding", /\b(wedding|bride|groom|bridal|rehears(al)?|elop(e|ement)|reception for|vow renewal|honeymoon)\b/i],
+  ["corporate", /\b(corporate|company|offsite|off-site|retreat|conference|meeting room|board ?room|team (trip|building|event)|business (trip|travel|stay)|invoice (our|my) company|rfp)\b/i],
+  ["group", /\b(group|block of rooms|room block|family reunion|reunion|tour group|several rooms|multiple rooms|party of \d+)\b/i],
+];
+const BOOKING_CUE = /\b(availab(le|ility)|book(ing)?|reserv(e|ation)|room|suite|stay|night|nights|rate|rates|price|pricing|quote|check[- ]?in|arriv(e|al|ing)|depart|vacancy|accommodat(e|ion)|weekend|getaway|cottage|cabin)\b/i;
+const QUOTE_CUE = /(\$\s?\d|\b(rate|rates|price|pricing|quote|quotation|proposal|per night|total (cost|price)|deposit|offer|package)\b)/i;
+const CONFIRMED_CUE = /\b(confirm(ed|ation) (number|code|#)|your (reservation|booking) is confirmed|booking confirmed|we look forward to welcoming you on)\b/i;
+
+const clean = (t: string) => t.replace(/\r/g, "").replace(/ /g, " ");
+
+/** Cut quoted history ("On ... wrote:", "> lines", signatures) so we read only what the guest just wrote. */
+export function latestPart(text: string) {
+  const t = clean(text);
+  const cut = t.search(/\n\s*(On .{4,120}wrote:|-{2,}\s*Original Message|From: .+\n(Sent|Date): |_{5,}|Sent from my (iPhone|iPad|Android|phone))/i);
+  const body = cut > 0 ? t.slice(0, cut) : t;
+  return body.split("\n").filter((l) => !/^\s*>/.test(l)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+export function isSystemSender(addr: string, hotelDomain?: string) {
+  const a = addr.toLowerCase();
+  if (!a.includes("@")) return true;
+  if (SYSTEM_SENDER.test(a.split("@")[0] + "@") || SYSTEM_DOMAIN.test(a)) return true;
+  if (hotelDomain && a.endsWith("@" + hotelDomain) && !/gmail|yahoo|outlook|hotmail|icloud/.test(hotelDomain)) return true;
+  return false;
+}
+
+export function classify(subject: string, text: string): EnquiryType | null {
+  const s = `${subject}\n${text}`;
+  for (const [type, re] of TYPE_RULES) if (re.test(s)) return type === "cancellation" && !BOOKING_CUE.test(s) && !/reservation|booking|stay/i.test(s) ? null : type;
+  if (BOOKING_CUE.test(s)) {
+    const rooms = extract(s, Date.now()).rooms;
+    if (rooms && rooms >= 4) return "group";
+    return "booking";
+  }
+  return null;
+}
+
+export type Extracted = { rooms: number | null; nights: number | null; guests: number | null; arrival: string | null; departure: string | null; datesText: string; budget: number | null };
+
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+export function extract(text: string, sentAt: number): Extracted {
+  const t = clean(text);
+  let rooms: number | null = null, nights: number | null = null, guests: number | null = null, budget: number | null = null;
+  const r = t.match(new RegExp(String.raw`\b${NUM}\s+(?:double |king |queen |twin |single |standard |deluxe |guest |hotel |separate |connecting |adjoining )?(?:rooms?|suites?|cottages?|cabins?)\b`, "i"));
+  if (r) rooms = toNum(r[1]);
+  const n = t.match(new RegExp(String.raw`\b${NUM}[- ]nights?\b`, "i"));
+  if (n) nights = toNum(n[1]);
+  else if (/\b(a |the )?weekend\b/i.test(t)) nights = 2;
+  const g = t.match(new RegExp(String.raw`\b${NUM}\s+(?:guests?|people|persons?|adults?|pax|attendees|of us|travel(l)?ers)\b`, "i")) || t.match(/\bparty of (\d{1,3})\b/i);
+  if (g) guests = toNum(g[1]);
+  else if (/\b(my (wife|husband|partner)|the two of us|couple)\b/i.test(t)) guests = 2;
+  const b = t.match(/\b(?:budget|spend|up to|around|about)\D{0,20}\$\s?([\d,]{2,7})|\$\s?([\d,]{2,7})\s*(?:budget|total|max)/i);
+  if (b) budget = Number((b[1] || b[2]).replace(/,/g, "")) || null;
+
+  let arrival: string | null = null, departure: string | null = null, datesText = "";
+  try {
+    const ref = new Date(sentAt);
+    const found = chrono.en.parse(t, ref, { forwardDate: true }).filter((x) => x.start.isCertain("month") && x.start.isCertain("day"));
+    if (found[0]) {
+      const a = found[0].start.date();
+      while (a.getTime() < sentAt - 2 * 864e5) a.setFullYear(a.getFullYear() + 1);
+      arrival = ymd(a);
+      datesText = found[0].text;
+      let end = found[0].end?.date();
+      if (!end && found[1] && found[1].start.isCertain("day")) { const e = found[1].start.date(); if (e > a && e.getTime() - a.getTime() < 45 * 864e5) { end = e; datesText = `${found[0].text} – ${found[1].text}`; } }
+      if (end && end > a) { departure = ymd(end); if (!nights) nights = Math.round((end.getTime() - a.getTime()) / 864e5) || null; }
+      else if (nights) departure = ymd(new Date(a.getTime() + nights * 864e5));
+    }
+  } catch { /* dates are a nice-to-have */ }
+  if (rooms && rooms > 300) rooms = null;
+  if (nights && nights > 60) nights = null;
+  if (guests && guests > 2000) guests = null;
+  return { rooms, nights, guests, arrival, departure, datesText, budget };
+}
+
+const nameFrom = (name: string | undefined, email: string) => {
+  const n = (name || "").replace(/["']/g, "").trim();
+  if (n && !n.includes("@")) return n;
+  const local = email.split("@")[0].replace(/[._-]+/g, " ").replace(/\d+/g, "").trim();
+  return local ? local.replace(/\b\w/g, (c) => c.toUpperCase()) : email;
+};
+
+export const normSubject = (s: string) => s.replace(/^\s*((re|fw|fwd|aw|sv)\s*:\s*)+/i, "").trim();
+
+/**
+ * Group messages by guest and decide each guest's state.
+ * `rate` is the hotel's own average nightly rate, used only for the estimate.
+ */
+export function buildLeads(msgs: Msg[], opts: { hotelEmail: string; rate: number; now?: number; followUpDays?: number }): Lead[] {
+  const now = opts.now ?? Date.now();
+  const hotel = opts.hotelEmail.toLowerCase();
+  const domain = hotel.split("@")[1];
+  const byGuest = new Map<string, Msg[]>();
+  for (const m of msgs) {
+    const guest = m.dir === "in" ? m.from.toLowerCase() : m.to.map((x) => x.toLowerCase()).find((x) => x !== hotel);
+    if (!guest || guest === hotel) continue;
+    if (!byGuest.has(guest)) byGuest.set(guest, []);
+    byGuest.get(guest)!.push(m);
+  }
+  const out: Lead[] = [];
+  for (const [guest, list] of byGuest) {
+    const ins = list.filter((m) => m.dir === "in").sort((a, b) => a.date - b.date);
+    if (!ins.length || isSystemSender(guest, domain)) continue;
+    const outs = list.filter((m) => m.dir === "out").sort((a, b) => a.date - b.date);
+    // The enquiry: the first message from this guest that reads like one.
+    let type: EnquiryType | null = null, first: Msg | null = null;
+    for (const m of ins) { const ty = classify(m.subject, latestPart(m.text)); if (ty) { type = ty; first = m; break; } }
+    if (!type || !first) continue;
+    const allIn = ins.filter((m) => m.date >= first!.date);
+    const guestText = allIn.map((m) => latestPart(m.text)).join("\n\n");
+    const lastIn = allIn[allIn.length - 1];
+    const lastOut = outs[outs.length - 1] || null;
+    const repliedAfter = lastOut && lastOut.date > lastIn.date;
+    const quoted = outs.some((m) => m.date >= first!.date && QUOTE_CUE.test(latestPart(m.text)));
+    const confirmed = outs.some((m) => m.date >= first!.date && CONFIRMED_CUE.test(latestPart(m.text)));
+    const laterType = allIn.map((m) => classify(m.subject, latestPart(m.text))).filter(Boolean).pop();
+    if (laterType === "cancellation") type = "cancellation";
+    const ex = extract(guestText, first.date);
+    let state: LeadState;
+    if (type === "cancellation") state = repliedAfter ? "replied" : "cancellation";
+    else if (!repliedAfter) state = "needs-reply";
+    else if (quoted && !confirmed && now - lastOut!.date > (opts.followUpDays ?? 3) * 864e5) state = "follow-up";
+    else state = "replied";
+    const nights = ex.nights ?? (type === "booking" ? 2 : null);
+    const rooms = ex.rooms ?? (type === "booking" ? 1 : null);
+    const value = opts.rate > 0 && rooms && nights ? Math.round(rooms * nights * opts.rate) : ex.budget;
+    const waitingH = state === "needs-reply" ? (now - lastIn.date) / 36e5 : 0;
+    const priority: Lead["priority"] = type === "cancellation" ? "medium"
+      : type === "wedding" || type === "corporate" || type === "group" || (value ?? 0) >= 2000 || waitingH >= 48 || state === "follow-up" ? "high"
+      : type === "booking" ? "medium" : "low";
+    const stage: Stage = type === "cancellation" ? "lost" : confirmed ? "confirmed" : quoted ? "quoted" : repliedAfter || lastOut ? "replied" : "new";
+    out.push({
+      id: guest.replace(/[^a-z0-9@._-]/g, "_"),
+      guestEmail: guest,
+      guestName: nameFrom(first.fromName, guest),
+      type, subject: normSubject(first.subject) || "(no subject)",
+      firstAt: first.date, lastInAt: lastIn.date, lastOutAt: lastOut?.date ?? null,
+      state, stage, quoted,
+      rooms, nights, guests: ex.guests, arrival: ex.arrival, departure: ex.departure, datesText: ex.datesText, budget: ex.budget,
+      value: value ?? null, priority,
+      snippet: latestPart(lastIn.text).slice(0, 600),
+      lastInMessageId: lastIn.messageId ?? null,
+      references: [...(lastIn.references ?? []), ...(lastIn.messageId ? [lastIn.messageId] : [])].slice(-10),
+      messages: allIn.length + outs.filter((m) => m.date >= first!.date).length,
+      updatedAt: now,
+    });
+  }
+  const rank = { "needs-reply": 0, "follow-up": 1, cancellation: 2, replied: 3 } as const;
+  const pri = { high: 0, medium: 1, low: 2 } as const;
+  return out.sort((a, b) => rank[a.state] - rank[b.state] || pri[a.priority] - pri[b.priority] || b.lastInAt - a.lastInAt);
+}
+
+export const TYPE_LABEL: Record<EnquiryType, string> = { wedding: "Wedding", corporate: "Corporate", group: "Group", booking: "Room booking", cancellation: "Cancellation", general: "Question" };
+export const STAGES: { id: Stage; label: string }[] = [
+  { id: "new", label: "New" }, { id: "replied", label: "Replied" }, { id: "quoted", label: "Quote sent" }, { id: "confirmed", label: "Confirmed" }, { id: "lost", label: "Lost" },
+];

@@ -1,0 +1,358 @@
+"use client";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useAuth } from "@/lib/auth";
+import { useHotelDoc } from "@/lib/db";
+import { useProfile } from "@/lib/profile";
+import { useLeads } from "@/lib/store";
+import { STAGES, TYPE_LABEL, type Lead, type Stage } from "@/lib/inbox/analyze";
+import { draftFollowUp, draftReply } from "@/lib/inbox/draft";
+import { aiSupported, polishReply } from "@/lib/inbox/localAI";
+
+type Meta = { email: string; imapHost: string; connectedAt: number; lastScanAt?: number; lastScanDays?: number; scanned?: number; found?: number; error?: string };
+
+const PROVIDERS = [
+  { id: "imap.gmail.com", label: "Gmail or Google Workspace" },
+  { id: "imap.hostinger.com", label: "Hostinger email" },
+  { id: "imap.secureserver.net", label: "GoDaddy email" },
+  { id: "imap.zoho.com", label: "Zoho Mail" },
+  { id: "imap.mail.yahoo.com", label: "Yahoo Mail" },
+  { id: "imap.mail.me.com", label: "iCloud Mail" },
+  { id: "other", label: "Other (IMAP)" },
+];
+
+const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+const ago = (t: number) => {
+  const h = (Date.now() - t) / 36e5;
+  if (h < 1) return "under an hour";
+  if (h < 48) return `${Math.round(h)} hour${Math.round(h) === 1 ? "" : "s"}`;
+  return `${Math.round(h / 24)} days`;
+};
+const shortDate = (iso: string | null) => (iso ? new Date(iso + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
+const typeTint: Record<Lead["type"], string> = { wedding: "#fbe3ef", corporate: "#e3ecfb", group: "#efe6fb", booking: "var(--mint)", cancellation: "#fbe9ec", general: "#f0eee8" };
+
+export default function InboxPage() {
+  const { user, getToken } = useAuth();
+  const { profile, save: saveProfile } = useProfile(user?.uid);
+  const [leads, saveLeads] = useLeads(user?.uid);
+  const { value: meta, ready: metaReady } = useHotelDoc<Meta>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
+  const [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
+  const [tab, setTab] = useState<"todo" | "pipeline" | "all">("todo");
+  const [open, setOpen] = useState<string | null>(null);
+
+  const api = async (action: string, extra: object = {}) => {
+    const r = await fetch("/api/inbox", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, idToken: await getToken(), ...extra }) });
+    const d = (await r.json().catch(() => ({}))) as { error?: string; found?: number; scanned?: number };
+    if (!r.ok) throw new Error(d.error || "Something went wrong.");
+    return d;
+  };
+  const rate = profile?.avgRate || 0;
+  const scan = async (days = meta?.lastScanDays || 30) => {
+    setBusy("scan"); setMsg(null);
+    try { const d = await api("scan", { days, rate }); setMsg({ t: `Scanned ${d.scanned} emails from the last ${days} days and found ${d.found} booking ${d.found === 1 ? "enquiry" : "enquiries"}.` }); }
+    catch (e) { setMsg({ t: (e as Error).message, bad: true }); }
+    setBusy("");
+  };
+
+  const todo = useMemo(() => leads.filter((l) => l.state !== "replied" && !(l.stage === "confirmed" || l.stage === "lost") || (l.state === "cancellation")), [leads]);
+  const sorted = useMemo(() => {
+    const rank = { "needs-reply": 0, "follow-up": 1, cancellation: 2, replied: 3 } as const, pri = { high: 0, medium: 1, low: 2 } as const;
+    return [...leads].sort((a, b) => rank[a.state] - rank[b.state] || pri[a.priority] - pri[b.priority] || b.lastInAt - a.lastInAt);
+  }, [leads]);
+  const stats = useMemo(() => {
+    const unanswered = leads.filter((l) => l.state === "needs-reply");
+    const follow = leads.filter((l) => l.state === "follow-up");
+    const waiting = [...unanswered, ...follow].reduce((s, l) => s + (l.value || 0), 0);
+    const high = leads.filter((l) => l.priority === "high" && (l.state === "needs-reply" || l.state === "follow-up"));
+    const confirmed = leads.filter((l) => l.stage === "confirmed").reduce((s, l) => s + (l.value || 0), 0);
+    return { unanswered: unanswered.length, follow: follow.length, waiting, high: high.length, confirmed };
+  }, [leads]);
+
+  const update = (id: string, patch: Partial<Lead>) => saveLeads(leads.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+
+  if (!profile || !metaReady) return <p className="muted" style={{ padding: 40 }}>Loading…</p>;
+  if (!meta?.email) return <Connect api={api} profileRate={rate} onRate={(n) => saveProfile({ ...profile, avgRate: n })} onConnected={(days) => scan(days)} />;
+
+  const list = tab === "todo" ? sorted.filter((l) => todo.includes(l)) : sorted;
+  return (
+    <div className="container" style={{ padding: "32px 24px 80px", display: "flex", flexDirection: "column", gap: 22 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
+        <div>
+          <h1 style={{ fontSize: 40, lineHeight: 1 }}>Inbox</h1>
+          <p className="muted" style={{ marginTop: 8 }}>Booking enquiries from <b style={{ color: "var(--ink)", fontWeight: 500 }}>{meta.email}</b>{meta.lastScanAt ? ` · checked ${ago(meta.lastScanAt)} ago` : ""}</p>
+        </div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <select className="input" style={{ width: "auto", minHeight: 44 }} defaultValue={meta.lastScanDays || 30} id="scan-days" aria-label="How far back">
+            <option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={60}>Last 60 days</option><option value={90}>Last 90 days</option>
+          </select>
+          <button className="btn" disabled={!!busy} onClick={() => scan(Number((document.getElementById("scan-days") as HTMLSelectElement).value))}>{busy === "scan" ? "Checking your inbox…" : "Check inbox"}</button>
+        </div>
+      </div>
+      {busy === "scan" && <p className="notice">Reading recent emails. This can take up to a minute for a busy inbox.</p>}
+      {msg && <p className={msg.bad ? "error" : "notice"} role="status">{msg.t}</p>}
+      {meta.error && !msg && <p className="error">{meta.error}</p>}
+
+      <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "baseline" }}>
+          <h2 style={{ fontSize: 22 }}>Revenue audit</h2>
+          <RateEdit rate={rate} onSave={(n) => saveProfile({ ...profile, avgRate: n })} />
+        </div>
+        <div className="grid-4" style={{ gap: 12 }}>
+          <Stat big={rate ? money(stats.waiting) : "–"} label="Estimated bookings waiting on you" sub={rate ? "Unanswered and follow-ups" : "Add your average rate"} tint="var(--meadow)" />
+          <Stat big={String(stats.unanswered)} label="Unanswered enquiries" sub="Guest wrote last, no reply yet" />
+          <Stat big={String(stats.follow)} label="Quotes to follow up" sub="Quote sent, guest went quiet" />
+          <Stat big={String(stats.high)} label="High priority" sub="Weddings, groups, big stays, long waits" />
+        </div>
+        <p className="muted" style={{ fontSize: 13 }}>Estimates use your average rate × rooms × nights from each email. They are a guide, not booked revenue.</p>
+      </section>
+
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        {([["todo", `Needs attention (${todo.length})`], ["pipeline", "Pipeline"], ["all", `All enquiries (${leads.length})`]] as const).map(([id, label]) => (
+          <button key={id} className="chip-btn" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>
+        ))}
+      </div>
+
+      {!leads.length ? (
+        <div className="card" style={{ padding: 32, textAlign: "center" }}>
+          <p style={{ fontSize: 18 }}>{meta.lastScanAt ? "No booking enquiries found yet." : "Check your inbox to find booking enquiries."}</p>
+          <p className="muted" style={{ marginTop: 8 }}>We look for emails from guests asking about rooms, dates, weddings, groups or corporate stays, and skip newsletters and booking-site notices.</p>
+        </div>
+      ) : tab === "pipeline" ? (
+        <Pipeline leads={leads} onStage={(id, stage) => update(id, { stage, stageByHand: true })} onOpen={(id) => { setOpen(id); setTab("all"); }} />
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {list.length ? list.map((l) => (
+            <LeadCard key={l.id} l={l} open={open === l.id} onToggle={() => setOpen(open === l.id ? null : l.id)} profile={profile} api={api}
+              onUpdate={(p) => update(l.id, p)} />
+          )) : <p className="muted card" style={{ padding: 24 }}>Nothing waiting on you. Nice work.</p>}
+        </div>
+      )}
+
+      <Disconnect email={meta.email} api={api} />
+    </div>
+  );
+}
+
+function Stat({ big, label, sub, tint }: { big: string; label: string; sub: string; tint?: string }) {
+  return (
+    <div style={{ background: tint || "#faf9f5", borderRadius: 18, padding: 18, display: "flex", flexDirection: "column", gap: 4 }}>
+      <span style={{ fontSize: 34, fontWeight: 500, letterSpacing: "-0.02em" }}>{big}</span>
+      <span style={{ fontWeight: 500, fontSize: 14 }}>{label}</span>
+      <span className="muted" style={{ fontSize: 13 }}>{sub}</span>
+    </div>
+  );
+}
+
+function RateEdit({ rate, onSave }: { rate: number; onSave: (n: number) => void }) {
+  const [v, setV] = useState(rate ? String(rate) : "");
+  useEffect(() => setV(rate ? String(rate) : ""), [rate]);
+  return (
+    <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14 }}>
+      <span className="muted">Average nightly rate</span>
+      <span style={{ display: "flex", alignItems: "center", border: "1px solid #d9d5ca", borderRadius: 10, padding: "0 10px", background: "#fff" }}>$
+        <input value={v} inputMode="numeric" onChange={(e) => setV(e.target.value.replace(/\D/g, "").slice(0, 5))} onBlur={() => { const n = Number(v); if (n !== rate) onSave(n); }}
+          style={{ width: 64, border: 0, outline: "none", padding: "8px 4px", font: "inherit", background: "transparent" }} placeholder="220" aria-label="Average nightly rate in dollars" />
+      </span>
+    </label>
+  );
+}
+
+function LeadCard({ l, open, onToggle, profile, api, onUpdate }: {
+  l: Lead; open: boolean; onToggle: () => void; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>;
+  api: (a: string, e?: object) => Promise<unknown>; onUpdate: (p: Partial<Lead>) => void;
+}) {
+  const status = l.state === "needs-reply" ? { t: `No reply for ${ago(l.lastInAt)}`, c: l.priority === "high" ? "#b4232f" : "#8a5a00" }
+    : l.state === "follow-up" ? { t: `Quote sent ${ago(l.lastOutAt || l.lastInAt)} ago, no answer`, c: "#8a5a00" }
+    : l.state === "cancellation" ? { t: "Cancellation request", c: "#b4232f" } : { t: "Replied", c: "var(--lichen)" };
+  const facts = [l.rooms && `${l.rooms} room${l.rooms === 1 ? "" : "s"}`, l.nights && `${l.nights} night${l.nights === 1 ? "" : "s"}`, l.guests && `${l.guests} guests`,
+    l.arrival && `${shortDate(l.arrival)}${l.departure ? ` – ${shortDate(l.departure)}` : ""}`].filter(Boolean) as string[];
+  return (
+    <article className="card" style={{ padding: 0, overflow: "hidden", borderLeft: `4px solid ${l.priority === "high" && l.state !== "replied" ? "#e0566a" : "transparent"}` }}>
+      <button onClick={onToggle} aria-expanded={open} style={{ all: "unset", cursor: "pointer", display: "flex", gap: 14, padding: "18px 20px", width: "100%", boxSizing: "border-box", alignItems: "flex-start" }}>
+        <span style={{ width: 40, height: 40, borderRadius: "50%", background: typeTint[l.type], display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 500, flex: "none" }}>{l.guestName.charAt(0).toUpperCase()}</span>
+        <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 5 }}>
+          <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <b style={{ fontWeight: 500, fontSize: 17 }}>{l.guestName}</b>
+            <span className="pill" style={{ background: typeTint[l.type], fontSize: 12 }}>{TYPE_LABEL[l.type]}</span>
+            {l.priority === "high" && l.state !== "replied" && <span className="pill" style={{ background: "#fbe9ec", fontSize: 12, color: "#b4232f" }}>High priority</span>}
+          </span>
+          <span style={{ fontSize: 14, color: "var(--ink)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.subject}</span>
+          <span style={{ display: "flex", gap: 10, flexWrap: "wrap", fontSize: 13 }}>
+            <span style={{ color: status.c, fontWeight: 500 }}>{status.t}</span>
+            {facts.map((f) => <span key={f} className="muted">· {f}</span>)}
+          </span>
+        </span>
+        <span style={{ textAlign: "right", flex: "none" }}>
+          {l.value ? <span style={{ fontSize: 20, fontWeight: 500 }}>{money(l.value)}</span> : <span className="muted" style={{ fontSize: 13 }}>Value unknown</span>}
+          <span className="muted" style={{ display: "block", fontSize: 12 }}>{STAGES.find((s) => s.id === l.stage)?.label}</span>
+        </span>
+      </button>
+      {open && <Reply l={l} profile={profile} api={api} onUpdate={onUpdate} />}
+    </article>
+  );
+}
+
+function Reply({ l, profile, api, onUpdate }: { l: Lead; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>; api: (a: string, e?: object) => Promise<unknown>; onUpdate: (p: Partial<Lead>) => void }) {
+  const hotel = { name: profile.name, signer: profile.signer, signerRole: profile.signerRole, voice: profile.voice, bookingUrl: profile.bookingUrl, loves: profile.loves };
+  const make = (v: number) => (l.state === "follow-up" ? draftFollowUp(l, hotel) : draftReply(l, hotel, v));
+  const [v, setV] = useState(0);
+  const [body, setBody] = useState(() => make(0).body);
+  const [subject, setSubject] = useState(() => make(0).subject);
+  const [busy, setBusy] = useState("");
+  const [note, setNote] = useState<{ t: string; bad?: boolean } | null>(null);
+  const [ai, setAi] = useState<boolean | null>(null);
+  const [prog, setProg] = useState<{ pct: number; text: string } | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { aiSupported().then(setAi); }, []);
+  useEffect(() => { const t = box.current; if (t) { t.style.height = "auto"; t.style.height = `${Math.max(200, t.scrollHeight + 4)}px`; } }, [body]);
+
+  const polish = async () => {
+    setBusy("ai"); setNote(null);
+    try {
+      const r = await polishReply(body, l.snippet, profile.voice, setProg);
+      setProg(null);
+      if (r.kept) setNote({ t: "The AI's version added details that weren't in your draft, so we kept your draft." });
+      else { setBody(r.text); setNote({ t: "Rewritten on this computer. Check it before sending." }); }
+    } catch (e) { setProg(null); setNote({ t: `On-device AI couldn't start: ${(e as Error).message.slice(0, 120)}`, bad: true }); }
+    setBusy("");
+  };
+  const send = async () => {
+    setBusy("send"); setNote(null);
+    try { await api("send", { leadId: l.id, subject, body }); setConfirm(false); setNote({ t: `Sent to ${l.guestEmail} from your mailbox.` }); }
+    catch (e) { setNote({ t: (e as Error).message, bad: true }); }
+    setBusy("");
+  };
+
+  return (
+    <div style={{ borderTop: "1px solid #f0eee8", padding: 20 }} className="lead-grid">
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
+        <span className="muted" style={{ fontSize: 13 }}>{l.guestName} &lt;{l.guestEmail}&gt; wrote, {new Date(l.lastInAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+        <p style={{ whiteSpace: "pre-wrap", background: "#faf9f5", borderRadius: 14, padding: 16, fontSize: 15, lineHeight: 1.5, maxHeight: 320, overflow: "auto" }}>{l.snippet || "(no text)"}</p>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <label className="muted" style={{ fontSize: 13 }}>Stage</label>
+          <select className="input" style={{ width: "auto", minHeight: 38 }} value={l.stage} onChange={(e) => onUpdate({ stage: e.target.value as Stage, stageByHand: true, ...(e.target.value === "confirmed" || e.target.value === "lost" ? { state: "replied" } : {}) })}>
+            {STAGES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+          </select>
+          <label className="muted" style={{ fontSize: 13, marginLeft: 6 }}>Value $</label>
+          <input className="input" style={{ width: 96, minHeight: 38 }} inputMode="numeric" defaultValue={l.value ?? ""} onBlur={(e) => { const n = Number(e.target.value.replace(/\D/g, "")); if (n !== (l.value ?? 0)) onUpdate({ value: n || null, valueByHand: true }); }} />
+          {l.state !== "replied" && <button className="btn btn-o btn-sm" onClick={() => onUpdate({ state: "replied" })}>Mark as handled</button>}
+        </div>
+        <textarea className="input" placeholder="Notes for your team" defaultValue={l.notes || ""} onBlur={(e) => e.target.value !== (l.notes || "") && onUpdate({ notes: e.target.value })} style={{ minHeight: 70 }} />
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
+        <input className="input" value={subject} onChange={(e) => setSubject(e.target.value)} aria-label="Subject" />
+        <textarea ref={box} className="input" value={body} onChange={(e) => setBody(e.target.value)} aria-label="Reply" style={{ lineHeight: 1.5, fontSize: 15 }} />
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {!confirm ? <button className="btn" disabled={!!busy} onClick={() => setConfirm(true)}>Send reply</button>
+            : <><button className="btn" disabled={!!busy} onClick={send}>{busy === "send" ? "Sending…" : `Send to ${l.guestEmail}`}</button><button className="btn btn-o" onClick={() => setConfirm(false)}>Cancel</button></>}
+          <button className="btn btn-o" disabled={!!busy} onClick={() => { navigator.clipboard?.writeText(body); setNote({ t: "Copied. Paste it into your email." }); }}>Copy</button>
+          {l.state !== "follow-up" && <button className="btn btn-o" disabled={!!busy} onClick={() => { const nv = v + 1; setV(nv); setBody(make(nv).body); }}>Another version</button>}
+          {ai && <button className="btn btn-o" disabled={!!busy} onClick={polish} title="Runs a small AI model in this browser. Nothing is sent anywhere.">{busy === "ai" ? (prog && prog.pct < 100 ? `Loading AI ${prog.pct}%` : "Writing…") : "✨ Improve with on-device AI"}</button>}
+        </div>
+        {busy === "ai" && prog && prog.pct < 100 && <p className="muted" style={{ fontSize: 13 }}>First time only: downloading a free AI model (about 1 GB) into this browser. After that it starts in seconds.</p>}
+        {ai === false && <p className="muted" style={{ fontSize: 12 }}>On-device AI needs Chrome or Edge on a computer. The draft above works everywhere.</p>}
+        {note && <p className={note.bad ? "error" : "notice"} role="status">{note.t}</p>}
+        <p className="muted" style={{ fontSize: 12 }}>Sent from your own mailbox, in the guest&apos;s email thread. Check prices and availability before sending.</p>
+      </div>
+    </div>
+  );
+}
+
+function Pipeline({ leads, onStage, onOpen }: { leads: Lead[]; onStage: (id: string, s: Stage) => void; onOpen: (id: string) => void }) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(200px, 1fr))", gap: 12, overflowX: "auto", paddingBottom: 8 }} data-lenis-prevent>
+      {STAGES.map((s) => {
+        const col = leads.filter((l) => l.stage === s.id).sort((a, b) => (b.value || 0) - (a.value || 0));
+        const total = col.reduce((t, l) => t + (l.value || 0), 0);
+        return (
+          <div key={s.id} style={{ background: "#faf9f5", borderRadius: 18, padding: 12, display: "flex", flexDirection: "column", gap: 8, minHeight: 160 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "2px 4px" }}><b style={{ fontWeight: 500 }}>{s.label} <span className="muted">{col.length}</span></b><span className="muted" style={{ fontSize: 13 }}>{total ? money(total) : ""}</span></div>
+            {col.map((l) => (
+              <div key={l.id} style={{ background: "#fff", borderRadius: 12, padding: 12, display: "flex", flexDirection: "column", gap: 6, boxShadow: "0 1px 2px rgba(0,31,31,.06)" }}>
+                <button onClick={() => onOpen(l.id)} style={{ all: "unset", cursor: "pointer", fontWeight: 500 }}>{l.guestName}</button>
+                <span className="muted" style={{ fontSize: 12 }}>{TYPE_LABEL[l.type]}{l.value ? ` · ${money(l.value)}` : ""}</span>
+                <select className="input" style={{ minHeight: 32, fontSize: 13, padding: "4px 8px" }} value={l.stage} onChange={(e) => onStage(l.id, e.target.value as Stage)} aria-label={`Stage for ${l.guestName}`}>
+                  {STAGES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+                </select>
+              </div>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Connect({ api, profileRate, onRate, onConnected }: { api: (a: string, e?: object) => Promise<unknown>; profileRate: number; onRate: (n: number) => void; onConnected: (days: number) => void }) {
+  const [provider, setProvider] = useState("imap.gmail.com");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [host, setHost] = useState("");
+  const [smtp, setSmtp] = useState("");
+  const [rate, setRate] = useState(profileRate ? String(profileRate) : "");
+  const [days, setDays] = useState(30);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setErr("");
+    try {
+      if (Number(rate) && Number(rate) !== profileRate) onRate(Number(rate));
+      await api("connect", { email, password, imapHost: provider === "other" ? host : provider, smtpHost: provider === "other" ? smtp : undefined });
+      setPassword("");
+      onConnected(days);
+    } catch (e2) { setErr((e2 as Error).message); }
+    setBusy(false);
+  };
+  return (
+    <div className="container connect-grid" style={{ padding: "40px 24px 80px" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <span className="badge" style={{ paddingRight: 12 }}>Booking recovery</span>
+        <h1 style={{ fontSize: "clamp(36px,4vw,52px)", lineHeight: 1 }}>How many bookings are waiting in your inbox?</h1>
+        <p className="lead">Connect your reservations inbox and we&apos;ll find guest enquiries from the last 30 to 90 days, show which ones never got a reply or a follow-up, and draft the replies for you.</p>
+        <ul style={{ display: "grid", gap: 10, padding: 0, listStyle: "none", fontSize: 15 }}>
+          {["Finds room, wedding, group and corporate enquiries", "Flags guests still waiting and quotes that went quiet", "Estimates what each enquiry is worth at your rate", "Drafts replies you check and send from your own address"].map((t) => <li key={t}>✓ {t}</li>)}
+        </ul>
+        <p className="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>We read your inbox only when you press Check inbox. We keep the enquiries we find (guest name, email, dates and a short excerpt), not your mailbox. Nothing is ever sent unless you press Send. Your password is stored encrypted, and you can disconnect at any time.</p>
+      </div>
+      <form onSubmit={submit} className="card" style={{ padding: 26, display: "flex", flexDirection: "column", gap: 14 }}>
+        <h2 style={{ fontSize: 22 }}>Connect your inbox</h2>
+        <label className="field"><span>Email provider</span>
+          <select className="input" value={provider} onChange={(e) => setProvider(e.target.value)}>{PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
+        </label>
+        <label className="field"><span>Reservations email address</span><input className="input" type="email" required autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="reservations@yourhotel.com" /></label>
+        <label className="field"><span>{provider === "imap.gmail.com" || provider === "imap.mail.yahoo.com" || provider === "imap.mail.me.com" ? "App password" : "Email password"}</span>
+          <input className="input" type="password" required autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={provider === "imap.gmail.com" ? "16-letter app password" : ""} />
+        </label>
+        {provider === "imap.gmail.com" && (
+          <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, background: "#faf9f5", padding: 12, borderRadius: 12 }}>
+            Gmail needs an <b>app password</b>, not your normal password. Turn on 2-Step Verification, then create one at{" "}
+            <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">myaccount.google.com/apppasswords</a> and paste it here. In Google Workspace, your admin may need to allow it.
+          </p>
+        )}
+        {provider === "other" && <>
+          <label className="field"><span>IMAP server</span><input className="input" required value={host} onChange={(e) => setHost(e.target.value)} placeholder="imap.yourhost.com" /></label>
+          <label className="field"><span>SMTP server (for sending)</span><input className="input" value={smtp} onChange={(e) => setSmtp(e.target.value)} placeholder="smtp.yourhost.com" /></label>
+        </>}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          <label className="field"><span>Average nightly rate ($)</span><input className="input" inputMode="numeric" value={rate} onChange={(e) => setRate(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder="220" /></label>
+          <label className="field"><span>Look back</span><select className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}><option value={30}>30 days</option><option value={60}>60 days</option><option value={90}>90 days</option></select></label>
+        </div>
+        <button className="btn" disabled={busy} style={{ minHeight: 50 }}>{busy ? "Connecting…" : "Connect and check inbox"}</button>
+        {err && <p className="error" role="alert">{err}</p>}
+        <p className="muted" style={{ fontSize: 12 }}>Outlook and Microsoft 365 mailboxes aren&apos;t supported yet.</p>
+      </form>
+    </div>
+  );
+}
+
+function Disconnect({ email, api }: { email: string; api: (a: string) => Promise<unknown> }) {
+  const [sure, setSure] = useState(false);
+  return (
+    <div style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "center", fontSize: 13, marginTop: 20 }} className="muted">
+      {!sure ? <button className="auth-link" style={{ fontSize: 13 }} onClick={() => setSure(true)}>Disconnect {email}</button>
+        : <>Disconnect and forget the password? <button className="auth-link" style={{ fontSize: 13 }} onClick={() => api("disconnect").then(() => location.reload())}>Yes, disconnect</button><button className="auth-link" style={{ fontSize: 13 }} onClick={() => setSure(false)}>Cancel</button></>}
+    </div>
+  );
+}

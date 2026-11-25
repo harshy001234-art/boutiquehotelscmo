@@ -1,0 +1,236 @@
+/**
+ * Hotel inbox over IMAP (read) and SMTP (send), server only.
+ * The password is encrypted (AES-256-GCM) and stored in Firestore inboxes/{uid},
+ * which client rules never expose. Only booking enquiries are kept: guest, dates,
+ * rooms, state and a short snippet, never whole mailboxes.
+ */
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypto";
+import { lookup } from "dns/promises";
+import { isIP } from "net";
+import { ImapFlow } from "imapflow";
+import { simpleParser } from "mailparser";
+import nodemailer from "nodemailer";
+import { adminDb } from "../firebaseAdmin";
+import { buildLeads, isSystemSender, type Lead, type Msg } from "./analyze";
+
+export class InboxError extends Error { constructor(msg: string, public status = 400) { super(msg); } }
+
+export type Creds = { email: string; password: string; imapHost: string; imapPort: number; smtpHost: string; smtpPort: number };
+export type InboxMeta = { email: string; imapHost: string; connectedAt: number; lastScanAt?: number; lastScanDays?: number; scanned?: number; found?: number; error?: string };
+
+export const PRESETS: Record<string, { imap: string; smtp: string; smtpPort: number }> = {
+  "imap.gmail.com": { imap: "imap.gmail.com", smtp: "smtp.gmail.com", smtpPort: 465 },
+  "imap.hostinger.com": { imap: "imap.hostinger.com", smtp: "smtp.hostinger.com", smtpPort: 465 },
+  "imap.secureserver.net": { imap: "imap.secureserver.net", smtp: "smtpout.secureserver.net", smtpPort: 465 },
+  "imap.zoho.com": { imap: "imap.zoho.com", smtp: "smtp.zoho.com", smtpPort: 465 },
+  "imap.mail.yahoo.com": { imap: "imap.mail.yahoo.com", smtp: "smtp.mail.yahoo.com", smtpPort: 465 },
+  "imap.mail.me.com": { imap: "imap.mail.me.com", smtp: "smtp.mail.me.com", smtpPort: 587 },
+  "imap.fastmail.com": { imap: "imap.fastmail.com", smtp: "smtp.fastmail.com", smtpPort: 465 },
+};
+
+function key() {
+  const secret = process.env.INBOX_SECRET || process.env.FIREBASE_SERVICE_ACCOUNT || "";
+  if (!secret) throw new InboxError("Inbox connection isn't switched on yet.", 503);
+  return createHash("sha256").update("bhcmo-inbox:" + secret).digest();
+}
+function seal(text: string) {
+  const iv = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", key(), iv);
+  const enc = Buffer.concat([c.update(text, "utf8"), c.final()]);
+  return [iv, c.getAuthTag(), enc].map((b) => b.toString("base64")).join(".");
+}
+function open(sealed: string) {
+  const [iv, tag, enc] = sealed.split(".").map((s) => Buffer.from(s, "base64"));
+  const d = createDecipheriv("aes-256-gcm", key(), iv);
+  d.setAuthTag(tag);
+  return Buffer.concat([d.update(enc), d.final()]).toString("utf8");
+}
+
+/** Only real public mail servers: no internal addresses, no odd ports. */
+async function checkHost(host: string, port: number, allowed: number[]) {
+  if (!/^(?=.{4,253}$)([a-z0-9-]+\.)+[a-z]{2,}$/i.test(host) || isIP(host)) throw new InboxError("Enter the mail server name, like imap.yourhost.com.");
+  if (!allowed.includes(port)) throw new InboxError(`Port ${port} isn't supported here. Use ${allowed.join(" or ")}.`);
+  let addrs: { address: string }[] = [];
+  try { addrs = await lookup(host, { all: true }); } catch { throw new InboxError(`We couldn't find the mail server ${host}. Check the spelling.`); }
+  const priv = /^(10\.|127\.|0\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|::1$|f[cd]|fe80:)/i;
+  if (!addrs.length || addrs.some((a) => priv.test(a.address))) throw new InboxError("That mail server address isn't allowed.");
+}
+
+function friendly(e: unknown) {
+  const m = String((e as { responseText?: string; message?: string })?.responseText || (e as Error)?.message || e);
+  if (/AUTHENTICATIONFAILED|Invalid credentials|authenticat|LOGIN failed|Username and Password not accepted|535/i.test(m)) return "The email or password wasn't accepted. For Gmail, use an app password, not your normal password.";
+  if (/Application-specific password required|app password/i.test(m)) return "Your email provider needs an app password. Create one and paste it here.";
+  if (/IMAP access is disabled|IMAP is disabled|not enabled for IMAP/i.test(m)) return "IMAP is switched off for this mailbox. Turn on IMAP in your email settings, then try again.";
+  if (/ETIMEDOUT|ECONNREFUSED|ENOTFOUND|timeout/i.test(m)) return "We couldn't reach the mail server. Check the server name and try again.";
+  return "We couldn't connect to the mailbox. Check the details and try again.";
+}
+
+function imapClient(c: Creds) {
+  return new ImapFlow({ host: c.imapHost, port: c.imapPort, secure: true, auth: { user: c.email, pass: c.password }, logger: false, socketTimeout: 60_000, connectionTimeout: 20_000, greetingTimeout: 15_000 } as ConstructorParameters<typeof ImapFlow>[0]);
+}
+
+const docs = () => { const db = adminDb(); if (!db) throw new InboxError("Inbox connection isn't switched on yet.", 503); return db; };
+const metaRef = (uid: string) => docs().collection("hotels").doc(uid).collection("meta").doc("inbox");
+
+export async function connectInbox(uid: string, input: { email: string; password: string; imapHost: string; imapPort?: number; smtpHost?: string; smtpPort?: number }) {
+  const email = (input.email || "").trim().toLowerCase();
+  const password = (input.password || "").replace(/\s+/g, input.imapHost === "imap.gmail.com" ? "" : " ").trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new InboxError("Enter the hotel's email address.");
+  if (!password) throw new InboxError("Enter the password or app password.");
+  const imapHost = (input.imapHost || "").trim().toLowerCase();
+  const preset = PRESETS[imapHost];
+  const c: Creds = { email, password, imapHost, imapPort: Number(input.imapPort) || 993,
+    smtpHost: (input.smtpHost || preset?.smtp || imapHost.replace(/^imap\./, "smtp.")).trim().toLowerCase(), smtpPort: Number(input.smtpPort) || preset?.smtpPort || 465 };
+  await checkHost(c.imapHost, c.imapPort, [993]);
+  await checkHost(c.smtpHost, c.smtpPort, [465, 587]);
+  const client = imapClient(c);
+  try { await client.connect(); await client.mailboxOpen("INBOX", { readOnly: true }); }
+  catch (e) { console.error("inbox connect", (e as Error).message); throw new InboxError(friendly(e)); }
+  finally { await client.logout().catch(() => undefined); }
+  await docs().collection("inboxes").doc(uid).set({ sealed: seal(JSON.stringify(c)), email, updatedAt: Date.now() });
+  const meta: InboxMeta = { email, imapHost, connectedAt: Date.now() };
+  await metaRef(uid).set(meta);
+  return meta;
+}
+
+export async function disconnectInbox(uid: string) {
+  await docs().collection("inboxes").doc(uid).delete();
+  await metaRef(uid).delete();
+}
+
+async function creds(uid: string): Promise<Creds> {
+  const snap = await docs().collection("inboxes").doc(uid).get();
+  if (!snap.exists) throw new InboxError("Connect your inbox first.", 404);
+  try { return JSON.parse(open((snap.data() as { sealed: string }).sealed)) as Creds; }
+  catch { throw new InboxError("Please connect your inbox again.", 409); }
+}
+
+const MAX_IN = 600, MAX_BODIES = 250;
+
+/** Read the last `days` of INBOX and Sent, find enquiries, and save them as leads. */
+export async function scanInbox(uid: string, days: number, rate: number) {
+  const c = await creds(uid);
+  days = Math.min(Math.max(Math.round(days) || 30, 1), 90);
+  let read: { msgs: Msg[]; scanned: number };
+  try { read = await readMailbox(c, days); }
+  catch (e) {
+    console.error("inbox scan", (e as Error).message);
+    await metaRef(uid).set({ error: friendly(e) }, { merge: true });
+    throw new InboxError(friendly(e), 502);
+  }
+  const leads = buildLeads(read.msgs, { hotelEmail: c.email, rate });
+  await saveLeads(uid, leads);
+  const meta: Partial<InboxMeta> = { lastScanAt: Date.now(), lastScanDays: days, scanned: read.scanned, found: leads.length, error: "" };
+  await metaRef(uid).set(meta, { merge: true });
+  return { scanned: read.scanned, found: leads.length };
+}
+
+/** INBOX and Sent for the last `days`, as plain messages. */
+export async function readMailbox(c: Creds, days: number) {
+  const since = new Date(Date.now() - days * 864e5);
+  const client = imapClient(c);
+  const msgs: Msg[] = [];
+  const domain = c.email.split("@")[1];
+  let scanned = 0;
+  try {
+    await client.connect();
+    // Incoming: cheap envelope pass first, then bodies only for likely guests.
+    const lock = await client.getMailboxLock("INBOX", { readOnly: true });
+    const candidates: number[] = [];
+    try {
+      const uids = ((await client.search({ since }, { uid: true })) || []) as number[];
+      const recent = uids.slice(-MAX_IN);
+      scanned = recent.length;
+      if (recent.length) {
+        for await (const m of client.fetch(recent, { uid: true, envelope: true, headers: ["list-unsubscribe", "list-id", "precedence", "auto-submitted", "x-autoreply"] }, { uid: true })) {
+          const from = m.envelope?.from?.[0]?.address?.toLowerCase() || "";
+          const h = (m.headers?.toString("utf8") || "").toLowerCase();
+          if (!from || from === c.email || isSystemSender(from, domain)) continue;
+          if (/list-unsubscribe:|list-id:|precedence:\s*(bulk|list|junk)|auto-submitted:\s*auto-|x-autoreply/.test(h)) continue;
+          candidates.push(m.uid);
+        }
+      }
+      for await (const m of client.fetch(candidates.slice(-MAX_BODIES), { uid: true, source: { start: 0, maxLength: 48_000 } } as Parameters<typeof client.fetch>[1], { uid: true })) {
+        const p = await simpleParser(m.source as Buffer).catch(() => null);
+        if (!p) continue;
+        const from = p.from?.value?.[0];
+        if (!from?.address) continue;
+        msgs.push({ dir: "in", date: (p.date || new Date()).getTime(), from: from.address.toLowerCase(), fromName: from.name, to: [c.email], subject: p.subject || "",
+          text: (p.text || "").slice(0, 8000), messageId: p.messageId, references: Array.isArray(p.references) ? p.references : p.references ? [p.references] : [] });
+      }
+    } finally { lock.release(); }
+
+    // Outgoing: only messages to the guests we found.
+    const guests = new Set(msgs.map((m) => m.from));
+    const boxes = await client.list();
+    const sent = boxes.find((b) => b.specialUse === "\\Sent")?.path || boxes.find((b) => /^(inbox[./])?sent( items| messages| mail)?$/i.test(b.path))?.path;
+    if (sent && guests.size) {
+      const lock2 = await client.getMailboxLock(sent, { readOnly: true }).catch(() => null);
+      if (lock2) try {
+        const uids = ((await client.search({ since }, { uid: true })) || []) as number[];
+        const mine: number[] = [];
+        for await (const m of client.fetch(uids.slice(-MAX_IN), { uid: true, envelope: true }, { uid: true })) {
+          const to = [...(m.envelope?.to || []), ...(m.envelope?.cc || [])].map((a) => a.address?.toLowerCase() || "");
+          if (to.some((t) => guests.has(t))) mine.push(m.uid);
+        }
+        for await (const m of client.fetch(mine.slice(-MAX_BODIES), { uid: true, source: { start: 0, maxLength: 32_000 } } as Parameters<typeof client.fetch>[1], { uid: true })) {
+          const p = await simpleParser(m.source as Buffer).catch(() => null);
+          if (!p) continue;
+          const to = [p.to, p.cc].flat().filter(Boolean).flatMap((x) => (Array.isArray(x) ? x : [x])).flatMap((x) => x!.value.map((v: { address?: string }) => (v.address || "").toLowerCase()));
+          msgs.push({ dir: "out", date: (p.date || new Date()).getTime(), from: c.email, to, subject: p.subject || "", text: (p.text || "").slice(0, 6000), messageId: p.messageId });
+        }
+      } finally { lock2.release(); }
+    }
+  } finally { await client.logout().catch(() => undefined); }
+  return { msgs, scanned };
+}
+
+/** Merge new scan results with what staff already changed by hand. */
+async function saveLeads(uid: string, leads: Lead[]) {
+  const col = docs().collection("hotels").doc(uid).collection("leads");
+  const existing = new Map((await col.get()).docs.map((d) => [d.id, d.data() as Partial<Lead>]));
+  let batch = docs().batch(), n = 0;
+  for (const l of leads) {
+    const old = existing.get(l.id);
+    const next: Lead = { ...l };
+    if (old?.stageByHand) { next.stage = old.stage as Lead["stage"]; next.stageByHand = true; }
+    if (old?.valueByHand) { next.value = old.value ?? null; next.valueByHand = true; }
+    if (old?.notes) next.notes = old.notes;
+    // Staff marked it done: keep it done unless the guest wrote again.
+    if (old?.stageByHand && (old.stage === "confirmed" || old.stage === "lost") && (old.lastInAt ?? 0) >= l.lastInAt) next.state = "replied";
+    batch.set(col.doc(l.id), JSON.parse(JSON.stringify(next)));
+    if (++n % 400 === 0) { await batch.commit(); batch = docs().batch(); }
+  }
+  await batch.commit();
+}
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+
+/** Send a reply from the hotel's own mailbox, in the guest's thread. */
+export async function sendReply(uid: string, leadId: string, subject: string, body: string) {
+  if (!body.trim()) throw new InboxError("The reply is empty.");
+  const c = await creds(uid);
+  const ref = docs().collection("hotels").doc(uid).collection("leads").doc(leadId);
+  const snap = await ref.get();
+  if (!snap.exists) throw new InboxError("That enquiry wasn't found.", 404);
+  const lead = snap.data() as Lead;
+  const subj = /^re:/i.test(subject) ? subject : `Re: ${subject || lead.subject}`;
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a">${body.trim().split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}</div>`;
+  const transport = nodemailer.createTransport({ host: c.smtpHost, port: c.smtpPort, secure: c.smtpPort === 465, auth: { user: c.email, pass: c.password }, connectionTimeout: 20_000 });
+  let raw: Buffer;
+  try {
+    const info = await transport.sendMail({ from: c.email, to: lead.guestEmail, subject: subj, text: body.trim(), html,
+      inReplyTo: lead.lastInMessageId || undefined, references: lead.references?.length ? lead.references : undefined });
+    if (!info.accepted?.length) throw new Error("not accepted");
+    // A copy for the hotel's Sent folder (Gmail files it by itself).
+    raw = await new Promise<Buffer>((res, rej) => nodemailer.createTransport({ streamTransport: true, buffer: true }).sendMail({ from: c.email, to: lead.guestEmail, subject: subj, text: body.trim(), html, messageId: info.messageId, inReplyTo: lead.lastInMessageId || undefined, date: new Date() }, (err, i) => (err ? rej(err) : res(i.message as Buffer))));
+  } catch (e) { console.error("inbox send", (e as Error).message); throw new InboxError(friendly(e).replace("connect to the mailbox", "send from your mailbox"), 502); }
+  if (c.imapHost !== "imap.gmail.com") {
+    const client = imapClient(c);
+    try { await client.connect(); const sent = (await client.list()).find((b) => b.specialUse === "\\Sent")?.path; if (sent) await client.append(sent, raw, ["\\Seen"]); }
+    catch { /* the guest got it; the Sent copy is a nice-to-have */ } finally { await client.logout().catch(() => undefined); }
+  }
+  const now = Date.now();
+  await ref.set({ lastOutAt: now, state: "replied", ...(lead.stageByHand ? {} : { stage: lead.stage === "new" ? "replied" : lead.stage }), updatedAt: now }, { merge: true });
+  return { ok: true };
+}

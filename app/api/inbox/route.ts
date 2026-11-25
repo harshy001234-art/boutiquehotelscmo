@@ -1,0 +1,36 @@
+import { NextResponse } from "next/server";
+import { adminAuth } from "@/lib/firebaseAdmin";
+import { InboxError, connectInbox, disconnectInbox, scanInbox, sendReply } from "@/lib/inbox/server";
+
+export const runtime = "nodejs";
+export const maxDuration = 120;
+
+async function uidFrom(idToken?: string) {
+  const auth = adminAuth();
+  if (!auth) throw new InboxError("Inbox connection isn't switched on yet.", 503);
+  if (!idToken) throw new InboxError("Please log in again.", 401);
+  try {
+    const t = await auth.verifyIdToken(idToken);
+    if (t.email_verified === false && t.firebase?.sign_in_provider === "password") throw new InboxError("Confirm your email first.", 403);
+    return t.uid;
+  } catch (e) { if (e instanceof InboxError) throw e; throw new InboxError("Your session has expired. Please log in again.", 401); }
+}
+
+/** POST { action: "connect" | "disconnect" | "scan" | "send", idToken, ... } */
+export async function POST(req: Request) {
+  try {
+    const b = (await req.json().catch(() => ({}))) as Record<string, unknown> & { action?: string; idToken?: string };
+    const uid = await uidFrom(b.idToken);
+    switch (b.action) {
+      case "connect": return NextResponse.json(await connectInbox(uid, b as never));
+      case "disconnect": await disconnectInbox(uid); return NextResponse.json({ ok: true });
+      case "scan": return NextResponse.json(await scanInbox(uid, Number(b.days) || 30, Number(b.rate) || 0));
+      case "send": return NextResponse.json(await sendReply(uid, String(b.leadId || ""), String(b.subject || ""), String(b.body || "")));
+      default: return NextResponse.json({ error: "Unknown action" }, { status: 400 });
+    }
+  } catch (e) {
+    const err = e instanceof InboxError ? e : new InboxError("Something went wrong. Please try again.", 500);
+    if (!(e instanceof InboxError)) console.error("inbox", e);
+    return NextResponse.json({ error: err.message }, { status: err.status });
+  }
+}

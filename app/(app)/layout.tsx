@@ -11,11 +11,11 @@ import { VerifyEmail } from "@/components/auth/VerifyEmail";
 
 const nav = [
   ["/dashboard", "Dashboard"],
+  ["/inbox", "Inbox"],
   ["/campaigns", "Campaigns"],
   ["/templates", "Designs"],
   ["/guests", "Guests"],
   ["/reviews", "Reviews"],
-  ["/calendar", "Calendar"],
 ];
 
 const mi = (d: string) => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden style={{ flex: "none", opacity: 0.75 }}><path d={d} /></svg>;
