@@ -83,6 +83,7 @@ async function verifyUser(idToken?: string): Promise<{ uid: string; email?: stri
   const d = await r.json().catch(() => ({}));
   const u = d.users?.[0];
   if (!r.ok || !u?.localId) throw new BrevoError("Your session has expired. Please log in again.", 401);
+  if (u.emailVerified === false) throw new BrevoError("Please confirm your email address first (check your inbox), then try again.", 403);
   return { uid: u.localId, email: u.email };
 }
 

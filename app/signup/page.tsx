@@ -7,6 +7,7 @@ import { TemplateThumb } from "@/components/email/TemplateStudio";
 import { sampleFor } from "@/lib/templateSamples";
 import { Divider, GoogleButton, PasswordField, strength } from "@/components/auth/PasswordField";
 import { useAuth } from "@/lib/auth";
+import { VerifyEmail } from "@/components/auth/VerifyEmail";
 import { authMessage } from "@/lib/firebase";
 import { defaultProfile, useProfile } from "@/lib/profile";
 import { setDefaultDesign } from "@/lib/store";
@@ -18,7 +19,7 @@ const fan = ["harbor-letter", "willow-letter", "alpine-card"];
 
 export default function SignupPage() {
   const router = useRouter();
-  const { user, loading, demo, signUp, signInWithGoogle } = useAuth();
+  const { user, loading, demo, signUp, signInWithGoogle, needsVerification } = useAuth();
   const { profile, ready, save } = useProfile(user?.uid);
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
@@ -74,7 +75,7 @@ export default function SignupPage() {
           {plan && <p className="notice" style={{ background: "var(--lav)", color: "var(--iris)" }}>✦ After you sign up, you&apos;ll go straight to checkout for the <b style={{ fontWeight: 600 }}>{plan === "pro" ? "Pro" : "Essential"}</b> plan.</p>}
           {picked && <p className="notice" style={{ background: "var(--meadow)", color: "var(--forest)" }}>✦ Your first email will use the <b style={{ fontWeight: 600 }}>{picked}</b> design.</p>}
           {demo && <p className="notice">Demo mode: Firebase keys aren&apos;t set yet, so any email and password will sign you in on this device only.</p>}
-          {loading ? <span className="skel" style={{ height: 300 }} /> : step === 1 ? (
+          {loading ? <span className="skel" style={{ height: 300 }} /> : needsVerification ? <VerifyEmail compact /> : step === 1 ? (
             <form key="s1" className="fade-up" onSubmit={create} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 <span className="pill" style={{ background: "var(--meadow)", border: "1px solid var(--ink)", fontSize: 13, padding: "5px 12px", alignSelf: "flex-start" }}>3-day free trial</span>

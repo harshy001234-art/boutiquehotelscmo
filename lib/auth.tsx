@@ -15,10 +15,12 @@ import {
   signInWithPopup,
   signOut as fbSignOut,
   updateProfile,
+  sendEmailVerification,
+  type User,
 } from "firebase/auth";
 import { firebaseEnabled, getFirebaseAuth } from "./firebase";
 
-export type AppUser = { uid: string; email: string | null; name: string | null };
+export type AppUser = { uid: string; email: string | null; name: string | null; emailVerified?: boolean };
 
 type AuthCtx = {
   user: AppUser | null;
@@ -33,6 +35,11 @@ type AuthCtx = {
   signOut: () => Promise<void>;
   /** Firebase ID token for server calls; null in demo mode. */
   getToken: () => Promise<string | null>;
+  /** Email/password accounts must confirm their email before using the studio. */
+  needsVerification: boolean;
+  resendVerification: () => Promise<void>;
+  /** Re-checks with Firebase whether the email has been confirmed. */
+  checkVerified: () => Promise<boolean>;
 };
 
 const Ctx = createContext<AuthCtx | null>(null);
@@ -48,6 +55,9 @@ function readDemo(): AppUser | null {
   }
 }
 
+const toApp = (u: User): AppUser => ({ uid: u.uid, email: u.email, name: u.displayName, emailVerified: u.emailVerified });
+const verifyUrl = () => ({ url: `${window.location.origin}/dashboard` });
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -62,12 +72,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Never leave pages stuck on "loading" if the auth check is slow (e.g. blocked storage).
     const slow = setTimeout(() => {
       const u = auth.currentUser;
-      setUser(u ? { uid: u.uid, email: u.email, name: u.displayName } : null);
+      setUser(u ? toApp(u) : null);
       setLoading(false);
     }, 4000);
     const off = onAuthStateChanged(auth, (u) => {
       clearTimeout(slow);
-      setUser(u ? { uid: u.uid, email: u.email, name: u.displayName } : null);
+      setUser(u ? toApp(u) : null);
       setLoading(false);
     }, () => { clearTimeout(slow); setLoading(false); });
     return () => { clearTimeout(slow); off(); };
@@ -88,6 +98,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!auth) return demoLogin(email, name);
         const cred = await createUserWithEmailAndPassword(auth, email, password);
         if (name) await updateProfile(cred.user, { displayName: name });
+        try { await sendEmailVerification(cred.user, verifyUrl()); } catch {}
+        setUser(toApp(cred.user));
       },
       async signIn(email, password, remember = true) {
         const auth = getFirebaseAuth();
@@ -120,6 +132,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await signInWithEmailLink(auth, email, url);
         try { localStorage.removeItem(LINK_EMAIL_KEY); } catch {}
         return true;
+      },
+      needsVerification: !!user && !!firebaseEnabled && user.emailVerified === false,
+      async resendVerification() {
+        const u = getFirebaseAuth()?.currentUser;
+        if (u && !u.emailVerified) await sendEmailVerification(u, verifyUrl());
+      },
+      async checkVerified() {
+        const u = getFirebaseAuth()?.currentUser;
+        if (!u) return false;
+        await u.reload();
+        if (u.emailVerified) { await u.getIdToken(true); setUser(toApp(u)); }
+        return u.emailVerified;
       },
       async getToken() {
         const auth = getFirebaseAuth();

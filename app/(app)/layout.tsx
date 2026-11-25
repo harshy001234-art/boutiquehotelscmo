@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
 import { BillingBanner, PlanBadge } from "@/components/BillingPanel";
 import { useBilling } from "@/lib/useBilling";
+import { VerifyEmail } from "@/components/auth/VerifyEmail";
 
 const nav = [
   ["/dashboard", "Dashboard"],
@@ -23,7 +24,7 @@ const mi = (d: string) => <svg width="17" height="17" viewBox="0 0 24 24" fill="
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const path = usePathname();
-  const { user, loading, signOut, demo } = useAuth();
+  const { user, loading, signOut, demo, needsVerification } = useAuth();
   const { profile, ready } = useProfile(user?.uid);
   const [menu, setMenu] = useState(false);
   const { billing } = useBilling();
@@ -42,9 +43,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     if (!loading && !user && !leaving.current) router.replace("/login");
   }, [loading, user, router]);
   useEffect(() => {
-    if (user && ready && !profile) router.replace("/signup");
+    if (user && ready && !profile && !needsVerification) router.replace("/signup");
   }, [user, ready, profile, router]);
 
+  if (user && needsVerification) return <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}><VerifyEmail /></div>;
   if (loading || !user || !ready || !profile) {
     return <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}><span className="muted">Opening your studio…</span></div>;
   }
