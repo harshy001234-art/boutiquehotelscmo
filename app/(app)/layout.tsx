@@ -29,7 +29,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { billing } = useBilling();
   const acct = useRef<HTMLDivElement>(null);
   const leaving = useRef(false);
-  const logOut = async () => { leaving.current = true; setMenu(false); try { await signOut(); } finally { window.location.replace("/"); } };
+  const [closing, setClosing] = useState(false);
+  const logOut = async () => { leaving.current = true; setClosing(true); setMenu(false); try { await signOut(); } finally { window.location.replace("/"); } };
   useEffect(() => {
     if (!menu) return;
     const close = (e: MouseEvent | KeyboardEvent) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : !acct.current?.contains(e.target as Node)) setMenu(false); };
@@ -47,7 +48,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   if (user && needsVerification) return <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}><VerifyEmail /></div>;
   if (loading || !user || !ready || !profile) {
-    return <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}><span className="muted">Opening your studio…</span></div>;
+    return <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}><span className="muted">{closing || leaving.current ? "Closing your studio…" : "Opening your studio…"}</span></div>;
   }
 
   const initial = (user.name || user.email || "?").charAt(0).toUpperCase();
