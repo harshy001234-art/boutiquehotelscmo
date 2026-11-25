@@ -29,6 +29,11 @@ const sections: LegalSection[] = [
     "Hotels must only add guests who stayed with them or agreed to hear from them, and must not upload bought or scraped lists. Every marketing email we send includes an unsubscribe link, and unsubscribed guests are not emailed again.",
     "If you are a guest and want to stop receiving a hotel’s emails, use the unsubscribe link in any email, or contact the hotel directly. You can also email us and we will pass your request to the hotel.",
   ] },
+  { h: "Connected inboxes", p: [
+    "If you connect your hotel’s mailbox in Inbox, you give us the email address, mail server and a password or app password. The password is stored encrypted and used only to read your inbox and sent mail when you press Check inbox or open Inbox, and to send a reply when you press Send.",
+    "From each check we keep only the booking enquiries we find: the guest’s name and email address, the subject, dates, room and guest counts, an estimated value, a short excerpt of their latest message, and the status. We do not store your mailbox. You can disconnect at any time, which deletes the stored password.",
+    "The optional on-device AI runs entirely in your browser. The text it rewrites is not sent to us or to any AI provider.",
+  ] },
   { h: "Service providers we use", p: [
     "We use trusted companies to run the service. They process information only to provide their service to us:",
     ["Google Firebase (Google LLC): sign-in and secure data storage.", "Brevo: delivering emails and recording delivery, open, click and unsubscribe results.", "Hostinger: website hosting and content delivery."],

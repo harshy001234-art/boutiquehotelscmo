@@ -95,6 +95,35 @@ function Field({ label, value }: { label: string; value: string }) {
   return <span style={{ border: "1px solid #e6e2d8", borderRadius: 12, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 2 }}><span className="muted" style={{ fontSize: 11 }}>{label}</span><span style={{ fontSize: 15 }}>{value}</span></span>;
 }
 
+export function InboxAudit() {
+  const { user } = useAuth();
+  const rows = [["Unanswered enquiries", "17"], ["Quotes with no follow-up", "9"], ["High-priority leads", "6"]];
+  return (
+    <section id="inbox-audit" className="container" style={{ paddingBottom: 116 }}>
+      <div className="grid-2 audit-grid" style={{ alignItems: "center", gap: 40, background: "var(--ink)", color: "#fff", borderRadius: 32, padding: "clamp(28px,5vw,56px)" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <span className="badge" style={{ background: "var(--meadow)", color: "var(--ink)", paddingRight: 12 }}>Free inbox audit</span>
+          <h2 className="h2" style={{ color: "#fff" }}>How much revenue is hiding in your hotel inbox?</h2>
+          <p className="lead" style={{ color: "#b9cbc9" }}>Connect your reservations email and see the guest enquiries that never got a reply, the quotes nobody followed up, and what they could be worth. Replies are drafted for you to check and send.</p>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <Link href={user ? "/inbox" : "/signup?audit=1"} className="btn btn-meadow">Get my free inbox audit</Link>
+          </div>
+          <p style={{ color: "#8fa6a4", fontSize: 13 }}>Read-only check. Nothing is sent without your approval. Works with Gmail, Google Workspace, Hostinger, GoDaddy, Zoho, Yahoo and iCloud mail.</p>
+        </div>
+        <div style={{ background: "#fff", color: "var(--ink)", borderRadius: 24, padding: 26, display: "flex", flexDirection: "column", gap: 14 }}>
+          <span className="muted" style={{ fontSize: 13 }}>Example audit report</span>
+          <span style={{ fontSize: 46, fontWeight: 500, letterSpacing: "-0.03em", lineHeight: 1 }}>$12,450</span>
+          <span style={{ fontSize: 15 }}>Estimated bookings waiting for a reply</span>
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            {rows.map(([l, v]) => <span key={l} style={{ display: "flex", justifyContent: "space-between", padding: "12px 0", borderTop: "1px solid #f0eee8", fontSize: 15 }}><span>{l}</span><b style={{ fontWeight: 500 }}>{v}</b></span>)}
+          </div>
+          <span className="muted" style={{ fontSize: 12 }}>Illustrative example, not real hotel data.</span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function Calculator() {
   const [rooms, setRooms] = useState(24);
   const [rate, setRate] = useState(380);

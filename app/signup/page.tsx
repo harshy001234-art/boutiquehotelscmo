@@ -29,11 +29,13 @@ export default function SignupPage() {
 
   const [picked, setPicked] = useState<string | null>(null);
   const [plan, setPlan] = useState<"essential" | "pro" | null>(null);
-  const after = plan ? `/billing?start=${plan}` : "/dashboard";
+  const [audit, setAudit] = useState(false);
+  const after = plan ? `/billing?start=${plan}` : audit ? "/inbox" : "/dashboard";
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const pl = q.get("plan");
     if (pl === "essential" || pl === "pro") setPlan(pl);
+    if (q.get("audit")) setAudit(true);
     const t = q.get("template");
     if (t) { setDefaultDesign({ templateId: t, fontId: q.get("font") || undefined }); setPicked(templateById(t).name); }
   }, []);
@@ -72,6 +74,7 @@ export default function SignupPage() {
             <span style={{ flex: 1, height: 4, borderRadius: 2, background: "var(--ink)" }} />
             <span style={{ flex: 1, height: 4, borderRadius: 2, background: step === 2 ? "var(--ink)" : "var(--line)", transition: "background-color .4s" }} />
           </div>
+          {audit && !plan && <p className="notice" style={{ background: "var(--mint)", color: "var(--forest)" }}>After you sign up, connect your inbox and we&apos;ll show the booking enquiries waiting in it.</p>}
           {plan && <p className="notice" style={{ background: "var(--lav)", color: "var(--iris)" }}>✦ After you sign up, you&apos;ll go straight to checkout for the <b style={{ fontWeight: 600 }}>{plan === "pro" ? "Pro" : "Essential"}</b> plan.</p>}
           {picked && <p className="notice" style={{ background: "var(--meadow)", color: "var(--forest)" }}>✦ Your first email will use the <b style={{ fontWeight: 600 }}>{picked}</b> design.</p>}
           {demo && <p className="notice">Demo mode: Firebase keys aren&apos;t set yet, so any email and password will sign you in on this device only.</p>}

@@ -69,6 +69,15 @@ export default function InboxPage() {
     return { unanswered: unanswered.length, follow: follow.length, waiting, high: high.length, confirmed };
   }, [leads]);
 
+  // Refresh quietly when the last check is more than 30 minutes old.
+  const auto = useRef(false);
+  useEffect(() => {
+    if (auto.current || !metaReady || !meta?.email || busy) return;
+    auto.current = true;
+    if (!meta.lastScanAt || Date.now() - meta.lastScanAt > 30 * 60_000) scan();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [metaReady, meta?.email]);
+
   const update = (id: string, patch: Partial<Lead>) => saveLeads(allLeads.map((l) => (l.id === id ? { ...l, ...patch } : l)));
 
   if (!profile || !metaReady) return <p className="muted" style={{ padding: 40 }}>Loading…</p>;
@@ -104,6 +113,7 @@ export default function InboxPage() {
           <Stat big={String(stats.follow)} label="Quotes to follow up" sub="Quote sent, guest went quiet" />
           <Stat big={String(stats.high)} label="High priority" sub="Weddings, groups, big stays, long waits" />
         </div>
+        {!profile.kb?.rooms && !profile.kb?.checkIn && <p className="notice" style={{ background: "var(--lav)", color: "var(--iris)" }}>Tip: add your rooms, check-in times and policies in <a href="/settings#answers" style={{ color: "inherit", fontWeight: 600 }}>Hotel profile → Answers for guest emails</a>, and replies will answer guests&apos; questions for you.</p>}
         <p className="muted" style={{ fontSize: 13 }}>Estimates use your average rate × rooms × nights from each email. They are a guide, not booked revenue.</p>
       </section>
 
@@ -194,7 +204,7 @@ function LeadCard({ l, open, onToggle, profile, api, onUpdate }: {
 }
 
 function Reply({ l, profile, api, onUpdate }: { l: Lead; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>; api: (a: string, e?: object) => Promise<unknown>; onUpdate: (p: Partial<Lead>) => void }) {
-  const hotel = { name: profile.name, signer: profile.signer, signerRole: profile.signerRole, voice: profile.voice, bookingUrl: profile.bookingUrl, loves: profile.loves };
+  const hotel = { name: profile.name, signer: profile.signer, signerRole: profile.signerRole, voice: profile.voice, bookingUrl: profile.bookingUrl, loves: profile.loves, kb: profile.kb };
   const make = (v: number) => (l.state === "follow-up" ? draftFollowUp(l, hotel) : draftReply(l, hotel, v));
   const [v, setV] = useState(0);
   const [body, setBody] = useState(() => make(0).body);

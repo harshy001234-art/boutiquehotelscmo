@@ -4,8 +4,33 @@
  * asks for what's missing and says when a real answer will come.
  */
 import type { Lead } from "./analyze";
+import type { HotelKB } from "../profile";
 
-type Hotel = { name: string; signer: string; signerRole: string; voice: string; bookingUrl?: string; loves?: string };
+type Hotel = { name: string; signer: string; signerRole: string; voice: string; bookingUrl?: string; loves?: string; kb?: HotelKB };
+
+const sentence = (t: string) => { const x = t.trim().replace(/\s+/g, " "); return x ? (/[.!?]$/.test(x) ? x : x + ".") : ""; };
+
+/** Answers to what the guest asked, only from facts the hotel saved. */
+export function kbAnswers(text: string, type: Lead["type"], kb: HotelKB = {}) {
+  const t = text.toLowerCase();
+  const out: string[] = [];
+  const ask = (re: RegExp) => re.test(t);
+  if (kb.checkIn && ask(/check[- ]?in|arriv(e|al) (early|late)|early arrival|what time can we arrive/)) out.push(`Check-in: ${sentence(kb.checkIn)}`);
+  if (kb.checkOut && ask(/check[- ]?out|late departure|leave late/)) out.push(`Check-out: ${sentence(kb.checkOut)}`);
+  if (kb.pets && ask(/\b(pets?|dogs?|cats?|puppy)\b/)) out.push(`Pets: ${sentence(kb.pets)}`);
+  if (kb.parking && ask(/\b(park(ing)?|car|garage|valet)\b/)) out.push(`Parking: ${sentence(kb.parking)}`);
+  if (kb.breakfast && ask(/\b(breakfast|meals?|restaurant|dinner|food)\b/)) out.push(`Breakfast: ${sentence(kb.breakfast)}`);
+  if (kb.cancellation && ask(/cancel|refund|flexib|policy/)) out.push(`Cancellation: ${sentence(kb.cancellation)}`);
+  if (kb.events && (type === "wedding" || type === "corporate" || ask(/\b(event|meeting|venue|ceremony|reception|space)\b/))) out.push(sentence(kb.events));
+  if (kb.extras && ask(/\b(spa|pool|wifi|wi-fi|gym|airport|shuttle|transfer|ev charg|crib|accessib)\w*/)) out.push(sentence(kb.extras));
+  return out;
+}
+
+/** Room types to suggest; prices only if the hotel allowed it. */
+function roomLines(kb: HotelKB = {}) {
+  if (!kb.rooms?.trim()) return [];
+  return kb.rooms.split(/\n+/).map((l) => l.trim()).filter(Boolean).slice(0, 6).map((l) => (kb.sharePrices ? l : l.replace(/\s*[-–—,|·]?\s*(from\s+)?\$\s?[\d,.]+(\s*(\/|per)\s*night)?/gi, "").trim())).filter(Boolean);
+}
 
 const fmt = (iso: string | null) => (iso ? new Date(iso + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : "");
 const first = (name: string) => { const f = name.split(/\s+/)[0]; return f && /^[A-Za-z][a-z'-]+$/.test(f) ? f : ""; };
@@ -59,7 +84,11 @@ export function draftReply(l: Lead, h: Hotel, variant = 0): { subject: string; b
   const close = l.type === "cancellation" ? "We hope to welcome you another time." : formal ? "We look forward to hearing from you." : "Looking forward to hearing from you!";
   const sign = [formal ? "Kind regards," : "Warm regards,", h.signer, [h.signerRole, h.name].filter(Boolean).join(", ")].filter(Boolean).join("\n");
 
-  const body = [hi, [thanks, opener[l.type]].join(" "), recap, askLine, [next[l.type], book].filter(Boolean).join(" "), close, sign].filter(Boolean).join("\n\n");
+  const answers = kbAnswers(l.snippet, l.type, h.kb);
+  const facts = answers.length ? `A few details that may help:\n${answers.map((a) => `• ${a}`).join("\n")}` : "";
+  const rooms = (l.type === "booking" || l.type === "group" || l.type === "wedding" || l.type === "corporate") ? roomLines(h.kb) : [];
+  const roomBlock = rooms.length ? `Our rooms include:\n${rooms.map((r) => `• ${r}`).join("\n")}` : "";
+  const body = [hi, [thanks, opener[l.type]].join(" "), recap, roomBlock, facts, askLine, [next[l.type], book].filter(Boolean).join(" "), close, sign].filter(Boolean).join("\n\n");
   return { subject: l.subject, body };
 }
 

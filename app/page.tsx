@@ -5,7 +5,7 @@ import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { HeroFrame } from "@/components/landing/HeroFrame";
 import { Platform } from "@/components/landing/Platform";
 import { Designs, SampleButton } from "@/components/landing/SampleGallery";
-import { Calculator, Faq, FinalCta, HowItWorks, Occasions, Pricing, Tools } from "@/components/landing/Sections";
+import { Calculator, Faq, FinalCta, HowItWorks, InboxAudit, Occasions, Pricing, Tools } from "@/components/landing/Sections";
 
 export const metadata: Metadata = {
   title: { absolute: "Email Marketing for Boutique Hotels | boutiquehotelscmo" },
@@ -31,6 +31,7 @@ export default function Home() {
         <Occasions />
         <HeroFrame />
         <Platform />
+        <InboxAudit />
         <Designs />
         <HowItWorks />
         <Calculator />

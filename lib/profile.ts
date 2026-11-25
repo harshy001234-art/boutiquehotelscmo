@@ -4,7 +4,23 @@ import { useHotelDoc } from "./db";
 import type { CustomOccasion } from "./calendar";
 import { sampleBrand, type HotelBrand } from "@/components/EmailLetter";
 
+/** Facts the hotel approves for replies to guest enquiries. Empty fields are never mentioned. */
+export type HotelKB = {
+  rooms?: string;
+  sharePrices?: boolean;
+  checkIn?: string;
+  checkOut?: string;
+  cancellation?: string;
+  parking?: string;
+  pets?: string;
+  breakfast?: string;
+  events?: string;
+  extras?: string;
+};
+
 export type HotelProfile = HotelBrand & {
+  /** Answers for guest enquiries (Inbox replies). */
+  kb?: HotelKB;
   rooms: string;
   type: string;
   voice: string;

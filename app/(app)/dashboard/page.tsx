@@ -4,7 +4,8 @@ import { useMemo } from "react";
 import { useAuth } from "@/lib/auth";
 import { fmtDate, upcoming, type Occasion } from "@/lib/calendar";
 import { useProfile } from "@/lib/profile";
-import { useCampaigns, useGuests, useReviews, type Campaign } from "@/lib/store";
+import { useCampaigns, useGuests, useLeads, useReviews, type Campaign } from "@/lib/store";
+import { useHotelDoc } from "@/lib/db";
 
 const dayMs = 86_400_000;
 
@@ -14,6 +15,10 @@ export default function Dashboard() {
   const [guests] = useGuests(user?.uid);
   const [campaigns] = useCampaigns(user?.uid);
   const [reviews] = useReviews(user?.uid);
+  const [leads] = useLeads(user?.uid);
+  const { value: inbox, ready: inboxReady } = useHotelDoc<{ email?: string }>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
+  const waiting = leads.filter((l) => !l.ignored && (l.state === "needs-reply" || l.state === "follow-up"));
+  const waitingValue = waiting.reduce((t, l) => t + (l.value || 0), 0);
   const occ = useMemo(() => upcoming(new Date(), profile?.leadDays, profile?.customOccasions), [profile?.leadDays, profile?.customOccasions]);
   const today = new Date(); today.setHours(0, 0, 0, 0);
 
@@ -72,6 +77,24 @@ export default function Dashboard() {
           <Link href={`/campaigns/new?occasion=${encodeURIComponent(next.name)}`} className="btn">Write it early →</Link>
         </section>
       ) : null}
+
+      {inboxReady && (inbox?.email ? (waiting.length > 0 && (
+        <Link href="/inbox" className="lift" style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", justifyContent: "space-between", background: "#fff", border: "1.5px solid #e0566a", borderRadius: 24, padding: "22px 28px", textDecoration: "none" }}>
+          <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <span style={{ fontSize: 22, fontWeight: 500, letterSpacing: "-0.01em" }}>{waiting.length} guest{waiting.length === 1 ? " is" : "s are"} waiting on you{waitingValue ? ` · about $${Math.round(waitingValue).toLocaleString("en-US")} in bookings` : ""}</span>
+            <span className="muted">{waiting.filter((l) => l.state === "needs-reply").length} unanswered, {waiting.filter((l) => l.state === "follow-up").length} quotes to follow up. Replies are drafted and ready.</span>
+          </span>
+          <span className="btn">Open inbox →</span>
+        </Link>
+      )) : (
+        <Link href="/inbox" className="lift" style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", justifyContent: "space-between", background: "var(--lav)", borderRadius: 24, padding: "22px 28px", textDecoration: "none" }}>
+          <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <span style={{ fontSize: 22, fontWeight: 500, letterSpacing: "-0.01em" }}>Are bookings hiding in your inbox?</span>
+            <span style={{ color: "var(--iris)" }}>Connect your reservations email and see which guest enquiries never got a reply.</span>
+          </span>
+          <span className="btn">Check my inbox →</span>
+        </Link>
+      ))}
 
       <section className="grid-4">
         {kpis.map((k, i) => (
