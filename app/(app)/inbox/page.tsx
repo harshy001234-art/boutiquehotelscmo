@@ -33,7 +33,8 @@ const typeTint: Record<Lead["type"], string> = { wedding: "#fbe3ef", corporate: 
 export default function InboxPage() {
   const { user, getToken } = useAuth();
   const { profile, save: saveProfile } = useProfile(user?.uid);
-  const [leads, saveLeads] = useLeads(user?.uid);
+  const [allLeads, saveLeads] = useLeads(user?.uid);
+  const leads = useMemo(() => allLeads.filter((l) => !l.ignored), [allLeads]);
   const { value: meta, ready: metaReady } = useHotelDoc<Meta>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
@@ -68,7 +69,7 @@ export default function InboxPage() {
     return { unanswered: unanswered.length, follow: follow.length, waiting, high: high.length, confirmed };
   }, [leads]);
 
-  const update = (id: string, patch: Partial<Lead>) => saveLeads(leads.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  const update = (id: string, patch: Partial<Lead>) => saveLeads(allLeads.map((l) => (l.id === id ? { ...l, ...patch } : l)));
 
   if (!profile || !metaReady) return <p className="muted" style={{ padding: 40 }}>Loading…</p>;
   if (!meta?.email) return <Connect api={api} profileRate={rate} onRate={(n) => saveProfile({ ...profile, avgRate: n })} onConnected={(days) => scan(days)} />;
@@ -237,6 +238,7 @@ function Reply({ l, profile, api, onUpdate }: { l: Lead; profile: NonNullable<Re
           <label className="muted" style={{ fontSize: 13, marginLeft: 6 }}>Value $</label>
           <input className="input" style={{ width: 96, minHeight: 38 }} inputMode="numeric" defaultValue={l.value ?? ""} onBlur={(e) => { const n = Number(e.target.value.replace(/\D/g, "")); if (n !== (l.value ?? 0)) onUpdate({ value: n || null, valueByHand: true }); }} />
           {l.state !== "replied" && <button className="btn btn-o btn-sm" onClick={() => onUpdate({ state: "replied" })}>Mark as handled</button>}
+          <button className="btn btn-o btn-sm" onClick={() => onUpdate({ ignored: true })} title="Hide this and keep it hidden on future checks">Not a booking</button>
         </div>
         <textarea className="input" placeholder="Notes for your team" defaultValue={l.notes || ""} onBlur={(e) => e.target.value !== (l.notes || "") && onUpdate({ notes: e.target.value })} style={{ minHeight: 70 }} />
       </div>

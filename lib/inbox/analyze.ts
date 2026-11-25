@@ -50,6 +50,8 @@ export type Lead = {
   references: string[];
   messages: number;
   notes?: string;
+  /** Staff said this isn't a booking enquiry. */
+  ignored?: boolean;
   updatedAt: number;
 };
 
@@ -59,15 +61,19 @@ const toNum = (s: string) => (/^\d+$/.test(s) ? Number(s) : WORDNUM[s.toLowerCas
 
 /** Senders and mail that are never a guest enquiry. */
 const SYSTEM_SENDER = /(^|[._-])(no-?reply|do-?not-?reply|notifications?|mailer-daemon|postmaster|bounce|news(letter)?|marketing|billing|invoice|alerts?|updates?)([._-]|@)/i;
-const SYSTEM_DOMAIN = /@([a-z0-9-]+\.)*(booking\.com|expedia\.com|expediapartnercentral\.com|airbnb\.com|tripadvisor\.com|google\.com|googlemail\.com|youtube\.com|facebook\.com|facebookmail\.com|instagram\.com|linkedin\.com|stripe\.com|paypal\.com|amazon\.com|apple\.com|microsoft\.com|brevo\.com|sendinblue\.com|mailchimp\.com|hubspot\.com|shopify\.com|squareup\.com|cloudbeds\.com|mews\.com|siteminder\.com|hostinger\.com|godaddy\.com|wix\.com|zoom\.us|slack\.com|canva\.com|dodopayments\.com|boutiquehotelscmo\.com)$/i;
+const SYSTEM_DOMAIN = /@([a-z0-9-]+\.)*(booking\.com|expedia\.com|expediapartnercentral\.com|airbnb\.com|tripadvisor\.com|google\.com|googlemail\.com|youtube\.com|facebook\.com|facebookmail\.com|instagram\.com|linkedin\.com|stripe\.com|paypal\.com|amazon\.com|apple\.com|microsoft\.com|brevo\.com|sendinblue\.com|mailchimp\.com|hubspot\.com|shopify\.com|squareup\.com|cloudbeds\.com|mews\.com|siteminder\.com|hostinger\.com|godaddy\.com|wix\.com|zoom\.us|slack\.com|canva\.com|dodopayments\.com|boutiquehotelscmo\.com|amazonaws\.com|aws\.com|amazon\.in|webshare\.io|github\.com|vercel\.com|notion\.so|figma\.com|openai\.com|anthropic\.com)$/i;
 
 const TYPE_RULES: [EnquiryType, RegExp][] = [
-  ["cancellation", /\b(cancel(l?ed|l?ing|lation)?|refund|can'?t make it|no longer (able|coming))\b/i],
-  ["wedding", /\b(wedding|bride|groom|bridal|rehears(al)?|elop(e|ement)|reception for|vow renewal|honeymoon)\b/i],
-  ["corporate", /\b(corporate|company|offsite|off-site|retreat|conference|meeting room|board ?room|team (trip|building|event)|business (trip|travel|stay)|invoice (our|my) company|rfp)\b/i],
-  ["group", /\b(group|block of rooms|room block|family reunion|reunion|tour group|several rooms|multiple rooms|party of \d+)\b/i],
+  ["cancellation", /\b(cancel(l?ed|l?ing|lation)? (my|our|the) (reservation|booking|stay|room)|need to cancel|want to cancel|refund (for|of) (my|our) (stay|booking|reservation))\b/i],
+  ["wedding", /\b(wedding|bride|groom|bridal|rehears(al)? dinner|elop(e|ement)|vow renewal|honeymoon)\b/i],
+  ["corporate", /\b(corporate (rate|stay|booking|event|retreat)|offsite|off-site|team (retreat|trip|building|offsite)|company (retreat|trip|event|offsite)|conference|meeting room|board ?room|business (trip|travel|stay))\b/i],
+  ["group", /\b(group (booking|rate|stay|of \d+)|block of rooms|room block|family reunion|tour group|several rooms|multiple rooms|party of \d+)\b/i],
 ];
-const BOOKING_CUE = /\b(availab(le|ility)|book(ing)?|reserv(e|ation)|room|suite|stay|night|nights|rate|rates|price|pricing|quote|check[- ]?in|arriv(e|al|ing)|depart|vacancy|accommodat(e|ion)|weekend|getaway|cottage|cabin)\b/i;
+/** What a guest says when they want to stay. Both an intent and a stay detail are needed. */
+const INTENT = /\b(availab(le|ility)|vacanc(y|ies)|do you have|would (like|love) to (book|reserve|stay)|we('d| would) like to (book|stay|reserve)|looking (for|to book)|planning (a|our|to)|want to (book|reserve)|like to reserve|hoping to (book|stay)|(could|can) (you|we) (book|reserve)|price for|rate for|rates for|what('?s| is| are| would be) (your|the) (rates?|prices?|cost)|(rooms?|suites?) for (\d+|one|two|three|four|five) (nights?|people|guests|adults)|is (it|there) (any )?(availab|a room|room)|any rooms|how much (is|for|would)|quote for|enquir(y|e|ing)|inquir(y|e|ing) about (a |your )?(room|stay|availability|rates|booking|wedding|event|group))\b/i;
+const STAY = /\b(\d+|a|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty)\s+(nights?|rooms?|suites?|guests|adults|people)\b|\b(check[- ]?in|check[- ]?out|arriv(e|al|ing) on|staying (with you|at your)|stay (with you|at your|at the)|your (hotel|inn|property|rooms?|suites?|cottages?|b&b)|king room|queen room|double room|twin room|suite|accommodation|overnight|weekend (stay|getaway)|honeymoon)\b/i;
+/** Business mail that mentions rooms, bookings or rates for other reasons. */
+const NOT_GUEST = /\b(invoice|receipt|gst|vat|tax (invoice|receipt)|subscription|renew(al)?|billing|payment (failed|received|due|method)|your (account|order|plan|password|website|site|domain|listing|google business)|verify|verification code|otp|unsubscribe|newsletter|webinar|demo|free trial|seo|backlinks?|guest post|link (insertion|building|exchange)|sponsored post|marketing services|web design|app development|outsourc|partnership opportunity|collaborat(e|ion) (with|on)|influencer|press release|shipping|delivered|tracking number|job (application|opening)|resume|cv)\b/i;
 const QUOTE_CUE = /(\$\s?\d|\b(rate|rates|price|pricing|quote|quotation|proposal|per night|total (cost|price)|deposit|offer|package)\b)/i;
 const CONFIRMED_CUE = /\b(confirm(ed|ation) (number|code|#)|your (reservation|booking) is confirmed|booking confirmed|we look forward to welcoming you on)\b/i;
 
@@ -90,12 +96,19 @@ export function isSystemSender(addr: string, hotelDomain?: string) {
 }
 
 export function classify(subject: string, text: string): EnquiryType | null {
-  const s = `${subject}\n${text}`;
-  for (const [type, re] of TYPE_RULES) if (re.test(s)) return type === "cancellation" && !BOOKING_CUE.test(s) && !/reservation|booking|stay/i.test(s) ? null : type;
-  if (BOOKING_CUE.test(s)) {
+  const s = `${subject}\n${text}`.slice(0, 4000);
+  const notGuest = (NOT_GUEST.test(s) ? 1 : 0) + (/https?:\/\//.test(s) && (s.match(/https?:\/\//g) || []).length > 4 ? 1 : 0);
+  const intent = INTENT.test(s), stay = STAY.test(s);
+  for (const [type, re] of TYPE_RULES) {
+    if (!re.test(s)) continue;
+    if (type === "cancellation") return notGuest ? null : type;
+    // Weddings, groups and corporate stays still need a stay detail or a clear ask.
+    if ((stay || intent) && !notGuest) return type;
+  }
+  if (notGuest) return null;
+  if (intent && stay) {
     const rooms = extract(s, Date.now()).rooms;
-    if (rooms && rooms >= 4) return "group";
-    return "booking";
+    return rooms && rooms >= 4 ? "group" : "booking";
   }
   return null;
 }

@@ -119,7 +119,7 @@ export async function scanInbox(uid: string, days: number, rate: number) {
     throw new InboxError(friendly(e), 502);
   }
   const leads = buildLeads(read.msgs, { hotelEmail: c.email, rate });
-  await saveLeads(uid, leads);
+  await saveLeads(uid, leads, Date.now() - days * 864e5);
   const meta: Partial<InboxMeta> = { lastScanAt: Date.now(), lastScanDays: days, scanned: read.scanned, found: leads.length, error: "" };
   await metaRef(uid).set(meta, { merge: true });
   return { scanned: read.scanned, found: leads.length };
@@ -186,7 +186,7 @@ export async function readMailbox(c: Creds, days: number) {
 }
 
 /** Merge new scan results with what staff already changed by hand. */
-async function saveLeads(uid: string, leads: Lead[]) {
+async function saveLeads(uid: string, leads: Lead[], since: number) {
   const col = docs().collection("hotels").doc(uid).collection("leads");
   const existing = new Map((await col.get()).docs.map((d) => [d.id, d.data() as Partial<Lead>]));
   let batch = docs().batch(), n = 0;
@@ -196,9 +196,17 @@ async function saveLeads(uid: string, leads: Lead[]) {
     if (old?.stageByHand) { next.stage = old.stage as Lead["stage"]; next.stageByHand = true; }
     if (old?.valueByHand) { next.value = old.value ?? null; next.valueByHand = true; }
     if (old?.notes) next.notes = old.notes;
+    if (old?.ignored) next.ignored = true;
     // Staff marked it done: keep it done unless the guest wrote again.
     if (old?.stageByHand && (old.stage === "confirmed" || old.stage === "lost") && (old.lastInAt ?? 0) >= l.lastInAt) next.state = "replied";
     batch.set(col.doc(l.id), JSON.parse(JSON.stringify(next)));
+    if (++n % 400 === 0) { await batch.commit(); batch = docs().batch(); }
+  }
+  // Drop old results from this period that no longer read as enquiries, unless staff worked on them.
+  const found = new Set(leads.map((l) => l.id));
+  for (const [id, old] of existing) {
+    if (found.has(id) || old.stageByHand || old.notes || old.valueByHand || (old.firstAt ?? 0) < since) continue;
+    batch.delete(col.doc(id));
     if (++n % 400 === 0) { await batch.commit(); batch = docs().batch(); }
   }
   await batch.commit();
