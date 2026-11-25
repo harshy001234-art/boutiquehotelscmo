@@ -10,6 +10,7 @@
   "dependencies": {
     "dodopayments": "^2.63.1",
     "firebase": "^13.4.0",
+    "firebase-admin": "^13.10.0",
     "lenis": "^1.3.28",
     "marked": "^15.0.12",
     "next": "16.4.6",

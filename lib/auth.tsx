@@ -98,7 +98,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!auth) return demoLogin(email, name);
         const cred = await createUserWithEmailAndPassword(auth, email, password);
         if (name) await updateProfile(cred.user, { displayName: name });
-        try { await sendEmailVerification(cred.user, verifyUrl()); } catch {}
+        // The confirm step (6-digit code by email, or Firebase's link as a fallback) starts on the next screen.
         setUser(toApp(cred.user));
       },
       async signIn(email, password, remember = true) {
