@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { OtpError, checkOtp, otpEnabled, sendOtp, userFromToken } from "@/lib/otp";
+import { OtpError, adminCheck, checkOtp, otpEnabled, sendOtp, userFromToken } from "@/lib/otp";
 
 /** POST { action: "status" | "send" | "verify", idToken, code? } */
 export async function POST(req: Request) {
   try {
     const b = (await req.json().catch(() => ({}))) as { action?: string; idToken?: string; code?: string };
     if (b.action === "status") return NextResponse.json({ enabled: otpEnabled() });
+    if (b.action === "check") return NextResponse.json(await adminCheck());
     const user = await userFromToken(b.idToken);
     if (user.verified) return NextResponse.json({ ok: true, verified: true });
     if (b.action === "send") { await sendOtp(user); return NextResponse.json({ ok: true, sent: true }); }

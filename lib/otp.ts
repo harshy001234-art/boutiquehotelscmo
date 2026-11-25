@@ -15,6 +15,16 @@ const RESEND_AFTER = 45_000;
 const MAX_ATTEMPTS = 5;
 const MAX_SENDS_PER_HOUR = 6;
 
+/** Safe self-check: says whether the Admin key works, without revealing it. */
+export async function adminCheck() {
+  const auth = adminAuth(), db = adminDb();
+  if (!auth || !db) return { admin: false, reason: "FIREBASE_SERVICE_ACCOUNT missing or not valid JSON" };
+  const out: Record<string, unknown> = { admin: true, project: auth.app.options.projectId || "(from key)" };
+  try { await auth.listUsers(1); out.auth = "ok"; } catch (e) { out.auth = (e as { code?: string }).code || (e as Error).message.slice(0, 160); }
+  try { await db.collection("otp").limit(1).get(); out.firestore = "ok"; } catch (e) { out.firestore = String((e as { code?: string }).code ?? "") + " " + (e as Error).message.slice(0, 160); }
+  return out;
+}
+
 export const otpEnabled = () => !!adminAuth() && !!process.env.BREVO_API_KEY && !!process.env.BREVO_SENDER_EMAIL;
 
 const hash = (uid: string, code: string) => createHash("sha256").update(`${uid}:${code}:${process.env.FIREBASE_SERVICE_ACCOUNT?.slice(-24) || "salt"}`).digest();
@@ -26,9 +36,8 @@ export async function userFromToken(idToken?: string) {
   if (auth) {
     try {
       const t = await auth.verifyIdToken(idToken);
-      const u = await auth.getUser(t.uid);
-      return { uid: u.uid, email: u.email || "", name: u.displayName || "", verified: u.emailVerified };
-    } catch { throw new OtpError("Your session has expired. Please log in again.", 401); }
+      return { uid: t.uid, email: t.email || "", name: (t.name as string) || "", verified: !!t.email_verified };
+    } catch (e) { console.error("otp verifyIdToken", (e as { code?: string }).code, (e as Error).message); }
   }
   const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${firebaseConfig.apiKey}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idToken }) });
   const u = ((await r.json().catch(() => ({}))) as { users?: { localId: string; email?: string; displayName?: string; emailVerified?: boolean }[] }).users?.[0];

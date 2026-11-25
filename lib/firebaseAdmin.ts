@@ -25,7 +25,7 @@ function readServiceAccount() {
 export function adminApp(): App | null {
   if (app !== undefined) return app;
   const sa = readServiceAccount();
-  app = sa ? (getApps()[0] ?? initializeApp({ credential: cert(sa) })) : null;
+  app = sa ? (getApps()[0] ?? initializeApp({ credential: cert(sa), projectId: sa.projectId })) : null;
   return app;
 }
 export const adminAuth = () => { const a = adminApp(); return a ? getAuth(a) : null; };
