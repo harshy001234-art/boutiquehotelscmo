@@ -103,3 +103,18 @@ export function draftFollowUp(l: Lead, h: Hotel): { subject: string; body: strin
     ["Warm regards,", h.signer, [h.signerRole, h.name].filter(Boolean).join(", ")].filter(Boolean).join("\n")].join("\n\n");
   return { subject: l.subject, body };
 }
+
+/** The automatic "we got your enquiry" note. No prices, no availability. */
+
+export function ackText(l: Lead, p: { name?: string; signer?: string; signerRole?: string; voice?: string }, within = "as soon as possible") {
+  const name = first(l.guestName);
+  const formal = /formal|refined/i.test(p.voice || "");
+  const what = l.type === "wedding" ? "your wedding enquiry" : l.type === "corporate" ? "your enquiry for your team" : l.type === "group" ? "your group enquiry" : l.type === "cancellation" ? "your message about your reservation" : "your enquiry";
+  return [
+    name ? `${formal ? "Dear" : "Hi"} ${name},` : "Hello,",
+    `Thank you for ${what}${p.name ? ` to ${p.name}` : ""}. This is a quick note to let you know we've received it.`,
+    l.type === "cancellation" ? `Our team will look up your reservation and reply ${within}.` : `Our team will reply personally ${within} with availability and the details you asked for.`,
+    [formal ? "Kind regards," : "Warm regards,", p.signer, [p.signerRole, p.name].filter(Boolean).join(", ")].filter(Boolean).join("\n"),
+  ].join("\n\n");
+}
+

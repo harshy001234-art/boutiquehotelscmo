@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { adminAuth } from "@/lib/firebaseAdmin";
-import { InboxError, connectInbox, disconnectInbox, scanInbox, sendReply } from "@/lib/inbox/server";
+import { InboxError, connectInbox, disconnectInbox, saveAutomation, scanInbox, sendReply } from "@/lib/inbox/server";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -25,6 +25,7 @@ export async function POST(req: Request) {
       case "connect": return NextResponse.json(await connectInbox(uid, b as never));
       case "disconnect": await disconnectInbox(uid); return NextResponse.json({ ok: true });
       case "scan": return NextResponse.json(await scanInbox(uid, Number(b.days) || 30, Number(b.rate) || 0));
+      case "automation": return NextResponse.json(await saveAutomation(uid, (b.automation || {}) as Record<string, unknown>));
       case "send": return NextResponse.json(await sendReply(uid, String(b.leadId || ""), String(b.subject || ""), String(b.body || "")));
       default: return NextResponse.json({ error: "Unknown action" }, { status: 400 });
     }

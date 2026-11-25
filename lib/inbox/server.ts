@@ -177,7 +177,8 @@ export async function readMailbox(c: Creds, days: number) {
           const p = await simpleParser(m.source as Buffer).catch(() => null);
           if (!p) continue;
           const to = [p.to, p.cc].flat().filter(Boolean).flatMap((x) => (Array.isArray(x) ? x : [x])).flatMap((x) => x!.value.map((v: { address?: string }) => (v.address || "").toLowerCase()));
-          msgs.push({ dir: "out", date: (p.date || new Date()).getTime(), from: c.email, to, subject: p.subject || "", text: (p.text || "").slice(0, 6000), messageId: p.messageId });
+          const auto = String(p.headers.get("x-bhcmo-auto") || "") as Msg["auto"];
+          msgs.push({ dir: "out", date: (p.date || new Date()).getTime(), from: c.email, to, subject: p.subject || "", text: (p.text || "").slice(0, 6000), messageId: p.messageId, auto: auto || undefined });
         }
       } finally { lock2.release(); }
     }
@@ -197,6 +198,8 @@ async function saveLeads(uid: string, leads: Lead[], since: number) {
     if (old?.valueByHand) { next.value = old.value ?? null; next.valueByHand = true; }
     if (old?.notes) next.notes = old.notes;
     if (old?.ignored) next.ignored = true;
+    if (old?.ackSentAt) next.ackSentAt = old.ackSentAt;
+    if (old?.followUpSentAt) next.followUpSentAt = old.followUpSentAt;
     // Staff marked it done: keep it done unless the guest wrote again.
     if (old?.stageByHand && (old.stage === "confirmed" || old.stage === "lost") && (old.lastInAt ?? 0) >= l.lastInAt) next.state = "replied";
     batch.set(col.doc(l.id), JSON.parse(JSON.stringify(next)));
@@ -217,28 +220,51 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&
 /** Send a reply from the hotel's own mailbox, in the guest's thread. */
 export async function sendReply(uid: string, leadId: string, subject: string, body: string) {
   if (!body.trim()) throw new InboxError("The reply is empty.");
-  const c = await creds(uid);
   const ref = docs().collection("hotels").doc(uid).collection("leads").doc(leadId);
   const snap = await ref.get();
   if (!snap.exists) throw new InboxError("That enquiry wasn't found.", 404);
   const lead = snap.data() as Lead;
+  await sendToGuest(uid, lead, subject, body);
+  const now = Date.now();
+  await ref.set({ lastOutAt: now, state: "replied", ...(lead.stageByHand ? {} : { stage: lead.stage === "new" ? "replied" : lead.stage }), updatedAt: now }, { merge: true });
+  return { ok: true };
+}
+
+/** Deliver one email to a guest from the hotel's mailbox. `auto` marks automatic messages so scans can tell them apart. */
+export async function sendToGuest(uid: string, lead: Lead, subject: string, body: string, auto?: "ack" | "follow-up", c?: Creds) {
+  c = c || (await creds(uid));
   const subj = /^re:/i.test(subject) ? subject : `Re: ${subject || lead.subject}`;
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a">${body.trim().split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}</div>`;
+  const headers = auto ? { "X-BHCMO-Auto": auto, "Auto-Submitted": "auto-replied" } : undefined;
   const transport = nodemailer.createTransport({ host: c.smtpHost, port: c.smtpPort, secure: c.smtpPort === 465, auth: { user: c.email, pass: c.password }, connectionTimeout: 20_000 });
   let raw: Buffer;
   try {
-    const info = await transport.sendMail({ from: c.email, to: lead.guestEmail, subject: subj, text: body.trim(), html,
+    const info = await transport.sendMail({ from: c.email, to: lead.guestEmail, subject: subj, text: body.trim(), html, headers,
       inReplyTo: lead.lastInMessageId || undefined, references: lead.references?.length ? lead.references : undefined });
     if (!info.accepted?.length) throw new Error("not accepted");
     // A copy for the hotel's Sent folder (Gmail files it by itself).
-    raw = await new Promise<Buffer>((res, rej) => nodemailer.createTransport({ streamTransport: true, buffer: true }).sendMail({ from: c.email, to: lead.guestEmail, subject: subj, text: body.trim(), html, messageId: info.messageId, inReplyTo: lead.lastInMessageId || undefined, date: new Date() }, (err, i) => (err ? rej(err) : res(i.message as Buffer))));
+    raw = await new Promise<Buffer>((res, rej) => nodemailer.createTransport({ streamTransport: true, buffer: true }).sendMail({ from: c!.email, to: lead.guestEmail, subject: subj, text: body.trim(), html, headers, messageId: info.messageId, inReplyTo: lead.lastInMessageId || undefined, date: new Date() }, (err, i) => (err ? rej(err) : res(i.message as Buffer))));
   } catch (e) { console.error("inbox send", (e as Error).message); throw new InboxError(friendly(e).replace("connect to the mailbox", "send from your mailbox"), 502); }
   if (c.imapHost !== "imap.gmail.com") {
     const client = imapClient(c);
     try { await client.connect(); const sent = (await client.list()).find((b) => b.specialUse === "\\Sent")?.path; if (sent) await client.append(sent, raw, ["\\Seen"]); }
     catch { /* the guest got it; the Sent copy is a nice-to-have */ } finally { await client.logout().catch(() => undefined); }
   }
-  const now = Date.now();
-  await ref.set({ lastOutAt: now, state: "replied", ...(lead.stageByHand ? {} : { stage: lead.stage === "new" ? "replied" : lead.stage }), updatedAt: now }, { merge: true });
-  return { ok: true };
+}
+
+export { creds as inboxCreds, docs as adminDocs };
+
+const TZ = /^[A-Za-z_]+(\/[A-Za-z_+-]+){1,2}$/;
+/** Save the hotel's automation choices (validated). */
+export async function saveAutomation(uid: string, a: Record<string, unknown>) {
+  const email = String(a.briefingTo || "").trim().toLowerCase();
+  if (a.briefing && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new InboxError("Enter the email address for the morning briefing.");
+  const clean = {
+    briefing: !!a.briefing, briefingTo: email.slice(0, 200), briefingHour: Math.min(Math.max(Math.round(Number(a.briefingHour) || 8), 5), 12),
+    timezone: TZ.test(String(a.timezone || "")) ? String(a.timezone) : "America/New_York",
+    autoAck: !!a.autoAck, ackWithin: ["as soon as possible", "within a few hours", "within one business day", "by tomorrow morning"].includes(String(a.ackWithin)) ? String(a.ackWithin) : "as soon as possible",
+    autoFollowUp: !!a.autoFollowUp, followUpDays: Math.min(Math.max(Math.round(Number(a.followUpDays) || 3), 2), 10),
+  };
+  await metaRef(uid).set({ automation: clean }, { merge: true });
+  return clean;
 }

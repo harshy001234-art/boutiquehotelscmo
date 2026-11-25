@@ -19,6 +19,8 @@ export type Msg = {
   text: string;
   messageId?: string;
   references?: string[];
+  /** Sent automatically by us ("ack" = we got your enquiry). */
+  auto?: "ack" | "follow-up";
 };
 
 export type Lead = {
@@ -52,6 +54,8 @@ export type Lead = {
   notes?: string;
   /** Staff said this isn't a booking enquiry. */
   ignored?: boolean;
+  ackSentAt?: number;
+  followUpSentAt?: number;
   updatedAt: number;
 };
 
@@ -180,7 +184,8 @@ export function buildLeads(msgs: Msg[], opts: { hotelEmail: string; rate: number
   for (const [guest, list] of byGuest) {
     const ins = list.filter((m) => m.dir === "in").sort((a, b) => a.date - b.date);
     if (!ins.length || isSystemSender(guest, domain)) continue;
-    const outs = list.filter((m) => m.dir === "out").sort((a, b) => a.date - b.date);
+    // An automatic "we got your enquiry" note is not an answer: the guest is still waiting.
+    const outs = list.filter((m) => m.dir === "out" && m.auto !== "ack").sort((a, b) => a.date - b.date);
     // The enquiry: the first message from this guest that reads like one.
     let type: EnquiryType | null = null, first: Msg | null = null;
     for (const m of ins) { const ty = classify(m.subject, latestPart(m.text)); if (ty) { type = ty; first = m; break; } }

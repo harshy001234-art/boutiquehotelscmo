@@ -5,10 +5,11 @@ import { useHotelDoc } from "@/lib/db";
 import { useProfile } from "@/lib/profile";
 import { useLeads } from "@/lib/store";
 import { STAGES, TYPE_LABEL, type Lead, type Stage } from "@/lib/inbox/analyze";
-import { draftFollowUp, draftReply } from "@/lib/inbox/draft";
+import { ackText, draftFollowUp, draftReply } from "@/lib/inbox/draft";
 import { aiSupported, polishReply } from "@/lib/inbox/localAI";
 
-type Meta = { email: string; imapHost: string; connectedAt: number; lastScanAt?: number; lastScanDays?: number; scanned?: number; found?: number; error?: string };
+type Automation = { briefing?: boolean; briefingTo?: string; briefingHour?: number; timezone?: string; autoAck?: boolean; ackWithin?: string; autoFollowUp?: boolean; followUpDays?: number };
+type Meta = { email: string; imapHost: string; connectedAt: number; lastScanAt?: number; lastScanDays?: number; scanned?: number; found?: number; error?: string; automation?: Automation; lastAutoAt?: number };
 
 const PROVIDERS = [
   { id: "imap.gmail.com", label: "Gmail or Google Workspace" },
@@ -139,6 +140,8 @@ export default function InboxPage() {
         </div>
       )}
 
+      <Automations a={meta.automation || {}} lastRun={meta.lastAutoAt} profile={profile} defaultTo={profile.replyEmail || user?.email || ""} api={api} />
+
       <Disconnect email={meta.email} api={api} />
     </div>
   );
@@ -191,6 +194,8 @@ function LeadCard({ l, open, onToggle, profile, api, onUpdate }: {
           <span style={{ display: "flex", gap: 10, flexWrap: "wrap", fontSize: 13 }}>
             <span style={{ color: status.c, fontWeight: 500 }}>{status.t}</span>
             {facts.map((f) => <span key={f} className="muted">· {f}</span>)}
+            {l.ackSentAt && l.state === "needs-reply" && <span style={{ color: "var(--forest)" }}>· ✓ Auto-acknowledged</span>}
+            {l.followUpSentAt && <span style={{ color: "var(--forest)" }}>· ✓ Follow-up sent automatically</span>}
           </span>
         </span>
         <span style={{ textAlign: "right", flex: "none" }}>
@@ -366,5 +371,60 @@ function Disconnect({ email, api }: { email: string; api: (a: string) => Promise
       {!sure ? <button className="auth-link" style={{ fontSize: 13 }} onClick={() => setSure(true)}>Disconnect {email}</button>
         : <>Disconnect and forget the password? <button className="auth-link" style={{ fontSize: 13 }} onClick={() => api("disconnect").then(() => location.reload())}>Yes, disconnect</button><button className="auth-link" style={{ fontSize: 13 }} onClick={() => setSure(false)}>Cancel</button></>}
     </div>
+  );
+}
+
+function Automations({ a, lastRun, profile, defaultTo, api }: { a: Automation; lastRun?: number; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>; defaultTo: string; api: (x: string, e?: object) => Promise<unknown> }) {
+  const [v, setV] = useState<Automation>({ briefing: false, briefingTo: defaultTo, briefingHour: 8, autoAck: false, ackWithin: "as soon as possible", autoFollowUp: false, followUpDays: 3, ...a });
+  const [state, setState] = useState<{ t: string; bad?: boolean } | null>(null);
+  const [preview, setPreview] = useState<"" | "ack" | "follow">("");
+  const set = (p: Partial<Automation>) => setV((x) => ({ ...x, ...p }));
+  const save = async () => {
+    setState(null);
+    try { await api("automation", { automation: { ...v, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } }); setState({ t: "Saved. Automations run every hour." }); }
+    catch (e) { setState({ t: (e as Error).message, bad: true }); }
+  };
+  const sample: Lead = { id: "x", guestEmail: "", guestName: "Sarah Miles", type: "wedding", subject: "Wedding enquiry", firstAt: 0, lastInAt: 0, lastOutAt: null, state: "needs-reply", stage: "new", quoted: false, rooms: 15, nights: 2, guests: null, arrival: "2027-06-12", departure: "2027-06-14", datesText: "", budget: null, value: null, priority: "high", snippet: "", lastInMessageId: null, references: [], messages: 1, updatedAt: 0 };
+  const hotel = { name: profile.name, signer: profile.signer, signerRole: profile.signerRole, voice: profile.voice };
+  const row = (on: boolean, toggle: (b: boolean) => void, title: string, desc: string, extra?: React.ReactNode) => (
+    <div style={{ display: "flex", gap: 14, alignItems: "flex-start", padding: "16px 0", borderTop: "1px solid #f0eee8" }}>
+      <button type="button" role="switch" aria-checked={on} aria-label={title} onClick={() => toggle(!on)} style={{ flex: "none", width: 46, height: 28, borderRadius: 20, border: 0, background: on ? "var(--forest)" : "#d9d5ca", position: "relative", cursor: "pointer", transition: "background .2s" }}>
+        <span style={{ position: "absolute", top: 3, left: on ? 21 : 3, width: 22, height: 22, borderRadius: "50%", background: "#fff", transition: "left .2s" }} />
+      </button>
+      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
+        <b style={{ fontWeight: 500 }}>{title}</b>
+        <span className="muted" style={{ fontSize: 14, lineHeight: 1.45 }}>{desc}</span>
+        {extra}
+      </div>
+    </div>
+  );
+  return (
+    <section className="card" style={{ padding: 24 }} id="automations">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
+        <h2 style={{ fontSize: 22 }}>Automations</h2>
+        <span className="muted" style={{ fontSize: 13 }}>{lastRun ? `Last run ${new Date(lastRun).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : "Runs every hour once switched on"}</span>
+      </div>
+      {row(!!v.briefing, (b) => set({ briefing: b }), "Morning briefing for the owner", "Each morning, an email listing guests still waiting for a reply and what they could be worth. Sent only on days when someone is waiting.",
+        v.briefing && <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <input className="input" type="email" value={v.briefingTo || ""} onChange={(e) => set({ briefingTo: e.target.value })} placeholder="owner@yourhotel.com" style={{ maxWidth: 280, minHeight: 40 }} aria-label="Send the briefing to" />
+          <select className="input" value={v.briefingHour} onChange={(e) => set({ briefingHour: Number(e.target.value) })} style={{ width: "auto", minHeight: 40 }} aria-label="Time">{[6, 7, 8, 9, 10].map((h) => <option key={h} value={h}>{h}:00 am</option>)}</select>
+        </div>)}
+      {row(!!v.autoAck, (b) => set({ autoAck: b }), "Instant acknowledgement to new enquiries", "When a new enquiry arrives, the guest gets a short note from your address saying you received it and will reply personally. It never mentions prices or availability, goes only to enquiries from the last few hours, and the enquiry stays in Needs attention until you answer.",
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          {v.autoAck && <><span className="muted" style={{ fontSize: 13 }}>We&apos;ll reply</span><select className="input" value={v.ackWithin} onChange={(e) => set({ ackWithin: e.target.value })} style={{ width: "auto", minHeight: 40 }}>{["as soon as possible", "within a few hours", "within one business day", "by tomorrow morning"].map((x) => <option key={x}>{x}</option>)}</select></>}
+          <button type="button" className="auth-link" style={{ fontSize: 13 }} onClick={() => setPreview(preview === "ack" ? "" : "ack")}>{preview === "ack" ? "Hide example" : "See an example"}</button>
+        </div>)}
+      {preview === "ack" && <pre style={{ whiteSpace: "pre-wrap", font: "14px/1.5 var(--sans)", background: "#faf9f5", borderRadius: 12, padding: 14, margin: "0 0 8px 60px" }}>{ackText(sample, hotel, v.ackWithin)}</pre>}
+      {row(!!v.autoFollowUp, (b) => set({ autoFollowUp: b }), "Follow up quiet quotes", "If a guest hasn't answered after you sent a quote, one friendly follow-up goes out from your address. Only once per guest, never after you mark it Confirmed or Lost.",
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          {v.autoFollowUp && <><span className="muted" style={{ fontSize: 13 }}>After</span><select className="input" value={v.followUpDays} onChange={(e) => set({ followUpDays: Number(e.target.value) })} style={{ width: "auto", minHeight: 40 }}>{[2, 3, 4, 5, 7].map((d) => <option key={d} value={d}>{d} days</option>)}</select></>}
+          <button type="button" className="auth-link" style={{ fontSize: 13 }} onClick={() => setPreview(preview === "follow" ? "" : "follow")}>{preview === "follow" ? "Hide example" : "See an example"}</button>
+        </div>)}
+      {preview === "follow" && <pre style={{ whiteSpace: "pre-wrap", font: "14px/1.5 var(--sans)", background: "#faf9f5", borderRadius: 12, padding: 14, margin: "0 0 8px 60px" }}>{draftFollowUp(sample, hotel).body}</pre>}
+      <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", paddingTop: 12, borderTop: "1px solid #f0eee8" }}>
+        <button className="btn" onClick={save}>Save automations</button>
+        {state && <span className={state.bad ? "error" : "notice"} role="status">{state.t}</span>}
+      </div>
+    </section>
   );
 }
