@@ -10,7 +10,7 @@ export function generateStaticParams() { return templates.map((t) => ({ id: t.id
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const t = templates.find((x) => x.id === id);
-  return t ? { title: `${t.name} hotel email template`, description: t.mood } : {};
+  return t ? { title: `${t.name} hotel email template`, description: `${t.name}: a free email design for boutique hotels. ${t.mood}`, alternates: { canonical: `/designs/${t.id}` } } : {};
 }
 
 export default async function DesignPage({ params }: { params: Promise<{ id: string }> }) {

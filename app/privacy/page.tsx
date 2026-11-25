@@ -35,7 +35,7 @@ const sections: LegalSection[] = [
     "These providers may process data in the United States, the European Union or other countries, under their own security and data-protection commitments.",
   ] },
   { h: "Cookies and local storage", p: [
-    "We use the browser’s storage to keep you signed in and to remember small preferences, such as your chosen design. We do not use third-party advertising cookies. You can clear this storage in your browser settings, which will sign you out.",
+    "We use the browser’s storage to keep you signed in and to remember small preferences, such as your chosen design. On our public pages (not inside your studio) we use Microsoft Clarity to understand how visitors use the site, such as clicks and scrolling; it masks typed text and uses its own cookies. We do not use third-party advertising cookies. You can clear this storage in your browser settings, which will sign you out.",
   ] },
   { h: "How long we keep information", p: [
     "We keep your account information and content while your account is active. If you delete your account or ask us to, we delete your hotel profile, guest list, drafts and photos within 30 days, except where we must keep limited records for legal, security or billing reasons. Email delivery providers may keep sending logs for a limited period under their own policies.",
