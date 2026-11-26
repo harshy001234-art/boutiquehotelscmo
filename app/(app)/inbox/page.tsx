@@ -337,8 +337,11 @@ function Connect({ api, profileRate, onRate, onConnected }: { api: (a: string, e
   const [outlook, setOutlook] = useState<boolean | null>(null);
   useEffect(() => { fetch("/api/inbox", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "providers" }) }).then((r) => r.json()).then((d) => setOutlook(!!d.outlook)).catch(() => setOutlook(false)); }, []);
   useEffect(() => {
-    const m = new URLSearchParams(window.location.search).get("ms");
-    if (m && m !== "connected") setErr(m === "denied" ? "Microsoft sign-in was cancelled." : m === "expired" ? "That sign-in took too long. Please try again." : "We couldn't connect your Outlook mailbox. Please try again.");
+    const q = new URLSearchParams(window.location.search), m = q.get("ms"), why = q.get("why") || "";
+    const hint = /invalid_client|AADSTS7000215/.test(why) ? " The app's Microsoft secret looks wrong (use the secret Value, not its ID)."
+      : /AADSTS65001|consent_required|AADSTS90094/.test(why) ? " Your Microsoft 365 admin needs to approve this app first."
+      : /AADSTS50020|AADSTS50194/.test(why) ? " This kind of Microsoft account isn't allowed by the app settings." : "";
+    if (m && m !== "connected") setErr((m === "denied" ? "Microsoft sign-in was cancelled." : m === "expired" ? "That sign-in took too long. Please try again." : "We couldn't connect your Outlook mailbox." + hint) + (why ? ` (code: ${why})` : ""));
   }, []);
   const msSignIn = async () => {
     setBusy(true); setErr("");

@@ -22,7 +22,10 @@ async function token(body: Record<string, string>): Promise<Tokens> {
   const r = await fetch(`${AUTH}/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: process.env.MS_CLIENT_ID || "", client_secret: process.env.MS_CLIENT_SECRET || "", scope: MS_SCOPES, ...body }) });
   const d = (await r.json().catch(() => ({}))) as Tokens & { error?: string; error_description?: string };
-  if (!r.ok || !d.access_token) throw new Error(`Microsoft sign-in failed: ${d.error || r.status}`);
+  if (!r.ok || !d.access_token) {
+    const code = (d.error_description || "").match(/AADSTS\d+/)?.[0] || "";
+    throw new Error(`ms:${d.error || r.status}${code ? ":" + code : ""}`);
+  }
   return d;
 }
 export const msExchangeCode = (code: string, site: string) => token({ grant_type: "authorization_code", code, redirect_uri: msRedirect(site) });

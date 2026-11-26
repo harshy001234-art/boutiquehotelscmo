@@ -375,11 +375,11 @@ export async function msFinish(code: string, state: string, site: string) {
   if (Date.now() > exp) return "/inbox?ms=expired";
   try {
     const t = await msExchangeCode(code, site);
-    if (!t.refresh_token) return "/inbox?ms=failed";
-    const me = await msMe(t.access_token);
-    if (!me.email) return "/inbox?ms=failed";
+    if (!t.refresh_token) return "/inbox?ms=failed&why=no_refresh_token";
+    const me = await msMe(t.access_token).catch((e) => { throw new Error(`me:${(e as Error).message.replace(/[^\w: -]/g, "").slice(0, 60)}`); });
+    if (!me.email) return "/inbox?ms=failed&why=no_email";
     await storeCreds(uid, { kind: "ms", email: me.email, refresh: t.refresh_token });
     await metaRef(uid).set({ email: me.email, imapHost: "outlook", connectedAt: Date.now() });
     return "/inbox?ms=connected";
-  } catch (e) { console.error("ms finish", (e as Error).message); return "/inbox?ms=failed"; }
+  } catch (e) { const why = (e as Error).message.replace(/[^\w: -]/g, "").slice(0, 80); console.error("ms finish", why); return `/inbox?ms=failed&why=${encodeURIComponent(why)}`; }
 }
