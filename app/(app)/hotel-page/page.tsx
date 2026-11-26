@@ -77,7 +77,7 @@ export default function HotelPageEditor() {
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <span className="label">Your hotel page</span>
           <h1 style={{ fontSize: "clamp(34px,4.2vw,48px)", lineHeight: 1 }}>Get found by travelers</h1>
-          <p className="muted" style={{ maxWidth: 640 }}>A free page for {l.name || "your hotel"} on boutiquehotelscmo.com/stays. Travelers can book direct on your site or send an enquiry, which lands in your Inbox. No booking fees, ever.</p>
+          <p className="muted" style={{ maxWidth: 640 }}>A free page for {l.name || "your hotel"} on boutiquehotelscmo.com/stays. Travelers book on your site or send an enquiry to your Inbox. Free, no booking fees.</p>
         </div>
         <span className="pill" style={{ background: live ? "var(--meadow)" : "#f0eee8", fontSize: 13 }}>{live ? "● Live" : "Not published"}</span>
       </section>

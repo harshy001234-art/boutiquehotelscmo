@@ -16,6 +16,7 @@ const nav = [
   ["/templates", "Designs"],
   ["/guests", "Guests"],
   ["/reviews", "Reviews"],
+  ["/hotel-page", "Hotel page"],
 ];
 
 const mi = (d: string) => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden style={{ flex: "none", opacity: 0.75 }}><path d={d} /></svg>;
@@ -76,7 +77,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             {menu && (
               <div role="menu" className="card acct-menu" style={{ position: "absolute", right: 0, top: 48, width: 260, padding: 8, display: "flex", flexDirection: "column", zIndex: 30, animation: "fadeUp .18s ease both" }}>
                 <div style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 12px 12px" }}>
-                  <span style={{ flex: "none", width: 38, height: 38, borderRadius: "50%", background: "var(--butter)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 500 }}>{initial}</span>
+                  <span style={{ flex: "none", width: 38, height: 38, borderRadius: "50%", background: "var(--surface-2)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 500 }}>{initial}</span>
                   <span style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
                     <b style={{ fontWeight: 500, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{user.name || profile.name}</b>
                     <span style={{ fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{profile.name}</span>

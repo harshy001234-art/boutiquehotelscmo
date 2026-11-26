@@ -60,12 +60,12 @@ export default function CampaignsPage() {
 
       <section className="grid-4">
         {[
-          ["Emails sent", totals.sent.toLocaleString("en-US"), `${sent.length} campaign${sent.length === 1 ? "" : "s"}`, "var(--mint)"],
-          ["Open rate", totals.sent ? pct(totals.opens, totals.sent) : "–", totals.sent ? `${totals.opens.toLocaleString("en-US")} of ${totals.sent.toLocaleString("en-US")} opened` : "No sends yet", "var(--lime)"],
-          ["Click rate", totals.sent ? pct(totals.clicks, totals.sent) : "–", totals.sent ? `${totals.clicks.toLocaleString("en-US")} clicked a link` : "No sends yet", "var(--lav)"],
-          ["Drafts", String(campaigns.filter((c) => status(c) === "draft").length), "Not sent yet", "var(--petal)"],
+          ["Emails sent", totals.sent.toLocaleString("en-US"), `${sent.length} campaign${sent.length === 1 ? "" : "s"}`, "#2f9fa8"],
+          ["Open rate", totals.sent ? pct(totals.opens, totals.sent) : "–", totals.sent ? `${totals.opens.toLocaleString("en-US")} of ${totals.sent.toLocaleString("en-US")} opened` : "No sends yet", "#8aa21f"],
+          ["Click rate", totals.sent ? pct(totals.clicks, totals.sent) : "–", totals.sent ? `${totals.clicks.toLocaleString("en-US")} clicked a link` : "No sends yet", "#6b55c7"],
+          ["Drafts", String(campaigns.filter((c) => status(c) === "draft").length), "Not sent yet", "#c2477e"],
         ].map(([l, v, d, bg]) => (
-          <div key={l} className="card" style={{ background: bg, padding: 22, display: "flex", flexDirection: "column", gap: 8 }}><span className="label">{l}</span><span style={{ fontSize: 40, fontWeight: 500, letterSpacing: "-0.024em", lineHeight: 1 }}>{v}</span><span style={{ fontSize: 13, color: "var(--slate)" }}>{d}</span></div>
+          <div key={l} className="stat" style={{ ["--dot" as string]: bg }}><span className="stat-label">{l}</span><span className="stat-value">{v}</span><span className="stat-note">{d}</span></div>
         ))}
       </section>
 

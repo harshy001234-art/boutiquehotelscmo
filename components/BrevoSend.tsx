@@ -196,8 +196,8 @@ export function BrevoSend({ uid, userEmail, hotelName, replyTo, guests, subject,
                 {!confirm ? (
                   <button type="button" className="btn" style={{ minHeight: 54 }} disabled={!!busy || list.length === 0 || !!blocker || (mode === "platform" && (!consent || list.length > status.maxPerSend))} onClick={() => setConfirm(true)}>{when === "now" ? `Send to ${list.length.toLocaleString("en-US")} guest${list.length === 1 ? "" : "s"}` : "Schedule send"}</button>
                 ) : (
-                  <div className="fade-up" style={{ background: "var(--butter)", borderRadius: 16, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
-                    <p style={{ fontSize: 15, color: "#6b4a0f" }}><b style={{ fontWeight: 600 }}>{when === "now" ? "Send now?" : "Schedule this send?"}</b> &ldquo;{subject}&rdquo; will go to {list.length.toLocaleString("en-US")} guest{list.length === 1 ? "" : "s"}{when === "later" ? ` on ${new Date(at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}` : ""}. Once sent, it can&apos;t be recalled.</p>
+                  <div className="fade-up" style={{ background: "var(--surface-2)", border: "1px solid var(--line)", borderRadius: 16, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+                    <p style={{ fontSize: 15, color: "var(--ink)" }}><b style={{ fontWeight: 600 }}>{when === "now" ? "Send now?" : "Schedule this send?"}</b> &ldquo;{subject}&rdquo; will go to {list.length.toLocaleString("en-US")} guest{list.length === 1 ? "" : "s"}{when === "later" ? ` on ${new Date(at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}` : ""}. Once sent, it can&apos;t be recalled.</p>
                     <div style={{ display: "flex", gap: 8 }}>
                       <button type="button" className="btn" onClick={send} disabled={!!busy} style={{ flex: 1 }}>{busy === "send" ? "Sending… this can take a minute" : "Yes, send it"}</button>
                       <button type="button" className="btn btn-o" onClick={() => setConfirm(false)} disabled={!!busy}>Cancel</button>

@@ -130,17 +130,17 @@ export default function InboxPage() {
 
       <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "baseline" }}>
-          <h2 style={{ fontSize: 22 }}>Revenue audit</h2>
+          <h2 style={{ fontSize: 22 }}>What's waiting</h2>
           <RateEdit rate={rate} onSave={(n) => saveProfile({ ...profile, avgRate: n })} />
         </div>
         <div className="grid-4" style={{ gap: 12 }}>
-          <Stat big={rate ? money(stats.waiting) : "–"} label="Estimated bookings waiting on you" sub={rate ? "Unanswered and follow-ups" : "Add your average rate"} tint="var(--meadow)" />
-          <Stat big={String(stats.unanswered)} label="Unanswered enquiries" sub="Guest wrote last, no reply yet" />
-          <Stat big={String(stats.follow)} label="Quotes to follow up" sub="Quote sent, guest went quiet" />
-          <Stat big={String(stats.high)} label="High priority" sub="Weddings, groups, big stays, long waits" />
+          <Stat big={rate ? money(stats.waiting) : "–"} label="Waiting for a reply" sub={rate ? "Guests who haven't booked yet" : "Add your average rate"} tint="var(--meadow)" />
+          <Stat big={String(stats.unanswered)} label="Need a reply" sub="The guest wrote last" />
+          <Stat big={String(stats.follow)} label="Quotes gone quiet" sub="You sent a price, no answer" />
+          <Stat big={String(stats.high)} label="High priority" sub="Weddings, groups, long waits" />
         </div>
         {!profile.kb?.rooms && !profile.kb?.checkIn && <p className="notice" style={{ background: "var(--lav)", color: "var(--iris)" }}>Tip: add your rooms, check-in times and policies in <a href="/settings#answers" style={{ color: "inherit", fontWeight: 600 }}>Hotel profile → Answers for guest emails</a>, and replies will answer guests&apos; questions for you.</p>}
-        <p className="muted" style={{ fontSize: 13 }}>Estimates use your average rate × rooms × nights from each email. They are a guide, not booked revenue.</p>
+        <p className="muted" style={{ fontSize: 13 }}>Estimate: your average rate × rooms × nights. Booked stays are not counted.</p>
       </section>
 
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -480,9 +480,9 @@ function Automations({ a, lastRun, profile, defaultTo, api, can }: { a: Automati
         <input className="input" type="email" value={v.briefingTo || ""} onChange={(e) => set({ briefingTo: e.target.value })} placeholder="owner@yourhotel.com" style={{ maxWidth: 280, minHeight: 40 }} aria-label="Owner email address" />
         <select className="input" value={v.briefingHour} onChange={(e) => set({ briefingHour: Number(e.target.value) })} style={{ width: "auto", minHeight: 40 }} aria-label="Time">{[6, 7, 8, 9, 10].map((h) => <option key={h} value={h}>at {h}:00 am</option>)}</select>
       </div>
-      {row(!!v.briefing, (b) => set({ briefing: b }), "Morning briefing", "Each morning, a list of guests still waiting for a reply and what they could be worth. Sent only on days when someone is waiting.", undefined, can.briefing)}
-      {row(!!v.monthlyReport, (b) => set({ monthlyReport: b }), "Monthly results", "On the 1st of each month: enquiries, bookings, recovered revenue, reply time and why enquiries were lost, for the month before.", undefined, can.monthly)}
-      {row(!!v.autoAck, (b) => set({ autoAck: b }), "Instant reply to new enquiries", "When a new enquiry arrives, the guest gets a reply from your address within the hour. It never confirms availability, goes only to enquiries from the last few hours, and the enquiry stays in Needs attention until you answer personally.",
+      {row(!!v.briefing, (b) => set({ briefing: b }), "Morning briefing", "An email each morning with the guests still waiting. Only on days someone is.", undefined, can.briefing)}
+      {row(!!v.monthlyReport, (b) => set({ monthlyReport: b }), "Monthly results", "On the 1st: last month's enquiries, bookings, reply time and lost reasons.", undefined, can.monthly)}
+      {row(!!v.autoAck, (b) => set({ autoAck: b }), "Instant reply to new enquiries", "New guests get a reply from your address within the hour. It never promises a room. You still answer them yourself.",
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           {v.autoAck && <select className="input" value={v.ackMode} onChange={(e) => set({ ackMode: e.target.value as "ack" | "answer" })} style={{ width: "auto", minHeight: 40 }} aria-label="What to send">
             <option value="answer">Answer their questions from my saved answers</option>
@@ -493,7 +493,7 @@ function Automations({ a, lastRun, profile, defaultTo, api, can }: { a: Automati
         </div>, can.autoReplies)}
       {preview === "ack" && <pre style={{ whiteSpace: "pre-wrap", font: "14px/1.5 var(--sans)", background: "#faf9f5", borderRadius: 12, padding: 14, margin: "0 0 8px 60px" }}>{v.ackMode === "answer" ? autoAnswer(sample, { ...hotel, bookingUrl: profile.bookingUrl, kb: profile.kb }, v.ackWithin) : ackText(sample, hotel, v.ackWithin)}</pre>}
       {v.autoAck && v.ackMode === "answer" && !profile.kb?.rooms && !profile.kb?.parking && !profile.kb?.checkIn && !profile.kb?.pets && <p className="notice" style={{ margin: "0 0 8px 60px" }}>Add your answers in <a href="/settings#answers" style={{ color: "inherit", fontWeight: 600 }}>Hotel profile → Answers for guest emails</a>. Until then, guests get the short &quot;we received it&quot; note.</p>}
-      {row(!!v.autoFollowUp, (b) => set({ autoFollowUp: b }), "Follow up quiet quotes", "If a guest hasn't answered after you sent a quote, one friendly follow-up goes out from your address. Only once per guest, never after you mark it Confirmed or Lost.",
+      {row(!!v.autoFollowUp, (b) => set({ autoFollowUp: b }), "Follow up quiet quotes", "One friendly nudge when a guest goes quiet after your quote. Once per guest, never after Confirmed or Lost.",
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           {v.autoFollowUp && <><span className="muted" style={{ fontSize: 13 }}>After</span><select className="input" value={v.followUpDays} onChange={(e) => set({ followUpDays: Number(e.target.value) })} style={{ width: "auto", minHeight: 40 }}>{[2, 3, 4, 5, 7].map((d) => <option key={d} value={d}>{d} days</option>)}</select></>}
           <button type="button" className="auth-link" style={{ fontSize: 13 }} onClick={() => setPreview(preview === "follow" ? "" : "follow")}>{preview === "follow" ? "Hide example" : "See an example"}</button>

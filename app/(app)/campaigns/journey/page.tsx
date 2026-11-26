@@ -53,7 +53,7 @@ export default function JourneyPage() {
         <span className="label">Campaigns</span>
         <h1 style={{ fontSize: "clamp(36px,4.4vw,52px)", lineHeight: 1 }}>Automatic guest emails</h1>
         <CampaignTabs />
-        <p className="lead" style={{ maxWidth: 720, marginTop: 6 }}>Three personal emails around every confirmed stay: a welcome before they arrive, a thank-you with a review link after they leave, and an invitation to come back. Set them up once and they go out by themselves.</p>
+        <p className="lead" style={{ maxWidth: 720, marginTop: 6 }}>A welcome before guests arrive, a thank-you with a review link after they leave, and an invitation to come back. Set them up once.</p>
       </section>
 
       {plan === "trial" && <p className="notice" style={{ background: "var(--lav)", color: "var(--iris)" }}>Free trial: up to 3 automatic guest emails go out, so you can see them work. <a href="/billing" style={{ color: "inherit", fontWeight: 600 }}>Pro</a> sends them for every stay.</p>}

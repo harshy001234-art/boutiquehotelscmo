@@ -2,7 +2,7 @@ import { faq } from "./faq";
 
 export const SITE = "https://boutiquehotelscmo.com";
 export const BRAND = "boutiquehotelscmo";
-export const TAGLINE = "Email marketing for boutique hotels";
+export const TAGLINE = "Direct bookings for boutique hotels";
 export const DESCRIPTION =
   "Get more direct bookings for your boutique hotel. Answer every enquiry in your inbox, send offers guests accept in one click, email past guests and reply to reviews, all in your hotel's voice. Free 3-day trial.";
 

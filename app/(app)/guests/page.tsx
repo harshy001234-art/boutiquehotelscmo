@@ -78,9 +78,9 @@ export default function GuestsPage() {
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <div className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 8, background: "var(--butter)" }}>
+          <div className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 8, background: "var(--surface-2)", boxShadow: "none", border: "1px solid var(--line)" }}>
             <h2 style={{ fontSize: 20 }}>Only email people who said yes</h2>
-            <p style={{ fontSize: 14, color: "#6b4a0f", lineHeight: 1.45 }}>Add guests who stayed with you or signed up for your emails. Bought or scraped lists hurt your sender reputation and break US anti-spam rules. Every email has an unsubscribe link.</p>
+            <p style={{ fontSize: 14, color: "var(--slate)", lineHeight: 1.45 }}>Add guests who stayed with you or signed up. Bought lists break US anti-spam rules and land you in spam. Every email has an unsubscribe link.</p>
           </div>
           <div className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 10, flex: 1 }}>
             <h2 style={{ fontSize: 20 }}>Your list by tag</h2>
@@ -108,7 +108,7 @@ export default function GuestsPage() {
           <div style={{ display: "flex", flexDirection: "column" }}>
             {list.slice(0, 200).map((g) => (
               <div key={g.email} className="guest-row">
-                <span style={{ flex: "none", width: 36, height: 36, borderRadius: "50%", background: "var(--butter)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 500 }}>{(g.name || g.email).charAt(0).toUpperCase()}</span>
+                <span style={{ flex: "none", width: 36, height: 36, borderRadius: "50%", background: "var(--surface-2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 500 }}>{(g.name || g.email).charAt(0).toUpperCase()}</span>
                 <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
                   <span style={{ fontWeight: 500 }}>{g.name || <span className="muted">No name</span>}</span>
                   <span className="muted" style={{ fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.email}</span>

@@ -39,10 +39,10 @@ export default function Dashboard() {
   const toPost = reviews.filter((r) => r.status !== "posted").length;
 
   const kpis = [
-    { l: "Guests on your list", v: guests.length.toLocaleString("en-US"), d: guests.length ? "Ready to email" : "Import your first list", bg: "var(--mint)", href: "/guests" },
-    { l: "Emails sent", v: emailsSent.toLocaleString("en-US"), d: lastSent ? `Last sent ${fmtDate(new Date(lastSent))}` : "Nothing sent yet", bg: "var(--lime)", href: "/campaigns" },
-    { l: "Drafts", v: String(drafts), d: drafts ? "Waiting to be sent" : "All caught up", bg: "var(--lav)", href: "/campaigns" },
-    { l: "Review replies", v: String(toPost), d: toPost ? "Written, not posted yet" : reviews.length ? "All posted" : "Reply to your first review", bg: "var(--blush)", href: "/reviews" },
+    { l: "Guests on your list", v: guests.length.toLocaleString("en-US"), d: guests.length ? "Ready to email" : "Import your first list", bg: "#2f9fa8", href: "/guests" },
+    { l: "Emails sent", v: emailsSent.toLocaleString("en-US"), d: lastSent ? `Last sent ${fmtDate(new Date(lastSent))}` : "Nothing sent yet", bg: "#8aa21f", href: "/campaigns" },
+    { l: "Drafts", v: String(drafts), d: drafts ? "Waiting to be sent" : "All caught up", bg: "#6b55c7", href: "/campaigns" },
+    { l: "Review replies", v: String(toPost), d: toPost ? "Written, not posted yet" : reviews.length ? "All posted" : "Reply to your first review", bg: "#c2477e", href: "/reviews" },
   ];
   const statusPill = (c: Campaign) => c.status === "sent" ? ["Sent", "var(--meadow)", "var(--forest)", c.sentAt] : c.status === "scheduled" ? ["Scheduled", "var(--lav)", "var(--iris)", c.sentAt] : ["Draft", "#f3f1ea", "var(--slate)", c.savedAt];
   const recent = campaigns.slice().sort((a, b) => +new Date(b.sentAt ?? b.savedAt) - +new Date(a.sentAt ?? a.savedAt)).slice(0, 5);
@@ -59,6 +59,28 @@ export default function Dashboard() {
           <Link href="/campaigns/new" className="btn">+ New email</Link>
         </div>
       </section>
+
+      {inboxReady && (inbox?.email ? (waiting.length > 0 && (
+        <Link href="/inbox" className="lift" style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", justifyContent: "space-between", background: "#fff", border: "1.5px solid #e0566a", borderRadius: 24, padding: "22px 28px", textDecoration: "none" }}>
+          <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <span style={{ fontSize: 22, fontWeight: 500, letterSpacing: "-0.01em" }}>{waiting.length} guest{waiting.length === 1 ? " is" : "s are"} waiting for a reply{waitingValue ? ` · about $${Math.round(waitingValue).toLocaleString("en-US")}` : ""}</span>
+            <span className="muted">{waiting.filter((l) => l.state === "needs-reply").length} need a reply · {waiting.filter((l) => l.state === "follow-up").length} quotes to follow up. Drafts are ready to check.</span>
+          </span>
+          <span className="btn">Open inbox →</span>
+        </Link>
+      )) : ui.ready && !ui.flags.inboxCardHidden && (
+        <div style={{ position: "relative" }}>
+          <Link href="/inbox" className="lift" style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", justifyContent: "space-between", background: "#fff", border: "1px solid var(--line)", borderRadius: 24, padding: "22px 56px 22px 28px", textDecoration: "none" }}>
+            <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span style={{ fontSize: 22, fontWeight: 500, letterSpacing: "-0.01em" }}>Find guests who never got a reply</span>
+              <span className="muted">Connect your reservations email. It takes about a minute and is read-only.</span>
+            </span>
+            <span className="btn">Connect inbox →</span>
+          </Link>
+          <button type="button" aria-label="Hide this" onClick={() => ui.set({ inboxCardHidden: true, inboxPromptDone: true })} style={{ position: "absolute", top: 12, right: 14, width: 32, height: 32, borderRadius: "50%", border: 0, background: "var(--surface-2)", cursor: "pointer", fontSize: 16 }}>×</button>
+        </div>
+      ))}
+      {inboxReady && !inbox?.email && ui.ready && !ui.flags.inboxPromptDone && <InboxWelcome onClose={() => ui.set({ inboxPromptDone: true })} />}
 
       {due.length > 0 ? (
         <section className="fade-up" style={{ background: "var(--ink)", color: "#fff", borderRadius: 29, padding: "32px 36px", display: "flex", flexWrap: "wrap", gap: 20, alignItems: "center", justifyContent: "space-between" }}>
@@ -81,34 +103,14 @@ export default function Dashboard() {
         </section>
       ) : null}
 
-      {inboxReady && (inbox?.email ? (waiting.length > 0 && (
-        <Link href="/inbox" className="lift" style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", justifyContent: "space-between", background: "#fff", border: "1.5px solid #e0566a", borderRadius: 24, padding: "22px 28px", textDecoration: "none" }}>
-          <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span style={{ fontSize: 22, fontWeight: 500, letterSpacing: "-0.01em" }}>{waiting.length} guest{waiting.length === 1 ? " is" : "s are"} waiting on you{waitingValue ? ` · about $${Math.round(waitingValue).toLocaleString("en-US")} in bookings` : ""}</span>
-            <span className="muted">{waiting.filter((l) => l.state === "needs-reply").length} unanswered, {waiting.filter((l) => l.state === "follow-up").length} quotes to follow up. Replies are drafted and ready.</span>
-          </span>
-          <span className="btn">Open inbox →</span>
-        </Link>
-      )) : ui.ready && !ui.flags.inboxCardHidden && (
-        <div style={{ position: "relative" }}>
-          <Link href="/inbox" className="lift" style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", justifyContent: "space-between", background: "var(--lav)", borderRadius: 24, padding: "22px 56px 22px 28px", textDecoration: "none" }}>
-            <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <span style={{ fontSize: 22, fontWeight: 500, letterSpacing: "-0.01em" }}>Are bookings hiding in your inbox?</span>
-              <span style={{ color: "var(--iris)" }}>Connect your reservations email and see which guest enquiries never got a reply.</span>
-            </span>
-            <span className="btn">Connect inbox →</span>
-          </Link>
-          <button type="button" aria-label="Hide this" onClick={() => ui.set({ inboxCardHidden: true, inboxPromptDone: true })} style={{ position: "absolute", top: 12, right: 14, width: 32, height: 32, borderRadius: "50%", border: 0, background: "rgba(255,255,255,.7)", cursor: "pointer", fontSize: 16 }}>×</button>
-        </div>
-      ))}
-      {inboxReady && !inbox?.email && ui.ready && !ui.flags.inboxPromptDone && <InboxWelcome onClose={() => ui.set({ inboxPromptDone: true })} />}
+
 
       <section className="grid-4">
         {kpis.map((k, i) => (
-          <Link key={k.l} href={k.href} className="lift" style={{ background: k.bg, borderRadius: 20, padding: 20, display: "flex", flexDirection: "column", gap: 8, textDecoration: "none", animation: `fadeUp .5s ease both ${i * 0.08}s` }}>
-            <span className="label" style={{ color: "var(--slate)" }}>{k.l}</span>
-            <span style={{ fontSize: 40, fontWeight: 500, letterSpacing: "-0.024em", lineHeight: 1 }}>{k.v}</span>
-            <span style={{ fontSize: 13, color: "var(--slate)" }}>{k.d}</span>
+          <Link key={k.l} href={k.href} className="stat lift" style={{ ["--dot" as string]: k.bg, animation: `fadeUp .5s ease both ${i * 0.08}s` }}>
+            <span className="stat-label">{k.l}</span>
+            <span className="stat-value">{k.v}</span>
+            <span className="stat-note">{k.d}</span>
           </Link>
         ))}
       </section>
@@ -118,7 +120,7 @@ export default function Dashboard() {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}><h2 style={{ fontSize: 24 }}>Your emails</h2><Link href="/campaigns" style={{ fontSize: 14, fontWeight: 500 }}>All emails →</Link></div>
           {campaigns.length === 0 ? (
             <div style={{ padding: "28px 0", display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>
-              <p className="muted">No emails yet. Pick an occasion and the studio writes the first draft in your voice.</p>
+              <p className="muted">No emails yet. Pick an occasion and we write the first draft for you.</p>
               <Link href="/campaigns/new" className="btn btn-sm">Write your first email</Link>
             </div>
           ) : (
@@ -126,7 +128,7 @@ export default function Dashboard() {
               const [label, bg, fg, at] = statusPill(c);
               return (
                 <Link key={c.id} href={c.status === "sent" || c.status === "scheduled" ? "/campaigns" : `/campaigns/new?draft=${c.id}`} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "14px 0", borderTop: "1px solid #f0eee8", textDecoration: "none" }}>
-                  <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}><span style={{ fontWeight: 500 }}>{c.subject}</span><span className="muted" style={{ fontSize: 13 }}>{c.occasion} · {c.status === "sent" || c.status === "scheduled" ? `${(c.recipients ?? 0).toLocaleString("en-US")} guests` : c.audience}</span></span>
+                  <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}><span style={{ fontWeight: 500 }}>{c.subject}</span><span className="muted" style={{ fontSize: 13 }}>{c.occasion} · {c.status === "sent" || c.status === "scheduled" ? `${(c.recipients ?? 0).toLocaleString("en-US")} guest${c.recipients === 1 ? "" : "s"}` : c.audience}</span></span>
                   <span className="pill" style={{ flex: "none", background: bg, color: fg, fontSize: 12 }}>{label}{at ? ` · ${fmtDate(new Date(at))}` : ""}</span>
                 </Link>
               );

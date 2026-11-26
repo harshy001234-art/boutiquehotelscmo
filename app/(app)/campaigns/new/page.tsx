@@ -135,7 +135,7 @@ function Composer() {
           <h1 style={{ fontSize: "clamp(30px,3.6vw,44px)", lineHeight: 1 }}>{occasion}</h1>
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-          <button type="button" onClick={() => setTab("send")} className="pill" style={{ border: 0, cursor: "pointer", background: ready === checks.length ? "var(--meadow)" : "var(--butter)", color: ready === checks.length ? "var(--forest)" : "#6b4a0f", padding: "8px 14px", fontSize: 13 }}>{ready === checks.length ? "✓ Ready to send" : `${ready}/${checks.length} ready`}</button>
+          <button type="button" onClick={() => setTab("send")} className="pill" style={{ border: 0, cursor: "pointer", background: ready === checks.length ? "var(--meadow)" : "var(--warn-bg)", color: ready === checks.length ? "var(--forest)" : "var(--warn-fg)", padding: "8px 14px", fontSize: 13 }}>{ready === checks.length ? "✓ Ready to send" : `${ready}/${checks.length} ready`}</button>
           <button type="button" className="btn btn-o" onClick={() => save()}>Save draft</button>
           <button type="button" className="btn btn-o hide-sm" onClick={copyHtml} disabled={exporting}>{exporting ? "Preparing…" : "Copy HTML"}</button>
           <button type="button" className="btn" onClick={() => setSending(true)}>Send to guests</button>

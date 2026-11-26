@@ -372,3 +372,12 @@ html:not(.is-scrolling) .lift:hover .card-go { transform: translateX(3px) rotate
 
 /* The sample letter redraws its sketch each time it changes; keep that stroke-by-stroke drawing short so scrolling stays light. */
 #platform .ink path, #platform .ink circle { animation-duration: 1.4s; animation-delay: .1s; }
+
+/* App surfaces and status colors: color marks state, never decoration. */
+:root { --line: #e7e3da; --surface-2: #f2f0ea; --warn-bg: #fbf1dc; --warn-fg: #7a5514; --info-bg: #eceafb; --info-fg: #4a3a94; }
+.stat { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: var(--ink); }
+.stat-label { display: flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--slate); }
+.stat-label::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dot, var(--forest)); }
+.stat-value { font-size: 38px; font-weight: 500; letter-spacing: -0.024em; line-height: 1; }
+.stat-note { font-size: 13px; color: var(--slate); }
+a.stat:hover { border-color: rgba(0,31,31,.28); }

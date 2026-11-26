@@ -60,7 +60,7 @@ export function BillingPanel() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <div style={{ background: paid ? "var(--meadow)" : billing.plan === "expired" ? "#fbe9ec" : "var(--butter)", borderRadius: 14, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 4 }}>
+      <div style={{ background: paid ? "var(--meadow)" : billing.plan === "expired" ? "#fbe9ec" : "var(--surface-2)", border: "1px solid var(--line)", borderRadius: 14, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 4 }}>
         <span style={{ fontSize: 17, fontWeight: 500 }}>
           {paid ? `${PLAN_INFO[billing.plan as "essential" | "pro"].name} plan` : billing.plan === "trial" ? `Free trial · ${timeLeft(billing.trialEndsAt)}` : "Your free trial has ended"}
         </span>
@@ -103,9 +103,9 @@ export function BillingBanner({ billing }: { billing: ClientBilling | null }) {
   if (!billing?.enabled || billing.plan === "essential" || billing.plan === "pro") return null;
   const ended = billing.plan === "expired";
   return (
-    <div style={{ background: ended ? "#fbe9ec" : "var(--butter)", color: ended ? "var(--oxblood)" : "#6b4a0f", fontSize: 14, textAlign: "center", padding: "9px 16px" }}>
-      {ended ? "Your 3-day free trial has ended. " : `Free trial: ${timeLeft(billing.trialEndsAt)} · up to 200 guests · 100 emails every 12 hours. `}
-      <a href="/billing" style={{ fontWeight: 600, color: "inherit" }}>{ended ? "Choose a plan →" : "See plans →"}</a>
+    <div style={{ background: ended ? "#fbe9ec" : "var(--ink)", color: ended ? "var(--oxblood)" : "#d6e0de", fontSize: 13, textAlign: "center", padding: "8px 16px" }}>
+      {ended ? "Your free trial has ended. Your data is safe. " : <>Free trial · <b style={{ color: "#fff", fontWeight: 500 }}>{timeLeft(billing.trialEndsAt)}</b> · </>}
+      <a href="/billing" style={{ fontWeight: 600, color: ended ? "inherit" : "var(--meadow)" }}>{ended ? "Choose a plan →" : "See plans →"}</a>
     </div>
   );
 }
@@ -115,6 +115,6 @@ export function PlanBadge({ billing, big }: { billing: ClientBilling | null; big
   if (!billing?.enabled) return null;
   const paid = billing.plan === "essential" || billing.plan === "pro";
   const label = paid ? PLAN_INFO[billing.plan as "essential" | "pro"].name : billing.plan === "trial" ? (big ? `Free trial · ${timeLeft(billing.trialEndsAt)}` : "Trial") : "Trial ended";
-  const [bg, fg] = billing.plan === "pro" ? ["var(--ink)", "var(--meadow)"] : billing.plan === "essential" ? ["var(--meadow)", "var(--forest)"] : billing.plan === "trial" ? ["var(--butter)", "#6b4a0f"] : ["#fbe9ec", "var(--oxblood)"];
-  return <span className="pill" style={{ background: bg, color: fg, fontSize: big ? 12 : 11, padding: big ? "3px 9px" : "2px 8px", fontWeight: 600, letterSpacing: ".02em" }}>{billing.plan === "pro" ? "✦ " : ""}{label}</span>;
+  const [bg, fg] = billing.plan === "pro" ? ["var(--ink)", "var(--meadow)"] : billing.plan === "essential" ? ["var(--meadow)", "var(--forest)"] : billing.plan === "trial" ? ["transparent", "var(--slate)"] : ["#fbe9ec", "var(--oxblood)"];
+  return <span className="pill" style={{ background: bg, color: fg, border: billing.plan === "trial" ? "1px solid var(--line)" : 0, fontSize: big ? 12 : 11, padding: big ? "3px 9px" : "2px 8px", fontWeight: 600, letterSpacing: ".02em" }}>{billing.plan === "pro" ? "✦ " : ""}{label}</span>;
 }
