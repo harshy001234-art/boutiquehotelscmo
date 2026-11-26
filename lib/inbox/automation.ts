@@ -10,6 +10,8 @@ import type { Lead } from "./analyze";
 import { TYPE_LABEL } from "./analyze";
 import { ackText, autoAnswer, draftFollowUp } from "./draft";
 import { fmtHours, pct, results, usd } from "./results";
+import { planOf, takeQuota } from "../planServer";
+import { accessFor } from "../plan";
 import type { HotelKB } from "../profile";
 import { adminDocs, inboxCreds, scanInbox, sendFromHotel, sendToGuest } from "./server";
 import { dueSteps, fillStep, mergeJourney, type Stay, type StepId } from "../journey";
@@ -97,7 +99,13 @@ export async function runForHotel(uid: string, site: string) {
   const [hotelSnap, metaSnap] = await Promise.all([hotelRef.get(), hotelRef.collection("meta").doc("inbox").get()]);
   const profile = (unwrap(hotelSnap.data()?.profile) || {}) as Profile;
   const meta = (metaSnap.data() || {}) as { automation?: Automation; lastBriefingDate?: string; lastReportMonth?: string; email?: string };
-  const a = meta.automation || {};
+  const plan = await planOf(uid).catch(() => "pro" as const);
+  const can = accessFor(plan);
+  // Settings stay as the hotel chose them; the plan decides what actually runs.
+  const a: Automation = { ...(meta.automation || {}) };
+  if (!can.autoReplies) { a.autoAck = false; a.autoFollowUp = false; }
+  if (!can.briefing) a.briefing = false;
+  if (!can.monthly) a.monthlyReport = false;
   const log: string[] = [];
 
   try { await scanInbox(uid, 14, profile.avgRate || 0); } catch (e) { log.push(`scan: ${(e as Error).message}`); }
@@ -109,13 +117,13 @@ export async function runForHotel(uid: string, site: string) {
     const c = await inboxCreds(uid);
     for (const l of leads) {
       try {
-        if (a.autoAck && l.state === "needs-reply" && !l.ackSentAt && now - l.lastInAt < ACK_WINDOW && acks < 20) {
+        if (a.autoAck && l.state === "needs-reply" && !l.ackSentAt && now - l.lastInAt < ACK_WINDOW && acks < 20 && await takeQuota(uid, plan, "inboxSends")) {
           const body = a.ackMode === "answer" ? autoAnswer(l, { name: profile.name || "", signer: profile.signer || "", signerRole: profile.signerRole || "", voice: profile.voice || "", bookingUrl: profile.bookingUrl, kb: profile.kb }, a.ackWithin || "as soon as possible") : ackText(l, profile, a.ackWithin || "as soon as possible");
           await sendToGuest(uid, l, l.subject, body, "ack", c);
           await hotelRef.collection("leads").doc(l.id).set({ ackSentAt: now }, { merge: true });
           acks++;
         } else if (a.autoFollowUp && l.state === "follow-up" && !l.followUpSentAt && l.lastOutAt && now - l.lastOutAt < FOLLOW_MAX_AGE
-          && now - l.lastOutAt >= (a.followUpDays || 3) * 864e5 && !(l.stageByHand && (l.stage === "confirmed" || l.stage === "lost")) && follows < 20) {
+          && now - l.lastOutAt >= (a.followUpDays || 3) * 864e5 && !(l.stageByHand && (l.stage === "confirmed" || l.stage === "lost")) && follows < 20 && await takeQuota(uid, plan, "inboxSends")) {
           const d = draftFollowUp(l, { name: profile.name || "", signer: profile.signer || "", signerRole: profile.signerRole || "", voice: profile.voice || "" });
           await sendToGuest(uid, l, d.subject, d.body, "follow-up", c);
           await hotelRef.collection("leads").doc(l.id).set({ followUpSentAt: now, lastOutAt: now, state: "replied" }, { merge: true });
@@ -173,12 +181,15 @@ export async function runJourney(uid: string) {
   const profile = (unwrap(hotelSnap.data()?.profile) || {}) as Profile;
   const { date, hour } = localParts(jraw.timezone || "America/New_York");
   if (hour < 9 || hour > 20) return { sent: 0, note: "outside sending hours" };
+  const plan = await planOf(uid).catch(() => "pro" as const);
+  if (accessFor(plan).journeyEmails <= 0) return { sent: 0, note: `not on ${plan}` };
   const stays = (await hotelRef.collection("stays").get()).docs.map((d) => d.data() as Stay);
   const hotel = { name: profile.name || "our hotel", signer: profile.signer, signerRole: profile.signerRole, bookingUrl: profile.bookingUrl };
   let sent = 0;
   const errors: string[] = [];
   for (const st of stays) {
     for (const id of dueSteps(st, j, date) as StepId[]) {
+      if (!(await takeQuota(uid, plan, "journeyEmails"))) return { sent, note: "trial allowance used" };
       const m = fillStep(j[id], st, hotel, j);
       const footer = id === "comeback" ? `${profile.address ? profile.address + " · " : ""}Don't want emails like this? Just reply "unsubscribe".` : "";
       try {

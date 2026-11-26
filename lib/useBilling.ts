@@ -10,7 +10,7 @@ export type ClientBilling = {
   subscription?: { status: string; renewsAt?: string; cancelAtPeriodEnd?: boolean };
 };
 export const PLAN_INFO = {
-  trial: { name: "Free trial", guests: 300, price: "$0" },
+  trial: { name: "Free trial", guests: 200, price: "$0" },
   essential: { name: "Essential", guests: 1000, price: "$39" },
   pro: { name: "Pro", guests: 10000, price: "$89" },
 } as const;

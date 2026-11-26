@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { adminAuth } from "@/lib/firebaseAdmin";
 import { InboxError, connectInbox, disconnectInbox, msStart, saveAutomation, saveJourney, scanInbox, sendReply } from "@/lib/inbox/server";
 import { msEnabled } from "@/lib/inbox/graph";
+import { PlanError, planOf, takeQuota, upgradeMsg } from "@/lib/planServer";
 import { siteUrl } from "@/lib/blogCms";
 
 export const runtime = "nodejs";
@@ -31,10 +32,15 @@ export async function POST(req: Request) {
       case "automation": return NextResponse.json(await saveAutomation(uid, (b.automation || {}) as Record<string, unknown>));
       case "msStart": return NextResponse.json(await msStart(uid, siteUrl));
       case "journey": return NextResponse.json(await saveJourney(uid, (b.journey || {}) as never));
-      case "send": return NextResponse.json(await sendReply(uid, String(b.leadId || ""), String(b.subject || ""), String(b.body || "")));
+      case "send": {
+        const plan = await planOf(uid);
+        if (!(await takeQuota(uid, plan, "inboxSends"))) throw new PlanError(upgradeMsg(plan, "replies from Inbox"));
+        return NextResponse.json(await sendReply(uid, String(b.leadId || ""), String(b.subject || ""), String(b.body || "")));
+      }
       default: return NextResponse.json({ error: "Unknown action" }, { status: 400 });
     }
   } catch (e) {
+    if (e instanceof PlanError) return NextResponse.json({ error: e.message, upgrade: true }, { status: e.status });
     const err = e instanceof InboxError ? e : new InboxError("Something went wrong. Please try again.", 500);
     if (!(e instanceof InboxError)) console.error("inbox", e);
     return NextResponse.json({ error: err.message }, { status: err.status });

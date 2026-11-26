@@ -11,7 +11,7 @@ import { firebaseConfig } from "./firebaseConfig";
 
 export type PlanId = "trial" | "essential" | "pro";
 export const PLAN_LIMITS: Record<PlanId, { guests: number; emailsPer12h: number | null; name: string; price: string }> = {
-  trial: { guests: 300, emailsPer12h: 100, name: "Free trial", price: "$0" },
+  trial: { guests: 200, emailsPer12h: 100, name: "Free trial", price: "$0" },
   essential: { guests: 1000, emailsPer12h: null, name: "Essential", price: "$39" },
   pro: { guests: 10000, emailsPer12h: null, name: "Pro", price: "$89" },
 };

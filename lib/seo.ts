@@ -23,7 +23,7 @@ export function homeJsonLd() {
       { "@type": "SoftwareApplication", "@id": `${SITE}/#app`, name: BRAND, url: SITE, applicationCategory: "BusinessApplication", applicationSubCategory: "Email marketing", operatingSystem: "Web",
         description: DESCRIPTION, publisher: { "@id": `${SITE}/#org` }, audience: { "@type": "BusinessAudience", audienceType: "Boutique and independent hotels" },
         offers: [
-          { "@type": "Offer", name: "Free trial", price: "0", priceCurrency: "USD", description: "3 days, up to 300 guests and 100 emails every 12 hours" },
+          { "@type": "Offer", name: "Free trial", price: "0", priceCurrency: "USD", description: "3 days, up to 200 guests and 100 emails every 12 hours" },
           { "@type": "Offer", name: "Essential", price: "39", priceCurrency: "USD", description: "Up to 1,000 guests, billed monthly", priceSpecification: { "@type": "UnitPriceSpecification", price: "39", priceCurrency: "USD", billingDuration: "P1M" } },
           { "@type": "Offer", name: "Pro", price: "89", priceCurrency: "USD", description: "Up to 10,000 guests, billed monthly", priceSpecification: { "@type": "UnitPriceSpecification", price: "89", priceCurrency: "USD", billingDuration: "P1M" } },
         ] },

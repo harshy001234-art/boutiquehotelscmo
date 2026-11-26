@@ -5,6 +5,7 @@ import { useHotelDoc } from "@/lib/db";
 import { useProfile } from "@/lib/profile";
 import { useGuests, useStays } from "@/lib/store";
 import { CampaignTabs } from "@/components/CampaignTabs";
+import { useBilling } from "@/lib/useBilling";
 import { STEP_INFO, fillStep, mergeJourney, nextStep, stepDate, type JourneySettings, type Stay, type StepId } from "@/lib/journey";
 
 const STEPS: StepId[] = ["welcome", "thanks", "comeback"];
@@ -23,6 +24,8 @@ export default function JourneyPage() {
   const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
+  const { billing } = useBilling();
+  const plan = billing?.enabled ? billing.plan : "pro";
   useEffect(() => { if (ready) setJ(mergeJourney(saved)); }, [ready, saved]);
 
   const hotel = { name: profile?.name || "Your hotel", signer: profile?.signer, signerRole: profile?.signerRole, bookingUrl: profile?.bookingUrl };
@@ -53,6 +56,8 @@ export default function JourneyPage() {
         <p className="lead" style={{ maxWidth: 720, marginTop: 6 }}>Three personal emails around every confirmed stay: a welcome before they arrive, a thank-you with a review link after they leave, and an invitation to come back. Set them up once and they go out by themselves.</p>
       </section>
 
+      {plan === "trial" && <p className="notice" style={{ background: "var(--lav)", color: "var(--iris)" }}>Free trial: up to 3 automatic guest emails go out, so you can see them work. <a href="/billing" style={{ color: "inherit", fontWeight: 600 }}>Pro</a> sends them for every stay.</p>}
+      {(plan === "essential" || plan === "expired") && <p className="notice" style={{ background: "var(--lav)", color: "var(--iris)" }}>Automatic guest emails are part of Pro. You can set them up now; they start sending when you <a href="/billing" style={{ color: "inherit", fontWeight: 600 }}>upgrade to Pro</a>.</p>}
       <section style={{ display: "grid", gap: 12 }}>
         {STEPS.map((id) => {
           const st = j[id], info = STEP_INFO[id];

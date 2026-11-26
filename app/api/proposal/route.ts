@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { adminAuth } from "@/lib/firebaseAdmin";
 import { InboxError } from "@/lib/inbox/server";
 import { listProposals, respond, saveProposal, sendProposal } from "@/lib/proposalServer";
+import { PlanError } from "@/lib/planServer";
 import { siteUrl } from "@/lib/blogCms";
 
 export const runtime = "nodejs";
@@ -24,6 +25,7 @@ export async function POST(req: Request) {
       default: return NextResponse.json({ error: "Unknown action" }, { status: 400 });
     }
   } catch (e) {
+    if (e instanceof PlanError) return NextResponse.json({ error: e.message, upgrade: true }, { status: e.status });
     const err = e instanceof InboxError ? e : new InboxError("Something went wrong. Please try again.", 500);
     if (!(e instanceof InboxError)) console.error("proposal", e);
     return NextResponse.json({ error: err.message }, { status: err.status });

@@ -19,8 +19,8 @@ const sections: LegalSection[] = [
     "You must give accurate information and keep your sign-in details secure. You are responsible for activity under your account. Tell us right away at send@boutiquehotelscmo.com if you think your account has been used without permission.",
   ] },
   { h: "Free trial and plans", p: [
-    "New accounts get a free 3-day trial at no cost. During the trial you can add up to 300 guests and send up to 100 emails every 12 hours; the sending limit resets every 12 hours. After the trial, continued use requires a paid plan.",
-    ["Essential: up to 1,000 guests.", "Pro: up to 10,000 guests.", "Group: for more guests or several hotels, priced on request."],
+    "New accounts get a free 3-day trial at no cost. During the trial you can add up to 200 guests and send up to 100 emails every 12 hours (the limit resets every 12 hours), open up to 5 enquiries in Inbox, send 3 replies from Inbox, send 1 proposal and send up to 3 automatic guest emails. After the trial, continued use of paid features requires a paid plan.",
+    ["Essential: campaigns to up to 1,000 guests, Inbox recovery with replies from your own address, review replies and results.", "Pro: everything in Essential for up to 10,000 guests, plus instant replies, automatic follow-ups, proposals, automatic guest emails, the monthly report and the morning briefing.", "Group: for several hotels or more guests, priced on request.", "Your hotel page on Stays is free on every plan, including after a trial ends."],
     "Current prices are shown on our pricing page in US dollars. Plans renew each month until cancelled. You can cancel at any time and your plan stays active until the end of the period you paid for. Except where the law requires, payments are not refundable. We will give at least 30 days’ notice before changing the price of an existing plan.",
   ] },
   { h: "Sending rules", p: [
@@ -59,5 +59,5 @@ const sections: LegalSection[] = [
 ];
 
 export default function TermsPage() {
-  return <LegalPage title="Terms of Service" updated="November 25, 2026" intro="The rules for using boutiquehotelscmo: your free trial, plans, sending responsibly and what each of us is responsible for." sections={sections} />;
+  return <LegalPage title="Terms of Service" updated="November 26, 2026" intro="The rules for using boutiquehotelscmo: your free trial, plans, sending responsibly and what each of us is responsible for." sections={sections} />;
 }

@@ -7,6 +7,8 @@ import { useGuests, useLeads, useStays } from "@/lib/store";
 import { stayFromLead } from "@/lib/journey";
 import { LOST_REASONS, STAGES, TYPE_LABEL, type Lead, type Stage } from "@/lib/inbox/analyze";
 import { Results } from "@/components/inbox/Results";
+import { useBilling } from "@/lib/useBilling";
+import { accessFor, type Access } from "@/lib/plan";
 import { ackText, autoAnswer, draftFollowUp, draftReply } from "@/lib/inbox/draft";
 import { aiSupported, polishReply } from "@/lib/inbox/localAI";
 
@@ -39,6 +41,9 @@ export default function InboxPage() {
   const { profile, save: saveProfile } = useProfile(user?.uid);
   const [allLeads, saveLeads] = useLeads(user?.uid);
   const leads = useMemo(() => allLeads.filter((l) => !l.ignored), [allLeads]);
+  const { billing } = useBilling();
+  const plan = billing?.enabled ? billing.plan : "pro";
+  const can = accessFor(plan);
   const { value: meta, ready: metaReady } = useHotelDoc<Meta>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
@@ -117,6 +122,8 @@ export default function InboxPage() {
           <button className="auth-link" style={{ fontSize: 14 }} disabled={!!busy} onClick={() => scan(90)} title="Look through the last 90 days">Check older emails</button>
         </div>
       </div>
+      {plan === "trial" && <p className="notice" style={{ background: "var(--lav)", color: "var(--iris)" }}>Free trial: see your full total, open 5 enquiries, send 3 replies and 1 proposal. <a href="/billing" style={{ color: "inherit", fontWeight: 600 }}>Choose a plan</a> to unlock everything.</p>}
+      {plan === "expired" && <p className="notice" style={{ background: "#fbe9ec", color: "#9b1c1c" }}>Your free trial has ended. Your enquiries are still being found. <a href="/billing" style={{ color: "inherit", fontWeight: 600 }}>Choose a plan</a> to open them all and reply.</p>}
       {busy === "scan" && !meta.lastScanAt && <p className="notice">Reading your recent emails. This can take up to a minute the first time.</p>}
       {msg && <p className={msg.bad ? "error" : "notice"} role="status">{msg.t}</p>}
       {meta.error && !msg && <p className="error">{meta.error}</p>}
@@ -153,14 +160,17 @@ export default function InboxPage() {
         <Pipeline leads={leads} onStage={(id, stage) => update(id, { stage, stageByHand: true, stageAt: Date.now(), ...(stage === "confirmed" || stage === "lost" ? { state: "replied" } : {}) })} onOpen={(id) => { setOpen(id); setTab("all"); }} />
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {list.length ? list.map((l) => (
-            <LeadCard key={l.id} l={l} open={open === l.id} onToggle={() => setOpen(open === l.id ? null : l.id)} profile={profile} api={api}
-              onUpdate={(p) => update(l.id, p)} />
-          )) : <p className="muted card" style={{ padding: 24 }}>Nothing waiting on you. Nice work.</p>}
+          {list.length ? list.map((l) => {
+            const locked = sorted.indexOf(l) >= can.inboxVisible;
+            return locked ? <LockedCard key={l.id} l={l} /> : (
+              <LeadCard key={l.id} l={l} open={open === l.id} onToggle={() => setOpen(open === l.id ? null : l.id)} profile={profile} api={api} can={can}
+                onUpdate={(p) => update(l.id, p)} />
+            );
+          }) : <p className="muted card" style={{ padding: 24 }}>Nothing waiting on you. Nice work.</p>}
         </div>
       )}
 
-      <Automations a={meta.automation || {}} lastRun={meta.lastAutoAt} profile={profile} defaultTo={profile.replyEmail || user?.email || ""} api={api} />
+      <Automations a={meta.automation || {}} lastRun={meta.lastAutoAt} profile={profile} defaultTo={profile.replyEmail || user?.email || ""} api={api} can={can} />
 
       <Disconnect email={meta.email} api={api} />
     </div>
@@ -191,9 +201,21 @@ function RateEdit({ rate, onSave }: { rate: number; onSave: (n: number) => void 
   );
 }
 
-function LeadCard({ l, open, onToggle, profile, api, onUpdate }: {
+function LockedCard({ l }: { l: Lead }) {
+  return (
+    <a href="/billing" className="card" style={{ padding: "18px 20px", display: "flex", gap: 14, alignItems: "center", textDecoration: "none", borderLeft: "4px solid transparent" }}>
+      <span style={{ width: 40, height: 40, borderRadius: "50%", background: "#f0eee8", flex: "none" }} />
+      <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4, filter: "blur(5px)", userSelect: "none" }} aria-hidden="true">
+        <b style={{ fontWeight: 500 }}>Guest enquiry</b><span className="muted" style={{ fontSize: 14 }}>{TYPE_LABEL[l.type]} · {l.rooms || 1} room · {l.nights || 2} nights</span>
+      </span>
+      <span style={{ textAlign: "right" }}>{l.value ? <b style={{ fontWeight: 500, fontSize: 18 }}>${Math.round(l.value).toLocaleString("en-US")}</b> : null}<span className="pill" style={{ display: "block", marginTop: 4, background: "var(--lav)", color: "var(--iris)", fontSize: 12 }}>Upgrade to open</span></span>
+    </a>
+  );
+}
+
+function LeadCard({ l, open, onToggle, profile, api, onUpdate, can }: {
   l: Lead; open: boolean; onToggle: () => void; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>;
-  api: (a: string, e?: object) => Promise<unknown>; onUpdate: (p: Partial<Lead>) => void;
+  api: (a: string, e?: object) => Promise<unknown>; onUpdate: (p: Partial<Lead>) => void; can: Access;
 }) {
   const status = l.state === "needs-reply" && l.stage === "confirmed" ? { t: `Booked guest asked something ${ago(l.lastInAt)} ago`, c: "#2a8a7f" }
     : l.state === "needs-reply" ? { t: `No reply for ${ago(l.lastInAt)}`, c: l.priority === "high" ? "#b4232f" : "#8a5a00" }
@@ -224,12 +246,12 @@ function LeadCard({ l, open, onToggle, profile, api, onUpdate }: {
           <span className="muted" style={{ display: "block", fontSize: 12 }}>{STAGES.find((s) => s.id === l.stage)?.label}</span>
         </span>
       </button>
-      {open && <Reply l={l} profile={profile} api={api} onUpdate={onUpdate} />}
+      {open && <Reply l={l} profile={profile} api={api} onUpdate={onUpdate} can={can} />}
     </article>
   );
 }
 
-function Reply({ l, profile, api, onUpdate }: { l: Lead; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>; api: (a: string, e?: object) => Promise<unknown>; onUpdate: (p: Partial<Lead>) => void }) {
+function Reply({ l, profile, api, onUpdate, can }: { l: Lead; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>; api: (a: string, e?: object) => Promise<unknown>; onUpdate: (p: Partial<Lead>) => void; can: Access }) {
   const hotel = { name: profile.name, signer: profile.signer, signerRole: profile.signerRole, voice: profile.voice, bookingUrl: profile.bookingUrl, loves: profile.loves, kb: profile.kb };
   const make = (v: number) => (l.state === "follow-up" ? draftFollowUp(l, hotel) : draftReply(l, hotel, v));
   const [v, setV] = useState(0);
@@ -279,7 +301,9 @@ function Reply({ l, profile, api, onUpdate }: { l: Lead; profile: NonNullable<Re
           <input className="input" style={{ width: 96, minHeight: 38 }} inputMode="numeric" defaultValue={l.value ?? ""} onBlur={(e) => { const n = Number(e.target.value.replace(/\D/g, "")); if (n !== (l.value ?? 0)) onUpdate({ value: n || null, valueByHand: true }); }} />
           {l.state !== "replied" && <button className="btn btn-o btn-sm" onClick={() => onUpdate({ state: "replied" })}>Mark as handled</button>}
           <button className="btn btn-o btn-sm" onClick={() => onUpdate({ ignored: true })} title="Hide this and keep it hidden on future checks">Not a booking</button>
-          {l.type !== "cancellation" && <a className="btn btn-sm" href={`/inbox/proposal?lead=${encodeURIComponent(l.id)}`}>{l.proposalId ? "Open proposal" : "Create proposal"}</a>}
+          {l.type !== "cancellation" && (can.proposals > 0 || l.proposalId
+            ? <a className="btn btn-sm" href={`/inbox/proposal?lead=${encodeURIComponent(l.id)}`}>{l.proposalId ? "Open proposal" : "Create proposal"}</a>
+            : <a className="btn btn-o btn-sm" href="/billing" title="Proposals are part of Pro">Create proposal · Pro</a>)}
         </div>
         <textarea className="input" placeholder="Notes for your team" defaultValue={l.notes || ""} onBlur={(e) => e.target.value !== (l.notes || "") && onUpdate({ notes: e.target.value })} style={{ minHeight: 70 }} />
       </div>
@@ -421,7 +445,7 @@ function Disconnect({ email, api }: { email: string; api: (a: string) => Promise
   );
 }
 
-function Automations({ a, lastRun, profile, defaultTo, api }: { a: Automation; lastRun?: number; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>; defaultTo: string; api: (x: string, e?: object) => Promise<unknown> }) {
+function Automations({ a, lastRun, profile, defaultTo, api, can }: { a: Automation; lastRun?: number; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>; defaultTo: string; api: (x: string, e?: object) => Promise<unknown>; can: Access }) {
   const [v, setV] = useState<Automation>({ briefing: false, monthlyReport: false, briefingTo: defaultTo, briefingHour: 8, autoAck: false, ackMode: "ack", ackWithin: "as soon as possible", autoFollowUp: false, followUpDays: 3, ...a });
   const [state, setState] = useState<{ t: string; bad?: boolean } | null>(null);
   const [preview, setPreview] = useState<"" | "ack" | "follow">("");
@@ -433,13 +457,13 @@ function Automations({ a, lastRun, profile, defaultTo, api }: { a: Automation; l
   };
   const sample: Lead = { id: "x", guestEmail: "", guestName: "Sarah Miles", type: "wedding", subject: "Wedding enquiry", firstAt: 0, lastInAt: 0, lastOutAt: null, state: "needs-reply", stage: "new", quoted: false, rooms: 15, nights: 2, guests: null, arrival: "2027-06-12", departure: "2027-06-14", datesText: "", budget: null, value: null, priority: "high", snippet: "Hi, we're planning our wedding for 15 rooms, June 12-14. Is there parking for guests, and can we bring our dog?", lastInMessageId: null, references: [], messages: 1, updatedAt: 0 };
   const hotel = { name: profile.name, signer: profile.signer, signerRole: profile.signerRole, voice: profile.voice };
-  const row = (on: boolean, toggle: (b: boolean) => void, title: string, desc: string, extra?: React.ReactNode) => (
-    <div style={{ display: "flex", gap: 14, alignItems: "flex-start", padding: "16px 0", borderTop: "1px solid #f0eee8" }}>
-      <button type="button" role="switch" aria-checked={on} aria-label={title} onClick={() => toggle(!on)} style={{ flex: "none", width: 46, height: 28, borderRadius: 20, border: 0, background: on ? "var(--forest)" : "#d9d5ca", position: "relative", cursor: "pointer", transition: "background .2s" }}>
+  const row = (on: boolean, toggle: (b: boolean) => void, title: string, desc: string, extra?: React.ReactNode, allowed = true) => (
+    <div style={{ display: "flex", gap: 14, alignItems: "flex-start", padding: "16px 0", borderTop: "1px solid #f0eee8", opacity: allowed ? 1 : 0.6 }}>
+      <button type="button" role="switch" aria-checked={on && allowed} aria-label={title} disabled={!allowed} onClick={() => toggle(!on)} style={{ flex: "none", width: 46, height: 28, borderRadius: 20, border: 0, background: on ? "var(--forest)" : "#d9d5ca", position: "relative", cursor: "pointer", transition: "background .2s" }}>
         <span style={{ position: "absolute", top: 3, left: on ? 21 : 3, width: 22, height: 22, borderRadius: "50%", background: "#fff", transition: "left .2s" }} />
       </button>
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-        <b style={{ fontWeight: 500 }}>{title}</b>
+        <b style={{ fontWeight: 500 }}>{title}{!allowed && <a href="/billing" className="pill" style={{ marginLeft: 8, background: "var(--lav)", color: "var(--iris)", fontSize: 11, textDecoration: "none" }}>Pro</a>}</b>
         <span className="muted" style={{ fontSize: 14, lineHeight: 1.45 }}>{desc}</span>
         {extra}
       </div>
@@ -456,8 +480,8 @@ function Automations({ a, lastRun, profile, defaultTo, api }: { a: Automation; l
         <input className="input" type="email" value={v.briefingTo || ""} onChange={(e) => set({ briefingTo: e.target.value })} placeholder="owner@yourhotel.com" style={{ maxWidth: 280, minHeight: 40 }} aria-label="Owner email address" />
         <select className="input" value={v.briefingHour} onChange={(e) => set({ briefingHour: Number(e.target.value) })} style={{ width: "auto", minHeight: 40 }} aria-label="Time">{[6, 7, 8, 9, 10].map((h) => <option key={h} value={h}>at {h}:00 am</option>)}</select>
       </div>
-      {row(!!v.briefing, (b) => set({ briefing: b }), "Morning briefing", "Each morning, a list of guests still waiting for a reply and what they could be worth. Sent only on days when someone is waiting.")}
-      {row(!!v.monthlyReport, (b) => set({ monthlyReport: b }), "Monthly results", "On the 1st of each month: enquiries, bookings, recovered revenue, reply time and why enquiries were lost, for the month before.")}
+      {row(!!v.briefing, (b) => set({ briefing: b }), "Morning briefing", "Each morning, a list of guests still waiting for a reply and what they could be worth. Sent only on days when someone is waiting.", undefined, can.briefing)}
+      {row(!!v.monthlyReport, (b) => set({ monthlyReport: b }), "Monthly results", "On the 1st of each month: enquiries, bookings, recovered revenue, reply time and why enquiries were lost, for the month before.", undefined, can.monthly)}
       {row(!!v.autoAck, (b) => set({ autoAck: b }), "Instant reply to new enquiries", "When a new enquiry arrives, the guest gets a reply from your address within the hour. It never confirms availability, goes only to enquiries from the last few hours, and the enquiry stays in Needs attention until you answer personally.",
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           {v.autoAck && <select className="input" value={v.ackMode} onChange={(e) => set({ ackMode: e.target.value as "ack" | "answer" })} style={{ width: "auto", minHeight: 40 }} aria-label="What to send">
@@ -466,14 +490,14 @@ function Automations({ a, lastRun, profile, defaultTo, api }: { a: Automation; l
           </select>}
           {v.autoAck && <><span className="muted" style={{ fontSize: 13 }}>We&apos;ll reply</span><select className="input" value={v.ackWithin} onChange={(e) => set({ ackWithin: e.target.value })} style={{ width: "auto", minHeight: 40 }}>{["as soon as possible", "within a few hours", "within one business day", "by tomorrow morning"].map((x) => <option key={x}>{x}</option>)}</select></>}
           <button type="button" className="auth-link" style={{ fontSize: 13 }} onClick={() => setPreview(preview === "ack" ? "" : "ack")}>{preview === "ack" ? "Hide example" : "See an example"}</button>
-        </div>)}
+        </div>, can.autoReplies)}
       {preview === "ack" && <pre style={{ whiteSpace: "pre-wrap", font: "14px/1.5 var(--sans)", background: "#faf9f5", borderRadius: 12, padding: 14, margin: "0 0 8px 60px" }}>{v.ackMode === "answer" ? autoAnswer(sample, { ...hotel, bookingUrl: profile.bookingUrl, kb: profile.kb }, v.ackWithin) : ackText(sample, hotel, v.ackWithin)}</pre>}
       {v.autoAck && v.ackMode === "answer" && !profile.kb?.rooms && !profile.kb?.parking && !profile.kb?.checkIn && !profile.kb?.pets && <p className="notice" style={{ margin: "0 0 8px 60px" }}>Add your answers in <a href="/settings#answers" style={{ color: "inherit", fontWeight: 600 }}>Hotel profile → Answers for guest emails</a>. Until then, guests get the short &quot;we received it&quot; note.</p>}
       {row(!!v.autoFollowUp, (b) => set({ autoFollowUp: b }), "Follow up quiet quotes", "If a guest hasn't answered after you sent a quote, one friendly follow-up goes out from your address. Only once per guest, never after you mark it Confirmed or Lost.",
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           {v.autoFollowUp && <><span className="muted" style={{ fontSize: 13 }}>After</span><select className="input" value={v.followUpDays} onChange={(e) => set({ followUpDays: Number(e.target.value) })} style={{ width: "auto", minHeight: 40 }}>{[2, 3, 4, 5, 7].map((d) => <option key={d} value={d}>{d} days</option>)}</select></>}
           <button type="button" className="auth-link" style={{ fontSize: 13 }} onClick={() => setPreview(preview === "follow" ? "" : "follow")}>{preview === "follow" ? "Hide example" : "See an example"}</button>
-        </div>)}
+        </div>, can.autoReplies)}
       {preview === "follow" && <pre style={{ whiteSpace: "pre-wrap", font: "14px/1.5 var(--sans)", background: "#faf9f5", borderRadius: 12, padding: 14, margin: "0 0 8px 60px" }}>{draftFollowUp(sample, hotel).body}</pre>}
       <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", paddingTop: 12, borderTop: "1px solid #f0eee8" }}>
         <button className="btn" onClick={save}>Save automations</button>

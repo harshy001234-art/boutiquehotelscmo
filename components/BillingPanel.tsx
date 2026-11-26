@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { PLAN_INFO, timeLeft, useBilling, type ClientBilling } from "@/lib/useBilling";
 
 const plans = [
-  { id: "essential" as const, for: "For inns and B&Bs", feat: ["Up to 1,000 guests", "No 12-hour sending limit", "All designs, writing and review replies"] },
-  { id: "pro" as const, for: "For boutique hotels that email every month", feat: ["Up to 10,000 guests", "Photo editor and all fonts", "Priority email support"] },
+  { id: "essential" as const, for: "For inns and B&Bs getting organized", feat: ["Email campaigns to 1,000 guests", "Inbox recovery: every enquiry, replies from your address", "Review replies and results"] },
+  { id: "pro" as const, for: "One direct booking a month pays for it", feat: ["Everything in Essential, for 10,000 guests", "Instant replies, follow-ups and proposals", "Automatic guest emails and monthly report"] },
 ];
 
 /** Hotel profile → Billing: current plan, choose a plan, manage the subscription. */
@@ -70,7 +70,7 @@ export function BillingPanel() {
               ? `Cancelled. Your plan stays active until ${new Date(billing.subscription.renewsAt || "").toLocaleDateString("en-US", { month: "long", day: "numeric" })}.`
               : `Up to ${PLAN_INFO[billing.plan as "essential" | "pro"].guests.toLocaleString("en-US")} guests.${billing.subscription?.renewsAt ? ` Renews ${new Date(billing.subscription.renewsAt).toLocaleDateString("en-US", { month: "long", day: "numeric" })}.` : ""}${billing.subscription?.status === "past_due" ? " Your last payment didn't go through; please update your card." : ""}`
             : billing.plan === "trial"
-              ? "Up to 300 guests and 100 emails every 12 hours. Choose a plan any time to remove the limits."
+              ? "Up to 200 guests, 100 emails every 12 hours, 5 enquiries, 3 replies and 1 proposal. Choose a plan any time to remove the limits."
               : "Choose a plan to keep sending. Your designs, drafts and guests are all saved."}
         </span>
       </div>
@@ -104,7 +104,7 @@ export function BillingBanner({ billing }: { billing: ClientBilling | null }) {
   const ended = billing.plan === "expired";
   return (
     <div style={{ background: ended ? "#fbe9ec" : "var(--butter)", color: ended ? "var(--oxblood)" : "#6b4a0f", fontSize: 14, textAlign: "center", padding: "9px 16px" }}>
-      {ended ? "Your 3-day free trial has ended. " : `Free trial: ${timeLeft(billing.trialEndsAt)} · up to 300 guests · 100 emails every 12 hours. `}
+      {ended ? "Your 3-day free trial has ended. " : `Free trial: ${timeLeft(billing.trialEndsAt)} · up to 200 guests · 100 emails every 12 hours. `}
       <a href="/billing" style={{ fontWeight: 600, color: "inherit" }}>{ended ? "Choose a plan →" : "See plans →"}</a>
     </div>
   );

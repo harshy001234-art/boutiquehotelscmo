@@ -204,10 +204,10 @@ export function Tools() {
 }
 
 const plans = [
-  { name: "Free trial", price: "$0", per: "for 3 days", for: "Try the whole studio with your own guests.", guests: "Up to 300 guests", feat: ["100 emails every 12 hours", "Limit resets every 12 hours", "30 hotel email designs", "Emails written in your voice", "Holiday calendar and review replies"], cta: "Start free trial", pop: false, tint: "var(--meadow)" },
-  { name: "Essential", price: "$39", per: "/ month", for: "For inns and B&Bs.", guests: "Up to 1,000 guests", feat: ["30 hotel email designs", "Emails written in your voice", "Send, schedule and test emails", "Holiday calendar and your own dates", "Review replies", "Opens and clicks for every send"], cta: "Choose Essential", pop: false, tint: "" },
-  { name: "Pro", price: "$89", per: "/ month", for: "For boutique hotels that email every month.", guests: "Up to 10,000 guests", feat: ["Everything in Essential", "Photo editor and all fonts", "Send through your own Brevo account", "Priority email support"], cta: "Choose Pro", pop: true, tint: "" },
-  { name: "Group", price: "Custom", per: "", for: "For more than 10,000 guests or several hotels.", guests: "10,000+ guests", feat: ["Everything in Pro", "Pricing for your guest list", "Help setting up", "Talk to a real person"], cta: "Talk to us", pop: false, tint: "" },
+  { name: "Free trial", price: "$0", per: "for 3 days", for: "Try everything with your own guests and inbox.", guests: "Up to 200 guests", feat: ["100 emails every 12 hours (resets every 12 hours)", "Inbox audit: see your total, open 5 enquiries", "3 replies and 1 proposal to try", "All 30 hotel email designs", "Review replies and holiday calendar"], cta: "Start free trial", pop: false, tint: "var(--meadow)" },
+  { name: "Essential", price: "$39", per: "/ month", for: "For inns and B&Bs getting organized.", guests: "Up to 1,000 guests", feat: ["Email campaigns to 1,000 guests", "All 30 designs, written in your voice", "Inbox recovery: every enquiry, replies from your address", "Review replies", "Results: enquiries, bookings and reply time"], cta: "Choose Essential", pop: false, tint: "" },
+  { name: "Pro", price: "$89", per: "/ month", for: "One direct booking a month pays for it.", guests: "Up to 10,000 guests", feat: ["Everything in Essential, for 10,000 guests", "Instant replies and automatic follow-ups", "Proposals with an Accept button", "Automatic guest emails: welcome, review request, come back", "Monthly results report and morning briefing"], cta: "Choose Pro", pop: true, tint: "" },
+  { name: "Group", price: "Custom", per: "", for: "For several hotels or more than 10,000 guests.", guests: "10,000+ guests", feat: ["Everything in Pro", "Pricing for several hotels", "Outlook and Microsoft 365 setup help", "We set it up with you", "Talk to a real person"], cta: "Talk to sales", pop: false, tint: "" },
 ];
 
 export function Pricing() {
@@ -238,7 +238,7 @@ export function Pricing() {
           </div>
         ))}
       </div>
-      <p className="muted" style={{ textAlign: "center", fontSize: 14 }}>Prices in US dollars. Every email includes an unsubscribe link and your address, as US law requires.</p>
+      <p className="muted" style={{ textAlign: "center", fontSize: 14 }}>Prices in US dollars. Cancel anytime · No setup fee · No booking commission. Every email includes an unsubscribe link and your address, as US law requires.</p>
     </section>
   );
 }

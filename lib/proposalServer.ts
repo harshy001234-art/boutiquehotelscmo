@@ -3,6 +3,7 @@ import { randomBytes } from "crypto";
 import { adminDb } from "./firebaseAdmin";
 import { InboxError, ensureStay, sendFromHotel, sendToGuest } from "./inbox/server";
 import { brevoSend } from "./inbox/automation";
+import { PlanError, planOf, takeQuota, upgradeMsg } from "./planServer";
 import type { Lead } from "./inbox/analyze";
 import { proposalTotal, usd2, longDay, type Proposal, type ProposalLine } from "./proposal";
 
@@ -66,6 +67,8 @@ export async function sendProposal(uid: string, id: string, site: string) {
   if (!s.exists || (s.data() as Proposal).uid !== uid) throw new InboxError("Not found.", 404);
   const p = s.data() as Proposal;
   if (p.status === "accepted" || p.status === "declined") throw new InboxError("The guest has already answered this proposal.");
+  // Sending the same proposal again is free; a new proposal uses the plan's allowance.
+  if (!p.sentAt) { const plan = await planOf(uid); if (!(await takeQuota(uid, plan, "proposals"))) throw new PlanError(upgradeMsg(plan, "proposals")); }
   const link = `${site}/p/${p.id}`;
   const name = firstName(p.guestName);
   const body = [
