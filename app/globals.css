@@ -268,11 +268,11 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 @media (max-width: 1180px) { .post-grid { grid-template-columns: minmax(0, 720px); justify-content: center; } .post-grid > .col { grid-column: 1; } .post-grid > .side { display: none; } }
 
 /* While the page is scrolling: no hover effects (cards passing under the cursor) competing with the scroll */
-/* While the page glides, decorative loops hold still so every frame goes to scrolling. */
-html.is-scrolling *, html.is-scrolling *::before, html.is-scrolling *::after { animation-play-state: paused !important; }
+/* While the page glides, SmoothScroll pauses looping animations through the Animation API (no style recalculation). */
 
 /* Cards with live demos get their own GPU layer, so their updates never repaint the rest of the page */
-.anim-layer { will-change: transform; contain: layout paint; }
+.anim-layer { contain: layout paint; }
+.anim-layer:hover { will-change: transform; }
 .badge, .marquee-mask { will-change: transform; contain: paint; }
 
 @media (max-width: 1180px) { .pricing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }

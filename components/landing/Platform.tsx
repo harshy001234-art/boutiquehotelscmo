@@ -8,16 +8,18 @@ import { useInView } from "@/lib/useInView";
 
 /* Small self-updating pieces, so the ticking numbers and typing don't re-render the whole section. */
 const TOTAL = 2418;
+/** The page is gliding: skip demo updates so every frame goes to the scroll. */
+const scrolling = () => document.documentElement.classList.contains("is-scrolling");
 function useTick(run: boolean, ms: number, next: (n: number) => number, still: number) {
   const [n, setN] = useState(still);
-  useEffect(() => { if (!run) return; const id = setInterval(() => setN(next), ms); return () => clearInterval(id); }, [run, ms, next]);
+  useEffect(() => { if (!run) return; const id = setInterval(() => { if (!scrolling()) setN(next); }, ms); return () => clearInterval(id); }, [run, ms, next]);
   return run ? n : still;
 }
-const nextSent = (s: number) => (s >= TOTAL ? 0 : Math.min(TOTAL, s + 53));
-function SendCounter({ run }: { run: boolean }) { const n = useTick(run, 90, nextSent, TOTAL); return <b style={{ fontWeight: 500 }}>{n.toLocaleString("en-US")} / 2,418</b>; }
-function SendBar({ run }: { run: boolean }) { const n = useTick(run, 90, nextSent, TOTAL); return <span style={{ height: 6, borderRadius: 3, background: "#e6e2d8", overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: "100%", transformOrigin: "left", transform: `scaleX(${n / TOTAL})`, transition: "transform .09s linear", borderRadius: 3, background: "linear-gradient(90deg,#67e2eb,#a9eba9)" }} /></span>; }
+const nextSent = (s: number) => (s >= TOTAL ? 0 : Math.min(TOTAL, s + 94));
+function SendCounter({ run }: { run: boolean }) { const n = useTick(run, 160, nextSent, TOTAL); return <b style={{ fontWeight: 500 }}>{n.toLocaleString("en-US")} / 2,418</b>; }
+function SendBar({ run }: { run: boolean }) { return <span style={{ height: 6, borderRadius: 3, background: "#e6e2d8", overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: "100%", transformOrigin: "left", animation: run ? "barx 4.2s linear infinite" : "none", borderRadius: 3, background: "linear-gradient(90deg,#67e2eb,#a9eba9)" }} /></span>; }
 const nextTy = (n: number) => (n > reply.length + 70 ? 0 : n + 1);
-function Typer({ run }: { run: boolean }) { const n = useTick(run, 38, nextTy, reply.length); return <>{reply.slice(0, n)}</>; }
+function Typer({ run }: { run: boolean }) { const n = useTick(run, 50, nextTy, reply.length); return <>{reply.slice(0, n)}</>; }
 
 const reply = "Thank you, Jordan. We're so glad the tubs were a highlight. You're right about Saturday dinner, and we've added a second cook on weekends. We'd love to welcome you back. Maya, GM";
 
@@ -48,10 +50,14 @@ export function Platform() {
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const root = useRef<HTMLElement>(null);
-  const visible = useInView(root);
+  const mailCard = useRef<HTMLElement>(null);
+  const reviewCard = useRef<HTMLElement>(null);
+  const visible = useInView(mailCard, "0px");
+  const reviewVisible = useInView(reviewCard, "0px");
   useEffect(() => {
     if (reduced || !visible) return;
     const a = setInterval(() => {
+      if (scrolling()) return;
       setPick((p) => (p + 1) % 3);
       setWriting(true);
       timers.current.push(setTimeout(() => setWriting(false), 1100));
@@ -76,7 +82,7 @@ export function Platform() {
         </div>
       </div>
 
-      <article className="sh lift anim-layer" style={{ background: "var(--mint)", borderRadius: 29, padding: "32px 32px 0", display: "flex", flexDirection: "column", gap: 22, overflow: "hidden" }}>
+      <article ref={mailCard} className="sh lift anim-layer" style={{ background: "var(--mint)", borderRadius: 29, padding: "32px 32px 0", display: "flex", flexDirection: "column", gap: 22, overflow: "hidden" }}>
         <CardHead title="Email campaigns" desc="Designed in your brand, written in your voice, ready for US inboxes." href="/signup" ink="#003d3d" deep="#bdebf0" icon={ico("M3 5h18v14H3zM3 7l9 6 9-6", "#003d3d")} />
         <div className="sh grid-2" style={{ background: "#fff", borderRadius: "22px 22px 0 0", padding: 24, gridTemplateColumns: "minmax(0,1fr) minmax(0,1.15fr)", gap: 24 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -98,7 +104,7 @@ export function Platform() {
             </div>
           </div>
           <div style={{ background: "#efe9df", borderRadius: 16, padding: 18, display: "flex", justifyContent: "center" }}>
-            <div style={{ width: "100%", maxWidth: 430 }}><EmailLetter c={sampleLetters[pick]} writing={writing} compact /></div>
+            <div style={{ width: "100%", maxWidth: 430, contain: "content" }}><EmailLetter c={sampleLetters[pick]} writing={writing} compact /></div>
           </div>
         </div>
       </article>
@@ -143,7 +149,7 @@ export function Platform() {
           </div>
         </article>
 
-        <article className="sh lift anim-layer" style={{ background: "var(--blush)", borderRadius: 29, padding: "30px 30px 0", display: "flex", flexDirection: "column", gap: 20, overflow: "hidden" }}>
+        <article ref={reviewCard} className="sh lift anim-layer" style={{ background: "var(--blush)", borderRadius: 29, padding: "30px 30px 0", display: "flex", flexDirection: "column", gap: 20, overflow: "hidden" }}>
           <CardHead title="Review replies" desc="Thoughtful answers to every Google and Tripadvisor review." href="/signup" ink="#652ea3" deep="#efd9f5" icon={<span style={{ fontSize: 15 }}>★</span>} />
           <div className="sh" style={{ background: "#fff", borderRadius: "22px 22px 0 0", padding: "20px 20px 24px", display: "flex", flexDirection: "column", gap: 12, flex: 1 }}>
             <div style={{ display: "flex", gap: 10 }}>
@@ -152,7 +158,7 @@ export function Platform() {
             </div>
             <div style={{ display: "flex", gap: 10, flexDirection: "row-reverse" }}>
               <span style={{ flex: "none", width: 32, height: 32, borderRadius: "50%", background: "var(--lav)", color: "var(--iris)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13 }}>✦</span>
-              <div style={{ background: "var(--lav)", borderRadius: "14px 4px 14px 14px", padding: "10px 14px", fontSize: 14, lineHeight: 1.4, maxWidth: "86%", minHeight: 62 }}><Typer run={visible && !reduced} /><span style={{ display: "inline-block", width: 1.5, height: 14, background: "var(--iris)", marginLeft: 2, verticalAlign: -2, animation: "blink 1s steps(1) infinite" }} /></div>
+              <div style={{ background: "var(--lav)", borderRadius: "14px 4px 14px 14px", padding: "10px 14px", fontSize: 14, lineHeight: 1.4, maxWidth: "86%", minHeight: 100, contain: "content" }}><Typer run={reviewVisible && !reduced} /><span style={{ display: "inline-block", width: 1.5, height: 14, background: "var(--iris)", marginLeft: 2, verticalAlign: -2, animation: "blink 1s steps(1) infinite" }} /></div>
             </div>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}><span className="pill" style={{ border: "1.5px solid var(--ink)", padding: "6px 12px" }}>Edit</span><span className="pill" style={{ background: "var(--ink)", color: "#fff", padding: "7px 13px" }}>Post reply</span></div>
           </div>
