@@ -187,27 +187,30 @@ export function buildLeads(msgs: Msg[], opts: { hotelEmail: string; rate: number
   const now = opts.now ?? Date.now();
   const hotel = opts.hotelEmail.toLowerCase();
   const domain = hotel.split("@")[1];
-  // One enquiry per conversation: same guest and same subject (ignoring Re:/Fwd:).
-  const key = (g: string, subj: string) => `${g}\u0000${normSubject(subj).toLowerCase().replace(/\s+/g, " ").trim()}`;
-  const byThread = new Map<string, { guest: string; list: Msg[] }>();
-  for (const m of msgs) {
-    if (m.dir !== "in") continue;
+  // One enquiry per guest. A new one starts only if they write again after a long gap (a new trip).
+  const GAP = 30 * 864e5;
+  const byThread = new Map<string, { guest: string; list: Msg[]; from: number; to: number }>();
+  const inbound = msgs.filter((m) => m.dir === "in" && m.from && m.from.toLowerCase() !== hotel).sort((x, y) => x.date - y.date);
+  const lastGroup = new Map<string, string>();
+  for (const m of inbound) {
     const guest = m.from.toLowerCase();
-    if (!guest || guest === hotel) continue;
-    const k = key(guest, m.subject);
-    if (!byThread.has(k)) byThread.set(k, { guest, list: [] });
-    byThread.get(k)!.list.push(m);
+    const k0 = lastGroup.get(guest);
+    const g0 = k0 ? byThread.get(k0) : undefined;
+    if (g0 && m.date - g0.to <= GAP) { g0.list.push(m); g0.to = m.date; continue; }
+    const k = g0 ? `${guest}#${new Date(m.date).toISOString().slice(0, 7)}` : guest;
+    byThread.set(k, { guest, list: [m], from: m.date, to: m.date });
+    lastGroup.set(guest, k);
   }
   for (const m of msgs) {
     if (m.dir !== "out") continue;
     const guest = m.to.map((x) => x.toLowerCase()).find((x) => x !== hotel);
     if (!guest) continue;
-    // Only replies in the same conversation count; a separate email can't tell us which enquiry it answered.
-    const t = byThread.get(key(guest, m.subject));
-    if (t) t.list.push(m);
+    // Our emails belong with the guest's conversation they were written during.
+    const g = [...byThread.values()].filter((x) => x.guest === guest && m.date >= x.from - 864e5).sort((x, y) => y.from - x.from)[0];
+    if (g) g.list.push(m);
   }
   const out: Lead[] = [];
-  for (const { guest, list } of byThread.values()) {
+  for (const [groupId, { guest, list }] of byThread) {
     const ins = list.filter((m) => m.dir === "in").sort((a, b) => a.date - b.date);
     if (!ins.length || isSystemSender(guest, domain)) continue;
     // An automatic "we got your enquiry" note is not an answer: the guest is still waiting.
@@ -226,7 +229,12 @@ export function buildLeads(msgs: Msg[], opts: { hotelEmail: string; rate: number
     const confirmed = outs.some((m) => m.date >= first!.date && CONFIRMED_CUE.test(latestPart(m.text)));
     const laterType = allIn.map((m) => classify(m.subject, latestPart(m.text))).filter(Boolean).pop();
     if (laterType === "cancellation") type = "cancellation";
-    const ex = extract(guestText, first.date);
+    // Newest details win (a guest who changes dates or rooms), older messages fill the gaps.
+    const ex = [...allIn].reverse().map((m) => extract(latestPart(m.text), m.date)).reduce((acc, e) => {
+      for (const k of Object.keys(e) as (keyof Extracted)[]) if ((acc[k] === null || acc[k] === "") && e[k] !== null && e[k] !== "") (acc as Record<string, unknown>)[k] = e[k];
+      return acc;
+    }, { rooms: null, nights: null, guests: null, arrival: null, departure: null, datesText: "", budget: null } as Extracted);
+    void guestText;
     let state: LeadState;
     if (type === "cancellation") state = repliedAfter ? "replied" : "cancellation";
     else if (!repliedAfter) state = "needs-reply";
@@ -241,7 +249,7 @@ export function buildLeads(msgs: Msg[], opts: { hotelEmail: string; rate: number
       : type === "booking" ? "medium" : "low";
     const stage: Stage = type === "cancellation" ? "lost" : confirmed ? "confirmed" : quoted ? "quoted" : repliedAfter || lastOut ? "replied" : "new";
     out.push({
-      id: `${guest}#${normSubject(first.subject).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "no-subject"}`.replace(/[^a-z0-9@._#-]/g, "_"),
+      id: groupId.replace(/[^a-z0-9@._#-]/g, "_"),
       guestEmail: guest,
       guestName: nameFrom(first.fromName, guest),
       type, subject: normSubject(first.subject) || "(no subject)",
