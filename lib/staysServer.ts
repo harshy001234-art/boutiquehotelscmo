@@ -192,8 +192,14 @@ export async function enquire(input: EnquiryInput, ip: string, site: string) {
   const profile = await profileOf(l.uid);
   const rate = profile.avgRate || l.priceFrom || 0;
   const now = Date.now();
-  const ref = db().collection("hotels").doc(l.uid).collection("leads").doc(email.replace(/[^a-z0-9@._-]/g, "_"));
-  const old = (await ref.get()).data() as Lead | undefined;
+  const leads = db().collection("hotels").doc(l.uid).collection("leads");
+  let ref = leads.doc(email.replace(/[^a-z0-9@._-]/g, "_"));
+  let old = (await ref.get()).data() as Lead | undefined;
+  // A past guest whose last enquiry is already booked or lost is starting a new trip: give it its own card.
+  if (old && (old.stage === "confirmed" || old.stage === "lost")) {
+    ref = leads.doc(`${ref.id}#${new Date().toISOString().slice(0, 10)}`);
+    old = (await ref.get()).data() as Lead | undefined;
+  }
   const dates = arrival ? `${arrival}${departure ? ` to ${departure}` : ""}` : "";
   const summary = [dates && `Dates: ${dates}`, guests && `Guests: ${guests}`, input.rooms && `Rooms: ${rooms}`].filter(Boolean).join(" · ");
   const lead: Lead = {
