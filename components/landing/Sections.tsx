@@ -2,7 +2,7 @@
 import { faq } from "@/lib/faq";
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SampleButton } from "./SampleGallery";
 import { useAuth } from "@/lib/auth";
 
@@ -225,6 +225,7 @@ export function Pricing() {
         <span className="badge" style={{ alignSelf: "center" }}>Pricing<span className="dot">→</span></span>
         <h2 className="h2">Less than one OTA booking a month</h2>
         <p className="lead" style={{ maxWidth: 560 }}>Start with a free 3-day trial, then pick a plan by the size of your guest list. Cancel anytime.</p>
+        <span className="pill" style={{ alignSelf: "center", background: "#fff", fontSize: 13 }}>Tip: point at or tap any feature to see what it does</span>
       </div>
       <div className="grid-4 pricing-grid">
         {plans.map((p) => (
@@ -233,7 +234,7 @@ export function Pricing() {
             <span><span style={{ fontSize: 42, fontWeight: 500, letterSpacing: "-0.024em" }}>{p.price}</span><span className="muted"> {p.per}</span></span>
             <span className="muted" style={{ fontSize: 15, minHeight: 42 }}>{p.for}</span>
             <span style={{ alignSelf: "flex-start", fontSize: 14, fontWeight: 500, background: p.pop ? "#fff" : p.tint || "var(--mint)", borderRadius: 12, padding: "7px 11px" }}>{p.guests}</span>
-            <div style={{ display: "flex", flexDirection: "column" }}>{p.feat.map((f) => { const [n, d] = f.split("|"); return <span key={n} title={d} style={{ padding: "10px 0", borderTop: "1px solid rgba(0,31,31,.1)", fontSize: 14, fontWeight: 500, cursor: "help" }}>✓ {n}</span>; })}</div>
+            <FeatureList items={p.feat} pop={p.pop} />
             <Link href={planHref(p.name)} className={p.pop ? "btn" : "btn btn-o"} style={{ marginTop: "auto" }}>{p.cta}</Link>
           </div>
         ))}
@@ -269,5 +270,38 @@ export function FinalCta() {
         </div>
       </div>
     </section>
+  );
+}
+
+function FeatureList({ items, pop }: { items: string[]; pop: boolean }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const touch = useRef(false);
+  const hi = pop ? "#fff" : "var(--mint)";
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 4 }} onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(null)}>
+      {items.map((f, i) => {
+        const [n, d] = f.split("|");
+        const on = open === i;
+        return (
+          <button key={n} type="button" aria-expanded={on}
+            onPointerEnter={(e) => { if (e.pointerType === "mouse") setOpen(i); }}
+            onPointerDown={(e) => { touch.current = e.pointerType !== "mouse"; }}
+            onClick={() => setOpen(touch.current ? (on ? null : i) : i)}
+            style={{ all: "unset", cursor: "pointer", display: "block", borderRadius: 12, padding: "9px 10px", margin: "0 -10px", background: on ? hi : "transparent", transition: "background .25s ease" }}>
+            <span style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, fontWeight: 500 }}>
+              <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: "50%", flex: "none", display: "grid", placeItems: "center", fontSize: 11,
+                background: on ? "var(--ink)" : "transparent", color: on ? "#fff" : "var(--ink)", border: "1.5px solid var(--ink)", transition: "all .25s ease", transform: on ? "scale(1.08)" : "scale(1)" }}>✓</span>
+              <span style={{ flex: 1 }}>{n}</span>
+              <span aria-hidden="true" style={{ fontSize: 16, lineHeight: 1, opacity: on ? 1 : 0.35, transition: "transform .3s ease, opacity .25s", transform: on ? "rotate(45deg)" : "none" }}>+</span>
+            </span>
+            <span style={{ display: "grid", gridTemplateRows: on ? "1fr" : "0fr", transition: "grid-template-rows .3s ease" }}>
+              <span style={{ overflow: "hidden" }}>
+                <span className="muted" style={{ display: "block", fontSize: 13, lineHeight: 1.45, padding: "6px 0 2px 30px", opacity: on ? 1 : 0, transform: on ? "translateY(0)" : "translateY(-4px)", transition: "opacity .3s ease .05s, transform .3s ease .05s" }}>{d}</span>
+              </span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
