@@ -8,18 +8,16 @@ import { useInView } from "@/lib/useInView";
 
 /* Small self-updating pieces, so the ticking numbers and typing don't re-render the whole section. */
 const TOTAL = 2418;
-/** The page is gliding: skip demo updates so every frame goes to the scroll. */
-const scrolling = () => document.documentElement.classList.contains("is-scrolling");
 function useTick(run: boolean, ms: number, next: (n: number) => number, still: number) {
   const [n, setN] = useState(still);
-  useEffect(() => { if (!run) return; const id = setInterval(() => { if (!scrolling()) setN(next); }, ms); return () => clearInterval(id); }, [run, ms, next]);
+  useEffect(() => { if (!run) return; const id = setInterval(() => setN(next), ms); return () => clearInterval(id); }, [run, ms, next]);
   return run ? n : still;
 }
-const nextSent = (s: number) => (s >= TOTAL ? 0 : Math.min(TOTAL, s + 94));
-function SendCounter({ run }: { run: boolean }) { const n = useTick(run, 160, nextSent, TOTAL); return <b style={{ fontWeight: 500 }}>{n.toLocaleString("en-US")} / 2,418</b>; }
+const nextSent = (s: number) => (s >= TOTAL ? 0 : Math.min(TOTAL, s + 53));
+function SendCounter({ run }: { run: boolean }) { const n = useTick(run, 90, nextSent, TOTAL); return <b style={{ fontWeight: 500 }}>{n.toLocaleString("en-US")} / 2,418</b>; }
 function SendBar({ run }: { run: boolean }) { return <span style={{ height: 6, borderRadius: 3, background: "#e6e2d8", overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: "100%", transformOrigin: "left", animation: run ? "barx 4.2s linear infinite" : "none", borderRadius: 3, background: "linear-gradient(90deg,#67e2eb,#a9eba9)" }} /></span>; }
 const nextTy = (n: number) => (n > reply.length + 70 ? 0 : n + 1);
-function Typer({ run }: { run: boolean }) { const n = useTick(run, 50, nextTy, reply.length); return <>{reply.slice(0, n)}</>; }
+function Typer({ run }: { run: boolean }) { const n = useTick(run, 38, nextTy, reply.length); return <>{reply.slice(0, n)}</>; }
 
 const reply = "Thank you, Jordan. We're so glad the tubs were a highlight. You're right about Saturday dinner, and we've added a second cook on weekends. We'd love to welcome you back. Maya, GM";
 
@@ -52,12 +50,11 @@ export function Platform() {
   const root = useRef<HTMLElement>(null);
   const mailCard = useRef<HTMLElement>(null);
   const reviewCard = useRef<HTMLElement>(null);
-  const visible = useInView(mailCard, "0px");
-  const reviewVisible = useInView(reviewCard, "0px");
+  const visible = useInView(mailCard);
+  const reviewVisible = useInView(reviewCard);
   useEffect(() => {
     if (reduced || !visible) return;
     const a = setInterval(() => {
-      if (scrolling()) return;
       setPick((p) => (p + 1) % 3);
       setWriting(true);
       timers.current.push(setTimeout(() => setWriting(false), 1100));
