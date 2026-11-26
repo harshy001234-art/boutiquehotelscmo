@@ -4,8 +4,8 @@ import { COLLECTIONS, stateName, type Listing } from "@/lib/stays";
 import { HotelCardClient } from "./HotelCardClient";
 
 /** Search and filter the published hotels (all on the page; Phase 1 has a small, curated set). */
-export function Browse({ listings, initialCollection = "" }: { listings: Listing[]; initialCollection?: string }) {
-  const [q, setQ] = useState("");
+export function Browse({ listings, initialCollection = "", initialQuery = "" }: { listings: Listing[]; initialCollection?: string; initialQuery?: string }) {
+  const [q, setQ] = useState(initialQuery);
   const [c, setC] = useState(initialCollection);
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = useMemo(() => listings.filter((l) => {

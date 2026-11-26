@@ -5,6 +5,7 @@ import { publishedListings } from "@/lib/staysServer";
 import { stateFromSlug, stateName } from "@/lib/stays";
 import { stateIntro } from "@/lib/staysCopy";
 import { Browse } from "@/components/stays/Browse";
+import { Art, STATE_SCENE } from "@/components/stays/Art";
 
 export const revalidate = 300;
 
@@ -32,11 +33,14 @@ export default async function StatePage({ params }: { params: Promise<{ state: s
   const areas = [...new Set(listings.map((l) => l.area).filter(Boolean))] as string[];
   return (
     <>
-      <section className="container" style={{ padding: "44px 24px 28px", display: "flex", flexDirection: "column", gap: 14 }}>
-        <nav aria-label="Breadcrumb" className="muted" style={{ fontSize: 13 }}><Link href="/stays">Stays</Link> / {name}</nav>
-        <h1 style={{ fontFamily: "Georgia, 'Times New Roman', serif", fontWeight: 400, fontSize: "clamp(36px,5vw,58px)", lineHeight: 1.02 }}>Boutique hotels in {name}</h1>
-        <p className="lead" style={{ maxWidth: 760 }}>{stateIntro(code, name)}</p>
-        {areas.length > 1 && <p className="muted" style={{ fontSize: 14 }}>Areas: {areas.join(" · ")}</p>}
+      <section className="container st-hero" style={{ paddingTop: 36, paddingBottom: 36 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <nav aria-label="Breadcrumb" className="muted" style={{ fontSize: 13 }}><Link href="/stays">Stays</Link> / {name}</nav>
+          <h1 style={{ fontFamily: "Georgia, 'Times New Roman', serif", fontWeight: 400, fontSize: "clamp(40px,5.4vw,68px)", lineHeight: 1, letterSpacing: "-0.02em" }}>Boutique hotels in {name}</h1>
+          <p className="lead" style={{ maxWidth: 620 }}>{stateIntro(code, name)}</p>
+          <span className="st-kicker">{listings.length ? `${listings.length} hotel${listings.length === 1 ? "" : "s"} · book direct` : "Hotels joining soon"}{areas.length > 1 ? ` · ${areas.join(" · ")}` : ""}</span>
+        </div>
+        <div className="st-hero-art"><Art scene={STATE_SCENE[code] || "lake"} className="st-arch" style={{ aspectRatio: "4 / 3.4" }} /></div>
       </section>
       <section className="container" style={{ paddingBottom: 40 }}>
         {listings.length ? <Browse listings={listings} /> : (

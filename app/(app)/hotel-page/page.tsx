@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
-import { AMENITIES, COLLECTIONS, FOCUS_STATES, STATES, photoUrl, publishProblems, type Listing } from "@/lib/stays";
+import { AMENITIES, COLLECTIONS, FOCUS_STATES, SECTIONS, STATES, contentWords, photoUrl, publishProblems, type Listing } from "@/lib/stays";
 
 /** Shrink a photo in the browser before upload: max 1600px, WebP (JPEG fallback). */
 async function shrink(file: File): Promise<string> {
@@ -67,6 +67,7 @@ export default function HotelPageEditor() {
   };
 
   const problems = publishProblems(l);
+  const words = contentWords(l);
   const live = l.published && l.slug;
   const states = [...FOCUS_STATES.map((c) => STATES.find(([x]) => x === c)!), ...STATES.filter(([c]) => !FOCUS_STATES.includes(c))];
 
@@ -101,6 +102,45 @@ export default function HotelPageEditor() {
           <label className="field">Rooms from ($ per night) <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Optional, your real lowest rate</span><input className="input" inputMode="numeric" value={l.priceFrom ?? ""} onChange={(e) => set({ priceFrom: Number(e.target.value.replace(/\D/g, "")) || null })} /></label>
         </div>
         <label className="field">Website<input className="input" value={l.website || ""} onChange={(e) => set({ website: e.target.value })} placeholder="https://yourhotel.com" /></label>
+      </section>
+
+      <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
+          <h2 style={{ fontSize: 20 }}>Tell your story</h2>
+          <Strength words={words} />
+        </div>
+        <p className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>Travelers and Google both reward pages that answer real questions. Write in your own words, as you would to a guest. Every box is optional; leave out what doesn&apos;t apply.</p>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <b style={{ fontWeight: 500 }}>Highlights <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}>Up to 6 short lines</span></b>
+          <div className="grid-2" style={{ gap: 8 }}>
+            {Array.from({ length: 6 }).map((_, i) => <input key={i} className="input" style={{ minHeight: 42 }} maxLength={120} value={(l.highlights || [])[i] || ""} placeholder={["Two-minute walk to the river", "Breakfast baked in our kitchen", "Fireplace in every suite", "Dogs welcome", "Hiking from the front door", "Seventy minutes from Grand Central"][i]} onChange={(e) => { const h = [...(l.highlights || [])]; h[i] = e.target.value; set({ highlights: h.slice(0, 6) }); }} aria-label={`Highlight ${i + 1}`} />)}
+          </div>
+        </div>
+        {SECTIONS.map((x) => (
+          <label key={x.id} className="field">{x.title} <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>{x.hint}</span>
+            <textarea className="input" rows={4} value={l.sections?.[x.id] || ""} onChange={(e) => set({ sections: { ...(l.sections || {}), [x.id]: e.target.value } })} />
+          </label>
+        ))}
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <b style={{ fontWeight: 500 }}>Nearby <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}>Places guests ask about, with how far they are</span></b>
+          {[...(l.nearby || []), { name: "", distance: "" }].slice(0, 12).map((n, i) => (
+            <div key={i} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 160px 28px", gap: 8 }}>
+              <input className="input" style={{ minHeight: 42 }} value={n.name} placeholder="Breakneck Ridge trailhead" onChange={(e) => { const arr = [...(l.nearby || [])]; arr[i] = { ...n, name: e.target.value }; set({ nearby: arr.filter((x) => x.name || x.distance) }); }} aria-label="Place" />
+              <input className="input" style={{ minHeight: 42 }} value={n.distance} placeholder="5 min drive" onChange={(e) => { const arr = [...(l.nearby || [])]; arr[i] = { ...n, distance: e.target.value }; set({ nearby: arr.filter((x) => x.name || x.distance) }); }} aria-label="Distance" />
+              {i < (l.nearby || []).length ? <button type="button" aria-label="Remove" onClick={() => set({ nearby: (l.nearby || []).filter((_, j) => j !== i) })} style={{ border: 0, background: "none", cursor: "pointer", fontSize: 18 }}>×</button> : <span />}
+            </div>
+          ))}
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <b style={{ fontWeight: 500 }}>Questions guests ask <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}>Shown as an FAQ on your page and in Google</span></b>
+          {[...(l.faqs || []), { q: "", a: "" }].slice(0, 10).map((f, i) => (
+            <div key={i} style={{ display: "flex", flexDirection: "column", gap: 6, background: "#faf9f5", padding: 12, borderRadius: 12 }}>
+              <input className="input" style={{ minHeight: 42 }} value={f.q} placeholder={i === 0 ? "Is there an elevator?" : "Another question"} onChange={(e) => { const arr = [...(l.faqs || [])]; arr[i] = { ...f, q: e.target.value }; set({ faqs: arr.filter((x) => x.q || x.a) }); }} aria-label="Question" />
+              <textarea className="input" rows={2} value={f.a} placeholder="Your answer" onChange={(e) => { const arr = [...(l.faqs || [])]; arr[i] = { ...f, a: e.target.value }; set({ faqs: arr.filter((x) => x.q || x.a) }); }} aria-label="Answer" />
+              {i < (l.faqs || []).length && <button type="button" className="auth-link" style={{ alignSelf: "flex-start", fontSize: 13 }} onClick={() => set({ faqs: (l.faqs || []).filter((_, j) => j !== i) })}>Remove</button>}
+            </div>
+          ))}
+        </div>
       </section>
 
       <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
@@ -155,5 +195,15 @@ export default function HotelPageEditor() {
         </div>
       </section>
     </div>
+  );
+}
+
+function Strength({ words }: { words: number }) {
+  const level = words >= 700 ? { t: "Excellent", c: "var(--forest)", w: 100 } : words >= 400 ? { t: "Good", c: "#2a8a7f", w: 70 } : words >= 200 ? { t: "Getting there", c: "#a0791a", w: 45 } : { t: "Too short", c: "#b4232f", w: 20 };
+  return (
+    <span style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13 }} title="Original words on your page. Aim for 700+.">
+      <span style={{ width: 120, height: 8, borderRadius: 8, background: "#f0eee8", overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: `${level.w}%`, background: level.c }} /></span>
+      <b style={{ fontWeight: 500, color: level.c }}>{level.t}</b><span className="muted">{words} words</span>
+    </span>
   );
 }

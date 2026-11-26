@@ -21,12 +21,32 @@ export type Listing = {
   website?: string;
   rooms: ListingRoom[];
   policies: { checkIn?: string; checkOut?: string; cancellation?: string; pets?: string; parking?: string; breakfast?: string };
+  /** Longer, original writing by the hotel: what makes the page genuinely useful (and rank). */
+  highlights?: string[];
+  sections?: Partial<Record<SectionId, string>>;
+  nearby?: { name: string; distance: string }[];
+  faqs?: { q: string; a: string }[];
   color?: string;
   published: boolean;
   createdAt: number;
   updatedAt: number;
   publishedAt?: number;
 };
+
+export type SectionId = "rooms" | "food" | "area" | "gettingHere" | "bestTime";
+export const SECTIONS: { id: SectionId; title: string; hint: string }[] = [
+  { id: "rooms", title: "The rooms", hint: "How many rooms, how they differ, beds, views, bathrooms, what's in every room." },
+  { id: "food", title: "Food and drink", hint: "Breakfast, your restaurant or bar, local places you send guests." },
+  { id: "area", title: "The neighborhood", hint: "What the area is like and what guests do: walks, shops, beaches, wineries." },
+  { id: "gettingHere", title: "Getting here", hint: "Nearest airports and stations, drive times from big cities, parking." },
+  { id: "bestTime", title: "When to visit", hint: "Seasons, events and what each time of year is like at your hotel." },
+];
+
+/** Words of original writing on a page: a guide for hotels, not a ranking promise. */
+export function contentWords(l: Partial<Listing>) {
+  const text = [l.tagline, l.description, ...(l.highlights || []), ...Object.values(l.sections || {}), ...(l.nearby || []).map((n) => n.name), ...(l.faqs || []).flatMap((f) => [f.q, f.a])].join(" ");
+  return text.split(/\s+/).filter((w) => /[A-Za-z]/.test(w)).length;
+}
 
 export const STATES: [string, string][] = [
   ["AL", "Alabama"], ["AK", "Alaska"], ["AZ", "Arizona"], ["AR", "Arkansas"], ["CA", "California"], ["CO", "Colorado"], ["CT", "Connecticut"], ["DE", "Delaware"], ["DC", "Washington, D.C."],

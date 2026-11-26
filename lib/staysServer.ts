@@ -5,7 +5,7 @@ import { adminAuth, adminDb } from "./firebaseAdmin";
 import { InboxError } from "./inbox/server";
 import { brevoSend } from "./inbox/automation";
 import { extract, type Lead } from "./inbox/analyze";
-import { AMENITIES, COLLECTIONS, STATES, publishProblems, slugify, stateName, type Listing } from "./stays";
+import { AMENITIES, COLLECTIONS, SECTIONS, STATES, publishProblems, slugify, stateName, type Listing } from "./stays";
 
 export const STAYS_TAG = "stays";
 const db = () => { const d = adminDb(); if (!d) throw new InboxError("Hotel pages aren't switched on yet.", 503); return d; };
@@ -54,7 +54,7 @@ export async function getOwn(uid: string) {
     if (d.exists) { const l = d.data() as Listing; return { listing: { ...l, ...fromProfile(p) }, problems: publishProblems(l) }; }
   }
   const draft: Partial<Listing> = { name: p.name || "", town: (p.town || "").split(",")[0].trim(), state: (STATES.find(([c, n]) => new RegExp(`\\b(${c}|${n})\\b`, "i").test(p.town || ""))?.[0]) || "",
-    address: p.address || "", tagline: "", description: "", photos: [], collections: [], amenities: [], priceFrom: null, bookingUrl: url(p.bookingUrl), website: url(p.website), color: p.color, published: false, ...fromProfile(p) };
+    address: p.address || "", tagline: "", description: "", photos: [], collections: [], amenities: [], highlights: [], sections: {}, nearby: [], faqs: [], priceFrom: null, bookingUrl: url(p.bookingUrl), website: url(p.website), color: p.color, published: false, ...fromProfile(p) };
   return { listing: draft, problems: publishProblems(draft) };
 }
 
@@ -72,11 +72,15 @@ export async function saveOwn(uid: string, input: Partial<Listing>) {
   const photos = (Array.isArray(input.photos) ? input.photos : existing?.photos || []).filter((x) => keepPhotos.has(x.id)).map((x) => ({ ...keepPhotos.get(x.id)!, alt: clip(x.alt, 140) }));
   const l: Listing = {
     slug: slug!, uid, name, town, state, area: clip(input.area, 60), address: clip(input.address, 200),
-    tagline: clip(input.tagline, 120), description: clip(input.description, 4000),
+    tagline: clip(input.tagline, 120), description: clip(input.description, 6000),
     photos, collections: (input.collections || []).filter((c) => COLLECTIONS.some((x) => x.id === c)).slice(0, 5),
     amenities: (input.amenities || []).filter((a) => AMENITIES.includes(a)).slice(0, 20),
     priceFrom: input.priceFrom && Number(input.priceFrom) > 0 ? Math.min(Math.round(Number(input.priceFrom)), 100000) : null,
     bookingUrl: url(input.bookingUrl), website: url(input.website), color: /^#[0-9a-f]{6}$/i.test(String(p.color)) ? p.color : "#1f3b33",
+    highlights: (Array.isArray(input.highlights) ? input.highlights : []).map((h) => clip(h, 120)).filter(Boolean).slice(0, 6),
+    sections: Object.fromEntries(SECTIONS.map((x) => [x.id, clip(input.sections?.[x.id], 3000)]).filter(([, v]) => v)),
+    nearby: (Array.isArray(input.nearby) ? input.nearby : []).map((n) => ({ name: clip(n?.name, 80), distance: clip(n?.distance, 40) })).filter((n) => n.name).slice(0, 12),
+    faqs: (Array.isArray(input.faqs) ? input.faqs : []).map((f) => ({ q: clip(f?.q, 160), a: clip(f?.a, 1000) })).filter((f) => f.q && f.a).slice(0, 10),
     ...fromProfile(p),
     published: existing?.published ?? false, createdAt: existing?.createdAt || now, updatedAt: now, ...(existing?.publishedAt ? { publishedAt: existing.publishedAt } : {}),
   };
