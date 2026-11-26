@@ -240,8 +240,8 @@ async function saveLeads(uid: string, leads: Lead[], since: number) {
     if (old?.stage === next.stage && old.stageAt) next.stageAt = old.stageAt;
     else if (old && old.stage !== next.stage) next.stageAt = Date.now();
     if (old?.followUpSentAt) next.followUpSentAt = old.followUpSentAt;
-    // Staff marked it done: keep it done unless the guest wrote again.
-    if (old?.stageByHand && (old.stage === "confirmed" || old.stage === "lost") && (old.lastInAt ?? 0) >= l.lastInAt) next.state = "replied";
+    // Staff marked it done: keep it done unless the guest wrote again after that.
+    if (old?.stageByHand && (old.stage === "confirmed" || old.stage === "lost") && next.lastInAt <= (old.stageAt ?? 0)) next.state = "replied";
     batch.set(col.doc(l.id), JSON.parse(JSON.stringify(next)));
     if (++n % 400 === 0) { await batch.commit(); batch = docs().batch(); }
   }

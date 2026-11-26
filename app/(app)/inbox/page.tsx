@@ -59,7 +59,8 @@ export default function InboxPage() {
     setBusy("");
   };
 
-  const todo = useMemo(() => leads.filter((l) => l.state !== "replied" && !(l.stage === "confirmed" || l.stage === "lost") || (l.state === "cancellation")), [leads]);
+  // A guest who wrote last always needs attention, even a booked one asking a question.
+  const todo = useMemo(() => leads.filter((l) => l.state === "needs-reply" || l.state === "cancellation" || (l.state === "follow-up" && l.stage !== "confirmed" && l.stage !== "lost")), [leads]);
   const sorted = useMemo(() => {
     const rank = { "needs-reply": 0, "follow-up": 1, cancellation: 2, replied: 3 } as const, pri = { high: 0, medium: 1, low: 2 } as const;
     return [...leads].sort((a, b) => rank[a.state] - rank[b.state] || pri[a.priority] - pri[b.priority] || b.lastInAt - a.lastInAt);
