@@ -53,7 +53,7 @@ const ago = (t: number) => { const h = (Date.now() - t) / 36e5; return h < 48 ? 
 
 function briefingHtml(hotel: string, waiting: Lead[], autoSent: { ack: number; follow: number }, site: string) {
   const unanswered = waiting.filter((l) => l.state === "needs-reply"), follow = waiting.filter((l) => l.state === "follow-up");
-  const value = waiting.reduce((t, l) => t + (l.value || 0), 0);
+  const value = waiting.filter((l) => l.stage !== "confirmed" && l.stage !== "lost").reduce((t, l) => t + (l.value || 0), 0);
   const rows = waiting.slice(0, 8).map((l) => `<tr><td style="padding:12px 0;border-top:1px solid #f0eee8"><b style="font-weight:600;color:#001f1f">${esc(l.guestName)}</b><br><span style="color:#5c7070;font-size:13px">${TYPE_LABEL[l.type]} · ${l.state === "follow-up" ? `quote quiet for ${ago(l.lastOutAt || l.lastInAt)}` : `waiting ${ago(l.lastInAt)}`}${l.rooms ? ` · ${l.rooms} room${l.rooms === 1 ? "" : "s"}` : ""}${l.arrival ? ` · ${l.arrival}` : ""}</span></td><td style="padding:12px 0;border-top:1px solid #f0eee8;text-align:right;font-weight:600;color:#001f1f;white-space:nowrap">${l.value ? money(l.value) : ""}</td></tr>`).join("");
   const auto = autoSent.ack || autoSent.follow ? `<p style="font-size:13px;color:#5c7070;margin:18px 0 0">In the last day we automatically sent ${[autoSent.ack && `${autoSent.ack} acknowledgement${autoSent.ack === 1 ? "" : "s"}`, autoSent.follow && `${autoSent.follow} follow-up${autoSent.follow === 1 ? "" : "s"}`].filter(Boolean).join(" and ")} for you.</p>` : "";
   return `<!DOCTYPE html><html><body style="margin:0;background:#f7f6f2"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f6f2;padding:28px 12px"><tr><td align="center">

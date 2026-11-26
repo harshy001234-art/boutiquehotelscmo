@@ -21,7 +21,7 @@ export default function Dashboard() {
   const { value: inbox, ready: inboxReady } = useHotelDoc<{ email?: string }>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
   const ui = useUiFlags(user?.uid);
   const waiting = leads.filter((l) => !l.ignored && (l.state === "needs-reply" || l.state === "follow-up"));
-  const waitingValue = waiting.reduce((t, l) => t + (l.value || 0), 0);
+  const waitingValue = waiting.filter((l) => l.stage !== "confirmed" && l.stage !== "lost").reduce((t, l) => t + (l.value || 0), 0);
   const occ = useMemo(() => upcoming(new Date(), profile?.leadDays, profile?.customOccasions), [profile?.leadDays, profile?.customOccasions]);
   const today = new Date(); today.setHours(0, 0, 0, 0);
 

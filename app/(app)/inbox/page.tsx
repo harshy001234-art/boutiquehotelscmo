@@ -66,10 +66,12 @@ export default function InboxPage() {
     return [...leads].sort((a, b) => rank[a.state] - rank[b.state] || pri[a.priority] - pri[b.priority] || b.lastInAt - a.lastInAt);
   }, [leads]);
   const stats = useMemo(() => {
+    const open = (l: Lead) => l.stage !== "confirmed" && l.stage !== "lost";
+    // Booked guests with a question still count as unanswered, but their money isn't "waiting": it's already booked.
     const unanswered = leads.filter((l) => l.state === "needs-reply");
-    const follow = leads.filter((l) => l.state === "follow-up");
-    const waiting = [...unanswered, ...follow].reduce((s, l) => s + (l.value || 0), 0);
-    const high = leads.filter((l) => l.priority === "high" && (l.state === "needs-reply" || l.state === "follow-up"));
+    const follow = leads.filter((l) => l.state === "follow-up" && open(l));
+    const waiting = [...unanswered.filter(open), ...follow].reduce((s, l) => s + (l.value || 0), 0);
+    const high = leads.filter((l) => l.priority === "high" && open(l) && (l.state === "needs-reply" || l.state === "follow-up"));
     const confirmed = leads.filter((l) => l.stage === "confirmed").reduce((s, l) => s + (l.value || 0), 0);
     return { unanswered: unanswered.length, follow: follow.length, waiting, high: high.length, confirmed };
   }, [leads]);
@@ -193,7 +195,8 @@ function LeadCard({ l, open, onToggle, profile, api, onUpdate }: {
   l: Lead; open: boolean; onToggle: () => void; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>;
   api: (a: string, e?: object) => Promise<unknown>; onUpdate: (p: Partial<Lead>) => void;
 }) {
-  const status = l.state === "needs-reply" ? { t: `No reply for ${ago(l.lastInAt)}`, c: l.priority === "high" ? "#b4232f" : "#8a5a00" }
+  const status = l.state === "needs-reply" && l.stage === "confirmed" ? { t: `Booked guest asked something ${ago(l.lastInAt)} ago`, c: "#2a8a7f" }
+    : l.state === "needs-reply" ? { t: `No reply for ${ago(l.lastInAt)}`, c: l.priority === "high" ? "#b4232f" : "#8a5a00" }
     : l.state === "follow-up" ? { t: `Quote sent ${ago(l.lastOutAt || l.lastInAt)} ago, no answer`, c: "#8a5a00" }
     : l.state === "cancellation" ? { t: "Cancellation request", c: "#b4232f" } : { t: "Replied", c: "var(--lichen)" };
   const facts = [l.rooms && `${l.rooms} room${l.rooms === 1 ? "" : "s"}`, l.nights && `${l.nights} night${l.nights === 1 ? "" : "s"}`, l.guests && `${l.guests} guests`,
