@@ -52,6 +52,8 @@ export type Lead = {
   snippet: string;
   lastInMessageId: string | null;
   lastInGraphId?: string | null;
+  /** Subject of the message we'd be replying to, so the reply stays in that thread. */
+  lastInSubject?: string;
   references: string[];
   messages: number;
   notes?: string;
@@ -185,15 +187,27 @@ export function buildLeads(msgs: Msg[], opts: { hotelEmail: string; rate: number
   const now = opts.now ?? Date.now();
   const hotel = opts.hotelEmail.toLowerCase();
   const domain = hotel.split("@")[1];
-  const byGuest = new Map<string, Msg[]>();
+  // One enquiry per conversation: same guest and same subject (ignoring Re:/Fwd:).
+  const key = (g: string, subj: string) => `${g}\u0000${normSubject(subj).toLowerCase().replace(/\s+/g, " ").trim()}`;
+  const byThread = new Map<string, { guest: string; list: Msg[] }>();
   for (const m of msgs) {
-    const guest = m.dir === "in" ? m.from.toLowerCase() : m.to.map((x) => x.toLowerCase()).find((x) => x !== hotel);
+    if (m.dir !== "in") continue;
+    const guest = m.from.toLowerCase();
     if (!guest || guest === hotel) continue;
-    if (!byGuest.has(guest)) byGuest.set(guest, []);
-    byGuest.get(guest)!.push(m);
+    const k = key(guest, m.subject);
+    if (!byThread.has(k)) byThread.set(k, { guest, list: [] });
+    byThread.get(k)!.list.push(m);
+  }
+  for (const m of msgs) {
+    if (m.dir !== "out") continue;
+    const guest = m.to.map((x) => x.toLowerCase()).find((x) => x !== hotel);
+    if (!guest) continue;
+    // Only replies in the same conversation count; a separate email can't tell us which enquiry it answered.
+    const t = byThread.get(key(guest, m.subject));
+    if (t) t.list.push(m);
   }
   const out: Lead[] = [];
-  for (const [guest, list] of byGuest) {
+  for (const { guest, list } of byThread.values()) {
     const ins = list.filter((m) => m.dir === "in").sort((a, b) => a.date - b.date);
     if (!ins.length || isSystemSender(guest, domain)) continue;
     // An automatic "we got your enquiry" note is not an answer: the guest is still waiting.
@@ -227,7 +241,7 @@ export function buildLeads(msgs: Msg[], opts: { hotelEmail: string; rate: number
       : type === "booking" ? "medium" : "low";
     const stage: Stage = type === "cancellation" ? "lost" : confirmed ? "confirmed" : quoted ? "quoted" : repliedAfter || lastOut ? "replied" : "new";
     out.push({
-      id: guest.replace(/[^a-z0-9@._-]/g, "_"),
+      id: `${guest}#${normSubject(first.subject).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "no-subject"}`.replace(/[^a-z0-9@._#-]/g, "_"),
       guestEmail: guest,
       guestName: nameFrom(first.fromName, guest),
       type, subject: normSubject(first.subject) || "(no subject)",
@@ -237,6 +251,7 @@ export function buildLeads(msgs: Msg[], opts: { hotelEmail: string; rate: number
       value: value ?? null, priority,
       snippet: latestPart(lastIn.text).slice(0, 600),
       lastInMessageId: lastIn.messageId ?? null,
+      lastInSubject: lastIn.subject || "",
       ...(lastIn.graphId ? { lastInGraphId: lastIn.graphId } : {}),
       references: [...(lastIn.references ?? []), ...(lastIn.messageId ? [lastIn.messageId] : [])].slice(-10),
       messages: allIn.length + outs.filter((m) => m.date >= first!.date).length,

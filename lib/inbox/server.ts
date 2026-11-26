@@ -11,7 +11,7 @@ import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
 import { adminDb } from "../firebaseAdmin";
-import { buildLeads, isSystemSender, type Lead, type Msg } from "./analyze";
+import { buildLeads, isSystemSender, normSubject, type Lead, type Msg } from "./analyze";
 import { mergeJourney, stayFromLead, type JourneySettings } from "../journey";
 import { msAuthorizeUrl, msEnabled, msExchangeCode, msMe, msReadMailbox, msRefresh, msReply, msSend } from "./graph";
 
@@ -212,6 +212,10 @@ export async function readMailbox(c: ImapCreds, days: number) {
 async function saveLeads(uid: string, leads: Lead[], since: number) {
   const col = docs().collection("hotels").doc(uid).collection("leads");
   const existing = new Map((await col.get()).docs.map((d) => [d.id, d.data() as Partial<Lead>]));
+  // Earlier versions keyed enquiries by guest only: keep those ids for the same guest and subject.
+  const legacy = new Map<string, string>();
+  for (const [id, o] of existing) if (o.guestEmail && o.subject) legacy.set(`${o.guestEmail}\u0000${normSubject(o.subject).toLowerCase()}`, id);
+  for (const l of leads) { const old = legacy.get(`${l.guestEmail}\u0000${normSubject(l.subject).toLowerCase()}`); if (old && old !== l.id && !leads.some((x) => x.id === old)) l.id = old; }
   let batch = docs().batch(), n = 0;
   for (const l of leads) {
     const old = existing.get(l.id);
@@ -265,7 +269,9 @@ export async function sendReply(uid: string, leadId: string, subject: string, bo
 /** Deliver one email to a guest from the hotel's mailbox. `auto` marks automatic messages so scans can tell them apart. */
 export async function sendToGuest(uid: string, lead: Lead, subject: string, body: string, auto?: "ack" | "follow-up", c?: Creds) {
   c = c || (await creds(uid));
-  const subj = /^re:/i.test(subject) ? subject : `Re: ${subject || lead.subject}`;
+  // Reply to the guest's latest message under its own subject, or Gmail starts a new thread.
+  const base = lead.lastInMessageId && lead.lastInSubject ? lead.lastInSubject : subject || lead.subject;
+  const subj = /^re:/i.test(base) ? base : `Re: ${normSubject(base) || lead.subject}`;
   if (c.kind === "ms") {
     const access = await msAccess(uid, c);
     try { if (lead.lastInGraphId) await msReply(access, lead.lastInGraphId, body, auto); else await msSend(access, lead.guestEmail, subj, body, "", auto); }
