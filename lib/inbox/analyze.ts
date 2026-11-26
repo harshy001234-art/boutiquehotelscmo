@@ -21,6 +21,8 @@ export type Msg = {
   references?: string[];
   /** Sent automatically by us ("ack" = we got your enquiry). */
   auto?: "ack" | "follow-up";
+  /** Outlook message id, for replying in the thread. */
+  graphId?: string;
 };
 
 export type Lead = {
@@ -49,6 +51,7 @@ export type Lead = {
   priority: "high" | "medium" | "low";
   snippet: string;
   lastInMessageId: string | null;
+  lastInGraphId?: string | null;
   references: string[];
   messages: number;
   notes?: string;
@@ -234,6 +237,7 @@ export function buildLeads(msgs: Msg[], opts: { hotelEmail: string; rate: number
       value: value ?? null, priority,
       snippet: latestPart(lastIn.text).slice(0, 600),
       lastInMessageId: lastIn.messageId ?? null,
+      ...(lastIn.graphId ? { lastInGraphId: lastIn.graphId } : {}),
       references: [...(lastIn.references ?? []), ...(lastIn.messageId ? [lastIn.messageId] : [])].slice(-10),
       messages: allIn.length + outs.filter((m) => m.date >= first!.date).length,
       firstReplyAt: firstReply?.date ?? null,

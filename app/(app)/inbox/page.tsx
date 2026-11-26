@@ -15,6 +15,7 @@ type Meta = { email: string; imapHost: string; connectedAt: number; lastScanAt?:
 
 const PROVIDERS = [
   { id: "imap.gmail.com", label: "Gmail or Google Workspace" },
+  { id: "outlook", label: "Outlook or Microsoft 365" },
   { id: "imap.hostinger.com", label: "Hostinger email" },
   { id: "imap.secureserver.net", label: "GoDaddy email" },
   { id: "imap.zoho.com", label: "Zoho Mail" },
@@ -72,6 +73,7 @@ export default function InboxPage() {
     return { unanswered: unanswered.length, follow: follow.length, waiting, high: high.length, confirmed };
   }, [leads]);
 
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("ms") === "connected") { setMsg({ t: "Outlook connected. Reading your recent emails…" }); window.history.replaceState(null, "", "/inbox"); } }, []);
   // Refresh quietly when the last check is more than 30 minutes old.
   const auto = useRef(false);
   useEffect(() => {
@@ -332,8 +334,21 @@ function Connect({ api, profileRate, onRate, onConnected }: { api: (a: string, e
   const [days, setDays] = useState(30);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [outlook, setOutlook] = useState<boolean | null>(null);
+  useEffect(() => { fetch("/api/inbox", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "providers" }) }).then((r) => r.json()).then((d) => setOutlook(!!d.outlook)).catch(() => setOutlook(false)); }, []);
+  useEffect(() => {
+    const m = new URLSearchParams(window.location.search).get("ms");
+    if (m && m !== "connected") setErr(m === "denied" ? "Microsoft sign-in was cancelled." : m === "expired" ? "That sign-in took too long. Please try again." : "We couldn't connect your Outlook mailbox. Please try again.");
+  }, []);
+  const msSignIn = async () => {
+    setBusy(true); setErr("");
+    try { if (Number(rate) && Number(rate) !== profileRate) onRate(Number(rate)); const d = (await api("msStart")) as { url: string }; window.location.href = d.url; }
+    catch (e2) { setErr((e2 as Error).message); setBusy(false); }
+  };
   const submit = async (e: React.FormEvent) => {
-    e.preventDefault(); setBusy(true); setErr("");
+    e.preventDefault();
+    if (provider === "outlook") return msSignIn();
+    setBusy(true); setErr("");
     try {
       if (Number(rate) && Number(rate) !== profileRate) onRate(Number(rate));
       await api("connect", { email, password, imapHost: provider === "other" ? host : provider, smtpHost: provider === "other" ? smtp : undefined });
@@ -358,10 +373,16 @@ function Connect({ api, profileRate, onRate, onConnected }: { api: (a: string, e
         <label className="field"><span>Email provider</span>
           <select className="input" value={provider} onChange={(e) => setProvider(e.target.value)}>{PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
         </label>
+        {provider === "outlook" ? (
+          outlook === false
+            ? <p className="notice">Outlook and Microsoft 365 are coming soon. For now, you can connect most Microsoft 365 mailboxes that allow IMAP under &quot;Other (IMAP)&quot;, or use a Gmail, Hostinger, GoDaddy, Zoho, Yahoo or iCloud mailbox.</p>
+            : <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, background: "#faf9f5", padding: 12, borderRadius: 12 }}>You&apos;ll sign in with Microsoft and approve reading and sending mail for this mailbox. No password is shared with us, and you can remove access any time.</p>
+        ) : <>
         <label className="field"><span>Reservations email address</span><input className="input" type="email" required autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="reservations@yourhotel.com" /></label>
         <label className="field"><span>{provider === "imap.gmail.com" || provider === "imap.mail.yahoo.com" || provider === "imap.mail.me.com" ? "App password" : "Email password"}</span>
           <input className="input" type="password" required autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={provider === "imap.gmail.com" ? "16-letter app password" : ""} />
         </label>
+        </>}
         {provider === "imap.gmail.com" && (
           <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, background: "#faf9f5", padding: 12, borderRadius: 12 }}>
             Gmail needs an <b>app password</b>, not your normal password. Turn on 2-Step Verification, then create one at{" "}
@@ -376,9 +397,8 @@ function Connect({ api, profileRate, onRate, onConnected }: { api: (a: string, e
           <label className="field"><span>Average nightly rate ($)</span><input className="input" inputMode="numeric" value={rate} onChange={(e) => setRate(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder="220" /></label>
           <label className="field"><span>Look back</span><select className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}><option value={30}>30 days</option><option value={60}>60 days</option><option value={90}>90 days</option></select></label>
         </div>
-        <button className="btn" disabled={busy} style={{ minHeight: 50 }}>{busy ? "Connecting…" : "Connect and check inbox"}</button>
+        <button className="btn" disabled={busy || (provider === "outlook" && outlook === false)} style={{ minHeight: 50 }}>{busy ? "Connecting…" : provider === "outlook" ? "Sign in with Microsoft" : "Connect and check inbox"}</button>
         {err && <p className="error" role="alert">{err}</p>}
-        <p className="muted" style={{ fontSize: 12 }}>Outlook and Microsoft 365 mailboxes aren&apos;t supported yet.</p>
       </form>
     </div>
   );

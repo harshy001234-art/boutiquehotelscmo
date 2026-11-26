@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { adminAuth } from "@/lib/firebaseAdmin";
-import { InboxError, connectInbox, disconnectInbox, saveAutomation, saveJourney, scanInbox, sendReply } from "@/lib/inbox/server";
+import { InboxError, connectInbox, disconnectInbox, msStart, saveAutomation, saveJourney, scanInbox, sendReply } from "@/lib/inbox/server";
+import { msEnabled } from "@/lib/inbox/graph";
+import { siteUrl } from "@/lib/blogCms";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -20,12 +22,14 @@ async function uidFrom(idToken?: string) {
 export async function POST(req: Request) {
   try {
     const b = (await req.json().catch(() => ({}))) as Record<string, unknown> & { action?: string; idToken?: string };
+    if (b.action === "providers") return NextResponse.json({ outlook: msEnabled() });
     const uid = await uidFrom(b.idToken);
     switch (b.action) {
       case "connect": return NextResponse.json(await connectInbox(uid, b as never));
       case "disconnect": await disconnectInbox(uid); return NextResponse.json({ ok: true });
       case "scan": return NextResponse.json(await scanInbox(uid, Number(b.days) || 30, Number(b.rate) || 0));
       case "automation": return NextResponse.json(await saveAutomation(uid, (b.automation || {}) as Record<string, unknown>));
+      case "msStart": return NextResponse.json(await msStart(uid, siteUrl));
       case "journey": return NextResponse.json(await saveJourney(uid, (b.journey || {}) as never));
       case "send": return NextResponse.json(await sendReply(uid, String(b.leadId || ""), String(b.subject || ""), String(b.body || "")));
       default: return NextResponse.json({ error: "Unknown action" }, { status: 400 });

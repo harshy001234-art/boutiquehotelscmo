@@ -13,10 +13,13 @@ import nodemailer from "nodemailer";
 import { adminDb } from "../firebaseAdmin";
 import { buildLeads, isSystemSender, type Lead, type Msg } from "./analyze";
 import { mergeJourney, stayFromLead, type JourneySettings } from "../journey";
+import { msAuthorizeUrl, msEnabled, msExchangeCode, msMe, msReadMailbox, msRefresh, msReply, msSend } from "./graph";
 
 export class InboxError extends Error { constructor(msg: string, public status = 400) { super(msg); } }
 
-export type Creds = { email: string; password: string; imapHost: string; imapPort: number; smtpHost: string; smtpPort: number };
+export type ImapCreds = { kind?: "imap"; email: string; password: string; imapHost: string; imapPort: number; smtpHost: string; smtpPort: number };
+export type MsCreds = { kind: "ms"; email: string; refresh: string };
+export type Creds = ImapCreds | MsCreds;
 export type InboxMeta = { email: string; imapHost: string; connectedAt: number; lastScanAt?: number; lastScanDays?: number; scanned?: number; found?: number; error?: string };
 
 export const PRESETS: Record<string, { imap: string; smtp: string; smtpPort: number }> = {
@@ -66,7 +69,7 @@ function friendly(e: unknown) {
   return "We couldn't connect to the mailbox. Check the details and try again.";
 }
 
-function imapClient(c: Creds) {
+function imapClient(c: ImapCreds) {
   return new ImapFlow({ host: c.imapHost, port: c.imapPort, secure: true, auth: { user: c.email, pass: c.password }, logger: false, socketTimeout: 60_000, connectionTimeout: 20_000, greetingTimeout: 15_000 } as ConstructorParameters<typeof ImapFlow>[0]);
 }
 
@@ -80,7 +83,7 @@ export async function connectInbox(uid: string, input: { email: string; password
   if (!password) throw new InboxError("Enter the password or app password.");
   const imapHost = (input.imapHost || "").trim().toLowerCase();
   const preset = PRESETS[imapHost];
-  const c: Creds = { email, password, imapHost, imapPort: Number(input.imapPort) || 993,
+  const c: ImapCreds = { kind: "imap", email, password, imapHost, imapPort: Number(input.imapPort) || 993,
     smtpHost: (input.smtpHost || preset?.smtp || imapHost.replace(/^imap\./, "smtp.")).trim().toLowerCase(), smtpPort: Number(input.smtpPort) || preset?.smtpPort || 465 };
   await checkHost(c.imapHost, c.imapPort, [993]);
   await checkHost(c.smtpHost, c.smtpPort, [465, 587]);
@@ -88,7 +91,7 @@ export async function connectInbox(uid: string, input: { email: string; password
   try { await client.connect(); await client.mailboxOpen("INBOX", { readOnly: true }); }
   catch (e) { console.error("inbox connect", (e as Error).message); throw new InboxError(friendly(e)); }
   finally { await client.logout().catch(() => undefined); }
-  await docs().collection("inboxes").doc(uid).set({ sealed: seal(JSON.stringify(c)), email, updatedAt: Date.now() });
+  await storeCreds(uid, c);
   const meta: InboxMeta = { email, imapHost, connectedAt: Date.now() };
   await metaRef(uid).set(meta);
   return meta;
@@ -97,6 +100,23 @@ export async function connectInbox(uid: string, input: { email: string; password
 export async function disconnectInbox(uid: string) {
   await docs().collection("inboxes").doc(uid).delete();
   await metaRef(uid).delete();
+}
+
+/** Save credentials (encrypted). */
+export async function storeCreds(uid: string, c: Creds) {
+  await docs().collection("inboxes").doc(uid).set({ sealed: seal(JSON.stringify(c)), email: c.email, kind: c.kind || "imap", updatedAt: Date.now() });
+}
+
+/** A fresh Outlook access token; Microsoft rotates refresh tokens, so the new one is saved. */
+async function msAccess(uid: string, c: MsCreds) {
+  try {
+    const t = await msRefresh(c.refresh);
+    if (t.refresh_token && t.refresh_token !== c.refresh) { c.refresh = t.refresh_token; await storeCreds(uid, c); }
+    return t.access_token;
+  } catch (e) {
+    await metaRef(uid).set({ error: "Your Outlook connection has expired. Please connect your inbox again." }, { merge: true }).catch(() => undefined);
+    throw new InboxError("Your Outlook connection has expired. Please connect your inbox again.", 409);
+  }
 }
 
 async function creds(uid: string): Promise<Creds> {
@@ -113,8 +133,9 @@ export async function scanInbox(uid: string, days: number, rate: number) {
   const c = await creds(uid);
   days = Math.min(Math.max(Math.round(days) || 30, 1), 90);
   let read: { msgs: Msg[]; scanned: number };
-  try { read = await readMailbox(c, days); }
+  try { read = c.kind === "ms" ? await msReadMailbox(await msAccess(uid, c), c.email, days, (f) => isSystemSender(f, c.email.split("@")[1])) : await readMailbox(c, days); }
   catch (e) {
+    if (e instanceof InboxError) throw e;
     console.error("inbox scan", (e as Error).message);
     await metaRef(uid).set({ error: friendly(e) }, { merge: true });
     throw new InboxError(friendly(e), 502);
@@ -127,7 +148,7 @@ export async function scanInbox(uid: string, days: number, rate: number) {
 }
 
 /** INBOX and Sent for the last `days`, as plain messages. */
-export async function readMailbox(c: Creds, days: number) {
+export async function readMailbox(c: ImapCreds, days: number) {
   const since = new Date(Date.now() - days * 864e5);
   const client = imapClient(c);
   const msgs: Msg[] = [];
@@ -245,6 +266,12 @@ export async function sendReply(uid: string, leadId: string, subject: string, bo
 export async function sendToGuest(uid: string, lead: Lead, subject: string, body: string, auto?: "ack" | "follow-up", c?: Creds) {
   c = c || (await creds(uid));
   const subj = /^re:/i.test(subject) ? subject : `Re: ${subject || lead.subject}`;
+  if (c.kind === "ms") {
+    const access = await msAccess(uid, c);
+    try { if (lead.lastInGraphId) await msReply(access, lead.lastInGraphId, body, auto); else await msSend(access, lead.guestEmail, subj, body, "", auto); }
+    catch (e) { console.error("outlook send", (e as Error).message); throw new InboxError("Couldn't send from your Outlook mailbox. Please try again.", 502); }
+    return;
+  }
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a">${body.trim().split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}</div>`;
   // Our own marker only: an "Auto-Submitted" header makes Gmail split the message into its own thread.
   const headers = auto ? { "X-BHCMO-Auto": auto } : undefined;
@@ -316,9 +343,37 @@ export async function sendFromHotel(uid: string, to: string, subject: string, bo
   const snap = await docs().collection("inboxes").doc(uid).get();
   if (!snap.exists) return false;
   const c = await creds(uid);
+  if (c.kind === "ms") { await msSend(await msAccess(uid, c), to, subject, body, footer, "journey"); return true; }
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a">${body.trim().split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}${footer ? `<p style="margin:22px 0 0;font-size:12px;color:#8a9a99">${esc(footer)}</p>` : ""}</div>`;
   const transport = nodemailer.createTransport({ host: c.smtpHost, port: c.smtpPort, secure: c.smtpPort === 465, auth: { user: c.email, pass: c.password }, connectionTimeout: 20_000 });
   const info = await transport.sendMail({ from: c.email, to, subject, text: body.trim() + (footer ? `\n\n${footer}` : ""), html, headers: { "X-BHCMO-Auto": "journey" } });
   if (!info.accepted?.length) throw new Error("not accepted");
   return true;
+}
+
+/** Step 1 of "Sign in with Microsoft": a one-time state tied to this hotel. */
+export async function msStart(uid: string, site: string) {
+  if (!msEnabled()) throw new InboxError("Outlook connection isn't switched on yet.", 503);
+  const state = randomBytes(24).toString("base64url");
+  await docs().collection("oauthStates").doc(state).set({ uid, exp: Date.now() + 10 * 60_000 });
+  return { url: msAuthorizeUrl(site, state) };
+}
+
+/** Step 2: Microsoft sends the hotel back with a code. Returns where to send the browser. */
+export async function msFinish(code: string, state: string, site: string) {
+  const ref = docs().collection("oauthStates").doc(state);
+  const snap = await ref.get();
+  if (!snap.exists) return "/inbox?ms=expired";
+  const { uid, exp } = snap.data() as { uid: string; exp: number };
+  await ref.delete();
+  if (Date.now() > exp) return "/inbox?ms=expired";
+  try {
+    const t = await msExchangeCode(code, site);
+    if (!t.refresh_token) return "/inbox?ms=failed";
+    const me = await msMe(t.access_token);
+    if (!me.email) return "/inbox?ms=failed";
+    await storeCreds(uid, { kind: "ms", email: me.email, refresh: t.refresh_token });
+    await metaRef(uid).set({ email: me.email, imapHost: "outlook", connectedAt: Date.now() });
+    return "/inbox?ms=connected";
+  } catch (e) { console.error("ms finish", (e as Error).message); return "/inbox?ms=failed"; }
 }
