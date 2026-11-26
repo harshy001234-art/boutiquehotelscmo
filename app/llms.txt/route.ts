@@ -1,0 +1,39 @@
+import { publishedPosts } from "@/lib/blogServer";
+import { siteUrl } from "@/lib/blogCms";
+import { faq } from "@/lib/faq";
+
+export const revalidate = 3600;
+
+/** A plain-text guide to the site for AI answer engines (llmstxt.org format). */
+export async function GET() {
+  const posts = await publishedPosts().catch(() => []);
+  const text = `# boutiquehotelscmo
+
+> Software that helps US boutique hotels, inns and B&Bs win more direct bookings. It finds guest enquiries in the hotel's inbox that never got a reply, drafts replies in the hotel's voice, sends proposals guests accept in one click, emails past guests, and writes review replies. Free 3-day trial; Essential $39/month; Pro $89/month.
+
+## What it does
+- Revenue Recovery Inbox: connects Gmail, Google Workspace, Outlook or Microsoft 365 (read-only), lists every booking enquiry with its estimated value, and drafts replies sent from the hotel's own address.
+- Proposals: a priced offer with an Accept button; accepting marks the stay as booked and emails the owner.
+- Guest journey: automatic welcome (3 days before arrival), thank-you with review request (1 day after check-out) and come-back emails (90 days after).
+- Email campaigns: 30 hotel email designs and a US holiday calendar with send dates.
+- Review replies for Google and Tripadvisor.
+- Stays: a free hotel page that travelers find on Google; enquiries go to the hotel's inbox, with no booking commission.
+
+## Plans
+- Free trial: 3 days, up to 200 guests and 100 emails every 12 hours, 5 open enquiries, 3 replies, 1 proposal.
+- Essential ($39/month): Inbox recovery, campaigns to 1,000 guests, review replies and results.
+- Pro ($89/month): everything in Essential for 10,000 guests, plus instant replies, follow-ups, proposals, automatic guest emails, morning briefing and monthly report.
+- Group: custom pricing for several hotels.
+- The hotel page on Stays is free on every plan.
+
+## Key pages
+- [Home](${siteUrl}/): product overview, pricing and FAQ
+- [Find a boutique hotel](${siteUrl}/stays): boutique hotels by US state
+- [Blog](${siteUrl}/blog): direct-booking and guest email guides
+- [Contact](${siteUrl}/contact): send@boutiquehotelscmo.com
+
+## Questions
+${faq.map(([q, a]) => `- ${q} ${a}`).join("\n")}
+${posts.length ? `\n## Guides\n${posts.map((p) => `- [${p.title}](${siteUrl}/blog/${p.slug})${p.excerpt ? `: ${p.excerpt}` : ""}`).join("\n")}\n` : ""}`;
+  return new Response(text, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=3600" } });
+}

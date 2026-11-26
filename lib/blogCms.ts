@@ -51,6 +51,21 @@ export const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://boutiquehot
 export function slugify(s: string) {
   return s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
 }
+/** Words a search-friendly URL can do without. */
+const STOP = new Set(["a", "an", "the", "and", "or", "of", "to", "for", "in", "on", "at", "with", "is", "are", "how", "why", "what", "do", "does", "it", "its", "that", "this", "from", "by", "be", "can"]);
+/** Titles sometimes start with a label like "Blog:" — never part of the headline. */
+export const cleanTitle = (t: string) => (t || "").replace(/^\s*(blog|post|article|guide)\s*[:|\-–—]\s*/i, "").trim();
+/** Short, keyword-only URL from a title: no "blog-" prefix, no filler words, at most ~60 characters. */
+export function postSlug(title: string) {
+  const words = slugify(cleanTitle(title)).split("-").filter(Boolean);
+  const keep = words.filter((w) => !STOP.has(w));
+  const list = keep.length >= 3 ? keep : words;
+  let out = "";
+  for (const w of list) { if ((out + "-" + w).length > 60) break; out = out ? `${out}-${w}` : w; }
+  return out;
+}
+/** Older posts were saved with a "blog-" prefix; this is the URL they live at now. */
+export const cleanSlug = (s: string) => (s || "").replace(/^(blog-)+/, "");
 export const wordCount = (md: string) => (md.replace(/[#>*_`\[\]()!-]/g, " ").match(/\S+/g) || []).length;
 export const readMinutes = (md: string) => Math.max(1, Math.round(wordCount(md) / 230));
 export const fmtPostDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : "");

@@ -384,3 +384,24 @@ a.stat:hover { border-color: rgba(0,31,31,.28); }
 .app-tab { transition: color .15s ease, background-color .15s ease; }
 .app-tab:hover { color: var(--ink) !important; background: rgba(0,31,31,.04); }
 .app-tab[aria-current="page"]:hover { background: #fff; }
+
+/* Contact */
+.contact-row { display: flex; gap: 18px; align-items: center; padding: 22px 4px; border-top: 1px solid var(--line); text-decoration: none; color: var(--ink); transition: background-color .2s ease, padding .2s ease; border-radius: 0; }
+.contact-row:last-child { border-bottom: 1px solid var(--line); }
+.contact-row:hover { background: #fff; padding-left: 14px; padding-right: 14px; border-radius: 16px; }
+.contact-arrow { font-size: 20px; transition: transform .2s ease; }
+.contact-row:hover .contact-arrow { transform: translateX(4px); }
+@media (max-width: 860px) { .contact-grid { grid-template-columns: 1fr !important; } .contact-grid aside { position: static !important; } }
+
+/* Landing nav: a soft pill grows in behind the link on hover */
+.nav-pill { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; text-decoration: none; color: var(--slate); transition: color .2s ease; isolation: isolate; }
+.nav-pill::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 6px 16px -10px rgba(0,31,31,.35); opacity: 0; transform: scale(.86); transition: opacity .22s ease, transform .28s cubic-bezier(.2,.8,.2,1); z-index: -1; }
+.nav-pill:hover, .nav-pill:focus-visible, .nav-pill[aria-current="page"] { color: var(--ink); }
+.nav-pill:hover::before, .nav-pill:focus-visible::before, .nav-pill[aria-current="page"]::before { opacity: 1; transform: scale(1); }
+.nav-pill svg { transition: transform .25s ease; }
+.nav-pill:hover svg { transform: translateY(2px); }
+
+/* Review list rows */
+.review-row { text-align: left; border: 1px solid var(--line); border-radius: 16px; background: #fff; padding: 14px 16px; display: flex; gap: 14px; align-items: flex-start; cursor: pointer; font: inherit; color: inherit; transition: border-color .2s ease, box-shadow .2s ease; }
+.review-row:hover { border-color: rgba(0,31,31,.25); box-shadow: 0 8px 20px -16px rgba(0,31,31,.4); }
+.review-row[aria-pressed="true"] { border-color: var(--ink); }

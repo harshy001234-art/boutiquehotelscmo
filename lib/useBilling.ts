@@ -20,7 +20,13 @@ export function useBilling() {
   const { user, getToken, demo } = useAuth();
   const [billing, setBilling] = useState<ClientBilling | null>(null);
   const refresh = useCallback(async () => {
-    if (!user || demo) { setBilling({ enabled: false, plan: "pro" }); return null; }
+    if (!user || demo) {
+      // Local demo only: a saved preview lets the billing screens be checked without accounts.
+      let preview: ClientBilling | null = null;
+      if (demo) try { preview = JSON.parse(localStorage.getItem("bhcmo-billing-preview") || "null"); } catch {}
+      setBilling(preview || { enabled: false, plan: "pro" });
+      return null;
+    }
     try {
       const r = await fetch("/api/billing/status", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idToken: await getToken() }) });
       const d = (await r.json()) as ClientBilling & { error?: string };

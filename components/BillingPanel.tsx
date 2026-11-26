@@ -63,17 +63,25 @@ export function BillingPanel() {
   const status = paid
     ? sub?.cancelAtPeriodEnd ? `Cancelled · active until ${fmt(sub.renewsAt)}` : sub?.status === "past_due" ? "Payment failed · please update your card" : sub?.renewsAt ? `Renews ${fmt(sub.renewsAt)}` : "Active"
     : billing.plan === "trial" ? `Ends in ${timeLeft(billing.trialEndsAt).replace(/ left$/, "")}` : "Your guests, designs and drafts are saved";
-  const pill = paid ? (sub?.status === "past_due" ? ["Action needed", "#fbe9ec", "var(--oxblood)"] : ["Active", "var(--meadow)", "var(--forest)"]) : billing.plan === "trial" ? ["Trial", "var(--info-bg)", "var(--info-fg)"] : ["Ended", "#fbe9ec", "var(--oxblood)"];
+  const pill = paid ? (sub?.status === "past_due" ? ["Action needed", "#fbe9ec", "var(--oxblood)"] : ["Active", "var(--meadow)", "var(--forest)"]) : billing.plan === "trial" ? ["Trial", "rgba(205,250,206,.16)", "var(--meadow)"] : ["Ended", "#fbe9ec", "var(--oxblood)"];
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", paddingBottom: 18, borderBottom: "1px solid var(--line)" }}>
-        <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span className="label">Current plan</span>
-          <b style={{ fontSize: 22, fontWeight: 500 }}>{paid ? PLAN_INFO[billing.plan as "essential" | "pro"].name : billing.plan === "trial" ? "Free trial" : "Trial ended"}</b>
-          <span className="muted" style={{ fontSize: 14 }}>{status}</span>
+      <div style={{ background: "var(--ink)", color: "#fff", borderRadius: 20, padding: "22px 24px", display: "flex", flexDirection: "column", gap: 16, position: "relative", overflow: "hidden" }}>
+        <span aria-hidden style={{ position: "absolute", width: 320, height: 320, right: -120, top: -170, borderRadius: "50%", background: "radial-gradient(circle, rgba(169,235,169,.22), rgba(169,235,169,0) 65%)" }} />
+        <span style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap", position: "relative" }}>
+          <span style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <span style={{ fontSize: 12, letterSpacing: ".12em", textTransform: "uppercase", color: "#8fa6a4" }}>Current plan</span>
+            <b style={{ fontSize: 26, fontWeight: 500, letterSpacing: "-0.02em" }}>{paid ? PLAN_INFO[billing.plan as "essential" | "pro"].name : billing.plan === "trial" ? "Free trial" : "Trial ended"}</b>
+            <span style={{ fontSize: 14, color: "#b9cbc9" }}>{status}</span>
+          </span>
+          <span className="pill" style={{ background: pill[1], color: pill[2], fontSize: 12, fontWeight: 600 }}>{pill[0]}</span>
         </span>
-        <span className="pill" style={{ background: pill[1], color: pill[2], fontSize: 12, fontWeight: 600 }}>{pill[0]}</span>
+        {billing.plan === "trial" && billing.trialEndsAt && (
+          <span style={{ height: 6, borderRadius: 3, background: "rgba(255,255,255,.14)", overflow: "hidden", position: "relative" }}>
+            <span style={{ display: "block", height: "100%", borderRadius: 3, background: "var(--meadow)", width: `${Math.min(100, Math.max(4, 100 - ((new Date(billing.trialEndsAt).getTime() - Date.now()) / (72 * 3600e3)) * 100))}%` }} />
+          </span>
+        )}
       </div>
 
       {paid ? (
@@ -86,8 +94,8 @@ export function BillingPanel() {
           {plans.map((p) => {
             const pro = p.id === "pro";
             return (
-              <div key={p.id} style={{ border: pro ? "1.5px solid var(--ink)" : "1px solid var(--line)", borderRadius: 18, padding: 20, display: "flex", flexDirection: "column", gap: 10, background: "#fff" }}>
-                <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}><b style={{ fontWeight: 500, fontSize: 17 }}>{PLAN_INFO[p.id].name}</b>{pro && <span className="pill" style={{ background: "var(--ink)", color: "#fff", fontSize: 11 }}>Recommended</span>}</span>
+              <div key={p.id} style={{ border: pro ? "1.5px solid var(--forest)" : "1px solid var(--line)", borderRadius: 18, padding: 20, display: "flex", flexDirection: "column", gap: 10, background: pro ? "linear-gradient(180deg, #eef8ef 0%, #fff 55%)" : "#fff", boxShadow: pro ? "0 18px 40px -28px rgba(42,78,28,.55)" : "none" }}>
+                <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}><b style={{ fontWeight: 500, fontSize: 17 }}>{PLAN_INFO[p.id].name}</b>{pro && <span className="pill" style={{ background: "var(--forest)", color: "#fff", fontSize: 11 }}>✦ Recommended</span>}</span>
                 <span><b style={{ fontWeight: 500, fontSize: 32, letterSpacing: "-0.02em" }}>{PLAN_INFO[p.id].price}</b><span className="muted" style={{ fontSize: 14 }}> / month</span></span>
                 <span className="muted" style={{ fontSize: 14 }}>{p.for}</span>
                 <span style={{ display: "flex", flexDirection: "column", gap: 8, margin: "4px 0 6px" }}>

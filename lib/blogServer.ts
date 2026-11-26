@@ -4,7 +4,7 @@
  * and refreshed when the admin publishes (see /api/blog/revalidate).
  */
 import { firebaseConfig } from "./firebaseConfig";
-import { readMinutes, type BlogPost, type PostCard } from "./blogCms";
+import { cleanSlug, cleanTitle, readMinutes, type BlogPost, type PostCard } from "./blogCms";
 import { allPosts as legacy } from "./blog";
 
 /** The original built-in articles that have a full body stay live alongside admin posts. */
@@ -51,15 +51,22 @@ async function runQuery(where: Record<string, string>, select?: string[]) {
 const cardFields = ["title", "slug", "excerpt", "category", "author", "coverId", "coverAlt", "publishedAt", "updatedAt", "readMins", "tags"];
 
 /** Published posts, newest first (title/excerpt/cover only, no body). */
+const tidy = <T extends { slug: string; title: string }>(p: T): T => ({ ...p, slug: cleanSlug(p.slug), title: cleanTitle(p.title) });
+
 export async function publishedPosts(): Promise<PostCard[]> {
-  const rows = (await runQuery({ status: "published" }, cardFields)) as unknown as PostCard[];
+  const rows = ((await runQuery({ status: "published" }, cardFields)) as unknown as PostCard[]).map(tidy);
   const slugs = new Set(rows.map((r) => r.slug));
   return [...rows, ...builtIn.filter((b) => !slugs.has(b.slug))].sort((a, b) => (b.publishedAt || "").localeCompare(a.publishedAt || ""));
 }
 
+/** Finds a post by its clean URL, including posts still saved under an old "blog-" slug. */
 export async function postBySlug(slug: string): Promise<BlogPost | null> {
-  const rows = (await runQuery({ status: "published", slug })) as unknown as BlogPost[];
-  return rows[0] ?? builtIn.find((b) => b.slug === slug) ?? null;
+  const want = cleanSlug(slug);
+  for (const s of [want, `blog-${want}`]) {
+    const rows = (await runQuery({ status: "published", slug: s })) as unknown as BlogPost[];
+    if (rows[0]) return tidy(rows[0]);
+  }
+  return builtIn.find((b) => b.slug === want) ?? null;
 }
 
 /** An uploaded image (cover or inline) of a published post, as bytes. */

@@ -130,20 +130,20 @@ export default function ReviewsPage() {
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "space-between", alignItems: "center" }}>
           <h2 style={{ fontSize: 22 }}>Your reviews</h2>
           <div className="chips" role="group" aria-label="Filter">
-            {([["all", "All"], ["draft", "Not posted"], ["posted", "Posted"]] as const).map(([k, l]) => <button key={k} type="button" className="chip-btn chip-dark" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l} <span style={{ opacity: 0.6 }}>{counts[k]}</span></button>)}
+            {([["all", "All"], ["draft", "To post"], ["posted", "Posted"]] as const).map(([k, l]) => <button key={k} type="button" className="chip-btn chip-dark" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l} <span style={{ opacity: 0.6 }}>{counts[k]}</span></button>)}
           </div>
         </div>
         {!shown.length && <p className="muted">{reviews.length ? "Nothing here." : "Reviews you reply to are saved here, so you can see which ones still need an answer."}</p>}
-        <div style={{ display: "flex", flexDirection: "column" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {shown.map((r) => (
-            <button key={r.id} type="button" className="guest-row" onClick={() => open(r)} style={{ textAlign: "left", border: 0, borderTop: "1px solid rgba(0,31,31,.08)", background: r.id === id ? "var(--parch)" : undefined, padding: "14px 10px", display: "flex", gap: 14, alignItems: "flex-start", cursor: "pointer", font: "inherit", color: "inherit" }}>
-              <span style={{ flex: "none", width: 36, height: 36, borderRadius: "50%", background: "var(--surface-2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 500 }}>{(r.guest || "G").charAt(0).toUpperCase()}</span>
+            <button key={r.id} type="button" className="review-row" aria-pressed={r.id === id} onClick={() => open(r)}>
+              <span style={{ flex: "none", width: 40, height: 40, borderRadius: "50%", background: r.stars >= 4 ? "#e3f3e6" : r.stars === 3 ? "var(--warn-bg)" : "#fbe9ec", color: r.stars >= 4 ? "var(--forest)" : r.stars === 3 ? "var(--warn-fg)" : "var(--oxblood)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 600 }}>{(r.guest || "G").charAt(0).toUpperCase()}</span>
               <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-                <span style={{ fontSize: 13, display: "flex", flexWrap: "wrap", gap: "2px 8px", alignItems: "center" }}><b style={{ fontWeight: 500, fontSize: 15 }}>{r.guest || "Guest"}</b><span style={{ color: "var(--saffron)", letterSpacing: 1 }}>{starsText(r.stars)}</span><span className="muted">{r.platform} · {new Date(r.savedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span></span>
+                <span style={{ fontSize: 13, display: "flex", flexWrap: "wrap", gap: "2px 8px", alignItems: "center" }}><b style={{ fontWeight: 500, fontSize: 15 }}>{r.guest || "Guest"}</b><span style={{ color: "#d39b1f", letterSpacing: 1 }}>{starsText(r.stars)}</span><span className="pill" style={{ background: "var(--surface-2)", color: "var(--slate)", fontSize: 11, padding: "1px 8px" }}>{r.platform}</span><span className="muted">{new Date(r.savedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span></span>
                 <span style={{ fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>“{r.text || "Stars only"}”</span>
-                {r.reply && <span className="muted" style={{ fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>↳ {r.reply.split("\n")[0]}</span>}
+                {r.reply && <span style={{ fontSize: 13, color: "var(--slate)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", borderLeft: "2px solid var(--line)", paddingLeft: 10, marginTop: 2 }}>Your reply: {r.reply.split("\n")[0]}</span>}
               </span>
-              <span className="pill" style={{ flex: "none", alignSelf: "center", fontSize: 12, background: r.status === "posted" ? "var(--meadow)" : "var(--warn-bg)", color: r.status === "posted" ? "var(--forest)" : "var(--warn-fg)" }}>{r.status === "posted" ? "Posted" : "Not posted"}</span>
+              <span className="pill" style={{ flex: "none", alignSelf: "center", fontSize: 12, background: r.status === "posted" ? "#e3f3e6" : "var(--warn-bg)", color: r.status === "posted" ? "var(--forest)" : "var(--warn-fg)", gap: 6 }}><span aria-hidden style={{ width: 6, height: 6, borderRadius: "50%", background: "currentColor" }} />{r.status === "posted" ? "Posted" : "To post"}</span>
             </button>
           ))}
         </div>

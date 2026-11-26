@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { postBySlug, publishedPosts } from "@/lib/blogServer";
 import { WillowArt } from "@/components/WillowArt";
@@ -36,6 +36,8 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const post = await postBySlug(slug);
   if (!post) notFound();
+  // Old "blog-…" addresses move to the clean URL for good, so search engines keep one page.
+  if (slug !== post.slug) permanentRedirect(`/blog/${post.slug}`);
   const [bg, ink] = colorsFor(post.category);
   const html = renderMarkdown(post.body);
   const toc = headingsOf(post.body).filter((h) => h.depth === 2);

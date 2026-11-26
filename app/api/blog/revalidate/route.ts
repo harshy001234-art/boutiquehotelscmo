@@ -16,6 +16,6 @@ export async function POST(req: Request) {
   revalidatePath("/blog");
   revalidatePath("/sitemap.xml");
   revalidatePath("/blog/rss.xml");
-  for (const s of (slugs || []).slice(0, 10)) if (/^[a-z0-9-]{1,90}$/.test(s)) revalidatePath(`/blog/${s}`);
+  for (const s of (slugs || []).slice(0, 10)) if (/^[a-z0-9-]{1,90}$/.test(s)) { revalidatePath(`/blog/${s}`); revalidatePath(`/blog/${s.replace(/^(blog-)+/, "")}`); }
   return NextResponse.json({ ok: true });
 }

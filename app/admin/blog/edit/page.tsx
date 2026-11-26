@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { imagePreview, loadPost, newPostId, refreshPublicBlog, savePost, uploadPostImage, useAllPosts } from "@/lib/blogAdmin";
-import { blogCategories, imageUrl, readMinutes, renderMarkdown, siteUrl, slugify, wordCount, type BlogPost } from "@/lib/blogCms";
+import { blogCategories, imageUrl, readMinutes, renderMarkdown, siteUrl, slugify, postSlug, cleanSlug, cleanTitle, wordCount, type BlogPost } from "@/lib/blogCms";
 
 const blank = (id: string, author: string): BlogPost => {
   const now = new Date().toISOString();
@@ -72,7 +72,7 @@ function Editor() {
     if (bad) { setMsg({ t: bad, bad: true }); return; }
     setBusy(status === "published" && p.status !== "published" ? "publish" : "save");
     const now = new Date().toISOString();
-    const next: BlogPost = { ...p, title: p.title.trim(), excerpt: p.excerpt.trim(), status: target, readMins: readMinutes(p.body), updatedAt: now, publishedAt: target === "published" ? p.publishedAt || now : p.publishedAt };
+    const next: BlogPost = { ...p, title: cleanTitle(p.title), slug: cleanSlug(p.slug) || postSlug(p.title), excerpt: p.excerpt.trim(), status: target, readMins: readMinutes(p.body), updatedAt: now, publishedAt: target === "published" ? p.publishedAt || now : p.publishedAt };
     try {
       await savePost(next);
       setP(next); setSaved(JSON.stringify(next));
@@ -170,7 +170,7 @@ function Editor() {
       <div className="editor-grid">
         <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
           <textarea aria-label="Title" className="title-input" rows={1} value={p.title} placeholder="Post title" maxLength={120}
-            onChange={(e) => { const v = e.target.value.replace(/\n/g, " "); setP((o) => o && ({ ...o, title: v, slug: slugTouched ? o.slug : slugify(v) })); }} />
+            onChange={(e) => { const v = e.target.value.replace(/\n/g, " "); setP((o) => o && ({ ...o, title: v, slug: slugTouched ? o.slug : postSlug(v) })); }} />
           <label className="field" style={{ gap: 4 }}><span style={{ display: "flex", justifyContent: "space-between" }}>Summary <Counter n={p.excerpt.length} max={160} /></span>
             <textarea className="input" rows={2} value={p.excerpt} onChange={(e) => set("excerpt", e.target.value)} placeholder="One or two sentences. Shown on the blog page, in Google and when shared." /></label>
 
@@ -211,7 +211,7 @@ function Editor() {
           <div className="card side-card">
             <span className="side-h">Post details</span>
             <label className="field" style={{ gap: 4 }}>URL
-              <span className="input-wrap" style={{ paddingLeft: 12 }}><span className="muted" style={{ fontSize: 13, whiteSpace: "nowrap" }}>/blog/</span><input value={p.slug} onChange={(e) => { setSlugTouched(true); set("slug", slugify(e.target.value)); }} aria-label="URL slug" /></span>
+              <span className="input-wrap" style={{ paddingLeft: 12 }}><span className="muted" style={{ fontSize: 13, whiteSpace: "nowrap" }}>/blog/</span><input value={p.slug} onChange={(e) => { setSlugTouched(true); set("slug", cleanSlug(slugify(e.target.value))); }} aria-label="URL slug" /></span>
               {slugTaken && <span className="error" style={{ fontSize: 12 }}>Another post already uses this URL.</span>}
               {isPub && dirty && <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>Changing the URL of a live post breaks old links to it.</span>}
             </label>

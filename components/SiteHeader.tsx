@@ -15,7 +15,7 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
   const link = (href: string, label: React.ReactNode, active = false) => (
-    <Link href={href} style={{ textDecoration: "none", color: active ? "var(--ink)" : "var(--slate)", display: "inline-flex", alignItems: "center", gap: 6, borderBottom: active ? "1.5px solid var(--ink)" : "none", paddingBottom: active ? 2 : 0 }}>{label}</Link>
+    <Link href={href} className="nav-pill" aria-current={active ? "page" : undefined}>{label}</Link>
   );
   return (
     <>
@@ -27,7 +27,7 @@ export function SiteHeader() {
       <header style={{ background: "var(--parch)", position: "sticky", top: 0, zIndex: 20 }}>
         <div className="container" style={{ minHeight: 72, display: "flex", flexWrap: "nowrap", alignItems: "center", gap: "12px 40px" }}>
           <Logo />
-          <nav aria-label="Main" className="site-nav" style={{ display: "flex", flexWrap: "wrap", gap: 32, flex: 1, justifyContent: "center", alignItems: "center", fontSize: 14, fontWeight: 500 }}>
+          <nav aria-label="Main" className="site-nav" style={{ display: "flex", flexWrap: "wrap", gap: 6, flex: 1, justifyContent: "center", alignItems: "center", fontSize: 14, fontWeight: 500 }}>
             {link("/#platform", <>Platform{chevron}</>)}
             {link("/#how", "How it works")}
             {link("/#pricing", "Pricing")}
