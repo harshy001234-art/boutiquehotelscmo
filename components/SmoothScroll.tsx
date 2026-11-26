@@ -4,10 +4,14 @@ import { usePathname } from "next/navigation";
 import Lenis from "lenis";
 
 /** Soft, weighted page scrolling (Lenis). Off for people who ask their device for less motion. */
+const APP = ["/dashboard", "/inbox", "/campaigns", "/templates", "/guests", "/reviews", "/settings", "/billing", "/calendar", "/hotel-page"];
+
 export function SmoothScroll() {
   const path = usePathname();
+  // Inside the studio, forms, lists and dropdowns feel best with the browser's own scrolling.
+  const inApp = APP.some((p) => path === p || path?.startsWith(p + "/"));
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (inApp || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const lenis = new Lenis({
       // Frame-rate independent easing: stays smooth even if a frame is late.
       lerp: 0.11,
@@ -29,7 +33,7 @@ export function SmoothScroll() {
     });
     let raf = requestAnimationFrame(function loop(t) { lenis.raf(t); raf = requestAnimationFrame(loop); });
     return () => { cancelAnimationFrame(raf); clearTimeout(idle); lenis.destroy(); root.classList.remove("lenis", "is-scrolling"); };
-  }, []);
+  }, [inApp]);
   // New page: start at the top without a long glide.
   useEffect(() => { window.scrollTo(0, 0); }, [path]);
   // Pause looping CSS animations in sections that are off screen, so scrolling has the whole frame budget.
@@ -41,7 +45,7 @@ export function SmoothScroll() {
   }, [path]);
   // Blocks below the fold rise into place the first time they scroll into view.
   useEffect(() => {
-    if (typeof IntersectionObserver === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (inApp || typeof IntersectionObserver === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const io = new IntersectionObserver((es) => es.forEach((e) => {
       if (!e.isIntersecting) return;
       const el = e.target as HTMLElement;
@@ -66,6 +70,6 @@ export function SmoothScroll() {
       });
     }, 60);
     return () => { clearTimeout(t); io.disconnect(); };
-  }, [path]);
+  }, [path, inApp]);
   return null;
 }

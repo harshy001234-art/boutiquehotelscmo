@@ -22,7 +22,7 @@ export default function CalendarPage() {
         <span className="muted">Every US holiday and your own dates, each with the day to send.</span>
       </section>
       {profile && (
-        <section className="card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 10, background: "var(--mint)" }}>
+        <section className="card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 10 }}>
           <h2 style={{ fontSize: 20 }}>Your own dates</h2>
           <p className="muted" style={{ fontSize: 14 }}>An anniversary, a local festival, a harvest weekend: anything worth an email.</p>
           <CustomOccasions value={profile.customOccasions || []} onChange={(list) => save({ ...profile, customOccasions: list })} />

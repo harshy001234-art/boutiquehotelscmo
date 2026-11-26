@@ -89,18 +89,16 @@ export default function ReviewsPage() {
           </div>
         </div>
 
-        <div className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14, background: "var(--blush)" }}>
-          <h2 style={{ fontSize: 22, color: "#652ea3" }}>Your reply</h2>
+        <div className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
+          <h2 style={{ fontSize: 22 }}>Your reply</h2>
           {!reply ? (
-            <div style={{ background: "#fff", borderRadius: 22, padding: "28px 24px", display: "flex", flexDirection: "column", gap: 16 }}>
-              <span style={{ width: 44, height: 44, borderRadius: "50%", background: "var(--lav)", color: "var(--iris)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>✦</span>
-              <span style={{ fontSize: 18, fontWeight: 500 }}>Your reply appears here</span>
+            <div style={{ background: "var(--surface-2)", borderRadius: 18, padding: "24px 22px", display: "flex", flexDirection: "column", gap: 14 }}>
+                            <span style={{ fontSize: 18, fontWeight: 500 }}>Your reply appears here</span>
               <ol style={{ margin: 0, paddingLeft: 20, display: "flex", flexDirection: "column", gap: 8, fontSize: 14, color: "var(--slate)", lineHeight: 1.45 }}>
                 <li>Pick where the review is, add the guest&apos;s name and stars.</li>
                 <li>Paste the review and press <b style={{ fontWeight: 500, color: "var(--ink)" }}>Write reply</b>.</li>
                 <li>Edit anything, then copy it and paste it under the review.</li>
               </ol>
-              <span className="muted" style={{ fontSize: 13 }}>Replies thank guests for what they loved, own what went wrong and never promise refunds. Signed by {profile.signer || profile.name}.</span>
             </div>
           ) : (<>
           <div style={{ background: "#fff", borderRadius: 22, padding: 20, display: "flex", flexDirection: "column", gap: 12 }}>
@@ -113,7 +111,7 @@ export default function ReviewsPage() {
             </div>
             <div style={{ display: "flex", gap: 10, flexDirection: "row-reverse" }}>
               <span style={{ flex: "none", width: 32, height: 32, borderRadius: "50%", background: "var(--lav)", color: "var(--iris)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13 }}>✦</span>
-              <textarea ref={box} aria-label="Reply" value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Press “Write reply” and your reply appears here. You can edit every word." rows={5} style={{ flex: 1, minWidth: 0, background: "var(--lav)", border: 0, borderRadius: "14px 4px 14px 14px", padding: "10px 14px", font: "14px/1.45 var(--sans)", color: "var(--ink)", resize: "vertical" }} />
+              <textarea ref={box} aria-label="Reply" value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Press “Write reply” and your reply appears here. You can edit every word." rows={5} style={{ flex: 1, minWidth: 0, background: "var(--surface-2)", border: "1px solid var(--line)", borderRadius: "14px 4px 14px 14px", padding: "10px 14px", font: "14px/1.45 var(--sans)", color: "var(--ink)", resize: "vertical" }} />
             </div>
             {reply && <span className="muted" style={{ fontSize: 12, textAlign: "right" }}>{reply.trim().length} characters{platform === "Google" && reply.length > 4000 ? " · Google allows up to 4,096" : ""}</span>}
           </div>

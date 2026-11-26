@@ -59,25 +59,24 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       {demo && <div style={{ background: "var(--butter)", color: "#6b4a0f", fontSize: 13, textAlign: "center", padding: "8px 16px" }}>Demo mode: add your Firebase keys to .env.local to turn on real accounts.</div>}
       <BillingBanner billing={billing} />
       <header style={{ background: "var(--parch)", borderBottom: "1px solid rgba(0,31,31,.06)", position: "sticky", top: 0, zIndex: 20 }}>
-        <div className="container" style={{ minHeight: 64, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 32px", paddingTop: 8 }}>
+        <div className="container" style={{ minHeight: 64, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 24px", paddingTop: 8 }}>
           <Logo href="/" size={19} />
-          <nav aria-label="App" className="app-nav" style={{ display: "flex", flexWrap: "wrap", gap: 4, flex: 1, fontSize: 14, fontWeight: 500 }}>
+          <nav aria-label="App" className="app-nav" style={{ display: "flex", flexWrap: "nowrap", gap: 2, flex: 1, minWidth: 0, fontSize: 14, fontWeight: 500 }}>
             {nav.map(([href, label]) => {
               const active = path === href || (href !== "/dashboard" && path?.startsWith(href.split("/").slice(0, 2).join("/")));
-              return <Link key={href} href={href} style={{ padding: "8px 14px", borderRadius: 22, textDecoration: "none", color: active ? "var(--ink)" : "var(--slate)", background: active ? "var(--meadow)" : "transparent" }}>{label}</Link>;
+              return <Link key={href} href={href} className="app-tab" aria-current={active ? "page" : undefined} style={{ padding: "8px 12px", borderRadius: 10, whiteSpace: "nowrap", textDecoration: "none", color: active ? "var(--ink)" : "var(--slate)", background: active ? "#fff" : "transparent", boxShadow: active ? "0 0 0 1px var(--line)" : "none" }}>{label}</Link>;
             })}
           </nav>
           <div className="app-account" ref={acct} style={{ position: "relative" }}>
             <button type="button" className="acct-btn" onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu}>
-              <span className="hide-sm" style={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{profile.name}</span>
-              <PlanBadge billing={billing} />
+                            <PlanBadge billing={billing} />
               <span style={{ width: 34, height: 34, borderRadius: "50%", background: profile.color || "var(--forest)", color: "#fff", fontWeight: 500, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--serif)", fontStyle: "italic", fontSize: 16 }}>{hotelInitial}</span>
               <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden style={{ transform: menu ? "rotate(180deg)" : "none", transition: "transform .2s ease" }}><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
             </button>
             {menu && (
               <div role="menu" className="card acct-menu" style={{ position: "absolute", right: 0, top: 48, width: 260, padding: 8, display: "flex", flexDirection: "column", zIndex: 30, animation: "fadeUp .18s ease both" }}>
                 <div style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 12px 12px" }}>
-                  <span style={{ flex: "none", width: 38, height: 38, borderRadius: "50%", background: "var(--surface-2)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 500 }}>{initial}</span>
+                  <span style={{ flex: "none", width: 38, height: 38, borderRadius: "50%", background: profile.color || "var(--forest)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--serif)", fontStyle: "italic", fontSize: 17 }}>{hotelInitial}</span>
                   <span style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
                     <b style={{ fontWeight: 500, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{user.name || profile.name}</b>
                     <span style={{ fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{profile.name}</span>

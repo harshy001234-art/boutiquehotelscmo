@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Notice } from "@/components/Notice";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { AMENITIES, COLLECTIONS, FOCUS_STATES, SECTIONS, STATES, contentWords, photoUrl, publishProblems, type Listing } from "@/lib/stays";
@@ -82,7 +83,7 @@ export default function HotelPageEditor() {
         <span className="pill" style={{ background: live ? "var(--meadow)" : "#f0eee8", fontSize: 13 }}>{live ? "● Live" : "Not published"}</span>
       </section>
 
-      {live && <div className="notice" style={{ background: "var(--mint)", color: "var(--forest)" }}>Your page: <a href={`/stays/hotel/${l.slug}`} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 600, color: "inherit" }}>boutiquehotelscmo.com/stays/hotel/{l.slug}</a></div>}
+      {live && <Notice tone="success">Live at <a href={`/stays/hotel/${l.slug}`} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 500 }}>boutiquehotelscmo.com/stays/hotel/{l.slug}</a></Notice>}
 
       <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
         <h2 style={{ fontSize: 20 }}>The basics</h2>

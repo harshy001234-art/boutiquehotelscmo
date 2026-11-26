@@ -7,6 +7,7 @@ import { useGuests, useLeads, useStays } from "@/lib/store";
 import { stayFromLead } from "@/lib/journey";
 import { LOST_REASONS, STAGES, TYPE_LABEL, type Lead, type Stage } from "@/lib/inbox/analyze";
 import { Results } from "@/components/inbox/Results";
+import { Notice } from "@/components/Notice";
 import { useBilling } from "@/lib/useBilling";
 import { accessFor, type Access } from "@/lib/plan";
 import { ackText, autoAnswer, draftFollowUp, draftReply } from "@/lib/inbox/draft";
@@ -114,16 +115,15 @@ export default function InboxPage() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
         <div>
           <h1 style={{ fontSize: 40, lineHeight: 1 }}>Inbox</h1>
-          <p className="muted" style={{ marginTop: 8 }}>Booking enquiries from <b style={{ color: "var(--ink)", fontWeight: 500 }}>{meta.email}</b>{meta.lastScanAt ? ` · updated ${ago(meta.lastScanAt)} ago` : ""}</p>
+          <p className="muted" style={{ marginTop: 8 }}><b style={{ color: "var(--ink)", fontWeight: 500 }}>{meta.email}</b> · {busy === "scan" ? "checking now…" : meta.lastScanAt ? `checked ${ago(meta.lastScanAt)} ago` : "not checked yet"}</p>
         </div>
-        <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", fontSize: 14 }}>
-          <span className="muted">{busy === "scan" ? "Checking for new emails…" : "Updates by itself every hour"}</span>
-          <button className="auth-link" style={{ fontSize: 14 }} disabled={!!busy} onClick={() => scan(meta.lastScanDays && meta.lastScanDays <= 30 ? meta.lastScanDays : 30)}>Refresh now</button>
-          <button className="auth-link" style={{ fontSize: 14 }} disabled={!!busy} onClick={() => scan(90)} title="Look through the last 90 days">Check older emails</button>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <button type="button" className="btn btn-o btn-sm" disabled={!!busy} onClick={() => scan(meta.lastScanDays && meta.lastScanDays <= 30 ? meta.lastScanDays : 30)}>{busy === "scan" ? "Checking…" : "Refresh"}</button>
+          <button type="button" className="auth-link" style={{ fontSize: 13 }} disabled={!!busy} onClick={() => scan(90)} title="Look through the last 90 days">Look back 90 days</button>
         </div>
       </div>
-      {plan === "trial" && <p className="notice" style={{ background: "var(--lav)", color: "var(--iris)" }}>Free trial: see your full total, open 5 enquiries, send 3 replies and 1 proposal. <a href="/billing" style={{ color: "inherit", fontWeight: 600 }}>Choose a plan</a> to unlock everything.</p>}
-      {plan === "expired" && <p className="notice" style={{ background: "#fbe9ec", color: "#9b1c1c" }}>Your free trial has ended. Your enquiries are still being found. <a href="/billing" style={{ color: "inherit", fontWeight: 600 }}>Choose a plan</a> to open them all and reply.</p>}
+      {plan === "trial" && <Notice tone="info" action={{ href: "/billing", label: "See plans" }}>Trial: 5 enquiries open, 3 replies and 1 proposal.</Notice>}
+      {plan === "expired" && <Notice tone="danger" action={{ href: "/billing", label: "Choose a plan" }}>Your trial has ended. New enquiries are still found.</Notice>}
       {busy === "scan" && !meta.lastScanAt && <p className="notice">Reading your recent emails. This can take up to a minute the first time.</p>}
       {msg && <p className={msg.bad ? "error" : "notice"} role="status">{msg.t}</p>}
       {meta.error && !msg && <p className="error">{meta.error}</p>}
@@ -139,7 +139,7 @@ export default function InboxPage() {
           <Stat big={String(stats.follow)} label="Quotes gone quiet" sub="You sent a price, no answer" />
           <Stat big={String(stats.high)} label="High priority" sub="Weddings, groups, long waits" />
         </div>
-        {!profile.kb?.rooms && !profile.kb?.checkIn && <p className="notice" style={{ background: "var(--lav)", color: "var(--iris)" }}>Tip: add your rooms, check-in times and policies in <a href="/settings#answers" style={{ color: "inherit", fontWeight: 600 }}>Hotel profile → Answers for guest emails</a>, and replies will answer guests&apos; questions for you.</p>}
+        {!profile.kb?.rooms && !profile.kb?.checkIn && <Notice tone="info" action={{ href: "/settings#answers", label: "Add answers" }}>Add your rooms, check-in times and policies so replies can answer guests&apos; questions.</Notice>}
         <p className="muted" style={{ fontSize: 13 }}>Estimate: your average rate × rooms × nights. Booked stays are not counted.</p>
       </section>
 

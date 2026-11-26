@@ -6,10 +6,10 @@ import { useProfile } from "@/lib/profile";
 import { useGuests, useStays } from "@/lib/store";
 import { CampaignTabs } from "@/components/CampaignTabs";
 import { useBilling } from "@/lib/useBilling";
+import { Notice } from "@/components/Notice";
 import { STEP_INFO, fillStep, mergeJourney, nextStep, stepDate, type JourneySettings, type Stay, type StepId } from "@/lib/journey";
 
 const STEPS: StepId[] = ["welcome", "thanks", "comeback"];
-const tints: Record<StepId, string> = { welcome: "var(--mint)", thanks: "var(--lav)", comeback: "var(--lime)" };
 const short = (iso: string | null) => (iso ? new Date(iso + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "–");
 
 export default function JourneyPage() {
@@ -56,8 +56,8 @@ export default function JourneyPage() {
         <p className="lead" style={{ maxWidth: 720, marginTop: 6 }}>A welcome before guests arrive, a thank-you with a review link after they leave, and an invitation to come back. Set them up once.</p>
       </section>
 
-      {plan === "trial" && <p className="notice" style={{ background: "var(--lav)", color: "var(--iris)" }}>Free trial: up to 3 automatic guest emails go out, so you can see them work. <a href="/billing" style={{ color: "inherit", fontWeight: 600 }}>Pro</a> sends them for every stay.</p>}
-      {(plan === "essential" || plan === "expired") && <p className="notice" style={{ background: "var(--lav)", color: "var(--iris)" }}>Automatic guest emails are part of Pro. You can set them up now; they start sending when you <a href="/billing" style={{ color: "inherit", fontWeight: 600 }}>upgrade to Pro</a>.</p>}
+      {plan === "trial" && <Notice tone="info" action={{ href: "/billing", label: "See plans" }}>Trial: up to 3 automatic emails go out.</Notice>}
+      {(plan === "essential" || plan === "expired") && <Notice tone="info" action={{ href: "/billing", label: "Upgrade to Pro" }}>Automatic guest emails are part of Pro. You can set them up now.</Notice>}
       <section style={{ display: "grid", gap: 12 }}>
         {STEPS.map((id) => {
           const st = j[id], info = STEP_INFO[id];
@@ -68,10 +68,9 @@ export default function JourneyPage() {
                 <button type="button" role="switch" aria-checked={st.on} aria-label={info.title} onClick={() => setStep(id, { on: !st.on })} style={{ flex: "none", width: 46, height: 28, borderRadius: 20, border: 0, background: st.on ? "var(--forest)" : "#d9d5ca", position: "relative", cursor: "pointer" }}>
                   <span style={{ position: "absolute", top: 3, left: st.on ? 21 : 3, width: 22, height: 22, borderRadius: "50%", background: "#fff", transition: "left .2s" }} />
                 </button>
-                <span style={{ width: 38, height: 38, borderRadius: 12, background: tints[id], display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600 }}>{STEPS.indexOf(id) + 1}</span>
+                <span style={{ width: 38, height: 38, borderRadius: "50%", background: "var(--surface-2)", border: "1px solid var(--line)", fontSize: 14, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600 }}>{STEPS.indexOf(id) + 1}</span>
                 <div style={{ flex: "1 1 220px", minWidth: 0 }}>
                   <b style={{ fontWeight: 500, fontSize: 17 }}>{info.title}</b>
-                  <div className="muted" style={{ fontSize: 14 }}>{info.when(st.days)}</div>
                 </div>
                 <select className="input" value={st.days} onChange={(e) => setStep(id, { days: Number(e.target.value) })} style={{ width: "auto", minHeight: 40 }} aria-label={`When to send: ${info.title}`}>
                   {info.dayOptions.map((d) => <option key={d} value={d}>{info.when(d)}</option>)}

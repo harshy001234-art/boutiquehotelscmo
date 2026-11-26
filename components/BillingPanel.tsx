@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { PLAN_INFO, timeLeft, useBilling, type ClientBilling } from "@/lib/useBilling";
 
 const plans = [
-  { id: "essential" as const, for: "For inns and B&Bs getting organized", feat: ["Email campaigns to 1,000 guests", "Inbox recovery: every enquiry, replies from your address", "Review replies and results"] },
-  { id: "pro" as const, for: "One direct booking a month pays for it", feat: ["Everything in Essential, for 10,000 guests", "Instant replies, follow-ups and proposals", "Automatic guest emails and monthly report"] },
+  { id: "essential" as const, for: "For inns and B&Bs getting organized", feat: ["Email campaigns to 1,000 guests", "Every enquiry in your Inbox, replies from your address", "Review replies and results"] },
+  { id: "pro" as const, for: "One direct booking a month pays for it", feat: ["Everything in Essential, for 10,000 guests", "Instant replies, follow-ups and proposals", "Automatic guest emails and a monthly report"] },
 ];
 
 /** Hotel profile → Billing: current plan, choose a plan, manage the subscription. */
@@ -58,21 +58,22 @@ export function BillingPanel() {
   const paid = billing.plan === "essential" || billing.plan === "pro";
   const act = async (key: string, fn: () => Promise<string>) => { setBusy(key); setMsg(""); const e = await fn(); if (e) { setMsg(e); setBusy(""); } };
 
+  const fmt = (d?: string | null) => d ? new Date(d).toLocaleDateString("en-US", { month: "long", day: "numeric" }) : "";
+  const sub = billing.subscription;
+  const status = paid
+    ? sub?.cancelAtPeriodEnd ? `Cancelled · active until ${fmt(sub.renewsAt)}` : sub?.status === "past_due" ? "Payment failed · please update your card" : sub?.renewsAt ? `Renews ${fmt(sub.renewsAt)}` : "Active"
+    : billing.plan === "trial" ? `Ends in ${timeLeft(billing.trialEndsAt).replace(/ left$/, "")}` : "Your guests, designs and drafts are saved";
+  const pill = paid ? (sub?.status === "past_due" ? ["Action needed", "#fbe9ec", "var(--oxblood)"] : ["Active", "var(--meadow)", "var(--forest)"]) : billing.plan === "trial" ? ["Trial", "var(--info-bg)", "var(--info-fg)"] : ["Ended", "#fbe9ec", "var(--oxblood)"];
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <div style={{ background: paid ? "var(--meadow)" : billing.plan === "expired" ? "#fbe9ec" : "var(--surface-2)", border: "1px solid var(--line)", borderRadius: 14, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 4 }}>
-        <span style={{ fontSize: 17, fontWeight: 500 }}>
-          {paid ? `${PLAN_INFO[billing.plan as "essential" | "pro"].name} plan` : billing.plan === "trial" ? `Free trial · ${timeLeft(billing.trialEndsAt)}` : "Your free trial has ended"}
+    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", paddingBottom: 18, borderBottom: "1px solid var(--line)" }}>
+        <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <span className="label">Current plan</span>
+          <b style={{ fontSize: 22, fontWeight: 500 }}>{paid ? PLAN_INFO[billing.plan as "essential" | "pro"].name : billing.plan === "trial" ? "Free trial" : "Trial ended"}</b>
+          <span className="muted" style={{ fontSize: 14 }}>{status}</span>
         </span>
-        <span style={{ fontSize: 13, color: "var(--slate)" }}>
-          {paid
-            ? billing.subscription?.cancelAtPeriodEnd
-              ? `Cancelled. Your plan stays active until ${new Date(billing.subscription.renewsAt || "").toLocaleDateString("en-US", { month: "long", day: "numeric" })}.`
-              : `Up to ${PLAN_INFO[billing.plan as "essential" | "pro"].guests.toLocaleString("en-US")} guests.${billing.subscription?.renewsAt ? ` Renews ${new Date(billing.subscription.renewsAt).toLocaleDateString("en-US", { month: "long", day: "numeric" })}.` : ""}${billing.subscription?.status === "past_due" ? " Your last payment didn't go through; please update your card." : ""}`
-            : billing.plan === "trial"
-              ? "Up to 200 guests, 100 emails every 12 hours, 5 enquiries, 3 replies and 1 proposal. Choose a plan any time to remove the limits."
-              : "Choose a plan to keep sending. Your designs, drafts and guests are all saved."}
-        </span>
+        <span className="pill" style={{ background: pill[1], color: pill[2], fontSize: 12, fontWeight: 600 }}>{pill[0]}</span>
       </div>
 
       {paid ? (
@@ -81,19 +82,25 @@ export function BillingPanel() {
           <a href="/contact" className="btn btn-o btn-sm">Change plan</a>
         </div>
       ) : (
-        <div className="grid-2" style={{ gap: 12 }}>
-          {plans.map((p) => (
-            <div key={p.id} style={{ border: p.id === "pro" ? "1.5px solid var(--ink)" : "1.5px solid #e4e0d6", borderRadius: 16, padding: 16, display: "flex", flexDirection: "column", gap: 8, background: p.id === "pro" ? "var(--lav)" : "#fff" }}>
-              <span style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><b style={{ fontWeight: 500, fontSize: 17 }}>{PLAN_INFO[p.id].name}</b><span><b style={{ fontWeight: 500, fontSize: 22 }}>{PLAN_INFO[p.id].price}</b><span className="muted" style={{ fontSize: 13 }}>/mo</span></span></span>
-              <span className="muted" style={{ fontSize: 13 }}>{p.for}</span>
-              {p.feat.map((f) => <span key={f} style={{ fontSize: 13 }}>✓ {f}</span>)}
-              <button type="button" className={p.id === "pro" ? "btn btn-sm" : "btn btn-o btn-sm"} style={{ marginTop: 6 }} disabled={!!busy} onClick={() => act(p.id, () => checkout(p.id))}>{busy === p.id ? "Opening checkout…" : `Choose ${PLAN_INFO[p.id].name}`}</button>
-            </div>
-          ))}
+        <div className="grid-2" style={{ gap: 14 }}>
+          {plans.map((p) => {
+            const pro = p.id === "pro";
+            return (
+              <div key={p.id} style={{ border: pro ? "1.5px solid var(--ink)" : "1px solid var(--line)", borderRadius: 18, padding: 20, display: "flex", flexDirection: "column", gap: 10, background: "#fff" }}>
+                <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}><b style={{ fontWeight: 500, fontSize: 17 }}>{PLAN_INFO[p.id].name}</b>{pro && <span className="pill" style={{ background: "var(--ink)", color: "#fff", fontSize: 11 }}>Recommended</span>}</span>
+                <span><b style={{ fontWeight: 500, fontSize: 32, letterSpacing: "-0.02em" }}>{PLAN_INFO[p.id].price}</b><span className="muted" style={{ fontSize: 14 }}> / month</span></span>
+                <span className="muted" style={{ fontSize: 14 }}>{p.for}</span>
+                <span style={{ display: "flex", flexDirection: "column", gap: 8, margin: "4px 0 6px" }}>
+                  {p.feat.map((f) => <span key={f} style={{ display: "flex", gap: 8, fontSize: 14, lineHeight: 1.35 }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2.4" aria-hidden style={{ flex: "none", marginTop: 1 }}><path d="M5 12l5 5 9-10" /></svg>{f}</span>)}
+                </span>
+                <button type="button" className={pro ? "btn btn-sm" : "btn btn-o btn-sm"} style={{ marginTop: "auto" }} disabled={!!busy} onClick={() => act(p.id, () => checkout(p.id))}>{busy === p.id ? "Opening checkout…" : `Choose ${PLAN_INFO[p.id].name}`}</button>
+              </div>
+            );
+          })}
         </div>
       )}
       {msg && <p className="notice" role="status">{msg}</p>}
-      <span className="muted" style={{ fontSize: 12 }}>Payments are handled securely by Dodo Payments, our reseller, who also takes care of sales tax.</span>
+      <span className="muted" style={{ fontSize: 12 }}>Secure checkout by Dodo Payments, who also handle sales tax. Cancel anytime.</span>
     </div>
   );
 }
@@ -114,7 +121,7 @@ export function BillingBanner({ billing }: { billing: ClientBilling | null }) {
 export function PlanBadge({ billing, big }: { billing: ClientBilling | null; big?: boolean }) {
   if (!billing?.enabled) return null;
   const paid = billing.plan === "essential" || billing.plan === "pro";
-  const label = paid ? PLAN_INFO[billing.plan as "essential" | "pro"].name : billing.plan === "trial" ? (big ? `Free trial · ${timeLeft(billing.trialEndsAt)}` : "Trial") : "Trial ended";
-  const [bg, fg] = billing.plan === "pro" ? ["var(--ink)", "var(--meadow)"] : billing.plan === "essential" ? ["var(--meadow)", "var(--forest)"] : billing.plan === "trial" ? ["transparent", "var(--slate)"] : ["#fbe9ec", "var(--oxblood)"];
-  return <span className="pill" style={{ background: bg, color: fg, border: billing.plan === "trial" ? "1px solid var(--line)" : 0, fontSize: big ? 12 : 11, padding: big ? "3px 9px" : "2px 8px", fontWeight: 600, letterSpacing: ".02em" }}>{billing.plan === "pro" ? "✦ " : ""}{label}</span>;
+  const label = paid ? PLAN_INFO[billing.plan as "essential" | "pro"].name : billing.plan === "trial" ? (big ? `Free trial · ${timeLeft(billing.trialEndsAt)}` : `Trial · ${timeLeft(billing.trialEndsAt).replace(/ hours?/, "h").replace(/ days?/, "d").replace(/ minutes?/, "m")}`) : "Trial ended";
+  const [bg, fg] = billing.plan === "pro" ? ["var(--ink)", "var(--meadow)"] : billing.plan === "essential" ? ["var(--meadow)", "var(--forest)"] : billing.plan === "trial" ? ["var(--info-bg)", "var(--info-fg)"] : ["#fbe9ec", "var(--oxblood)"];
+  return <span className="pill" style={{ background: bg, color: fg, fontSize: big ? 12 : 11, padding: big ? "3px 9px" : "2px 8px", fontWeight: 600, letterSpacing: ".02em" }}>{billing.plan === "pro" ? "✦ " : ""}{label}</span>;
 }
