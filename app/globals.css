@@ -45,7 +45,8 @@ button { font-family: inherit; }
 .sh { box-shadow: var(--shadow); }
 .card { background: var(--paper); border-radius: 22px; box-shadow: var(--shadow); }
 .lift { transition: transform .3s ease, box-shadow .3s ease; }
-.lift:hover { transform: translateY(-3px); }
+/* Hover lifts only when the page is still: cards gliding under a resting cursor must not flicker and repaint. */
+html:not(.is-scrolling) .lift:hover { transform: translateY(-3px); }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 29px; border: 1.5px solid var(--ink); background: var(--ink); color: #fff; font-weight: 500; font-size: 16px; text-decoration: none; cursor: pointer; transition: background-color .2s ease, color .2s ease, transform .2s ease; }
 .btn:hover { background: var(--ink-2); }
@@ -271,7 +272,7 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 
 /* Cards with live demos get their own GPU layer, so their updates never repaint the rest of the page */
 .anim-layer { contain: layout paint; }
-.anim-layer:hover { will-change: transform; }
+html:not(.is-scrolling) .anim-layer:hover { will-change: transform; }
 .badge, .marquee-mask { will-change: transform; contain: paint; }
 
 @media (max-width: 1180px) { .pricing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
@@ -349,3 +350,25 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 }
 .st-clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 @media (max-width: 900px) { .st-float-a { left: -8px; bottom: 40px; } .st-float-b { right: -8px; top: 30px; } .st-float b { font-size: 21px; } }
+
+/* Animated "…" after a status word */
+.dots::after { content: ""; display: inline-block; width: 1.1em; text-align: left; animation: dots 1.2s steps(1) infinite; }
+@keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+/* Sections rise into place the first time they scroll into view (only ones below the fold at load). */
+[data-reveal="wait"] { opacity: 0; transform: translateY(28px); }
+[data-reveal="in"] { opacity: 1; transform: none; transition: opacity .8s cubic-bezier(.2,.8,.2,1), transform .8s cubic-bezier(.2,.8,.2,1); }
+.card-go { transition: transform .25s ease; }
+html:not(.is-scrolling) .lift:hover .card-go { transform: translateX(3px) rotate(-8deg); }
+
+/* Footer */
+.site-footer { position: relative; overflow: hidden; background: var(--ink); color: #fff; margin-top: 24px; border-radius: 32px 32px 0 0; }
+.ft-glow { position: absolute; width: 640px; height: 640px; right: -200px; top: -260px; border-radius: 50%; background: radial-gradient(circle, rgba(169,235,169,.18), rgba(169,235,169,0) 65%); animation: blobB 18s ease-in-out infinite; pointer-events: none; }
+.ft-link { color: #d6e0de; text-decoration: none; background-image: linear-gradient(currentColor, currentColor); background-size: 0% 1px; background-repeat: no-repeat; background-position: 0 100%; transition: background-size .3s ease, color .2s ease; align-self: flex-start; padding-bottom: 2px; }
+.ft-link:hover { color: #fff; background-size: 100% 1px; }
+.ft-arrow { display: inline-block; transition: transform .25s ease; }
+.ft-cta:hover .ft-arrow { transform: translateX(4px); }
+.ft-word { font-size: min(9.2vw, 128px); line-height: .8; letter-spacing: -0.05em; font-weight: 500; white-space: nowrap; color: rgba(255,255,255,.06); user-select: none; margin-bottom: -8px; overflow: hidden; }
+.ft-word span { font-family: var(--serif); font-style: italic; color: rgba(205,250,206,.12); }
+
+/* The sample letter redraws its sketch each time it changes; keep that stroke-by-stroke drawing short so scrolling stays light. */
+#platform .ink path, #platform .ink circle { animation-duration: 1.4s; animation-delay: .1s; }

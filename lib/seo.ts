@@ -4,7 +4,7 @@ export const SITE = "https://boutiquehotelscmo.com";
 export const BRAND = "boutiquehotelscmo";
 export const TAGLINE = "Email marketing for boutique hotels";
 export const DESCRIPTION =
-  "Email marketing software for boutique and independent hotels. Write and send holiday campaigns, guest emails, social posts and review replies in your hotel's voice, and win more direct bookings without an agency. Free 3-day trial.";
+  "Get more direct bookings for your boutique hotel. Answer every enquiry in your inbox, send offers guests accept in one click, email past guests and reply to reviews, all in your hotel's voice. Free 3-day trial.";
 
 export const KEYWORDS = [
   "boutique hotel marketing", "hotel email marketing", "email marketing for hotels", "boutique hotel email marketing",

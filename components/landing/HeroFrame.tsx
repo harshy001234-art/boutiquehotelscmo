@@ -29,7 +29,7 @@ export function HeroFrame() {
   const t = useCountUp();
   const kpis = [
     { l: "Direct bookings", v: `$${(18.4 * t).toFixed(1)}k`, d: "↑ 22%", bg: "var(--mint)", ink: "#003d3d", s: spark([4, 6, 5, 8, 7, 10, 12, 11, 15, 18]) },
-    { l: "Emails opened", v: `${Math.round(51 * t)}%`, d: "↑ 6 pts", bg: "var(--lime)", ink: "#515c0b", s: spark([40, 42, 41, 45, 44, 47, 49, 48, 51]) },
+    { l: "Enquiries answered", v: `${Math.round(96 * t)}%`, d: "↑ 31 pts", bg: "var(--lime)", ink: "#515c0b", s: spark([40, 42, 41, 45, 44, 47, 49, 48, 51]) },
     { l: "Guests", v: Math.round(2418 * t).toLocaleString("en-US"), d: "+164", bg: "var(--lav)", ink: "#652ea3", s: spark([1800, 1900, 1950, 2050, 2100, 2200, 2260, 2350, 2418]) },
     { l: "OTA fees saved", v: `$${(3.3 * t).toFixed(1)}k`, d: "↑ 18%", bg: "var(--blush)", ink: "#7a2251", s: spark([1, 1.4, 1.3, 1.9, 2.2, 2.1, 2.7, 3, 3.3]) },
   ];
@@ -55,7 +55,7 @@ export function HeroFrame() {
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <span className="pill" style={{ background: "var(--meadow)", fontSize: 14, padding: "8px 14px", gap: 8 }}>
                 <span style={{ position: "relative", width: 8, height: 8 }}><span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--forest)" }} /><span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--forest)", animation: "ping 1.6s ease-out infinite" }} /></span>
-                Christmas email due now
+                3 guests waiting for a reply
               </span>
               <Link href="/signup" className="btn btn-sm">+ New campaign</Link>
             </div>

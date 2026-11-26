@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Logo } from "./Logo";
+import { Logo, LogoMark, Wordmark } from "./Logo";
 import { useAuth } from "@/lib/auth";
 
 const chevron = (
@@ -65,18 +65,46 @@ export function SiteHeader() {
   );
 }
 
+const FOOT: [string, [string, string][]][] = [
+  ["Product", [["Revenue Recovery Inbox", "/#inbox-audit"], ["Email campaigns", "/#platform"], ["Proposals", "/#platform"], ["Guest journey", "/#platform"], ["Pricing", "/#pricing"]]],
+  ["For hotels", [["List your hotel free", "/hotel-page"], ["Find a boutique hotel", "/stays"], ["How it works", "/#how"], ["Questions", "/#faq"]]],
+  ["Company", [["Blog", "/blog"], ["Contact", "/contact"], ["Privacy", "/privacy"], ["Terms", "/terms"]]],
+];
+
 export function SiteFooter() {
+  const { user } = useAuth();
   return (
-    <footer className="container" style={{ padding: "28px 24px 48px", display: "flex", flexWrap: "wrap", gap: "16px 32px", justifyContent: "space-between", fontSize: 14, color: "var(--lichen)", borderTop: "1px solid rgba(0,31,31,.1)" }}>
-      <span style={{ display: "flex", flexDirection: "column", gap: 4 }}><span>© 2026 boutiquehotelscmo.com</span><a href="mailto:send@boutiquehotelscmo.com" style={{ textDecoration: "none" }}>send@boutiquehotelscmo.com</a></span>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 24 }}>
-        <Link href="/#platform" style={{ textDecoration: "none" }}>Platform</Link>
-        <Link href="/#pricing" style={{ textDecoration: "none" }}>Pricing</Link>
-        <Link href="/blog" style={{ textDecoration: "none" }}>Blogs</Link>
-        <Link href="/stays" style={{ textDecoration: "none" }}>Find a boutique hotel</Link>
-        <Link href="/contact" style={{ textDecoration: "none" }}>Contact</Link>
-        <Link href="/privacy" style={{ textDecoration: "none" }}>Privacy</Link>
-        <Link href="/terms" style={{ textDecoration: "none" }}>Terms</Link>
+    <footer className="site-footer">
+      <div aria-hidden className="ft-glow" />
+      <div className="container" style={{ position: "relative", display: "flex", flexDirection: "column", gap: 56, padding: "72px 24px 32px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 24, justifyContent: "space-between", alignItems: "flex-end", paddingBottom: 48, borderBottom: "1px solid rgba(255,255,255,.12)" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 560 }}>
+            <span style={{ fontSize: "clamp(34px,4.4vw,56px)", lineHeight: 1, letterSpacing: "-0.03em", fontWeight: 500 }}>Fill your rooms <span style={{ fontFamily: "var(--serif)", fontStyle: "italic", color: "var(--meadow)" }}>direct.</span></span>
+            <span style={{ fontSize: 17, color: "#b9cbc9" }}>Reply to every enquiry, bring past guests back, keep the commission.</span>
+          </div>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <Link href={user ? "/dashboard" : "/signup"} className="btn btn-meadow ft-cta">{user ? "Open studio" : "Start free"} <span aria-hidden className="ft-arrow">→</span></Link>
+            <Link href="/contact" className="btn btn-o" style={{ color: "#fff", borderColor: "rgba(255,255,255,.5)", background: "transparent" }}>Talk to us</Link>
+          </div>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 36 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 14, gridColumn: "span 1", minWidth: 220 }}>
+            <Link href="/" aria-label="boutiquehotelscmo home" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}><LogoMark size={32} dark /><Wordmark size={19} dark /></Link>
+            <span style={{ fontSize: 14, lineHeight: 1.5, color: "#9fb3b1", maxWidth: 260 }}>Direct bookings and guest email for US boutique hotels, inns and B&amp;Bs.</span>
+            <a href="mailto:send@boutiquehotelscmo.com" className="ft-link" style={{ fontSize: 14 }}>send@boutiquehotelscmo.com</a>
+          </div>
+          {FOOT.map(([h, links]) => (
+            <nav key={h} aria-label={h} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <span style={{ fontSize: 12, letterSpacing: ".12em", textTransform: "uppercase", color: "#7f9896" }}>{h}</span>
+              {links.map(([l, href]) => <Link key={l} href={href} className="ft-link" style={{ fontSize: 15 }}>{l}</Link>)}
+            </nav>
+          ))}
+        </div>
+        <div className="ft-word" aria-hidden>boutiquehotels<span>cmo</span></div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "space-between", fontSize: 13, color: "#7f9896", borderTop: "1px solid rgba(255,255,255,.12)", paddingTop: 20 }}>
+          <span>© 2026 boutiquehotelscmo.com</span>
+          <span>Every email includes an unsubscribe link and your address, as US law requires.</span>
+        </div>
       </div>
     </footer>
   );

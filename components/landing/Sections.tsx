@@ -3,52 +3,90 @@ import { faq } from "@/lib/faq";
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { SampleButton } from "./SampleGallery";
 import { useAuth } from "@/lib/auth";
+import { useInView } from "@/lib/useInView";
+import { CountUp } from "./CountUp";
 
 const steps = [
-  { t: "Tell us about your hotel", d: "Your rooms, your town, what guests love and how you sound. About five minutes, once.", stat: "5 min" },
-  { t: "Pick an occasion", d: "Choose from the calendar or start a blank brief. The studio writes, picks subject lines and designs it in your colours.", stat: "30 sec" },
-  { t: "Send to the right guests", d: "Press Send and we deliver it in your hotel\u2019s name, or paste it into your email platform. Then watch the direct bookings come in.", stat: "0% OTA fee" },
+  { t: "Tell us about your hotel", d: "Rooms, prices, what guests love and how you like to sound. About five minutes, once.", stat: "5 min" },
+  { t: "Connect your inbox", d: "We find every guest who asked about a stay and write a reply for each one. You check it and press send.", stat: "1 min" },
+  { t: "Pick an occasion", d: "Choose a holiday from the calendar. The email is written and designed in your colors.", stat: "30 sec" },
+  { t: "Send it and get booked", d: "It goes out from your own address to the right guests. They book with you, not a booking site.", stat: "0% fee" },
 ];
+const OCC: [string, string, string][] = [["31", "New Year's Eve", "New Year's"], ["14", "Valentine's", "Valentine's"], ["15", "Presidents' Day", "Presidents' Day"], ["9", "Mother's Day", "Mother's Day"], ["31", "Memorial Day", "Memorial Day"], ["4", "Fourth of July", "Fourth of July"]];
+const ENQ: [string, string, string][] = [["Sarah M.", "2 rooms · Dec 19–21", "$1,374"], ["James K.", "3 nights · asks about pets", "$960"], ["Lee wedding", "12 rooms · June 14", "$8,200"]];
+
+function OccasionPicker({ run }: { run: boolean }) {
+  const [k, setK] = useState(0);
+  useEffect(() => { if (!run) return; const id = setInterval(() => setK((x) => (x + 1) % OCC.length), 1100); return () => clearInterval(id); }, [run]);
+  return (
+    <div key="s2" className="fade-up" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <span className="label">Pick an occasion</span>
+      <div className="grid-3" style={{ gap: 10 }}>
+        {OCC.map(([d, n], i) => (
+          <span key={n} style={{ border: `1.5px solid ${i === k ? "var(--ink)" : "#ece9e1"}`, background: i === k ? "var(--meadow)" : "#fff", borderRadius: 14, padding: "14px 12px", display: "flex", flexDirection: "column", gap: 4, transform: i === k ? "translateY(-3px)" : "none", transition: "background-color .35s ease, border-color .35s ease, transform .35s ease" }}><span style={{ fontSize: 24, fontWeight: 500 }}>{d}</span><span style={{ fontSize: 13 }}>{n}</span></span>
+        ))}
+      </div>
+      <span key={k} className="btn btn-sm fade-up" style={{ alignSelf: "flex-end" }}>✦ Write the {OCC[k][2]} email</span>
+    </div>
+  );
+}
+
+function InboxFinder() {
+  return (
+    <div key="s1" className="fade-up" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><span className="label">Your inbox</span><span className="pill" style={{ background: "var(--meadow)", color: "var(--forest)" }}>Read-only</span></span>
+      {ENQ.map(([n, w, v], i) => (
+        <span key={n} style={{ display: "flex", alignItems: "center", gap: 12, border: "1px solid #ece9e1", borderRadius: 14, padding: "12px 14px", opacity: 0, animation: `fadeUp .45s ease forwards ${0.3 + i * 0.5}s` }}>
+          <span style={{ width: 34, height: 34, borderRadius: "50%", background: ["var(--butter)", "var(--mint)", "var(--petal)"][i], display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 500, flex: "none" }}>{n[0]}</span>
+          <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}><b style={{ fontWeight: 500, fontSize: 15 }}>{n}</b><span className="muted" style={{ fontSize: 13 }}>{w}</span></span>
+          <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}><b style={{ fontWeight: 500 }}>{v}</b><span className="pill" style={{ background: "var(--lav)", color: "var(--iris)", fontSize: 11, padding: "2px 8px", opacity: 0, animation: `fadeUp .4s ease forwards ${0.9 + i * 0.5}s` }}>Reply drafted ✓</span></span>
+        </span>
+      ))}
+      <span style={{ background: "var(--parch)", borderRadius: 12, padding: "10px 14px", fontSize: 13, color: "var(--slate)", opacity: 0, animation: "fadeUp .4s ease forwards 2.2s" }}>3 guests waiting · <b style={{ color: "var(--ink)", fontWeight: 500 }}>$10,534</b> in possible bookings</span>
+    </div>
+  );
+}
 
 export function HowItWorks() {
   const [step, setStep] = useState(0);
   const [tick, setTick] = useState(0);
+  const root = useRef<HTMLElement>(null);
+  const on = useInView(root);
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const id = setInterval(() => setStep((s) => (s + 1) % 3), 6000);
+    if (!on || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = setInterval(() => setStep((s) => (s + 1) % steps.length), 6000);
     return () => clearInterval(id);
-  }, [tick]);
+  }, [tick, on]);
   const go = (i: number) => { setStep(i); setTick((x) => x + 1); };
   return (
-    <section id="how" className="container anim-layer" style={{ paddingBottom: 116, display: "flex", flexDirection: "column", gap: 36 }}>
+    <section ref={root} id="how" className="container" style={{ paddingBottom: 116, display: "flex", flexDirection: "column", gap: 36 }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "20px 48px", justifyContent: "space-between", alignItems: "flex-end" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 20, flex: "1 1 460px" }}>
           <span className="badge">How it works<span className="dot">→</span></span>
-          <h2 className="h2">From blank page to booked in three steps</h2>
+          <h2 className="h2">Up and running in five minutes</h2>
         </div>
-        <p className="lead" style={{ flex: "1 1 320px", maxWidth: 400 }}>No agency, no designer, no copywriter. Just your hotel, your guests and about five minutes.</p>
+        <p className="lead" style={{ flex: "1 1 320px", maxWidth: 400 }}>No agency, no designer, no copywriter. Nothing is sent until you say so.</p>
       </div>
       <div className="grid-2 card-pad" style={{ background: "var(--butter)", borderRadius: 29, padding: 28, gridTemplateColumns: "minmax(0,.9fr) minmax(0,1.1fr)", gap: 28 }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {steps.map((s, i) => (
-            <button key={s.t} type="button" onClick={() => go(i)} aria-pressed={i === step} style={{ textAlign: "left", border: 0, cursor: "pointer", borderRadius: 20, padding: "20px 22px", background: i === step ? "#fff" : "transparent", color: "var(--ink)", display: "flex", flexDirection: "column", gap: 8, transition: "background-color .3s ease" }}>
+            <button key={s.t} type="button" onClick={() => go(i)} aria-pressed={i === step} style={{ textAlign: "left", border: 0, cursor: "pointer", borderRadius: 20, padding: "18px 22px", background: i === step ? "#fff" : "transparent", color: "var(--ink)", display: "flex", flexDirection: "column", gap: 8, transition: "background-color .3s ease" }}>
               <span style={{ display: "flex", alignItems: "center", gap: 14 }}>
-                <span style={{ flex: "none", width: 34, height: 34, borderRadius: "50%", background: i === step ? "var(--ink)" : "rgba(0,31,31,.08)", color: i === step ? "#fff" : "var(--ink)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 500 }}>{i + 1}</span>
+                <span style={{ flex: "none", width: 34, height: 34, borderRadius: "50%", background: i === step ? "var(--ink)" : i < step ? "var(--meadow)" : "rgba(0,31,31,.08)", color: i === step ? "#fff" : "var(--ink)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 500, transition: "background-color .3s ease" }}>{i < step ? "✓" : i + 1}</span>
                 <span style={{ fontSize: "clamp(18px,4.6vw,22px)", fontWeight: 500 }}>{s.t}</span>
                 <span style={{ marginLeft: "auto", fontSize: 13, color: "var(--saffron)", fontWeight: 500, whiteSpace: "nowrap" }}>{s.stat}</span>
               </span>
               {i === step && (
                 <span key={`${step}-${tick}`} className="fade-up" style={{ display: "flex", flexDirection: "column", gap: 12, paddingLeft: 48 }}>
                   <span style={{ fontSize: 16, color: "var(--slate)", lineHeight: 1.4 }}>{s.d}</span>
-                  <span style={{ height: 4, borderRadius: 2, background: "rgba(0,31,31,.08)", overflow: "hidden" }}><span style={{ display: "block", height: "100%", background: "var(--ink)", borderRadius: 2, transformOrigin: "left", animation: "barx 6s linear both" }} /></span>
+                  <span style={{ height: 4, borderRadius: 2, background: "rgba(0,31,31,.08)", overflow: "hidden" }}><span style={{ display: "block", height: "100%", background: "var(--ink)", borderRadius: 2, transformOrigin: "left", animation: on ? "barx 6s linear both" : "none" }} /></span>
                 </span>
               )}
             </button>
           ))}
         </div>
-        <div className="sh card-pad" style={{ background: "#fff", borderRadius: 22, padding: 26, minHeight: 360 }}>
+        <div className="sh card-pad" style={{ background: "#fff", borderRadius: 22, padding: 26, minHeight: 380 }}>
           {step === 0 && (
             <div key="s0" className="fade-up" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <span className="label">Your hotel</span>
@@ -60,29 +98,23 @@ export function HowItWorks() {
                 <span className="muted" style={{ fontSize: 11 }}>What guests love</span>
                 <span className="chips">{[["Vineyard views", "var(--lime)"], ["Wood-fired dinners", "var(--petal)"], ["Outdoor soaking tubs", "var(--mint)"], ["Fire pit at four", "var(--butter)"]].map(([t, bg], i) => <span key={t} className="pill" style={{ background: bg, fontSize: 13, fontWeight: 400, opacity: 0, animation: `fadeUp .4s ease forwards ${0.2 + i * 0.2}s` }}>{t}</span>)}</span>
               </span>
-              <Field label="Voice" value="Warm and intimate" />
-            </div>
-          )}
-          {step === 1 && (
-            <div key="s1" className="fade-up" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <span className="label">Pick an occasion</span>
-              <div className="grid-3" style={{ gap: 10 }}>
-                {[["31", "New Year's Eve"], ["14", "Valentine's"], ["15", "Presidents' Day"], ["9", "Mother's Day"], ["31", "Memorial Day"], ["4", "Fourth of July"]].map(([d, n], i) => (
-                  <span key={n} style={{ border: `1.5px solid ${i ? "#ece9e1" : "var(--ink)"}`, background: i ? "#fff" : "var(--meadow)", borderRadius: 14, padding: "14px 12px", display: "flex", flexDirection: "column", gap: 4 }}><span style={{ fontSize: 24, fontWeight: 500 }}>{d}</span><span style={{ fontSize: 13 }}>{n}</span></span>
-                ))}
+              <div className="grid-2" style={{ gap: 10 }}>
+                <Field label="Rooms from" value="$420 a night" />
+                <Field label="Voice" value="Warm and personal" />
               </div>
-              <span className="btn btn-sm" style={{ alignSelf: "flex-end" }}>✦ Write the New Year&apos;s email</span>
             </div>
           )}
-          {step === 2 && (
-            <div key="s2" className="fade-up" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {step === 1 && <InboxFinder />}
+          {step === 2 && <OccasionPicker run={on} />}
+          {step === 3 && (
+            <div key="s3" className="fade-up" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <span className="label">Send to the right guests</span>
-              <div className="chips"><span className="pill" style={{ background: "var(--ink)", color: "#fff", padding: "6px 12px", fontSize: 13 }}>Past guests · 2,418</span><span className="pill" style={{ border: "1px solid #e6e2d8", padding: "6px 12px", fontSize: 13 }}>VIP · 86</span><span className="pill" style={{ border: "1px solid #e6e2d8", padding: "6px 12px", fontSize: 13 }}>Lapsed · 644</span></div>
+              <div className="chips">{[["Past guests · 2,418", true], ["VIP · 86", false], ["Haven't stayed in a year · 644", false]].map(([t, a], i) => <span key={String(t)} className="pill" style={{ background: a ? "var(--ink)" : "#fff", color: a ? "#fff" : "var(--ink)", border: a ? 0 : "1px solid #e6e2d8", padding: "6px 12px", fontSize: 13, opacity: 0, animation: `fadeUp .4s ease forwards ${0.1 + i * 0.15}s` }}>{t}</span>)}</div>
               <div style={{ display: "flex", alignItems: "center", gap: 22, flexWrap: "wrap" }}>
                 <svg width="120" height="120" viewBox="0 0 120 120" aria-hidden><circle cx="60" cy="60" r="50" fill="none" stroke="#f3f1ea" strokeWidth="12" /><circle cx="60" cy="60" r="50" fill="none" stroke="#a9eba9" strokeWidth="12" strokeLinecap="round" pathLength={1} strokeDasharray="1" strokeDashoffset="1" transform="rotate(-90 60 60)" style={{ animation: "ring 3s ease forwards .3s" }} /><text x="60" y="66" textAnchor="middle" fontSize="20" fontWeight="500" fill="#001f1f">54%</text></svg>
-                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}><span className="muted" style={{ fontSize: 13 }}>Opened in the first 24 hours</span><span style={{ fontSize: 40, fontWeight: 500, lineHeight: 1 }}>$7,960</span><span style={{ fontSize: 13, color: "var(--forest)", fontWeight: 500 }}>in direct bookings · $0 OTA commission</span></div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}><span className="muted" style={{ fontSize: 13 }}>Opened in the first 24 hours</span><span style={{ fontSize: 40, fontWeight: 500, lineHeight: 1 }}>$7,960</span><span style={{ fontSize: 13, color: "var(--forest)", fontWeight: 500 }}>booked direct · $0 booking-site fees</span></div>
               </div>
-              <span style={{ background: "var(--parch)", borderRadius: 12, padding: "10px 14px", fontSize: 13, color: "var(--slate)" }}>✓ Sent from your own address at 10:00 AM in each guest&apos;s time zone</span>
+              <span style={{ background: "var(--parch)", borderRadius: 12, padding: "10px 14px", fontSize: 13, color: "var(--slate)" }}>✓ Sent from your own address at 10:00 AM in each guest&apos;s time zone · example numbers</span>
             </div>
           )}
         </div>
@@ -95,29 +127,39 @@ function Field({ label, value }: { label: string; value: string }) {
   return <span style={{ border: "1px solid #e6e2d8", borderRadius: 12, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 2 }}><span className="muted" style={{ fontSize: 11 }}>{label}</span><span style={{ fontSize: 15 }}>{value}</span></span>;
 }
 
+function AuditRow({ label, to, on, k }: { label: string; to: number; on: boolean; k: number }) {
+  return <span style={{ display: "flex", justifyContent: "space-between", padding: "12px 0", borderTop: "1px solid #f0eee8", fontSize: 15, opacity: on ? 1 : 0, transform: on ? "none" : "translateX(-8px)", transition: `opacity .5s ease ${0.3 + k * 0.15}s, transform .5s ease ${0.3 + k * 0.15}s` }}><span>{label}</span><b style={{ fontWeight: 500 }}><CountUp to={to} on={on} ms={1100} /></b></span>;
+}
+const LIVE: [string, string][] = [["Sarah M. · 2 rooms, Dec 19–21", "$1,374"], ["James K. · 3 nights, pet-friendly?", "$960"], ["Lee wedding · 12 rooms in June", "$8,200"]];
+
 export function InboxAudit() {
   const { user } = useAuth();
-  const rows = [["Unanswered enquiries", "17"], ["Quotes with no follow-up", "9"], ["High-priority leads", "6"]];
+  const card = useRef<HTMLDivElement>(null);
+  const on = useInView(card, "0px");
+  const [k, setK] = useState(0);
+  useEffect(() => { if (!on) return; const id = setInterval(() => setK((x) => (x + 1) % LIVE.length), 2400); return () => clearInterval(id); }, [on]);
+  const rows: [string, number][] = [["Never got a reply", 17], ["Quote sent, no follow-up", 9], ["Weddings and groups", 6]];
   return (
     <section id="inbox-audit" className="container" style={{ paddingBottom: 116 }}>
       <div className="grid-2 audit-grid" style={{ alignItems: "center", gap: 40, background: "var(--ink)", color: "#fff", borderRadius: 32, padding: "clamp(28px,5vw,56px)" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           <span className="badge" style={{ background: "var(--meadow)", color: "var(--ink)", paddingRight: 12 }}>Free inbox audit</span>
-          <h2 className="h2" style={{ color: "#fff" }}>How much revenue is hiding in your hotel inbox?</h2>
-          <p className="lead" style={{ color: "#b9cbc9" }}>Connect your reservations email and see the guest enquiries that never got a reply, the quotes nobody followed up, and what they could be worth. Replies are drafted for you to check and send.</p>
+          <h2 className="h2" style={{ color: "#fff" }}>How many bookings are waiting in your inbox?</h2>
+          <p className="lead" style={{ color: "#b9cbc9" }}>Connect your reservations email. In about a minute you see every guest who asked about a stay and never got an answer, and what those stays are worth. We write the replies. You check them and press send.</p>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             <Link href={user ? "/inbox" : "/signup?audit=1"} className="btn btn-meadow">Get my free inbox audit</Link>
           </div>
-          <p style={{ color: "#8fa6a4", fontSize: 13 }}>Read-only check. Nothing is sent without your approval. Works with Gmail, Google Workspace, Hostinger, GoDaddy, Zoho, Yahoo and iCloud mail.</p>
+          <p style={{ color: "#8fa6a4", fontSize: 13 }}>Read-only. Nothing is sent without you. Works with Gmail, Google Workspace, Outlook, Microsoft 365, Zoho, Yahoo, iCloud, Hostinger and GoDaddy mail.</p>
         </div>
-        <div style={{ background: "#fff", color: "var(--ink)", borderRadius: 24, padding: 26, display: "flex", flexDirection: "column", gap: 14 }}>
-          <span className="muted" style={{ fontSize: 13 }}>Example audit report</span>
-          <span style={{ fontSize: 46, fontWeight: 500, letterSpacing: "-0.03em", lineHeight: 1 }}>$12,450</span>
-          <span style={{ fontSize: 15 }}>Estimated bookings waiting for a reply</span>
+        <div ref={card} style={{ background: "#fff", color: "var(--ink)", borderRadius: 24, padding: 26, display: "flex", flexDirection: "column", gap: 14 }}>
+          <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><span className="muted" style={{ fontSize: 13 }}>Example audit report</span><span className="pill" style={{ background: "var(--meadow)", color: "var(--forest)", fontSize: 12, gap: 6 }}><span style={{ position: "relative", width: 7, height: 7 }}><span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--forest)" }} /><span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--forest)", animation: "ping 1.6s ease-out infinite" }} /></span>Checking inbox</span></span>
+          <span style={{ fontSize: 46, fontWeight: 500, letterSpacing: "-0.03em", lineHeight: 1 }}><CountUp to={12450} on={on} ms={1600} prefix="$" /></span>
+          <span style={{ fontSize: 15 }}>in stays still waiting for a reply</span>
           <div style={{ display: "flex", flexDirection: "column" }}>
-            {rows.map(([l, v]) => <span key={l} style={{ display: "flex", justifyContent: "space-between", padding: "12px 0", borderTop: "1px solid #f0eee8", fontSize: 15 }}><span>{l}</span><b style={{ fontWeight: 500 }}>{v}</b></span>)}
+            {rows.map(([l, v], i) => <AuditRow key={l} label={l} to={v} on={on} k={i} />)}
           </div>
-          <span className="muted" style={{ fontSize: 12 }}>Illustrative example, not real hotel data.</span>
+          <span key={k} className="fade-up" style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", background: "var(--lav)", color: "var(--iris)", borderRadius: 12, padding: "10px 14px", fontSize: 14 }}><span>✦ Reply drafted · {LIVE[k][0]}</span><b style={{ fontWeight: 500 }}>{LIVE[k][1]}</b></span>
+          <span className="muted" style={{ fontSize: 12 }}>Example numbers. Your audit uses your own inbox.</span>
         </div>
       </div>
     </section>
@@ -177,7 +219,7 @@ export function Occasions() {
   );
 }
 
-const tools = [["Gmail", "gmail"], ["Mailchimp", "mailchimp"], ["Klaviyo", "klaviyo"], ["Brevo", "brevo"], ["Instagram", "instagram"], ["Facebook", "facebook"], ["Google Business", "google"], ["Tripadvisor", "tripadvisor"], ["Cloudbeds", "cloudbeds", "soon"], ["Mews", "mews", "soon"]];
+const tools = [["Gmail", "gmail"], ["Mailchimp", "mailchimp"], ["Klaviyo", "klaviyo"], ["Brevo", "brevo"], ["Google Business", "google"], ["Tripadvisor", "tripadvisor"], ["Cloudbeds", "cloudbeds", "soon"], ["Mews", "mews", "soon"]];
 
 export function Tools() {
   const row = [...tools, ...tools];
@@ -185,8 +227,8 @@ export function Tools() {
     <section aria-label="Works with your tools" className="container" style={{ paddingBottom: 116 }}>
       <div style={{ borderRadius: 29, padding: "52px 0", background: "linear-gradient(120deg,#7c6cf2 0%,#6d74f6 40%,#5b9cf3 75%,#8fc8f7 100%)", display: "flex", flexDirection: "column", alignItems: "center", gap: 18, textAlign: "center", overflow: "hidden" }}>
         <span className="badge" style={{ alignSelf: "center", background: "#fff", border: 0 }}>Works with<span className="dot" style={{ color: "#fff" }}>→</span></span>
-        <h2 className="h2" style={{ color: "#fff", padding: "0 24px" }}>Use the tools you already have</h2>
-        <p style={{ fontSize: 19, color: "#eef0ff", maxWidth: 640, padding: "0 24px" }}>Paste into your email platform or send in one click, and reply to Google and Tripadvisor reviews without switching tabs.</p>
+        <h2 className="h2" style={{ color: "#fff", padding: "0 24px" }}>Works with what you already use</h2>
+        <p style={{ fontSize: 19, color: "#eef0ff", maxWidth: 660, padding: "0 24px" }}>Connect Gmail or Outlook and reply from your own address. Paste emails into Mailchimp, Klaviyo or Brevo if you like. Answer Google and Tripadvisor reviews in the same place.</p>
         <div style={{ width: "100%", overflow: "hidden", marginTop: 10 }}>
           <div className="marquee" style={{ gap: 10, animationDuration: "45s" }}>
             {row.map(([n, f, soon], i) => (
@@ -263,10 +305,13 @@ export function FinalCta() {
   return (
     <section className="container" style={{ paddingBottom: 72 }}>
       <div style={{ background: "var(--ink)", borderRadius: 29, padding: "72px clamp(24px,4vw,48px)", display: "flex", flexWrap: "wrap", gap: 28, alignItems: "center", justifyContent: "space-between" }}>
-        <h2 style={{ fontSize: "clamp(40px,4.6vw,64px)", lineHeight: 0.95, color: "#fff", maxWidth: 720 }}>Your next holiday email is 30 seconds away</h2>
+        <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
+          <h2 style={{ fontSize: "clamp(40px,4.6vw,64px)", lineHeight: 0.95, color: "#fff" }}>Your next booking might already be in your inbox</h2>
+          <p style={{ fontSize: 18, color: "#b9cbc9" }}>Start free for 3 days. See who is waiting, reply in minutes.</p>
+        </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <Link href="/signup" className="btn btn-meadow">Start free</Link>
-          <SampleButton className="btn btn-o" style={{ color: "#fff", borderColor: "#fff", background: "transparent" }} />
+          <Link href="/signup?audit=1" className="btn btn-o" style={{ color: "#fff", borderColor: "#fff", background: "transparent" }}>Get my free inbox audit</Link>
         </div>
       </div>
     </section>
