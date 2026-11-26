@@ -40,7 +40,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => setMenu(false), [path]);
 
   useEffect(() => {
-    if (!loading && !user && !leaving.current) router.replace("/login");
+    if (!loading && !user && !leaving.current) router.replace(path && path !== "/dashboard" ? `/login?next=${encodeURIComponent(path)}` : "/login");
   }, [loading, user, router]);
   useEffect(() => {
     if (user && ready && !profile && !needsVerification) router.replace("/signup");

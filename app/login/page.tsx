@@ -42,7 +42,7 @@ function LoginInner() {
       <div aria-hidden style={{ position: "absolute", width: 700, height: 700, right: -220, bottom: -260, borderRadius: "50%", background: "radial-gradient(circle,rgba(159,233,228,.8),rgba(159,233,228,0) 65%)", animation: "blobB 18s ease-in-out infinite" }} />
       <header className="container" style={{ position: "relative", width: "100%", padding: "28px 24px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
         <Logo />
-        <span className="muted" style={{ fontSize: 14 }}>New here? <Link href="/signup" style={{ fontWeight: 500, color: "var(--ink)" }}>Start free</Link></span>
+        <span className="muted" style={{ fontSize: 14 }}>New here? <Link href={next !== "/dashboard" ? `/signup?next=${encodeURIComponent(next)}` : "/signup"} style={{ fontWeight: 500, color: "var(--ink)" }}>Start free</Link></span>
       </header>
       <main style={{ position: "relative", flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 20, padding: "24px 24px 72px" }}>
         <div className="card" style={{ width: "100%", maxWidth: 440, borderRadius: 29, padding: "40px 36px", animation: "rise .8s cubic-bezier(.2,.8,.2,1) both" }}>

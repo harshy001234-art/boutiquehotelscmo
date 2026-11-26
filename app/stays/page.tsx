@@ -95,7 +95,7 @@ export default async function StaysHome({ searchParams }: { searchParams: Promis
         <section className="container" style={{ paddingBottom: 64 }}>
           <div className="card" style={{ padding: "30px 32px", display: "flex", flexWrap: "wrap", gap: 18, alignItems: "center", justifyContent: "space-between" }}>
             <span style={{ display: "flex", flexDirection: "column", gap: 6, maxWidth: 620 }}><b style={{ ...serif, fontSize: 26 }}>Our first hotels are joining now</b><span className="muted" style={{ lineHeight: 1.55 }}>We&apos;re starting in New York with a small group of independent hotels that write their own pages. Check back soon.</span></span>
-            <Link href="/signup" className="btn btn-o">Run a hotel? List it free</Link>
+            <Link href="/hotel-page" className="btn btn-o">Run a hotel? List it free</Link>
           </div>
         </section>
       )}
@@ -115,7 +115,7 @@ export default async function StaysHome({ searchParams }: { searchParams: Promis
             <b style={{ ...serif, fontSize: 32, lineHeight: 1.1 }}>Run a boutique hotel?</b>
             <span style={{ color: "#b9cbc9", lineHeight: 1.55 }}>Publish your page for free. Travelers book direct on your site, and their questions arrive in your inbox with replies drafted for you.</span>
           </span>
-          <Link href="/signup" className="btn btn-meadow">List your hotel free</Link>
+          <Link href="/hotel-page" className="btn btn-meadow">List your hotel free</Link>
         </div>
       </section>
     </>

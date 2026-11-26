@@ -28,7 +28,7 @@ export function StaysFooter() {
         <span style={{ maxWidth: 420, lineHeight: 1.5 }}>Independent boutique hotels, published by the hotels themselves. Book direct with the hotel. We never charge travelers or hotels a booking fee.</span>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 20 }}>
           {FOCUS_STATES.slice(0, 4).map((c) => <Link key={c} href={`/stays/${stateSlug(c)}`} style={{ textDecoration: "none" }}>{stateName(c)}</Link>)}
-          <Link href="/" style={{ textDecoration: "none" }}>List your hotel free</Link>
+          <Link href="/hotel-page" style={{ textDecoration: "none" }}>List your hotel free</Link>
           <Link href="/privacy" style={{ textDecoration: "none" }}>Privacy</Link>
           <Link href="/terms" style={{ textDecoration: "none" }}>Terms</Link>
         </div>
