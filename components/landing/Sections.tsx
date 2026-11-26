@@ -204,10 +204,10 @@ export function Tools() {
 }
 
 const plans = [
-  { name: "Free trial", price: "$0", per: "for 3 days", for: "Try everything with your own guests and inbox.", guests: "Up to 200 guests", feat: ["100 emails every 12 hours (resets every 12 hours)", "Inbox audit: see your total, open 5 enquiries", "3 replies and 1 proposal to try", "All 30 hotel email designs", "Review replies and holiday calendar"], cta: "Start free trial", pop: false, tint: "var(--meadow)" },
-  { name: "Essential", price: "$39", per: "/ month", for: "For inns and B&Bs getting organized.", guests: "Up to 1,000 guests", feat: ["Email campaigns to 1,000 guests", "All 30 designs, written in your voice", "Inbox recovery: every enquiry, replies from your address", "Review replies", "Results: enquiries, bookings and reply time"], cta: "Choose Essential", pop: false, tint: "" },
-  { name: "Pro", price: "$89", per: "/ month", for: "One direct booking a month pays for it.", guests: "Up to 10,000 guests", feat: ["Everything in Essential, for 10,000 guests", "Instant replies and automatic follow-ups", "Proposals with an Accept button", "Automatic guest emails: welcome, review request, come back", "Monthly results report and morning briefing"], cta: "Choose Pro", pop: true, tint: "" },
-  { name: "Group", price: "Custom", per: "", for: "For several hotels or more than 10,000 guests.", guests: "10,000+ guests", feat: ["Everything in Pro", "Pricing for several hotels", "Outlook and Microsoft 365 setup help", "We set it up with you", "Talk to a real person"], cta: "Talk to sales", pop: false, tint: "" },
+  { name: "Free trial", price: "$0", per: "for 3 days", for: "Try everything with your own guests and inbox.", guests: "Up to 200 guests", feat: ["100 Emails / 12 hrs|The limit resets every 12 hours", "Lost Revenue Audit|See what your inbox left unanswered, open 5 enquiries", "Try Replies & Proposal|3 replies and 1 proposal", "30 Email Designs|Every hotel template", "Review Replies + Holiday Calendar|Answer reviews, plan around US holidays"], cta: "Start free trial", pop: false, tint: "var(--meadow)" },
+  { name: "Essential", price: "$39", per: "/ month", for: "For inns and B&Bs getting organized.", guests: "Up to 1,000 guests", feat: ["Campaigns|Email up to 1,000 guests", "Your Voice|Every email written the way your hotel speaks", "Revenue Recovery Inbox|Every enquiry, replies from your own address", "Review Replies|Thoughtful answers to guest reviews", "Results|Enquiries, bookings and reply time"], cta: "Choose Essential", pop: false, tint: "" },
+  { name: "Pro", price: "$89", per: "/ month", for: "One direct booking a month pays for it.", guests: "Up to 10,000 guests", feat: ["Everything in Essential|For up to 10,000 guests", "Auto Reply & Follow-up|Guests hear back in minutes, quiet quotes get a nudge", "1-Click Proposals|The guest presses Accept and the booking is confirmed", "Guest Journey|Welcome, review request and come-back emails", "Morning Briefing + Monthly Report|Who is waiting today, what you recovered each month"], cta: "Choose Pro", pop: true, tint: "" },
+  { name: "Group", price: "Custom", per: "", for: "For several hotels or more than 10,000 guests.", guests: "10,000+ guests", feat: ["Everything in Pro|For more than 10,000 guests", "Multi-Hotel Pricing|One price for several hotels", "Outlook / Microsoft 365|We help connect your mailbox", "Done-for-You Setup|We set it up with you", "Dedicated Support|Talk to a real person"], cta: "Talk to sales", pop: false, tint: "" },
 ];
 
 export function Pricing() {
@@ -233,7 +233,7 @@ export function Pricing() {
             <span><span style={{ fontSize: 42, fontWeight: 500, letterSpacing: "-0.024em" }}>{p.price}</span><span className="muted"> {p.per}</span></span>
             <span className="muted" style={{ fontSize: 15, minHeight: 42 }}>{p.for}</span>
             <span style={{ alignSelf: "flex-start", fontSize: 14, fontWeight: 500, background: p.pop ? "#fff" : p.tint || "var(--mint)", borderRadius: 12, padding: "7px 11px" }}>{p.guests}</span>
-            <div style={{ display: "flex", flexDirection: "column" }}>{p.feat.map((f) => <span key={f} style={{ padding: "10px 0", borderTop: "1px solid rgba(0,31,31,.1)", fontSize: 14 }}>✓ {f}</span>)}</div>
+            <div style={{ display: "flex", flexDirection: "column" }}>{p.feat.map((f) => { const [n, d] = f.split("|"); return <span key={n} title={d} style={{ padding: "10px 0", borderTop: "1px solid rgba(0,31,31,.1)", fontSize: 14, fontWeight: 500, cursor: "help" }}>✓ {n}</span>; })}</div>
             <Link href={planHref(p.name)} className={p.pop ? "btn" : "btn btn-o"} style={{ marginTop: "auto" }}>{p.cta}</Link>
           </div>
         ))}
