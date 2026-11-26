@@ -31,7 +31,7 @@ export function Results({ leads, rate }: { leads: Lead[]; rate: number }) {
             {card(usd(r.bookedValue), "Booked from enquiries", `${r.confirmed} confirmed of ${r.enquiries}`, "var(--meadow)")}
             {card(usd(r.recoveredValue), "Recovered", r.recoveredCount ? `${r.recoveredCount} booking${r.recoveredCount === 1 ? "" : "s"} that had been waiting or gone quiet` : "Bookings saved after a late reply or follow-up", "var(--lav)")}
             {card(pct(r.conversion), "Conversion", `Enquiries that became bookings${r.winRate !== null ? ` · ${pct(r.winRate)} of decided` : ""}`)}
-            {card(fmtHours(r.medianReplyHours), "Typical reply time", r.repliedWithinDay !== null ? `${pct(r.repliedWithinDay)} answered within a day${r.instantReplies ? ` · ${r.instantReplies} instant replies` : ""}` : "From enquiry to your first reply")}
+            {card(fmtHours(r.medianReplyHours), "Typical reply time", r.repliedWithinDay !== null ? `${pct(r.repliedWithinDay)} answered within a day${r.instantReplies ? ` · ${r.instantReplies} instant repl${r.instantReplies === 1 ? "y" : "ies"}` : ""}` : "From enquiry to your first reply")}
           </div>
 
           <div className="grid-2" style={{ gap: 16, alignItems: "start" }}>

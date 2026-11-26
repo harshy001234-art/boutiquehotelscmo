@@ -12,7 +12,7 @@ export function Respond({ id, status, expired, color, hotel, respondedName }: { 
   const [mode, setMode] = useState<"" | "accept" | "decline">("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  if (state === "accepted") return <div style={{ background: "#e8f6ea", borderRadius: 16, padding: 20, fontSize: 17 }}>✓ Accepted{respondedName ? ` by ${respondedName}` : ""}. {hotel} has been told and will be in touch to confirm the details.</div>;
+  if (state === "accepted") return <div style={{ background: "#e8f6ea", borderRadius: 16, padding: 20, fontSize: 17 }}>✓ Accepted{respondedName || name ? ` by ${respondedName || name}` : ""}. {hotel} has been told and will be in touch to confirm the details.</div>;
   if (state === "declined") return <div style={{ background: "#f6f3ec", borderRadius: 16, padding: 20 }}>You declined this proposal. If you change your mind, just reply to {hotel}&apos;s email.</div>;
   if (expired) return null;
   const go = async (action: "accept" | "decline") => {
