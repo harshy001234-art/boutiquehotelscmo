@@ -21,7 +21,7 @@ function useGallery() {
   }, [open]);
   const node = open && (
     <div className="gallery-overlay" role="dialog" aria-modal="true" aria-label="Email designs">
-      <div style={{ position: "sticky", top: 0, zIndex: 5, background: "rgba(247,246,242,.92)", backdropFilter: "blur(10px)", borderBottom: "1px solid rgba(0,31,31,.06)" }}>
+      <div style={{ position: "sticky", top: 0, zIndex: 5, background: "var(--parch)", borderBottom: "1px solid rgba(0,31,31,.06)" }}>
         <div className="container" style={{ minHeight: 64, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
           <Logo href="/" size={19} />
           <button type="button" className="btn btn-o btn-sm" onClick={() => setOpen(null)} style={{ border: "1.5px solid var(--ink)" }}>Close ✕</button>
