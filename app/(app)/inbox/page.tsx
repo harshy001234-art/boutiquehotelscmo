@@ -3,12 +3,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useHotelDoc } from "@/lib/db";
 import { useProfile } from "@/lib/profile";
-import { useLeads } from "@/lib/store";
-import { STAGES, TYPE_LABEL, type Lead, type Stage } from "@/lib/inbox/analyze";
+import { useGuests, useLeads, useStays } from "@/lib/store";
+import { stayFromLead } from "@/lib/journey";
+import { LOST_REASONS, STAGES, TYPE_LABEL, type Lead, type Stage } from "@/lib/inbox/analyze";
+import { Results } from "@/components/inbox/Results";
 import { ackText, autoAnswer, draftFollowUp, draftReply } from "@/lib/inbox/draft";
 import { aiSupported, polishReply } from "@/lib/inbox/localAI";
 
-type Automation = { briefing?: boolean; briefingTo?: string; briefingHour?: number; timezone?: string; autoAck?: boolean; ackMode?: "ack" | "answer"; ackWithin?: string; autoFollowUp?: boolean; followUpDays?: number };
+type Automation = { briefing?: boolean; monthlyReport?: boolean; briefingTo?: string; briefingHour?: number; timezone?: string; autoAck?: boolean; ackMode?: "ack" | "answer"; ackWithin?: string; autoFollowUp?: boolean; followUpDays?: number };
 type Meta = { email: string; imapHost: string; connectedAt: number; lastScanAt?: number; lastScanDays?: number; scanned?: number; found?: number; error?: string; automation?: Automation; lastAutoAt?: number };
 
 const PROVIDERS = [
@@ -39,7 +41,7 @@ export default function InboxPage() {
   const { value: meta, ready: metaReady } = useHotelDoc<Meta>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
-  const [tab, setTab] = useState<"todo" | "pipeline" | "all">("todo");
+  const [tab, setTab] = useState<"todo" | "pipeline" | "all" | "results">("todo");
   const [open, setOpen] = useState<string | null>(null);
 
   const api = async (action: string, extra: object = {}) => {
@@ -49,9 +51,9 @@ export default function InboxPage() {
     return d;
   };
   const rate = profile?.avgRate || 0;
-  const scan = async (days = meta?.lastScanDays || 30) => {
-    setBusy("scan"); setMsg(null);
-    try { const d = await api("scan", { days, rate }); setMsg({ t: `Scanned ${d.scanned} emails from the last ${days} days and found ${d.found} booking ${d.found === 1 ? "enquiry" : "enquiries"}.` }); }
+  const scan = async (days = meta?.lastScanDays || 30, quiet = false) => {
+    setBusy("scan"); if (!quiet) setMsg(null);
+    try { const d = await api("scan", { days, rate }); if (!quiet) setMsg({ t: `Checked ${d.scanned} emails from the last ${days} days: ${d.found} booking ${d.found === 1 ? "enquiry" : "enquiries"}.` }); }
     catch (e) { setMsg({ t: (e as Error).message, bad: true }); }
     setBusy("");
   };
@@ -75,11 +77,23 @@ export default function InboxPage() {
   useEffect(() => {
     if (auto.current || !metaReady || !meta?.email || busy) return;
     auto.current = true;
-    if (!meta.lastScanAt || Date.now() - meta.lastScanAt > 30 * 60_000) scan();
+    if (!meta.lastScanAt || Date.now() - meta.lastScanAt > 30 * 60_000) scan(meta.lastScanDays && meta.lastScanDays <= 30 ? meta.lastScanDays : 30, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [metaReady, meta?.email]);
 
-  const update = (id: string, patch: Partial<Lead>) => saveLeads(allLeads.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  const [stays, saveStays] = useStays(user?.uid);
+  const [guests, saveGuests] = useGuests(user?.uid);
+  const update = (id: string, patch: Partial<Lead>) => {
+    saveLeads(allLeads.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+    // A confirmed enquiry becomes a stay (for automatic guest emails) and a guest on the list.
+    const l = allLeads.find((x) => x.id === id);
+    if (l && patch.stage === "confirmed" && l.stage !== "confirmed") {
+      const st = stayFromLead(l);
+      if (!stays.some((x) => x.id === st.id)) saveStays([...stays, st]);
+      if (!guests.some((g) => g.email === l.guestEmail.toLowerCase())) saveGuests([...guests, { email: l.guestEmail.toLowerCase(), name: l.guestName, tag: "Booked", added: new Date().toISOString() }]);
+      setMsg({ t: `${l.guestName} is booked. They're on your guest list and will get your automatic guest emails${l.arrival ? "" : " once you add their dates in Campaigns → Automatic guest emails"}.` });
+    }
+  };
 
   if (!profile || !metaReady) return <p className="muted" style={{ padding: 40 }}>Loading…</p>;
   if (!meta?.email) return <Connect api={api} profileRate={rate} onRate={(n) => saveProfile({ ...profile, avgRate: n })} onConnected={(days) => scan(days)} />;
@@ -90,16 +104,15 @@ export default function InboxPage() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
         <div>
           <h1 style={{ fontSize: 40, lineHeight: 1 }}>Inbox</h1>
-          <p className="muted" style={{ marginTop: 8 }}>Booking enquiries from <b style={{ color: "var(--ink)", fontWeight: 500 }}>{meta.email}</b>{meta.lastScanAt ? ` · checked ${ago(meta.lastScanAt)} ago` : ""}</p>
+          <p className="muted" style={{ marginTop: 8 }}>Booking enquiries from <b style={{ color: "var(--ink)", fontWeight: 500 }}>{meta.email}</b>{meta.lastScanAt ? ` · updated ${ago(meta.lastScanAt)} ago` : ""}</p>
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <select className="input" style={{ width: "auto", minHeight: 44 }} defaultValue={meta.lastScanDays || 30} id="scan-days" aria-label="How far back">
-            <option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={60}>Last 60 days</option><option value={90}>Last 90 days</option>
-          </select>
-          <button className="btn" disabled={!!busy} onClick={() => scan(Number((document.getElementById("scan-days") as HTMLSelectElement).value))}>{busy === "scan" ? "Checking your inbox…" : "Check inbox"}</button>
+        <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", fontSize: 14 }}>
+          <span className="muted">{busy === "scan" ? "Checking for new emails…" : "Updates by itself every hour"}</span>
+          <button className="auth-link" style={{ fontSize: 14 }} disabled={!!busy} onClick={() => scan(meta.lastScanDays && meta.lastScanDays <= 30 ? meta.lastScanDays : 30)}>Refresh now</button>
+          <button className="auth-link" style={{ fontSize: 14 }} disabled={!!busy} onClick={() => scan(90)} title="Look through the last 90 days">Check older emails</button>
         </div>
       </div>
-      {busy === "scan" && <p className="notice">Reading recent emails. This can take up to a minute for a busy inbox.</p>}
+      {busy === "scan" && !meta.lastScanAt && <p className="notice">Reading your recent emails. This can take up to a minute the first time.</p>}
       {msg && <p className={msg.bad ? "error" : "notice"} role="status">{msg.t}</p>}
       {meta.error && !msg && <p className="error">{meta.error}</p>}
 
@@ -119,7 +132,7 @@ export default function InboxPage() {
       </section>
 
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-        {([["todo", `Needs attention (${todo.length})`], ["pipeline", "Pipeline"], ["all", `All enquiries (${leads.length})`]] as const).map(([id, label]) => (
+        {([["todo", `Needs attention (${todo.length})`], ["pipeline", "Pipeline"], ["all", `All enquiries (${leads.length})`], ["results", "Results"]] as const).map(([id, label]) => (
           <button key={id} className="chip-btn" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>
         ))}
       </div>
@@ -129,8 +142,10 @@ export default function InboxPage() {
           <p style={{ fontSize: 18 }}>{meta.lastScanAt ? "No booking enquiries found yet." : "Check your inbox to find booking enquiries."}</p>
           <p className="muted" style={{ marginTop: 8 }}>We look for emails from guests asking about rooms, dates, weddings, groups or corporate stays, and skip newsletters and booking-site notices.</p>
         </div>
+      ) : tab === "results" ? (
+        <Results leads={leads} rate={rate} />
       ) : tab === "pipeline" ? (
-        <Pipeline leads={leads} onStage={(id, stage) => update(id, { stage, stageByHand: true })} onOpen={(id) => { setOpen(id); setTab("all"); }} />
+        <Pipeline leads={leads} onStage={(id, stage) => update(id, { stage, stageByHand: true, stageAt: Date.now(), ...(stage === "confirmed" || stage === "lost" ? { state: "replied" } : {}) })} onOpen={(id) => { setOpen(id); setTab("all"); }} />
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           {list.length ? list.map((l) => (
@@ -247,13 +262,18 @@ function Reply({ l, profile, api, onUpdate }: { l: Lead; profile: NonNullable<Re
         <p style={{ whiteSpace: "pre-wrap", background: "#faf9f5", borderRadius: 14, padding: 16, fontSize: 15, lineHeight: 1.5, maxHeight: 320, overflow: "auto" }}>{l.snippet || "(no text)"}</p>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <label className="muted" style={{ fontSize: 13 }}>Stage</label>
-          <select className="input" style={{ width: "auto", minHeight: 38 }} value={l.stage} onChange={(e) => onUpdate({ stage: e.target.value as Stage, stageByHand: true, ...(e.target.value === "confirmed" || e.target.value === "lost" ? { state: "replied" } : {}) })}>
+          <select className="input" style={{ width: "auto", minHeight: 38 }} value={l.stage} onChange={(e) => onUpdate({ stage: e.target.value as Stage, stageByHand: true, stageAt: Date.now(), ...(e.target.value === "confirmed" || e.target.value === "lost" ? { state: "replied" } : {}) })}>
             {STAGES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
           </select>
+          {l.stage === "lost" && <select className="input" style={{ width: "auto", minHeight: 38 }} value={l.lostReason || ""} onChange={(e) => onUpdate({ lostReason: e.target.value })} aria-label="Why was it lost?">
+            <option value="">Why was it lost?</option>
+            {LOST_REASONS.map((r) => <option key={r}>{r}</option>)}
+          </select>}
           <label className="muted" style={{ fontSize: 13, marginLeft: 6 }}>Value $</label>
           <input className="input" style={{ width: 96, minHeight: 38 }} inputMode="numeric" defaultValue={l.value ?? ""} onBlur={(e) => { const n = Number(e.target.value.replace(/\D/g, "")); if (n !== (l.value ?? 0)) onUpdate({ value: n || null, valueByHand: true }); }} />
           {l.state !== "replied" && <button className="btn btn-o btn-sm" onClick={() => onUpdate({ state: "replied" })}>Mark as handled</button>}
           <button className="btn btn-o btn-sm" onClick={() => onUpdate({ ignored: true })} title="Hide this and keep it hidden on future checks">Not a booking</button>
+          {l.type !== "cancellation" && <a className="btn btn-sm" href={`/inbox/proposal?lead=${encodeURIComponent(l.id)}`}>{l.proposalId ? "Open proposal" : "Create proposal"}</a>}
         </div>
         <textarea className="input" placeholder="Notes for your team" defaultValue={l.notes || ""} onBlur={(e) => e.target.value !== (l.notes || "") && onUpdate({ notes: e.target.value })} style={{ minHeight: 70 }} />
       </div>
@@ -375,7 +395,7 @@ function Disconnect({ email, api }: { email: string; api: (a: string) => Promise
 }
 
 function Automations({ a, lastRun, profile, defaultTo, api }: { a: Automation; lastRun?: number; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>; defaultTo: string; api: (x: string, e?: object) => Promise<unknown> }) {
-  const [v, setV] = useState<Automation>({ briefing: false, briefingTo: defaultTo, briefingHour: 8, autoAck: false, ackMode: "ack", ackWithin: "as soon as possible", autoFollowUp: false, followUpDays: 3, ...a });
+  const [v, setV] = useState<Automation>({ briefing: false, monthlyReport: false, briefingTo: defaultTo, briefingHour: 8, autoAck: false, ackMode: "ack", ackWithin: "as soon as possible", autoFollowUp: false, followUpDays: 3, ...a });
   const [state, setState] = useState<{ t: string; bad?: boolean } | null>(null);
   const [preview, setPreview] = useState<"" | "ack" | "follow">("");
   const set = (p: Partial<Automation>) => setV((x) => ({ ...x, ...p }));
@@ -404,11 +424,13 @@ function Automations({ a, lastRun, profile, defaultTo, api }: { a: Automation; l
         <h2 style={{ fontSize: 22 }}>Automations</h2>
         <span className="muted" style={{ fontSize: 13 }}>{lastRun ? `Last run ${new Date(lastRun).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : "Runs every hour once switched on"}</span>
       </div>
-      {row(!!v.briefing, (b) => set({ briefing: b }), "Morning briefing for the owner", "Each morning, an email listing guests still waiting for a reply and what they could be worth. Sent only on days when someone is waiting.",
-        v.briefing && <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <input className="input" type="email" value={v.briefingTo || ""} onChange={(e) => set({ briefingTo: e.target.value })} placeholder="owner@yourhotel.com" style={{ maxWidth: 280, minHeight: 40 }} aria-label="Send the briefing to" />
-          <select className="input" value={v.briefingHour} onChange={(e) => set({ briefingHour: Number(e.target.value) })} style={{ width: "auto", minHeight: 40 }} aria-label="Time">{[6, 7, 8, 9, 10].map((h) => <option key={h} value={h}>{h}:00 am</option>)}</select>
-        </div>)}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", padding: "14px 0 4px" }}>
+        <span style={{ fontSize: 14, fontWeight: 500 }}>Owner emails go to</span>
+        <input className="input" type="email" value={v.briefingTo || ""} onChange={(e) => set({ briefingTo: e.target.value })} placeholder="owner@yourhotel.com" style={{ maxWidth: 280, minHeight: 40 }} aria-label="Owner email address" />
+        <select className="input" value={v.briefingHour} onChange={(e) => set({ briefingHour: Number(e.target.value) })} style={{ width: "auto", minHeight: 40 }} aria-label="Time">{[6, 7, 8, 9, 10].map((h) => <option key={h} value={h}>at {h}:00 am</option>)}</select>
+      </div>
+      {row(!!v.briefing, (b) => set({ briefing: b }), "Morning briefing", "Each morning, a list of guests still waiting for a reply and what they could be worth. Sent only on days when someone is waiting.")}
+      {row(!!v.monthlyReport, (b) => set({ monthlyReport: b }), "Monthly results", "On the 1st of each month: enquiries, bookings, recovered revenue, reply time and why enquiries were lost, for the month before.")}
       {row(!!v.autoAck, (b) => set({ autoAck: b }), "Instant reply to new enquiries", "When a new enquiry arrives, the guest gets a reply from your address within the hour. It never confirms availability, goes only to enquiries from the last few hours, and the enquiry stays in Needs attention until you answer personally.",
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           {v.autoAck && <select className="input" value={v.ackMode} onChange={(e) => set({ ackMode: e.target.value as "ack" | "answer" })} style={{ width: "auto", minHeight: 40 }} aria-label="What to send">

@@ -1,4 +1,5 @@
 "use client";
+import { CampaignTabs } from "@/components/CampaignTabs";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useBrevo } from "@/components/BrevoSend";
@@ -49,6 +50,7 @@ export default function CampaignsPage() {
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <span className="label">Campaigns</span>
           <h1 style={{ fontSize: "clamp(36px,4.4vw,52px)", lineHeight: 1 }}>Your emails</h1>
+          <CampaignTabs />
         </div>
         <div style={{ display: "flex", gap: 10 }}>
           {sent.length > 0 && <button type="button" className="btn btn-o" onClick={refresh} disabled={loading}>{loading ? "Updating…" : "Refresh stats"}</button>}

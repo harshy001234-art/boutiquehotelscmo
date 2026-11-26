@@ -56,6 +56,14 @@ export type Lead = {
   ignored?: boolean;
   ackSentAt?: number;
   followUpSentAt?: number;
+  /** When the hotel first answered (automatic notes don't count). */
+  firstReplyAt?: number | null;
+  /** First time we flagged it as slipping: waiting a day or more, or a quote gone quiet. */
+  atRiskAt?: number;
+  /** When the stage last changed. */
+  stageAt?: number;
+  lostReason?: string;
+  proposalId?: string;
   updatedAt: number;
 };
 
@@ -196,6 +204,7 @@ export function buildLeads(msgs: Msg[], opts: { hotelEmail: string; rate: number
     const lastIn = allIn[allIn.length - 1];
     const lastOut = outs[outs.length - 1] || null;
     const repliedAfter = lastOut && lastOut.date > lastIn.date;
+    const firstReply = outs.find((m) => m.date > first!.date) || null;
     const quoted = outs.some((m) => m.date >= first!.date && QUOTE_CUE.test(latestPart(m.text)));
     const confirmed = outs.some((m) => m.date >= first!.date && CONFIRMED_CUE.test(latestPart(m.text)));
     const laterType = allIn.map((m) => classify(m.subject, latestPart(m.text))).filter(Boolean).pop();
@@ -227,6 +236,9 @@ export function buildLeads(msgs: Msg[], opts: { hotelEmail: string; rate: number
       lastInMessageId: lastIn.messageId ?? null,
       references: [...(lastIn.references ?? []), ...(lastIn.messageId ? [lastIn.messageId] : [])].slice(-10),
       messages: allIn.length + outs.filter((m) => m.date >= first!.date).length,
+      firstReplyAt: firstReply?.date ?? null,
+      ...((state === "follow-up" || (state === "needs-reply" && waitingH >= 24) || (firstReply && firstReply.date - first.date >= 864e5)) ? { atRiskAt: state === "follow-up" ? (lastOut?.date ?? now) : (firstReply && firstReply.date - first.date >= 864e5 ? first.date + 864e5 : now) } : {}),
+      stageAt: confirmed || quoted ? (lastOut?.date ?? now) : first.date,
       updatedAt: now,
     });
   }
@@ -234,6 +246,8 @@ export function buildLeads(msgs: Msg[], opts: { hotelEmail: string; rate: number
   const pri = { high: 0, medium: 1, low: 2 } as const;
   return out.sort((a, b) => rank[a.state] - rank[b.state] || pri[a.priority] - pri[b.priority] || b.lastInAt - a.lastInAt);
 }
+
+export const LOST_REASONS = ["Price", "Dates not available", "Booked somewhere else", "Guest stopped replying", "Not a fit for us", "Plans changed", "Other"];
 
 export const TYPE_LABEL: Record<EnquiryType, string> = { wedding: "Wedding", corporate: "Corporate", group: "Group", booking: "Room booking", cancellation: "Cancellation", general: "Question" };
 export const STAGES: { id: Stage; label: string }[] = [

@@ -9,13 +9,16 @@
 import type { Lead } from "./analyze";
 import { TYPE_LABEL } from "./analyze";
 import { ackText, autoAnswer, draftFollowUp } from "./draft";
+import { fmtHours, pct, results, usd } from "./results";
 import type { HotelKB } from "../profile";
-import { adminDocs, inboxCreds, scanInbox, sendToGuest } from "./server";
+import { adminDocs, inboxCreds, scanInbox, sendFromHotel, sendToGuest } from "./server";
+import { dueSteps, fillStep, mergeJourney, type Stay, type StepId } from "../journey";
 
 export type Automation = {
   briefing?: boolean;
   briefingTo?: string;
   briefingHour?: number; // hotel's local hour, default 8
+  monthlyReport?: boolean;
   timezone?: string; // IANA, e.g. America/New_York
   autoAck?: boolean;
   /** "ack" = short "we got it" note; "answer" = also answer their questions from the hotel's saved answers. */
@@ -25,7 +28,7 @@ export type Automation = {
   followUpDays?: number; // default 3
 };
 
-type Profile = { name?: string; signer?: string; signerRole?: string; voice?: string; avgRate?: number; bookingUrl?: string; replyEmail?: string; kb?: HotelKB };
+type Profile = { address?: string; signerRole?: string; } & { name?: string; signer?: string; signerRole?: string; voice?: string; avgRate?: number; bookingUrl?: string; replyEmail?: string; kb?: HotelKB };
 
 const ACK_WINDOW = 6 * 36e5; // only acknowledge enquiries that arrived in the last 6 hours
 const FOLLOW_MAX_AGE = 14 * 864e5;
@@ -64,11 +67,26 @@ function briefingHtml(hotel: string, waiting: Lead[], autoSent: { ack: number; f
 </table></td></tr></table></body></html>`;
 }
 
-async function brevoSend(to: string, subject: string, html: string) {
-  const key = (process.env.BREVO_API_KEY || "").trim(), from = (process.env.BREVO_SENDER_EMAIL || "").trim();
-  if (!key || !from) throw new Error("Brevo not configured");
+function reportHtml(hotel: string, label: string, r: ReturnType<typeof results>, site: string) {
+  const tile = (big: string, small: string) => `<td width="50%" style="padding:6px"><div style="background:#f7f6f2;border-radius:14px;padding:16px"><div style="font-size:26px;font-weight:600;color:#001f1f">${big}</div><div style="font-size:13px;color:#5c7070;padding-top:4px">${small}</div></div></td>`;
+  const reasons = r.reasons.length ? `<p style="font-size:14px;color:#22383a;margin:18px 0 6px;font-weight:600">Why enquiries were lost</p>${r.reasons.map(([w, n]) => `<div style="font-size:14px;color:#5c7070;padding:4px 0">${esc(w)}: ${n}</div>`).join("")}` : "";
+  return `<!DOCTYPE html><html><body style="margin:0;background:#f7f6f2"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f6f2;padding:28px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:20px;padding:32px;font-family:Helvetica,Arial,sans-serif;color:#22383a">
+<tr><td style="font-size:13px;color:#5c7070">Monthly results · ${esc(hotel)}</td></tr>
+<tr><td style="padding-top:10px;font-size:26px;font-weight:500;color:#001f1f;line-height:1.2">${esc(label)}: ${usd(r.bookedValue)} booked from your inbox</td></tr>
+<tr><td style="padding-top:16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${tile(String(r.enquiries), "Enquiries")}${tile(`${r.confirmed} (${pct(r.conversion)})`, "Confirmed")}</tr><tr>${tile(usd(r.recoveredValue), "Recovered after a late reply or follow-up")}${tile(fmtHours(r.medianReplyHours), "Typical reply time")}</tr></table></td></tr>
+<tr><td>${reasons}${r.open ? `<p style="font-size:14px;color:#5c7070;margin-top:16px">${r.open} enquiries are still open${r.openValue ? `, about ${usd(r.openValue)}` : ""}.</p>` : ""}</td></tr>
+<tr><td style="padding-top:20px"><a href="${site}/inbox" style="display:inline-block;background:#001f1f;color:#fff;text-decoration:none;padding:13px 22px;border-radius:999px;font-weight:600">See full results</a></td></tr>
+<tr><td style="padding-top:22px;font-size:12px;color:#8a9a99">Values are estimates from each enquiry or the amount you set. Turn this email off in Inbox → Automations.</td></tr>
+</table></td></tr></table></body></html>`;
+}
+
+export async function brevoSend(to: string, subject: string, html: string, from?: { name: string; replyTo?: string }) {
+  const fromName = from;
+  const key = (process.env.BREVO_API_KEY || "").trim(), sender = (process.env.BREVO_SENDER_EMAIL || "").trim();
+  if (!key || !sender) throw new Error("Brevo not configured");
   const r = await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", headers: { "api-key": key, accept: "application/json", "content-type": "application/json" },
-    body: JSON.stringify({ sender: { name: "boutiquehotelscmo", email: from }, to: [{ email: to }], subject, htmlContent: html, tags: ["briefing"] }) });
+    body: JSON.stringify({ sender: { name: fromName?.name || "boutiquehotelscmo", email: sender }, ...(fromName?.replyTo ? { replyTo: { email: fromName.replyTo } } : {}), to: [{ email: to }], subject, htmlContent: html, tags: [fromName ? "journey" : "briefing"] }) });
   if (!r.ok) throw new Error(`Brevo ${r.status}`);
 }
 
@@ -78,7 +96,7 @@ export async function runForHotel(uid: string, site: string) {
   const hotelRef = db.collection("hotels").doc(uid);
   const [hotelSnap, metaSnap] = await Promise.all([hotelRef.get(), hotelRef.collection("meta").doc("inbox").get()]);
   const profile = (unwrap(hotelSnap.data()?.profile) || {}) as Profile;
-  const meta = (metaSnap.data() || {}) as { automation?: Automation; lastBriefingDate?: string; email?: string };
+  const meta = (metaSnap.data() || {}) as { automation?: Automation; lastBriefingDate?: string; lastReportMonth?: string; email?: string };
   const a = meta.automation || {};
   const log: string[] = [];
 
@@ -122,8 +140,62 @@ export async function runForHotel(uid: string, site: string) {
       await hotelRef.collection("meta").doc("inbox").set({ lastBriefingDate: date }, { merge: true });
     }
   }
+  // Monthly results, in the first days of each month, for the month before.
+  if (a.monthlyReport && a.briefingTo) {
+    const { date, hour } = localParts(a.timezone || "America/New_York");
+    const [y, m, d] = date.split("-").map(Number);
+    const key = `${y}-${String(m).padStart(2, "0")}`;
+    if (d <= 3 && hour >= (a.briefingHour ?? 8) && meta.lastReportMonth !== key) {
+      const from = Date.UTC(m === 1 ? y - 1 : y, m === 1 ? 11 : m - 2, 1), to = Date.UTC(y, m - 1, 1);
+      const label = new Date(from).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+      const all = (await hotelRef.collection("leads").get()).docs.map((x) => x.data() as Lead);
+      const r = results(all, { from, to, label });
+      if (r.enquiries) {
+        try { await brevoSend(a.briefingTo, `${label}: ${usd(r.bookedValue)} booked from ${r.enquiries} enquiries`, reportHtml(profile.name || "Your hotel", label, r, site)); log.push("monthly report sent"); }
+        catch (e) { log.push(`report: ${(e as Error).message}`); }
+      }
+      await hotelRef.collection("meta").doc("inbox").set({ lastReportMonth: key }, { merge: true });
+    }
+  }
   await hotelRef.collection("meta").doc("inbox").set({ lastAutoAt: now, lastAutoLog: log.slice(0, 10) }, { merge: true });
   return { uid, acks, follows, log };
+}
+
+/** Guest-journey emails due today for one hotel. Sent from the hotel's mailbox when connected, otherwise in the hotel's name through our sender. */
+export async function runJourney(uid: string) {
+  const db = adminDocs();
+  const hotelRef = db.collection("hotels").doc(uid);
+  const [hotelSnap, jSnap] = await Promise.all([hotelRef.get(), hotelRef.collection("meta").doc("journey").get()]);
+  if (!jSnap.exists) return { sent: 0 };
+  const jraw = jSnap.data() as Record<string, unknown> & { timezone?: string; lastRunDate?: string };
+  const j = mergeJourney(jraw as never);
+  if (!j.welcome.on && !j.thanks.on && !j.comeback.on) return { sent: 0 };
+  const profile = (unwrap(hotelSnap.data()?.profile) || {}) as Profile;
+  const { date, hour } = localParts(jraw.timezone || "America/New_York");
+  if (hour < 9 || hour > 20) return { sent: 0, note: "outside sending hours" };
+  const stays = (await hotelRef.collection("stays").get()).docs.map((d) => d.data() as Stay);
+  const hotel = { name: profile.name || "our hotel", signer: profile.signer, signerRole: profile.signerRole, bookingUrl: profile.bookingUrl };
+  let sent = 0;
+  const errors: string[] = [];
+  for (const st of stays) {
+    for (const id of dueSteps(st, j, date) as StepId[]) {
+      const m = fillStep(j[id], st, hotel, j);
+      const footer = id === "comeback" ? `${profile.address ? profile.address + " · " : ""}Don't want emails like this? Just reply "unsubscribe".` : "";
+      try {
+        const viaHotel = await sendFromHotel(uid, st.guestEmail, m.subject, m.body, footer);
+        if (!viaHotel) {
+          const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a;max-width:560px">${m.body.split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}${footer ? `<p style="margin:22px 0 0;font-size:12px;color:#8a9a99">${esc(footer)}</p>` : ""}</div>`;
+          await brevoSend(st.guestEmail, m.subject, html, { name: hotel.name, replyTo: profile.replyEmail });
+        }
+        await hotelRef.collection("stays").doc(st.id).set({ sent: { ...(st.sent || {}), [id]: Date.now() } }, { merge: true });
+        st.sent = { ...(st.sent || {}), [id]: Date.now() };
+        sent++;
+      } catch (e) { errors.push(`${st.id}/${id}: ${(e as Error).message}`); }
+      if (sent >= 50) break;
+    }
+  }
+  await hotelRef.collection("meta").doc("journey").set({ lastRunAt: Date.now(), lastRunSent: sent, lastRunErrors: errors.slice(0, 5) }, { merge: true });
+  return { sent, errors };
 }
 
 /** All connected inboxes, one after another. */
@@ -135,8 +207,12 @@ export async function runAll(site: string) {
   await lockRef.set({ at: Date.now() });
   const out = [];
   try {
-    for (const d of (await db.collection("inboxes").get()).docs) {
-      try { out.push(await runForHotel(d.id, site)); } catch (e) { out.push({ uid: d.id, error: (e as Error).message }); }
+    const inboxIds = (await db.collection("inboxes").get()).docs.map((d) => d.id);
+    for (const id of inboxIds) {
+      try { out.push(await runForHotel(id, site)); } catch (e) { out.push({ uid: id, error: (e as Error).message }); }
+    }
+    for (const d of (await db.collection("journeys").get()).docs) {
+      try { out.push({ uid: d.id, journey: await runJourney(d.id) }); } catch (e) { out.push({ uid: d.id, error: (e as Error).message }); }
     }
   } finally { await lockRef.set({ at: 0, last: Date.now(), hotels: out.length }); }
   return { hotels: out.length };

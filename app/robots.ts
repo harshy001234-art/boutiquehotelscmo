@@ -3,7 +3,7 @@ import { siteUrl } from "@/lib/blogCms";
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: [{ userAgent: "*", allow: "/", disallow: ["/admin", "/api/", "/dashboard", "/campaigns", "/guests", "/reviews", "/calendar", "/settings", "/templates", "/billing", "/inbox"] }],
+    rules: [{ userAgent: "*", allow: "/", disallow: ["/admin", "/api/", "/dashboard", "/campaigns", "/guests", "/reviews", "/calendar", "/settings", "/templates", "/billing", "/inbox", "/p/"] }],
     sitemap: `${siteUrl}/sitemap.xml`,
     host: siteUrl,
   };

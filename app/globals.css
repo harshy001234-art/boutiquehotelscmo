@@ -281,3 +281,4 @@ html.is-scrolling body * { pointer-events: none !important; }
 .connect-grid { display: grid; gap: 28px; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); align-items: start; }
 @media (max-width: 860px) { .lead-grid, .connect-grid { grid-template-columns: 1fr; } }
 @media (max-width: 900px) { .audit-grid { grid-template-columns: 1fr !important; } }
+@media (max-width: 700px) { .prop-line { grid-template-columns: 1fr 1fr 1fr !important; } .prop-line > span:first-child { grid-column: 1 / -1; } }

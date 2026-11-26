@@ -4,7 +4,7 @@ import { useAuth } from "@/lib/auth";
 import { parseGuests, useGuests, type Guest } from "@/lib/store";
 import { PLAN_INFO, useBilling } from "@/lib/useBilling";
 
-const tags = ["Past guest", "VIP", "Repeat", "Came via OTA", "Newsletter"];
+const tags = ["Past guest", "Booked", "VIP", "Repeat", "Came via OTA", "Newsletter"];
 const plural = (n: number, w: string) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
 const csvCell = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 

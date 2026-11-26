@@ -6,6 +6,8 @@ import { fmtDate, upcoming, type Occasion } from "@/lib/calendar";
 import { useProfile } from "@/lib/profile";
 import { useCampaigns, useGuests, useLeads, useReviews, type Campaign } from "@/lib/store";
 import { useHotelDoc } from "@/lib/db";
+import { useUiFlags } from "@/lib/ui";
+import { InboxWelcome } from "@/components/InboxWelcome";
 
 const dayMs = 86_400_000;
 
@@ -17,6 +19,7 @@ export default function Dashboard() {
   const [reviews] = useReviews(user?.uid);
   const [leads] = useLeads(user?.uid);
   const { value: inbox, ready: inboxReady } = useHotelDoc<{ email?: string }>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
+  const ui = useUiFlags(user?.uid);
   const waiting = leads.filter((l) => !l.ignored && (l.state === "needs-reply" || l.state === "follow-up"));
   const waitingValue = waiting.reduce((t, l) => t + (l.value || 0), 0);
   const occ = useMemo(() => upcoming(new Date(), profile?.leadDays, profile?.customOccasions), [profile?.leadDays, profile?.customOccasions]);
@@ -86,15 +89,19 @@ export default function Dashboard() {
           </span>
           <span className="btn">Open inbox →</span>
         </Link>
-      )) : (
-        <Link href="/inbox" className="lift" style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", justifyContent: "space-between", background: "var(--lav)", borderRadius: 24, padding: "22px 28px", textDecoration: "none" }}>
-          <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span style={{ fontSize: 22, fontWeight: 500, letterSpacing: "-0.01em" }}>Are bookings hiding in your inbox?</span>
-            <span style={{ color: "var(--iris)" }}>Connect your reservations email and see which guest enquiries never got a reply.</span>
-          </span>
-          <span className="btn">Check my inbox →</span>
-        </Link>
+      )) : ui.ready && !ui.flags.inboxCardHidden && (
+        <div style={{ position: "relative" }}>
+          <Link href="/inbox" className="lift" style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", justifyContent: "space-between", background: "var(--lav)", borderRadius: 24, padding: "22px 56px 22px 28px", textDecoration: "none" }}>
+            <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span style={{ fontSize: 22, fontWeight: 500, letterSpacing: "-0.01em" }}>Are bookings hiding in your inbox?</span>
+              <span style={{ color: "var(--iris)" }}>Connect your reservations email and see which guest enquiries never got a reply.</span>
+            </span>
+            <span className="btn">Connect inbox →</span>
+          </Link>
+          <button type="button" aria-label="Hide this" onClick={() => ui.set({ inboxCardHidden: true, inboxPromptDone: true })} style={{ position: "absolute", top: 12, right: 14, width: 32, height: 32, borderRadius: "50%", border: 0, background: "rgba(255,255,255,.7)", cursor: "pointer", fontSize: 16 }}>×</button>
+        </div>
       ))}
+      {inboxReady && !inbox?.email && ui.ready && !ui.flags.inboxPromptDone && <InboxWelcome onClose={() => ui.set({ inboxPromptDone: true })} />}
 
       <section className="grid-4">
         {kpis.map((k, i) => (

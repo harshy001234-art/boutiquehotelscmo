@@ -12,6 +12,7 @@ import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
 import { adminDb } from "../firebaseAdmin";
 import { buildLeads, isSystemSender, type Lead, type Msg } from "./analyze";
+import { mergeJourney, stayFromLead, type JourneySettings } from "../journey";
 
 export class InboxError extends Error { constructor(msg: string, public status = 400) { super(msg); } }
 
@@ -199,11 +200,21 @@ async function saveLeads(uid: string, leads: Lead[], since: number) {
     if (old?.notes) next.notes = old.notes;
     if (old?.ignored) next.ignored = true;
     if (old?.ackSentAt) next.ackSentAt = old.ackSentAt;
+    if (old?.atRiskAt) next.atRiskAt = Math.min(old.atRiskAt, next.atRiskAt ?? Infinity);
+    if (old?.lostReason) next.lostReason = old.lostReason;
+    if (old?.proposalId) next.proposalId = old.proposalId;
+    if (old?.stage === next.stage && old.stageAt) next.stageAt = old.stageAt;
+    else if (old && old.stage !== next.stage) next.stageAt = Date.now();
     if (old?.followUpSentAt) next.followUpSentAt = old.followUpSentAt;
     // Staff marked it done: keep it done unless the guest wrote again.
     if (old?.stageByHand && (old.stage === "confirmed" || old.stage === "lost") && (old.lastInAt ?? 0) >= l.lastInAt) next.state = "replied";
     batch.set(col.doc(l.id), JSON.parse(JSON.stringify(next)));
     if (++n % 400 === 0) { await batch.commit(); batch = docs().batch(); }
+  }
+  // Bookings confirmed by email join the guest journey.
+  for (const l of leads) {
+    const old = existing.get(l.id);
+    if (l.stage === "confirmed" && old?.stage !== "confirmed" && !old?.stageByHand) await ensureStay(uid, l);
   }
   // Drop old results from this period that no longer read as enquiries, unless staff worked on them.
   const found = new Set(leads.map((l) => l.id));
@@ -259,13 +270,55 @@ const TZ = /^[A-Za-z_]+(\/[A-Za-z_+-]+){1,2}$/;
 /** Save the hotel's automation choices (validated). */
 export async function saveAutomation(uid: string, a: Record<string, unknown>) {
   const email = String(a.briefingTo || "").trim().toLowerCase();
-  if (a.briefing && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new InboxError("Enter the email address for the morning briefing.");
+  if ((a.briefing || a.monthlyReport) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new InboxError("Enter the owner's email address.");
   const clean = {
-    briefing: !!a.briefing, briefingTo: email.slice(0, 200), briefingHour: Math.min(Math.max(Math.round(Number(a.briefingHour) || 8), 5), 12),
+    briefing: !!a.briefing, monthlyReport: !!a.monthlyReport, briefingTo: email.slice(0, 200), briefingHour: Math.min(Math.max(Math.round(Number(a.briefingHour) || 8), 5), 12),
     timezone: TZ.test(String(a.timezone || "")) ? String(a.timezone) : "America/New_York",
     autoAck: !!a.autoAck, ackMode: a.ackMode === "answer" ? "answer" : "ack", ackWithin: ["as soon as possible", "within a few hours", "within one business day", "by tomorrow morning"].includes(String(a.ackWithin)) ? String(a.ackWithin) : "as soon as possible",
     autoFollowUp: !!a.autoFollowUp, followUpDays: Math.min(Math.max(Math.round(Number(a.followUpDays) || 3), 2), 10),
   };
   await metaRef(uid).set({ automation: clean }, { merge: true });
   return clean;
+}
+
+/** Add a confirmed enquiry to the hotel's stays (for guest-journey emails) and to its guest list. */
+export async function ensureStay(uid: string, l: Lead) {
+  const db = docs();
+  const st = stayFromLead(l);
+  const ref = db.collection("hotels").doc(uid).collection("stays").doc(st.id);
+  if (!(await ref.get()).exists) await ref.set(JSON.parse(JSON.stringify(st)));
+  const g = db.collection("hotels").doc(uid).collection("guests").doc(l.guestEmail.toLowerCase().replace(/\//g, "_"));
+  if (!(await g.get()).exists) await g.set({ email: l.guestEmail.toLowerCase(), name: l.guestName, tag: "Booked", added: new Date().toISOString() });
+}
+
+const clip = (s: unknown, n: number) => String(s ?? "").slice(0, n);
+/** Save guest-journey settings and register the hotel for the hourly runner. */
+export async function saveJourney(uid: string, input: Partial<JourneySettings> & { timezone?: string }) {
+  const j = mergeJourney(input);
+  const step = (x: JourneySettings["welcome"], days: number[]) => ({ on: !!x.on, days: days.includes(Number(x.days)) ? Number(x.days) : days[Math.min(1, days.length - 1)], subject: clip(x.subject, 200), body: clip(x.body, 4000) });
+  const review = clip(j.reviewUrl, 500).trim();
+  if (review && !/^https:\/\/[^\s]+\.[^\s]+/i.test(review)) throw new InboxError("The review link should start with https://");
+  const clean: JourneySettings = {
+    welcome: step(j.welcome, [1, 2, 3, 5, 7]), thanks: step(j.thanks, [1, 2, 3]), comeback: step(j.comeback, [60, 90, 120, 180]),
+    reviewUrl: review, offer: clip(j.offer, 300),
+  };
+  for (const k of ["welcome", "thanks", "comeback"] as const) if (clean[k].on && (!clean[k].subject.trim() || !clean[k].body.trim())) throw new InboxError("Each email you switch on needs a subject and a message.");
+  const tz = TZ.test(String(input.timezone || "")) ? String(input.timezone) : "America/New_York";
+  const db = docs();
+  await db.collection("hotels").doc(uid).collection("meta").doc("journey").set({ ...clean, timezone: tz, updatedAt: Date.now() });
+  const any = clean.welcome.on || clean.thanks.on || clean.comeback.on;
+  if (any) await db.collection("journeys").doc(uid).set({ on: true, updatedAt: Date.now() }); else await db.collection("journeys").doc(uid).delete();
+  return clean;
+}
+
+/** A new (not reply) email from the hotel's own mailbox. Returns false when no mailbox is connected. */
+export async function sendFromHotel(uid: string, to: string, subject: string, body: string, footer = "") {
+  const snap = await docs().collection("inboxes").doc(uid).get();
+  if (!snap.exists) return false;
+  const c = await creds(uid);
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a">${body.trim().split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}${footer ? `<p style="margin:22px 0 0;font-size:12px;color:#8a9a99">${esc(footer)}</p>` : ""}</div>`;
+  const transport = nodemailer.createTransport({ host: c.smtpHost, port: c.smtpPort, secure: c.smtpPort === 465, auth: { user: c.email, pass: c.password }, connectionTimeout: 20_000 });
+  const info = await transport.sendMail({ from: c.email, to, subject, text: body.trim() + (footer ? `\n\n${footer}` : ""), html, headers: { "X-BHCMO-Auto": "journey" } });
+  if (!info.accepted?.length) throw new Error("not accepted");
+  return true;
 }
