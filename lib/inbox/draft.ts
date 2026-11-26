@@ -118,3 +118,19 @@ export function ackText(l: Lead, p: { name?: string; signer?: string; signerRole
   ].join("\n\n");
 }
 
+
+/**
+ * The automatic reply that also answers what the guest asked, using only the hotel's saved answers.
+ * Never confirms availability; falls back to the short note when there is nothing approved to say.
+ */
+export function autoAnswer(l: Lead, h: Hotel, within = "as soon as possible") {
+  const answers = kbAnswers(l.snippet, l.type, h.kb);
+  const rooms = l.type !== "cancellation" ? roomLines(h.kb) : [];
+  if (!answers.length && !rooms.length && !h.bookingUrl) return ackText(l, h, within);
+  const d = draftReply(l, h, 0).body.split("\n\n");
+  // Swap the "we're checking" line for a clear promise of a personal follow-up.
+  const nextIdx = d.findIndex((p) => /^(Our team will|We'll check|We're checking|We'll look up|We'll come back)/.test(p));
+  const personal = l.type === "cancellation" ? `Our team will look up your reservation and reply ${within}.` : `Our team will check availability for your dates and reply personally ${within}.${l.type === "booking" && h.bookingUrl ? ` If you'd like to see live rates in the meantime, you can book directly here: ${h.bookingUrl}` : ""}`;
+  if (nextIdx >= 0) d[nextIdx] = personal; else d.splice(d.length - 2, 0, personal);
+  return d.join("\n\n");
+}

@@ -235,7 +235,8 @@ export async function sendToGuest(uid: string, lead: Lead, subject: string, body
   c = c || (await creds(uid));
   const subj = /^re:/i.test(subject) ? subject : `Re: ${subject || lead.subject}`;
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a">${body.trim().split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}</div>`;
-  const headers = auto ? { "X-BHCMO-Auto": auto, "Auto-Submitted": "auto-replied" } : undefined;
+  // Our own marker only: an "Auto-Submitted" header makes Gmail split the message into its own thread.
+  const headers = auto ? { "X-BHCMO-Auto": auto } : undefined;
   const transport = nodemailer.createTransport({ host: c.smtpHost, port: c.smtpPort, secure: c.smtpPort === 465, auth: { user: c.email, pass: c.password }, connectionTimeout: 20_000 });
   let raw: Buffer;
   try {
@@ -262,7 +263,7 @@ export async function saveAutomation(uid: string, a: Record<string, unknown>) {
   const clean = {
     briefing: !!a.briefing, briefingTo: email.slice(0, 200), briefingHour: Math.min(Math.max(Math.round(Number(a.briefingHour) || 8), 5), 12),
     timezone: TZ.test(String(a.timezone || "")) ? String(a.timezone) : "America/New_York",
-    autoAck: !!a.autoAck, ackWithin: ["as soon as possible", "within a few hours", "within one business day", "by tomorrow morning"].includes(String(a.ackWithin)) ? String(a.ackWithin) : "as soon as possible",
+    autoAck: !!a.autoAck, ackMode: a.ackMode === "answer" ? "answer" : "ack", ackWithin: ["as soon as possible", "within a few hours", "within one business day", "by tomorrow morning"].includes(String(a.ackWithin)) ? String(a.ackWithin) : "as soon as possible",
     autoFollowUp: !!a.autoFollowUp, followUpDays: Math.min(Math.max(Math.round(Number(a.followUpDays) || 3), 2), 10),
   };
   await metaRef(uid).set({ automation: clean }, { merge: true });

@@ -78,7 +78,8 @@ const INTENT = /\b(availab(le|ility)|vacanc(y|ies)|do you have|would (like|love)
 const STAY = /\b(\d+|a|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty)\s+(nights?|rooms?|suites?|guests|adults|people)\b|\b(check[- ]?in|check[- ]?out|arriv(e|al|ing) on|staying (with you|at your)|stay (with you|at your|at the)|your (hotel|inn|property|rooms?|suites?|cottages?|b&b)|king room|queen room|double room|twin room|suite|accommodation|overnight|weekend (stay|getaway)|honeymoon)\b/i;
 /** Business mail that mentions rooms, bookings or rates for other reasons. */
 const NOT_GUEST = /\b(invoice|receipt|gst|vat|tax (invoice|receipt)|subscription|renew(al)?|billing|payment (failed|received|due|method)|your (account|order|plan|password|website|site|domain|listing|google business)|verify|verification code|otp|unsubscribe|newsletter|webinar|demo|free trial|seo|backlinks?|guest post|link (insertion|building|exchange)|sponsored post|marketing services|web design|app development|outsourc|partnership opportunity|collaborat(e|ion) (with|on)|influencer|press release|shipping|delivered|tracking number|job (application|opening)|resume|cv)\b/i;
-const QUOTE_CUE = /(\$\s?\d|\b(rate|rates|price|pricing|quote|quotation|proposal|per night|total (cost|price)|deposit|offer|package)\b)/i;
+/** A real quote: an actual amount or a proposal, not just the word "rate". */
+const QUOTE_CUE = /(\$\s?\d|\b\d[\d,]*\s?(usd|dollars)\b|\b(quotation|proposal (is )?attached|attached (is )?(our |a )?(quote|proposal)|(our|the) (group |nightly |room )?rate (is|would be|for)\s*\$?\d|total (cost|price|comes to)\s*(is|would be)?\s*\$?\d)\b)/i;
 const CONFIRMED_CUE = /\b(confirm(ed|ation) (number|code|#)|your (reservation|booking) is confirmed|booking confirmed|we look forward to welcoming you on)\b/i;
 
 const clean = (t: string) => t.replace(/\r/g, "").replace(/ /g, " ");

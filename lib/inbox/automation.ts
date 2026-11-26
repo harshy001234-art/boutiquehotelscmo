@@ -8,7 +8,8 @@
  */
 import type { Lead } from "./analyze";
 import { TYPE_LABEL } from "./analyze";
-import { ackText, draftFollowUp } from "./draft";
+import { ackText, autoAnswer, draftFollowUp } from "./draft";
+import type { HotelKB } from "../profile";
 import { adminDocs, inboxCreds, scanInbox, sendToGuest } from "./server";
 
 export type Automation = {
@@ -17,12 +18,14 @@ export type Automation = {
   briefingHour?: number; // hotel's local hour, default 8
   timezone?: string; // IANA, e.g. America/New_York
   autoAck?: boolean;
+  /** "ack" = short "we got it" note; "answer" = also answer their questions from the hotel's saved answers. */
+  ackMode?: "ack" | "answer";
   ackWithin?: string; // "within a few hours"
   autoFollowUp?: boolean;
   followUpDays?: number; // default 3
 };
 
-type Profile = { name?: string; signer?: string; signerRole?: string; voice?: string; avgRate?: number; bookingUrl?: string; replyEmail?: string };
+type Profile = { name?: string; signer?: string; signerRole?: string; voice?: string; avgRate?: number; bookingUrl?: string; replyEmail?: string; kb?: HotelKB };
 
 const ACK_WINDOW = 6 * 36e5; // only acknowledge enquiries that arrived in the last 6 hours
 const FOLLOW_MAX_AGE = 14 * 864e5;
@@ -89,7 +92,8 @@ export async function runForHotel(uid: string, site: string) {
     for (const l of leads) {
       try {
         if (a.autoAck && l.state === "needs-reply" && !l.ackSentAt && now - l.lastInAt < ACK_WINDOW && acks < 20) {
-          await sendToGuest(uid, l, l.subject, ackText(l, profile, a.ackWithin || "as soon as possible"), "ack", c);
+          const body = a.ackMode === "answer" ? autoAnswer(l, { name: profile.name || "", signer: profile.signer || "", signerRole: profile.signerRole || "", voice: profile.voice || "", bookingUrl: profile.bookingUrl, kb: profile.kb }, a.ackWithin || "as soon as possible") : ackText(l, profile, a.ackWithin || "as soon as possible");
+          await sendToGuest(uid, l, l.subject, body, "ack", c);
           await hotelRef.collection("leads").doc(l.id).set({ ackSentAt: now }, { merge: true });
           acks++;
         } else if (a.autoFollowUp && l.state === "follow-up" && !l.followUpSentAt && l.lastOutAt && now - l.lastOutAt < FOLLOW_MAX_AGE
