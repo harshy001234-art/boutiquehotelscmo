@@ -8,6 +8,9 @@ import type { HotelKB } from "../profile";
 
 type Hotel = { name: string; signer: string; signerRole: string; voice: string; bookingUrl?: string; loves?: string; kb?: HotelKB };
 
+/** The hotel's own booking page only: never a placeholder or a link to our site. */
+const realBooking = (u?: string) => (u && /^https:\/\/[^\s/]+\.[^\s/]+/i.test(u) && !/boutiquehotelscmo\.com|example\.(com|org|net)|yourhotel/i.test(u) ? u : "");
+
 const sentence = (t: string) => { const x = t.trim().replace(/\s+/g, " "); return x ? (/[.!?]$/.test(x) ? x : x + ".") : ""; };
 
 /** Answers to what the guest asked, only from facts the hotel saved. */
@@ -36,7 +39,8 @@ const fmt = (iso: string | null) => (iso ? new Date(iso + "T12:00:00").toLocaleD
 const first = (name: string) => { const f = name.split(/\s+/)[0]; return f && /^[A-Za-z][a-z'-]+$/.test(f) ? f : ""; };
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-export function draftReply(l: Lead, h: Hotel, variant = 0): { subject: string; body: string } {
+export function draftReply(l: Lead, hIn: Hotel, variant = 0): { subject: string; body: string } {
+  const h = { ...hIn, bookingUrl: realBooking(hIn.bookingUrl) };
   const formal = /formal|refined|polished|classic/i.test(h.voice || "");
   const name = first(l.guestName);
   const hi = name ? `${formal ? "Dear" : "Hi"} ${name},` : formal ? "Good day," : "Hello,";
@@ -123,7 +127,8 @@ export function ackText(l: Lead, p: { name?: string; signer?: string; signerRole
  * The automatic reply that also answers what the guest asked, using only the hotel's saved answers.
  * Never confirms availability; falls back to the short note when there is nothing approved to say.
  */
-export function autoAnswer(l: Lead, h: Hotel, within = "as soon as possible") {
+export function autoAnswer(l: Lead, hIn: Hotel, within = "as soon as possible") {
+  const h = { ...hIn, bookingUrl: realBooking(hIn.bookingUrl) };
   const answers = kbAnswers(l.snippet, l.type, h.kb);
   const rooms = l.type !== "cancellation" ? roomLines(h.kb) : [];
   if (!answers.length && !rooms.length && !h.bookingUrl) return ackText(l, h, within);
