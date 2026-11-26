@@ -86,6 +86,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 </div>
                 <div style={{ height: 1, background: "#f0eee8", margin: "0 4px 6px" }} />
                 <Link role="menuitem" href="/settings" onClick={() => setMenu(false)}>{mi("M3 21V8l9-5 9 5v13M9 21v-6h6v6")}Hotel profile</Link>
+                <Link role="menuitem" href="/hotel-page" onClick={() => setMenu(false)}>{mi("M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z")}Your hotel page</Link>
                 <Link role="menuitem" href="/billing" onClick={() => setMenu(false)}>{mi("M3 6h18v12H3zM3 10h18M7 15h3")}Plan &amp; billing</Link>
                 <Link role="menuitem" href="/calendar" onClick={() => setMenu(false)}>{mi("M4 6h16v15H4zM4 10h16M8 3v4M16 3v4")}Calendar &amp; dates</Link>
                 <Link role="menuitem" href="/" onClick={() => setMenu(false)}>{mi("M3 11l9-7 9 7M5 10v10h14V10")}Go to website</Link>

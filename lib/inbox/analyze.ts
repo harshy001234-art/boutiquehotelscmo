@@ -69,6 +69,8 @@ export type Lead = {
   stageAt?: number;
   lostReason?: string;
   proposalId?: string;
+  /** "stays" when it came from the hotel's public page rather than email. */
+  source?: string;
   updatedAt: number;
 };
 

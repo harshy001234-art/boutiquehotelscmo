@@ -1,0 +1,216 @@
+/** Stays on the server: listings in Firestore listings/{slug} (written only here), photos in listings/{slug}/photos/{id}. */
+import { randomBytes } from "crypto";
+import { unstable_cache } from "next/cache";
+import { adminAuth, adminDb } from "./firebaseAdmin";
+import { InboxError } from "./inbox/server";
+import { brevoSend } from "./inbox/automation";
+import { extract, type Lead } from "./inbox/analyze";
+import { AMENITIES, COLLECTIONS, STATES, publishProblems, slugify, stateName, type Listing } from "./stays";
+
+export const STAYS_TAG = "stays";
+const db = () => { const d = adminDb(); if (!d) throw new InboxError("Hotel pages aren't switched on yet.", 503); return d; };
+const col = () => db().collection("listings");
+const clip = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
+const url = (s: unknown) => { const u = clip(s, 400); return /^https:\/\/[^\s/]+\.[^\s]+$/i.test(u) && !/boutiquehotelscmo\.com|example\.(com|org|net)|yourhotel/i.test(u) ? u : ""; };
+const unwrap = (v: unknown): unknown => {
+  if (Array.isArray(v)) return v.map(unwrap);
+  if (v && typeof v === "object") { const o = v as Record<string, unknown>; if (Array.isArray(o.__a) && Object.keys(o).length === 1) return (o.__a as unknown[]).map(unwrap); return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, unwrap(x)])); }
+  return v;
+};
+
+type Profile = { name?: string; town?: string; address?: string; color?: string; bookingUrl?: string; website?: string; replyEmail?: string; avgRate?: number; kb?: { rooms?: string; sharePrices?: boolean; checkIn?: string; checkOut?: string; cancellation?: string; pets?: string; parking?: string; breakfast?: string } };
+async function profileOf(uid: string) { return (unwrap((await db().collection("hotels").doc(uid).get()).data()?.profile) || {}) as Profile; }
+
+/** Rooms and policies come from the hotel's saved answers, so there is one place to keep them true. */
+function fromProfile(p: Profile) {
+  const rooms = (p.kb?.rooms || "").split(/\n+/).map((l) => l.trim()).filter(Boolean).slice(0, 8).map((l) => {
+    const price = Number((l.match(/\$\s?([\d,]+)/) || [])[1]?.replace(/,/g, "") || 0) || null;
+    const label = l.split(/[,–—]/)[0].trim();
+    const detail = l.slice(label.length).replace(/^[\s,–—-]+/, "").replace(/(from\s+)?\$\s?[\d,.]+(\s*(\/|per)\s*night)?/i, "").replace(/[,\s]+$/, "").trim();
+    return { label, detail, price: p.kb?.sharePrices ? price : null };
+  });
+  const k = p.kb || {};
+  return { rooms, policies: { checkIn: k.checkIn || "", checkOut: k.checkOut || "", cancellation: k.cancellation || "", pets: k.pets || "", parking: k.parking || "", breakfast: k.breakfast || "" } };
+}
+
+async function slugFor(uid: string, name: string, town: string) {
+  const base = slugify(`${name} ${town}`) || "hotel";
+  for (let i = 0; i < 50; i++) {
+    const s = i ? `${base}-${i + 1}` : base;
+    const d = await col().doc(s).get();
+    if (!d.exists || (d.data() as Listing).uid === uid) return s;
+  }
+  return `${base}-${randomBytes(3).toString("hex")}`;
+}
+
+async function ownSlug(uid: string) { return ((await db().collection("hotels").doc(uid).collection("meta").doc("listing").get()).data() as { slug?: string } | undefined)?.slug || null; }
+
+/** The hotel's page, or a starting point built from its profile. */
+export async function getOwn(uid: string) {
+  const slug = await ownSlug(uid);
+  const p = await profileOf(uid);
+  if (slug) {
+    const d = await col().doc(slug).get();
+    if (d.exists) { const l = d.data() as Listing; return { listing: { ...l, ...fromProfile(p) }, problems: publishProblems(l) }; }
+  }
+  const draft: Partial<Listing> = { name: p.name || "", town: (p.town || "").split(",")[0].trim(), state: (STATES.find(([c, n]) => new RegExp(`\\b(${c}|${n})\\b`, "i").test(p.town || ""))?.[0]) || "",
+    address: p.address || "", tagline: "", description: "", photos: [], collections: [], amenities: [], priceFrom: null, bookingUrl: url(p.bookingUrl), website: url(p.website), color: p.color, published: false, ...fromProfile(p) };
+  return { listing: draft, problems: publishProblems(draft) };
+}
+
+export async function saveOwn(uid: string, input: Partial<Listing>) {
+  const p = await profileOf(uid);
+  let slug = await ownSlug(uid);
+  const name = clip(input.name, 120), town = clip(input.town, 80);
+  if (!name || !town) throw new InboxError("Add your hotel's name and town.");
+  const state = STATES.some(([c]) => c === input.state) ? String(input.state) : "";
+  if (!state) throw new InboxError("Pick your state.");
+  const existing = slug ? ((await col().doc(slug).get()).data() as Listing | undefined) : undefined;
+  if (!existing) { slug = await slugFor(uid, name, town); }
+  const now = Date.now();
+  const keepPhotos = new Map((existing?.photos || []).map((x) => [x.id, x]));
+  const photos = (Array.isArray(input.photos) ? input.photos : existing?.photos || []).filter((x) => keepPhotos.has(x.id)).map((x) => ({ ...keepPhotos.get(x.id)!, alt: clip(x.alt, 140) }));
+  const l: Listing = {
+    slug: slug!, uid, name, town, state, area: clip(input.area, 60), address: clip(input.address, 200),
+    tagline: clip(input.tagline, 120), description: clip(input.description, 4000),
+    photos, collections: (input.collections || []).filter((c) => COLLECTIONS.some((x) => x.id === c)).slice(0, 5),
+    amenities: (input.amenities || []).filter((a) => AMENITIES.includes(a)).slice(0, 20),
+    priceFrom: input.priceFrom && Number(input.priceFrom) > 0 ? Math.min(Math.round(Number(input.priceFrom)), 100000) : null,
+    bookingUrl: url(input.bookingUrl), website: url(input.website), color: /^#[0-9a-f]{6}$/i.test(String(p.color)) ? p.color : "#1f3b33",
+    ...fromProfile(p),
+    published: existing?.published ?? false, createdAt: existing?.createdAt || now, updatedAt: now, ...(existing?.publishedAt ? { publishedAt: existing.publishedAt } : {}),
+  };
+  if (l.published && publishProblems(l).length) l.published = false;
+  await col().doc(l.slug).set(JSON.parse(JSON.stringify(l)));
+  await db().collection("hotels").doc(uid).collection("meta").doc("listing").set({ slug: l.slug });
+  return { listing: l, problems: publishProblems(l) };
+}
+
+export async function setPublished(uid: string, on: boolean) {
+  const slug = await ownSlug(uid);
+  if (!slug) throw new InboxError("Save your page first.");
+  const ref = col().doc(slug);
+  const l = (await ref.get()).data() as Listing;
+  if (on) { const pr = publishProblems(l); if (pr.length) throw new InboxError(pr[0]); }
+  await ref.set({ published: on, updatedAt: Date.now(), ...(on && !l.publishedAt ? { publishedAt: Date.now() } : {}) }, { merge: true });
+  return { slug, published: on };
+}
+
+const MAX_PHOTOS = 12, MAX_BYTES = 700_000;
+export async function addPhoto(uid: string, dataUrl: string, alt: string) {
+  const slug = await ownSlug(uid);
+  if (!slug) throw new InboxError("Save your page first.");
+  const m = /^data:image\/(webp|jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl || "");
+  if (!m) throw new InboxError("That file isn't a photo we can use. Try a JPG or PNG.");
+  if (Buffer.byteLength(m[2], "base64") > MAX_BYTES) throw new InboxError("That photo is too large even after shrinking. Try a smaller one.");
+  const ref = col().doc(slug);
+  const l = (await ref.get()).data() as Listing;
+  if (l.photos.length >= MAX_PHOTOS) throw new InboxError(`You can add up to ${MAX_PHOTOS} photos.`);
+  const id = randomBytes(6).toString("hex"), v = Date.now();
+  await ref.collection("photos").doc(id).set({ data: dataUrl, createdAt: v });
+  const photo = { id, alt: clip(alt, 140) || `${l.name}`, v };
+  await ref.set({ photos: [...l.photos, photo], updatedAt: v }, { merge: true });
+  return photo;
+}
+
+export async function removePhoto(uid: string, id: string) {
+  const slug = await ownSlug(uid);
+  if (!slug) throw new InboxError("Not found.", 404);
+  const ref = col().doc(slug);
+  const l = (await ref.get()).data() as Listing;
+  const photos = l.photos.filter((p) => p.id !== id);
+  await ref.collection("photos").doc(id).delete().catch(() => undefined);
+  const patch: Partial<Listing> = { photos, updatedAt: Date.now() };
+  if (l.published && photos.length < 3) patch.published = false;
+  await ref.set(patch, { merge: true });
+  return { photos, published: patch.published ?? l.published };
+}
+
+/* ---------- Public reads (cached; saving revalidates the "stays" tag) ---------- */
+
+export const publishedListings = unstable_cache(async () => {
+  const d = adminDb();
+  if (!d) return [] as Listing[];
+  const snap = await d.collection("listings").where("published", "==", true).get();
+  return snap.docs.map((x) => x.data() as Listing).sort((a, b) => (b.publishedAt || 0) - (a.publishedAt || 0));
+}, ["stays-published"], { revalidate: 300, tags: [STAYS_TAG] });
+
+export const listingBySlug = unstable_cache(async (slug: string) => {
+  const d = adminDb();
+  if (!d || !/^[a-z0-9-]{1,80}$/.test(slug)) return null;
+  const s = await d.collection("listings").doc(slug).get();
+  const l = s.data() as Listing | undefined;
+  return l?.published ? l : null;
+}, ["stays-listing"], { revalidate: 300, tags: [STAYS_TAG] });
+
+export async function listingPhoto(slug: string, id: string) {
+  if (!/^[a-z0-9-]{1,80}$/.test(slug) || !/^[a-f0-9]{12}$/.test(id)) return null;
+  const s = await db().collection("listings").doc(slug).collection("photos").doc(id).get();
+  const m = /^data:(image\/\w+);base64,(.+)$/.exec((s.data() as { data?: string } | undefined)?.data || "");
+  return m ? { type: m[1], bytes: Buffer.from(m[2], "base64") } : null;
+}
+
+/* ---------- Enquiries from the public page ---------- */
+
+const hits = new Map<string, number[]>();
+function limited(key: string, max: number, windowMs: number) {
+  const now = Date.now();
+  const list = (hits.get(key) || []).filter((t) => now - t < windowMs);
+  list.push(now); hits.set(key, list);
+  if (hits.size > 5000) hits.clear();
+  return list.length > max;
+}
+
+export type EnquiryInput = { slug: string; name: string; email: string; arrival?: string; departure?: string; guests?: number; rooms?: number; occasion?: string; message: string; website?: string; startedAt?: number };
+const OCC: Record<string, Lead["type"]> = { stay: "booking", wedding: "wedding", group: "group", corporate: "corporate", other: "general" };
+const iso = (s?: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s || "") ? s! : null);
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+export async function enquire(input: EnquiryInput, ip: string, site: string) {
+  // Bots fill hidden fields and submit instantly; people don't.
+  if (input.website || (input.startedAt && Date.now() - input.startedAt < 3000)) return { ok: true };
+  if (limited(`ip:${ip}`, 6, 3600_000)) throw new InboxError("Too many enquiries from here. Please try again later.", 429);
+  const l = await listingBySlug(clip(input.slug, 80));
+  if (!l) throw new InboxError("This hotel isn't taking enquiries here right now.", 404);
+  const email = clip(input.email, 200).toLowerCase(), name = clip(input.name, 100), message = clip(input.message, 3000);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new InboxError("Enter your email so the hotel can reply.");
+  if (name.length < 2) throw new InboxError("Enter your name.");
+  if (message.length < 10) throw new InboxError("Add a short message for the hotel.");
+  if (limited(`em:${email}:${l.slug}`, 3, 86400_000)) throw new InboxError("You've already sent this hotel a few enquiries today. They'll be in touch.", 429);
+
+  const arrival = iso(input.arrival), departure = iso(input.departure);
+  const nightsFromDates = arrival && departure && departure > arrival ? Math.round((Date.parse(departure) - Date.parse(arrival)) / 864e5) : null;
+  const ex = extract(message, Date.now());
+  const rooms = Math.min(Math.max(Math.round(Number(input.rooms) || 0), 0), 100) || ex.rooms || 1;
+  const guests = Math.min(Math.max(Math.round(Number(input.guests) || 0), 0), 500) || ex.guests;
+  const nights = nightsFromDates || ex.nights;
+  const type = OCC[input.occasion || "stay"] || "booking";
+  const profile = await profileOf(l.uid);
+  const rate = profile.avgRate || l.priceFrom || 0;
+  const now = Date.now();
+  const ref = db().collection("hotels").doc(l.uid).collection("leads").doc(email.replace(/[^a-z0-9@._-]/g, "_"));
+  const old = (await ref.get()).data() as Lead | undefined;
+  const dates = arrival ? `${arrival}${departure ? ` to ${departure}` : ""}` : "";
+  const summary = [dates && `Dates: ${dates}`, guests && `Guests: ${guests}`, input.rooms && `Rooms: ${rooms}`].filter(Boolean).join(" · ");
+  const lead: Lead = {
+    id: ref.id, guestEmail: email, guestName: name, type, subject: old?.subject || `Enquiry from your hotel page`,
+    firstAt: old?.firstAt || now, lastInAt: now, lastOutAt: old?.lastOutAt ?? null, state: "needs-reply",
+    stage: old?.stageByHand ? old.stage : old?.stage && old.stage !== "lost" ? old.stage : "new", ...(old?.stageByHand ? { stageByHand: true } : {}),
+    quoted: old?.quoted || false, rooms, nights: nights ?? null, guests: guests ?? null, arrival: arrival || ex.arrival, departure: departure || ex.departure, datesText: dates,
+    budget: ex.budget, value: old?.valueByHand ? old.value : rate && nights ? Math.round(rate * rooms * nights) : null, ...(old?.valueByHand ? { valueByHand: true } : {}),
+    priority: type === "wedding" || type === "group" || type === "corporate" ? "high" : "medium",
+    snippet: `${message}${summary ? `\n\n${summary}` : ""}`.slice(0, 600), lastInMessageId: null, references: [], messages: (old?.messages || 0) + 1,
+    stageAt: old?.stageAt || now, updatedAt: now, source: "stays",
+    ...(old?.notes ? { notes: old.notes } : {}), ...(old?.proposalId ? { proposalId: old.proposalId } : {}),
+  };
+  await ref.set(JSON.parse(JSON.stringify(lead)));
+
+  // Tell the hotel now, and give the guest a copy.
+  const meta = (await db().collection("hotels").doc(l.uid).collection("meta").doc("inbox").get()).data() as { automation?: { briefingTo?: string }; email?: string } | undefined;
+  let to = meta?.automation?.briefingTo || profile.replyEmail || meta?.email || "";
+  if (!to) { try { to = (await adminAuth()?.getUser(l.uid))?.email || ""; } catch { /* no owner email */ } }
+  const lines = [summary, input.occasion && input.occasion !== "stay" ? `Occasion: ${input.occasion}` : ""].filter(Boolean).join("<br>");
+  if (to) await brevoSend(to, `New enquiry from ${name} on your hotel page`, `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a"><p style="font-size:20px;color:#001f1f;margin:0 0 10px">New enquiry for ${esc(l.name)}</p><p><b>${esc(name)}</b> (${esc(email)})</p>${lines ? `<p>${lines}</p>` : ""}<p style="background:#f7f6f2;padding:12px;border-radius:10px;white-space:pre-wrap">${esc(message)}</p><p><a href="${site}/inbox">Reply from your inbox</a> or simply reply to ${esc(email)}.</p></div>`).catch((e) => console.error("stays notify", e));
+  await brevoSend(email, `Your enquiry to ${l.name}`, `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a"><p>Hi ${esc(name.split(" ")[0])},</p><p>Your enquiry has been sent to <b>${esc(l.name)}</b> in ${esc(l.town)}, ${esc(stateName(l.state))}. They'll reply to you directly at this address.</p>${lines ? `<p>${lines}</p>` : ""}<p style="background:#f7f6f2;padding:12px;border-radius:10px;white-space:pre-wrap">${esc(message)}</p><p style="font-size:13px;color:#5c7070">Sent from <a href="${site}/stays/hotel/${l.slug}">${esc(l.name)}'s page</a> on boutiquehotelscmo. We never charge a booking fee.</p></div>`, { name: l.name, replyTo: profile.replyEmail || to || undefined }).catch((e) => console.error("stays confirm", e));
+  return { ok: true };
+}

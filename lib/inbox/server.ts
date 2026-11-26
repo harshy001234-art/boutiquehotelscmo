@@ -228,6 +228,15 @@ async function saveLeads(uid: string, leads: Lead[], since: number) {
     if (old?.atRiskAt) next.atRiskAt = Math.min(old.atRiskAt, next.atRiskAt ?? Infinity);
     if (old?.lostReason) next.lostReason = old.lostReason;
     if (old?.proposalId) next.proposalId = old.proposalId;
+    // Enquiries from the hotel's public page aren't in the mailbox: keep their newest message and history.
+    if (old?.source) {
+      next.source = old.source;
+      next.firstAt = Math.min(old.firstAt ?? next.firstAt, next.firstAt);
+      if ((old.lastInAt ?? 0) > next.lastInAt) {
+        next.lastInAt = old.lastInAt!; next.snippet = old.snippet || next.snippet;
+        if (!next.lastOutAt || next.lastOutAt < old.lastInAt!) next.state = "needs-reply";
+      }
+    }
     if (old?.stage === next.stage && old.stageAt) next.stageAt = old.stageAt;
     else if (old && old.stage !== next.stage) next.stageAt = Date.now();
     if (old?.followUpSentAt) next.followUpSentAt = old.followUpSentAt;
@@ -244,7 +253,7 @@ async function saveLeads(uid: string, leads: Lead[], since: number) {
   // Drop old results from this period that no longer read as enquiries, unless staff worked on them.
   const found = new Set(leads.map((l) => l.id));
   for (const [id, old] of existing) {
-    if (found.has(id) || old.stageByHand || old.notes || old.valueByHand || (old.firstAt ?? 0) < since) continue;
+    if (found.has(id) || old.source || old.stageByHand || old.notes || old.valueByHand || (old.firstAt ?? 0) < since) continue;
     batch.delete(col.doc(id));
     if (++n % 400 === 0) { await batch.commit(); batch = docs().batch(); }
   }

@@ -2,11 +2,16 @@ import type { MetadataRoute } from "next";
 import { publishedPosts } from "@/lib/blogServer";
 import { siteUrl } from "@/lib/blogCms";
 import { templates } from "@/lib/templates";
+import { publishedListings } from "@/lib/staysServer";
+import { stateSlug } from "@/lib/stays";
 
 export const revalidate = 300;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const posts = await publishedPosts();
+  const stays = await publishedListings().catch(() => []);
+  const perState = new Map<string, number>();
+  for (const l of stays) perState.set(l.state, (perState.get(l.state) || 0) + 1);
   const now = new Date();
   return [
     { url: `${siteUrl}/`, lastModified: now, changeFrequency: "weekly", priority: 1 },
@@ -14,6 +19,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${siteUrl}/signup`, changeFrequency: "monthly", priority: 0.6 },
     ...posts.map((p) => ({ url: `${siteUrl}/blog/${p.slug}`, lastModified: new Date(p.updatedAt || p.publishedAt || now), changeFrequency: "monthly" as const, priority: 0.7 })),
     ...templates.map((t) => ({ url: `${siteUrl}/designs/${t.id}`, changeFrequency: "monthly" as const, priority: 0.4 })),
+    { url: `${siteUrl}/stays`, changeFrequency: "daily" as const, priority: 0.8 },
+    ...[...perState].filter(([, n]) => n >= 3).map(([st]) => ({ url: `${siteUrl}/stays/${stateSlug(st)}`, changeFrequency: "weekly" as const, priority: 0.7 })),
+    ...stays.map((l) => ({ url: `${siteUrl}/stays/hotel/${l.slug}`, lastModified: new Date(l.updatedAt), changeFrequency: "weekly" as const, priority: 0.7 })),
     { url: `${siteUrl}/contact`, changeFrequency: "yearly", priority: 0.4 },
     { url: `${siteUrl}/privacy`, changeFrequency: "yearly", priority: 0.2 },
     { url: `${siteUrl}/terms`, changeFrequency: "yearly", priority: 0.2 },

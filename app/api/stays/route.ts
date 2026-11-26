@@ -1,0 +1,43 @@
+import { NextResponse } from "next/server";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { adminAuth } from "@/lib/firebaseAdmin";
+import { InboxError } from "@/lib/inbox/server";
+import { STAYS_TAG, addPhoto, enquire, getOwn, removePhoto, saveOwn, setPublished } from "@/lib/staysServer";
+import { siteUrl } from "@/lib/blogCms";
+
+export const runtime = "nodejs";
+
+async function uidFrom(idToken?: string) {
+  const auth = adminAuth();
+  if (!auth) throw new InboxError("Hotel pages aren't switched on yet.", 503);
+  try {
+    const t = await auth.verifyIdToken(idToken || "");
+    if (t.email_verified === false && t.firebase?.sign_in_provider === "password") throw new InboxError("Confirm your email first.", 403);
+    return t.uid;
+  } catch (e) { if (e instanceof InboxError) throw e; throw new InboxError("Please log in again.", 401); }
+}
+const refresh = (slug?: string) => { revalidateTag(STAYS_TAG, "max"); revalidatePath("/stays", "layout"); if (slug) revalidatePath(`/stays/hotel/${slug}`); revalidatePath("/sitemap.xml"); };
+
+/** Hotel actions need a login; "enquiry" comes from a traveller on a public page. */
+export async function POST(req: Request) {
+  try {
+    const b = (await req.json().catch(() => ({}))) as Record<string, unknown> & { action?: string; idToken?: string };
+    if (b.action === "enquiry") {
+      const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
+      return NextResponse.json(await enquire(b as never, ip, siteUrl));
+    }
+    const uid = await uidFrom(b.idToken);
+    switch (b.action) {
+      case "get": return NextResponse.json(await getOwn(uid));
+      case "save": { const r = await saveOwn(uid, (b.listing || {}) as never); refresh(r.listing.slug); return NextResponse.json(r); }
+      case "photo": { const r = await addPhoto(uid, String(b.data || ""), String(b.alt || "")); refresh(); return NextResponse.json(r); }
+      case "removePhoto": { const r = await removePhoto(uid, String(b.id || "")); refresh(); return NextResponse.json(r); }
+      case "publish": { const r = await setPublished(uid, !!b.on); refresh(r.slug); return NextResponse.json(r); }
+      default: return NextResponse.json({ error: "Unknown action" }, { status: 400 });
+    }
+  } catch (e) {
+    const err = e instanceof InboxError ? e : new InboxError("Something went wrong. Please try again.", 500);
+    if (!(e instanceof InboxError)) console.error("stays", e);
+    return NextResponse.json({ error: err.message }, { status: err.status });
+  }
+}

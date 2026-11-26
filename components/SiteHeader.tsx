@@ -73,6 +73,7 @@ export function SiteFooter() {
         <Link href="/#platform" style={{ textDecoration: "none" }}>Platform</Link>
         <Link href="/#pricing" style={{ textDecoration: "none" }}>Pricing</Link>
         <Link href="/blog" style={{ textDecoration: "none" }}>Blogs</Link>
+        <Link href="/stays" style={{ textDecoration: "none" }}>Find a boutique hotel</Link>
         <Link href="/contact" style={{ textDecoration: "none" }}>Contact</Link>
         <Link href="/privacy" style={{ textDecoration: "none" }}>Privacy</Link>
         <Link href="/terms" style={{ textDecoration: "none" }}>Terms</Link>
