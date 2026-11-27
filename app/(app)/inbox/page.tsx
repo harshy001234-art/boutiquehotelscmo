@@ -481,17 +481,17 @@ function GmailSteps({ password }: { password: string }) {
   const one = twoSv || pwOk;
   const dot = (done: boolean, n: number) => (
     <span aria-hidden style={{ flex: "0 0 auto", width: 22, height: 22, borderRadius: 99, display: "grid", placeItems: "center", fontSize: 12, fontWeight: 600, transition: "background .25s, color .25s",
-      background: done ? "var(--meadow)" : "#fff", color: done ? "#fff" : "var(--ink)", border: done ? "1px solid var(--meadow)" : "1px solid var(--line)" }}>{done ? "✓" : n}</span>
+      background: done ? "#1e7a46" : "#fff", color: done ? "#fff" : "var(--ink)", border: done ? "1px solid #1e7a46" : "1px solid var(--line)" }}>{done ? "✓" : n}</span>
   );
   const row = { display: "flex", gap: 10, alignItems: "flex-start", color: "var(--ink)" } as const;
   return (
     <div style={{ display: "grid", gap: 10, margin: "2px 0" }}>
       <div style={row}>
         {dot(one, 1)}
-        <div style={{ display: "grid", gap: 4, opacity: one ? 0.7 : 1 }}>
+        <div style={{ display: "grid", gap: 4 }}>
           <span>Turn on <a href="https://myaccount.google.com/signinoptions/twosv" target="_blank" rel="noopener noreferrer">2-Step Verification</a> in your Google account.</span>
-          <label style={{ display: "inline-flex", gap: 6, alignItems: "center", cursor: "pointer", fontSize: 12.5 }} className="muted">
-            <input type="checkbox" checked={one} disabled={pwOk} onChange={(e) => setTwoSv(e.target.checked)} /> It&apos;s on
+          <label style={{ display: "inline-flex", gap: 6, alignItems: "center", cursor: "pointer", fontSize: 13, fontWeight: 500, color: one ? "#1e7a46" : "var(--ink)" }} >
+            <input type="checkbox" checked={one} disabled={pwOk} style={{ accentColor: "#1e7a46", width: 15, height: 15 }} onChange={(e) => setTwoSv(e.target.checked)} /> Done
           </label>
         </div>
       </div>
@@ -499,8 +499,8 @@ function GmailSteps({ password }: { password: string }) {
         {dot(pwOk, 2)}
         <div style={{ display: "grid", gap: 4, opacity: one ? 1 : 0.55 }}>
           <span>Create a password at <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">myaccount.google.com/apppasswords</a> (any name, e.g. &quot;Hotel inbox&quot;) and paste it above.</span>
-          {password && !pwOk && <span style={{ fontSize: 12.5, color: "var(--warn-fg)" }}>App passwords are 16 letters. This one has {password.replace(/\s+/g, "").length}.</span>}
-          {pwOk && <span style={{ fontSize: 12.5, color: "var(--meadow)" }}>Looks right. Press Connect below.</span>}
+          {password && !pwOk && <span style={{ fontSize: 13, color: "#a5481c" }}>App passwords are 16 letters. This one has {password.replace(/\s+/g, "").length}.</span>}
+          {pwOk && <span style={{ fontSize: 13, fontWeight: 500, color: "#1e7a46" }}>Looks right. Press Connect below.</span>}
         </div>
       </div>
     </div>
