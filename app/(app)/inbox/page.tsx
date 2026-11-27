@@ -419,8 +419,7 @@ function Connect({ api, profileRate, onRate, onConnected }: { api: (a: string, e
         {gmail && (
           <div className="muted" style={{ fontSize: 13, lineHeight: 1.55, background: "#faf9f5", padding: 12, borderRadius: 12, display: "flex", flexDirection: "column", gap: 6 }}>
             <span>Gmail needs an <b>app password</b> (a 16-letter code from Google), not your normal password:</span>
-            <span>1. Turn on 2-Step Verification in your Google account.</span>
-            <span>2. Create a password at <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">myaccount.google.com/apppasswords</a> and paste it above.</span>
+            <GmailSteps password={password} />
             <AdminHelp kind="apppw" />
           </div>
         )}
@@ -471,6 +470,39 @@ function AdminHelp({ kind }: { kind: keyof typeof ADMIN_STEPS }) {
           <button type="button" className="btn btn-o btn-sm" onClick={() => { navigator.clipboard?.writeText(d.msg); setCopied(true); setTimeout(() => setCopied(false), 1800); }}>{copied ? "Copied" : "Copy a message for your admin"}</button>
         </div>
       </div>}
+    </div>
+  );
+}
+
+/** Step 1 is ticked by the user (Google doesn't tell us); step 2 ticks itself once a 16-letter app password is pasted. */
+function GmailSteps({ password }: { password: string }) {
+  const [twoSv, setTwoSv] = useState(false);
+  const pwOk = password.replace(/\s+/g, "").length === 16;
+  const one = twoSv || pwOk;
+  const dot = (done: boolean, n: number) => (
+    <span aria-hidden style={{ flex: "0 0 auto", width: 22, height: 22, borderRadius: 99, display: "grid", placeItems: "center", fontSize: 12, fontWeight: 600, transition: "background .25s, color .25s",
+      background: done ? "var(--meadow)" : "#fff", color: done ? "#fff" : "var(--ink)", border: done ? "1px solid var(--meadow)" : "1px solid var(--line)" }}>{done ? "✓" : n}</span>
+  );
+  const row = { display: "flex", gap: 10, alignItems: "flex-start", color: "var(--ink)" } as const;
+  return (
+    <div style={{ display: "grid", gap: 10, margin: "2px 0" }}>
+      <div style={row}>
+        {dot(one, 1)}
+        <div style={{ display: "grid", gap: 4, opacity: one ? 0.7 : 1 }}>
+          <span>Turn on <a href="https://myaccount.google.com/signinoptions/twosv" target="_blank" rel="noopener noreferrer">2-Step Verification</a> in your Google account.</span>
+          <label style={{ display: "inline-flex", gap: 6, alignItems: "center", cursor: "pointer", fontSize: 12.5 }} className="muted">
+            <input type="checkbox" checked={one} disabled={pwOk} onChange={(e) => setTwoSv(e.target.checked)} /> It&apos;s on
+          </label>
+        </div>
+      </div>
+      <div style={row}>
+        {dot(pwOk, 2)}
+        <div style={{ display: "grid", gap: 4, opacity: one ? 1 : 0.55 }}>
+          <span>Create a password at <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">myaccount.google.com/apppasswords</a> (any name, e.g. &quot;Hotel inbox&quot;) and paste it above.</span>
+          {password && !pwOk && <span style={{ fontSize: 12.5, color: "var(--warn-fg)" }}>App passwords are 16 letters. This one has {password.replace(/\s+/g, "").length}.</span>}
+          {pwOk && <span style={{ fontSize: 12.5, color: "var(--meadow)" }}>Looks right. Press Connect below.</span>}
+        </div>
+      </div>
     </div>
   );
 }
