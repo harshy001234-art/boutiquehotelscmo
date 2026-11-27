@@ -22,6 +22,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${siteUrl}/stays`, changeFrequency: "daily" as const, priority: 0.8 },
     ...[...perState].filter(([, n]) => n >= 3).map(([st]) => ({ url: `${siteUrl}/stays/${stateSlug(st)}`, changeFrequency: "weekly" as const, priority: 0.7 })),
     ...stays.map((l) => ({ url: `${siteUrl}/stays/hotel/${l.slug}`, lastModified: new Date(l.updatedAt), changeFrequency: "weekly" as const, priority: 0.7 })),
+    { url: `${siteUrl}/guide`, changeFrequency: "monthly" as const, priority: 0.6 },
     { url: `${siteUrl}/contact`, changeFrequency: "yearly", priority: 0.4 },
     { url: `${siteUrl}/privacy`, changeFrequency: "yearly", priority: 0.2 },
     { url: `${siteUrl}/terms`, changeFrequency: "yearly", priority: 0.2 },

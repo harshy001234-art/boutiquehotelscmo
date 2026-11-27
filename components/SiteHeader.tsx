@@ -67,7 +67,7 @@ export function SiteHeader() {
 
 const FOOT: [string, [string, string][]][] = [
   ["Product", [["Revenue Recovery Inbox", "/#inbox-audit"], ["Email campaigns", "/#platform"], ["Proposals", "/#platform"], ["Guest journey", "/#platform"], ["Pricing", "/#pricing"]]],
-  ["For hotels", [["List your hotel free", "/hotel-page"], ["Find a boutique hotel", "/stays"], ["How it works", "/#how"], ["Questions", "/#faq"]]],
+  ["For hotels", [["Studio guide", "/guide"], ["List your hotel free", "/hotel-page"], ["Find a boutique hotel", "/stays"], ["How it works", "/#how"], ["Questions", "/#faq"]]],
   ["Company", [["Blog", "/blog"], ["Contact", "/contact"], ["Privacy", "/privacy"], ["Terms", "/terms"]]],
 ];
 

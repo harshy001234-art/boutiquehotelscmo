@@ -28,6 +28,7 @@ export async function GET() {
 
 ## Key pages
 - [Home](${siteUrl}/): product overview, pricing and FAQ
+- [Studio guide](${siteUrl}/guide): how to use every feature, step by step
 - [Find a boutique hotel](${siteUrl}/stays): boutique hotels by US state
 - [Blog](${siteUrl}/blog): direct-booking and guest email guides
 - [Contact](${siteUrl}/contact): send@boutiquehotelscmo.com
