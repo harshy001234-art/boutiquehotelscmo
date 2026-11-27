@@ -473,7 +473,11 @@ export async function connectForward(uid: string, emailIn: string) {
   const email = (emailIn || "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new InboxError("Enter the hotel's email address.");
   const cur = await creds(uid).catch(() => null);
-  const fwd = cur?.kind === "forward" && cur.email === email ? cur.fwd : `h${randomBytes(7).toString("hex")}`;
+  // Readable and tied to the hotel (e.g. reservations.grandhotel-k3f9), with a short random tail so it can't be guessed.
+  const same = cur?.kind === "forward" && cur.email === email && !/^h[0-9a-f]{14}$/.test(cur.fwd);
+  const base = (email.split("@")[0] + "." + (email.split("@")[1] || "").split(".")[0]).replace(/gmail$|googlemail$/, "").toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.+|\.+$/g, "").slice(0, 28) || "hotel";
+  const fwd = same ? (cur as ForwardCreds).fwd : `${base}-${randomBytes(3).toString("hex").slice(0, 4)}`;
+  if (cur?.kind === "forward" && cur.fwd !== fwd) await docs().collection("inboundAddrs").doc(cur.fwd).delete();
   const send = cur?.kind === "forward" && cur.email === email ? cur.send : undefined;
   await docs().collection("inboundAddrs").doc(fwd).set({ uid, email, createdAt: Date.now() });
   await storeCreds(uid, { kind: "forward", email, fwd, ...(send ? { send } : {}) });

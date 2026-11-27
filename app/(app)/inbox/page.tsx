@@ -475,6 +475,13 @@ function ForwardSetup({ meta, api }: { meta: Meta; api: (a: string, e?: object) 
   const confirmAt = meta.forwardConfirm?.at || 0;
   const working = !!meta.lastInboundAt && meta.lastInboundAt > confirmAt + 2000;
   const copy = (t: string, k: string) => { navigator.clipboard?.writeText(t); setCopied(k); setTimeout(() => setCopied(""), 1600); };
+  // Older private addresses were random letters: swap them for the readable kind once.
+  const swapped = useRef(false);
+  useEffect(() => { if (!swapped.current && /^h[0-9a-f]{14}@/.test(addr)) { swapped.current = true; api("forward", { email: meta.email }).catch(() => undefined); } }, [addr, api, meta.email]);
+  const [since] = useState(() => Date.now());
+  const [now, setNow] = useState(since);
+  useEffect(() => { if (confirmAt) return; const t = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(t); }, [confirmAt]);
+  const slow = !confirmAt && now - since > 90_000;
   const allowSend = async () => { setBusy(true); try { const d = (await api("gStart", { email: meta.email })) as { url: string }; window.location.href = d.url; } catch { setBusy(false); } };
   const step = (n: number, done: boolean, body: React.ReactNode) => (
     <li style={{ display: "grid", gridTemplateColumns: "28px 1fr", gap: 12, alignItems: "start" }}>
@@ -502,10 +509,11 @@ function ForwardSetup({ meta, api }: { meta: Meta; api: (a: string, e?: object) 
           <p className="muted" style={{ fontSize: 14, marginTop: 4 }}>About 2 minutes, once. Guests keep writing to {meta.email}; a copy of each email comes here so we can spot enquiries.</p>
         </div>
         <ol style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 14 }}>
-          {step(1, !!confirmAt, <>Open <a href="https://mail.google.com/mail/u/0/#settings/fwdandpop" target="_blank" rel="noopener noreferrer">Gmail → Settings → Forwarding and POP/IMAP</a> as {meta.email}, click <b>Add a forwarding address</b> and paste:<br />{chip(addr, "addr")}</>)}
+          {step(1, !!meta.forwardConfirm?.code || working, <>Open <a href="https://mail.google.com/mail/u/0/#settings/fwdandpop" target="_blank" rel="noopener noreferrer">Gmail → Settings → Forwarding and POP/IMAP</a> as {meta.email}, click <b>Add a forwarding address</b> and paste:<br />{chip(addr, "addr")}</>)}
           {step(2, working, meta.forwardConfirm?.code
             ? <>Google sent a confirmation code. Back in Gmail, enter it and click <b>Verify</b>:<br />{chip(meta.forwardConfirm.code, "code")}</>
-            : <>Google sends a confirmation code to that address. It will appear right here in a few seconds. <span className="muted">(Waiting…)</span></>)}
+            : <>After you click <b>Next → Proceed → OK</b> in Gmail, Google emails a confirmation code to that address. It appears right here, usually within a minute. <span className="muted">(Waiting for Google…)</span>
+              {slow && <span style={{ display: "block", marginTop: 6, fontSize: 13, color: "var(--warn-fg)", background: "var(--warn-bg)", borderRadius: 10, padding: "8px 10px" }}>Nothing yet? Check that you clicked <b>Proceed</b> in Gmail&apos;s pop-up (it opens a small window — allow pop-ups). Then, next to the address in Gmail, click <b>Resend email</b>. Still nothing after 5 minutes? <a href="/contact">Tell us</a> and we&apos;ll sort it out.</span>}</>)}
           {step(3, working, <>Choose <b>Forward a copy of incoming mail to</b> {addr ? <code style={{ fontSize: 12 }}>{addr}</code> : "the address above"}, keep <b>Gmail&apos;s copy in the Inbox</b>, and click <b>Save Changes</b> at the bottom.</>)}
         </ol>
         <AdminHelp kind="forward" />
