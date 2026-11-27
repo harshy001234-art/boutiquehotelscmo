@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { adminAuth } from "@/lib/firebaseAdmin";
-import { InboxError, connectForward, connectInbox, disconnectInbox, dropSend, gStart, markReplied, msStart, saveAutomation, saveJourney, scanInbox, sendReply } from "@/lib/inbox/server";
+import { InboxError, connectInbox, disconnectInbox, markReplied, msStart, saveAutomation, saveJourney, scanInbox, sendReply } from "@/lib/inbox/server";
 import { msEnabled } from "@/lib/inbox/graph";
 import { gEnabled } from "@/lib/inbox/gmail";
 import { PlanError, planOf, takeQuota, upgradeMsg } from "@/lib/planServer";
@@ -28,14 +28,11 @@ export async function POST(req: Request) {
     const uid = await uidFrom(b.idToken);
     switch (b.action) {
       case "connect": return NextResponse.json(await connectInbox(uid, b as never));
-      case "forward": return NextResponse.json(await connectForward(uid, String(b.email || "")));
-      case "dropSend": await dropSend(uid); return NextResponse.json({ ok: true });
       case "markReplied": await markReplied(uid, String(b.leadId || "")); return NextResponse.json({ ok: true });
       case "disconnect": await disconnectInbox(uid); return NextResponse.json({ ok: true });
       case "scan": return NextResponse.json(await scanInbox(uid, Number(b.days) || 30, Number(b.rate) || 0));
       case "automation": return NextResponse.json(await saveAutomation(uid, (b.automation || {}) as Record<string, unknown>));
       case "msStart": return NextResponse.json(await msStart(uid, siteUrl));
-      case "gStart": return NextResponse.json(await gStart(uid, siteUrl, typeof b.email === "string" ? b.email : undefined));
       case "journey": return NextResponse.json(await saveJourney(uid, (b.journey || {}) as never));
       case "send": {
         const plan = await planOf(uid);
