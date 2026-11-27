@@ -82,7 +82,7 @@ export default function InboxPage() {
     return { unanswered: unanswered.length, follow: follow.length, waiting, high: high.length, confirmed };
   }, [leads]);
 
-  useEffect(() => { if (new URLSearchParams(window.location.search).get("ms") === "connected") { setMsg({ t: "Outlook connected. Reading your recent emails…" }); window.history.replaceState(null, "", "/inbox"); } }, []);
+  useEffect(() => { const q0 = new URLSearchParams(window.location.search); if (q0.get("g") === "connected") { setMsg({ t: "Google connected. Reading your recent emails…" }); window.history.replaceState(null, "", "/inbox"); } if (q0.get("ms") === "connected") { setMsg({ t: "Outlook connected. Reading your recent emails…" }); window.history.replaceState(null, "", "/inbox"); } }, []);
   // Refresh quietly when the last check is more than 30 minutes old.
   const auto = useRef(false);
   useEffect(() => {
@@ -363,12 +363,21 @@ function Connect({ api, profileRate, onRate, onConnected }: { api: (a: string, e
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [outlook, setOutlook] = useState<boolean | null>(null);
-  useEffect(() => { fetch("/api/inbox", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "providers" }) }).then((r) => r.json()).then((d) => setOutlook(!!d.outlook)).catch(() => setOutlook(false)); }, []);
+  const [google, setGoogle] = useState(false);
+  const [appPw, setAppPw] = useState(false);
+  useEffect(() => { fetch("/api/inbox", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "providers" }) }).then((r) => r.json()).then((d) => { setOutlook(!!d.outlook); setGoogle(!!d.google); }).catch(() => setOutlook(false)); }, []);
+  const gmail = provider === "imap.gmail.com";
+  const viaGoogle = gmail && google && !appPw;
   useEffect(() => {
     const q = new URLSearchParams(window.location.search), m = q.get("ms"), why = q.get("why") || "";
     const hint = /invalid_client|AADSTS7000215/.test(why) ? " The app's Microsoft secret looks wrong (use the secret Value, not its ID)."
       : /AADSTS65001|consent_required|AADSTS90094/.test(why) ? " Your Microsoft 365 admin needs to approve this app first."
       : /AADSTS50020|AADSTS50194/.test(why) ? " This kind of Microsoft account isn't allowed by the app settings." : "";
+    const g = q.get("g");
+    if (g && g !== "connected") setErr(g === "denied" ? "Google sign-in was cancelled. If Google said this app isn't verified yet, use an app password below for now."
+      : g === "expired" ? "That sign-in took too long. Please try again."
+      : g === "scopes" ? "Please allow both reading and sending email on Google's screen, then try again."
+      : "We couldn't connect your Google mailbox." + (why ? ` (code: ${why})` : ""));
     if (m && m !== "connected") setErr((m === "denied" ? "Microsoft sign-in was cancelled." : m === "expired" ? "That sign-in took too long. Please try again." : "We couldn't connect your Outlook mailbox." + hint) + (why ? ` (code: ${why})` : ""));
   }, []);
   const msSignIn = async () => {
@@ -376,9 +385,15 @@ function Connect({ api, profileRate, onRate, onConnected }: { api: (a: string, e
     try { if (Number(rate) && Number(rate) !== profileRate) onRate(Number(rate)); const d = (await api("msStart")) as { url: string }; window.location.href = d.url; }
     catch (e2) { setErr((e2 as Error).message); setBusy(false); }
   };
+  const gSignIn = async () => {
+    setBusy(true); setErr("");
+    try { if (Number(rate) && Number(rate) !== profileRate) onRate(Number(rate)); const d = (await api("gStart", { email })) as { url: string }; window.location.href = d.url; }
+    catch (e2) { setErr((e2 as Error).message); setBusy(false); }
+  };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (provider === "outlook") return msSignIn();
+    if (viaGoogle) return gSignIn();
     setBusy(true); setErr("");
     try {
       if (Number(rate) && Number(rate) !== profileRate) onRate(Number(rate));
@@ -408,17 +423,25 @@ function Connect({ api, profileRate, onRate, onConnected }: { api: (a: string, e
           outlook === false
             ? <p className="notice">Outlook and Microsoft 365 are coming soon. For now, you can connect most Microsoft 365 mailboxes that allow IMAP under &quot;Other (IMAP)&quot;, or use a Gmail, Hostinger, GoDaddy, Zoho, Yahoo or iCloud mailbox.</p>
             : <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, background: "#faf9f5", padding: 12, borderRadius: 12 }}>You&apos;ll sign in with Microsoft and approve reading and sending mail for this mailbox. No password is shared with us, and you can remove access any time.</p>
+        ) : viaGoogle ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, background: "#faf9f5", padding: 12, borderRadius: 12, margin: 0 }}>Works with Gmail and Google Workspace. You&apos;ll sign in with Google and allow reading and sending mail. No password is shared with us, and you can remove access any time.</p>
+            <button type="button" className="auth-link" style={{ fontSize: 13, alignSelf: "flex-start" }} onClick={() => setAppPw(true)}>Use an app password instead</button>
+          </div>
         ) : <>
         <label className="field"><span>Reservations email address</span><input className="input" type="email" required autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="reservations@yourhotel.com" /></label>
         <label className="field"><span>{provider === "imap.gmail.com" || provider === "imap.mail.yahoo.com" || provider === "imap.mail.me.com" ? "App password" : "Email password"}</span>
           <input className="input" type="password" required autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={provider === "imap.gmail.com" ? "16-letter app password" : ""} />
         </label>
         </>}
-        {provider === "imap.gmail.com" && (
-          <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, background: "#faf9f5", padding: 12, borderRadius: 12 }}>
-            Gmail needs an <b>app password</b>, not your normal password. Turn on 2-Step Verification, then create one at{" "}
-            <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">myaccount.google.com/apppasswords</a> and paste it here. In Google Workspace, your admin may need to allow it.
-          </p>
+        {gmail && !viaGoogle && (
+          <div className="muted" style={{ fontSize: 13, lineHeight: 1.55, background: "#faf9f5", padding: 12, borderRadius: 12, display: "flex", flexDirection: "column", gap: 6 }}>
+            <span>Gmail needs an <b>app password</b>, not your normal password:</span>
+            <span>1. Turn on 2-Step Verification in your Google account.</span>
+            <span>2. Create a password at <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">myaccount.google.com/apppasswords</a> and paste it above.</span>
+            <span><b>Google Workspace:</b> if that page says the setting isn&apos;t available, your admin must allow 2-Step Verification and IMAP (Admin console → Apps → Google Workspace → Gmail → End user access).</span>
+            {google && <button type="button" className="auth-link" style={{ fontSize: 13, alignSelf: "flex-start" }} onClick={() => setAppPw(false)}>Sign in with Google instead</button>}
+          </div>
         )}
         {provider === "other" && <>
           <label className="field"><span>IMAP server</span><input className="input" required value={host} onChange={(e) => setHost(e.target.value)} placeholder="imap.yourhost.com" /></label>
@@ -428,7 +451,7 @@ function Connect({ api, profileRate, onRate, onConnected }: { api: (a: string, e
           <label className="field"><span>Average nightly rate ($)</span><input className="input" inputMode="numeric" value={rate} onChange={(e) => setRate(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder="220" /></label>
           <label className="field"><span>Look back</span><select className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}><option value={30}>30 days</option><option value={60}>60 days</option><option value={90}>90 days</option></select></label>
         </div>
-        <button className="btn" disabled={busy || (provider === "outlook" && outlook === false)} style={{ minHeight: 50 }}>{busy ? "Connecting…" : provider === "outlook" ? "Sign in with Microsoft" : "Connect and check inbox"}</button>
+        <button className="btn" disabled={busy || (provider === "outlook" && outlook === false)} style={{ minHeight: 50 }}>{busy ? "Connecting…" : provider === "outlook" ? "Sign in with Microsoft" : viaGoogle ? "Continue with Google" : "Connect and check inbox"}</button>
         {err && <p className="error" role="alert">{err}</p>}
       </form>
     </div>

@@ -14,12 +14,14 @@ import { adminDb } from "../firebaseAdmin";
 import { buildLeads, isSystemSender, normSubject, type Lead, type Msg } from "./analyze";
 import { mergeJourney, stayFromLead, type JourneySettings } from "../journey";
 import { msAuthorizeUrl, msEnabled, msExchangeCode, msMe, msReadMailbox, msRefresh, msReply, msSend } from "./graph";
+import { gAuthorizeUrl, gEnabled, gExchangeCode, gMe, gReadMailbox, gRefresh, gSend } from "./gmail";
 
 export class InboxError extends Error { constructor(msg: string, public status = 400) { super(msg); } }
 
 export type ImapCreds = { kind?: "imap"; email: string; password: string; imapHost: string; imapPort: number; smtpHost: string; smtpPort: number };
 export type MsCreds = { kind: "ms"; email: string; refresh: string };
-export type Creds = ImapCreds | MsCreds;
+export type GoogleCreds = { kind: "google"; email: string; refresh: string };
+export type Creds = ImapCreds | MsCreds | GoogleCreds;
 export type InboxMeta = { email: string; imapHost: string; connectedAt: number; lastScanAt?: number; lastScanDays?: number; scanned?: number; found?: number; error?: string };
 
 export const PRESETS: Record<string, { imap: string; smtp: string; smtpPort: number }> = {
@@ -119,6 +121,16 @@ async function msAccess(uid: string, c: MsCreds) {
   }
 }
 
+/** A fresh Gmail access token from the saved refresh token. */
+async function gAccess(uid: string, c: GoogleCreds) {
+  try { return (await gRefresh(c.refresh)).access_token; }
+  catch {
+    await metaRef(uid).set({ error: "Your Google connection has expired. Please connect your inbox again." }, { merge: true }).catch(() => undefined);
+    throw new InboxError("Your Google connection has expired. Please connect your inbox again.", 409);
+  }
+}
+const mailHtml = (body: string, footer = "") => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a">${body.trim().split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}${footer ? `<p style="margin:22px 0 0;font-size:12px;color:#8a9a99">${esc(footer)}</p>` : ""}</div>`;
+
 async function creds(uid: string): Promise<Creds> {
   const snap = await docs().collection("inboxes").doc(uid).get();
   if (!snap.exists) throw new InboxError("Connect your inbox first.", 404);
@@ -133,7 +145,12 @@ export async function scanInbox(uid: string, days: number, rate: number) {
   const c = await creds(uid);
   days = Math.min(Math.max(Math.round(days) || 30, 1), 90);
   let read: { msgs: Msg[]; scanned: number };
-  try { read = c.kind === "ms" ? await msReadMailbox(await msAccess(uid, c), c.email, days, (f) => isSystemSender(f, c.email.split("@")[1])) : await readMailbox(c, days); }
+  try {
+    const sys = (f: string) => isSystemSender(f, c.email.split("@")[1]);
+    read = c.kind === "ms" ? await msReadMailbox(await msAccess(uid, c), c.email, days, sys)
+      : c.kind === "google" ? await gReadMailbox(await gAccess(uid, c), c.email, days, sys)
+      : await readMailbox(c, days);
+  }
   catch (e) {
     if (e instanceof InboxError) throw e;
     console.error("inbox scan", (e as Error).message);
@@ -287,6 +304,12 @@ export async function sendToGuest(uid: string, lead: Lead, subject: string, body
     catch (e) { console.error("outlook send", (e as Error).message); throw new InboxError("Couldn't send from your Outlook mailbox. Please try again.", 502); }
     return;
   }
+  if (c.kind === "google") {
+    const access = await gAccess(uid, c);
+    try { await gSend(access, { from: c.email, to: lead.guestEmail, subject: subj, text: body.trim(), html: mailHtml(body), inReplyTo: lead.lastInMessageId || undefined, references: lead.references, threadId: lead.lastInGraphId || undefined, auto }); }
+    catch (e) { console.error("gmail send", (e as Error).message); throw new InboxError("Couldn't send from your Gmail. Please try again.", 502); }
+    return;
+  }
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a">${body.trim().split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}</div>`;
   // Our own marker only: an "Auto-Submitted" header makes Gmail split the message into its own thread.
   const headers = auto ? { "X-BHCMO-Auto": auto } : undefined;
@@ -359,6 +382,7 @@ export async function sendFromHotel(uid: string, to: string, subject: string, bo
   if (!snap.exists) return false;
   const c = await creds(uid);
   if (c.kind === "ms") { await msSend(await msAccess(uid, c), to, subject, body, footer, "journey"); return true; }
+  if (c.kind === "google") { await gSend(await gAccess(uid, c), { from: c.email, to, subject, text: body.trim() + (footer ? `\n\n${footer}` : ""), html: mailHtml(body, footer), auto: "journey" }); return true; }
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a">${body.trim().split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}${footer ? `<p style="margin:22px 0 0;font-size:12px;color:#8a9a99">${esc(footer)}</p>` : ""}</div>`;
   const transport = nodemailer.createTransport({ host: c.smtpHost, port: c.smtpPort, secure: c.smtpPort === 465, auth: { user: c.email, pass: c.password }, connectionTimeout: 20_000 });
   const info = await transport.sendMail({ from: c.email, to, subject, text: body.trim() + (footer ? `\n\n${footer}` : ""), html, headers: { "X-BHCMO-Auto": "journey" } });
@@ -391,4 +415,32 @@ export async function msFinish(code: string, state: string, site: string) {
     await metaRef(uid).set({ email: me.email, imapHost: "outlook", connectedAt: Date.now() });
     return "/inbox?ms=connected";
   } catch (e) { const why = (e as Error).message.replace(/[^\w: -]/g, "").slice(0, 80); console.error("ms finish", why); return `/inbox?ms=failed&why=${encodeURIComponent(why)}`; }
+}
+
+/** "Continue with Google", step 1: a one-time state tied to this hotel. */
+export async function gStart(uid: string, site: string, hint?: string) {
+  if (!gEnabled()) throw new InboxError("Google sign-in isn't switched on yet. Please use an app password for now.", 503);
+  const state = randomBytes(24).toString("base64url");
+  await docs().collection("oauthStates").doc(state).set({ uid, exp: Date.now() + 10 * 60_000 });
+  return { url: gAuthorizeUrl(site, state, hint && /^[^\s@]+@[^\s@]+$/.test(hint) ? hint : undefined) };
+}
+
+/** Step 2: Google sends the hotel back with a code. Returns where to send the browser. */
+export async function gFinish(code: string, state: string, site: string, scope: string) {
+  const ref = docs().collection("oauthStates").doc(state);
+  const snap = await ref.get();
+  if (!snap.exists) return "/inbox?g=expired";
+  const { uid, exp } = snap.data() as { uid: string; exp: number };
+  await ref.delete();
+  if (Date.now() > exp) return "/inbox?g=expired";
+  if (!/gmail\.readonly/.test(scope) || !/gmail\.send/.test(scope)) return "/inbox?g=scopes";
+  try {
+    const t = await gExchangeCode(code, site);
+    if (!t.refresh_token) return "/inbox?g=failed&why=no_refresh_token";
+    const me = await gMe(t.access_token);
+    if (!me.email) return "/inbox?g=failed&why=no_email";
+    await storeCreds(uid, { kind: "google", email: me.email, refresh: t.refresh_token });
+    await metaRef(uid).set({ email: me.email, imapHost: "google", connectedAt: Date.now() });
+    return "/inbox?g=connected";
+  } catch (e) { const why = (e as Error).message.replace(/[^\w: -]/g, "").slice(0, 80); console.error("google finish", why); return `/inbox?g=failed&why=${encodeURIComponent(why)}`; }
 }
