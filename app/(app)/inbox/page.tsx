@@ -446,7 +446,7 @@ function Connect({ api, profileRate, onRate, onConnected }: { api: (a: string, e
             <span>Gmail needs an <b>app password</b>, not your normal password:</span>
             <span>1. Turn on 2-Step Verification in your Google account.</span>
             <span>2. Create a password at <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">myaccount.google.com/apppasswords</a> and paste it above.</span>
-            <span><b>Google Workspace:</b> if that page says the setting isn&apos;t available, your admin must allow 2-Step Verification and IMAP (Admin console → Apps → Google Workspace → Gmail → End user access).</span>
+            <AdminHelp kind="apppw" />
             <button type="button" className="auth-link" style={{ fontSize: 13, alignSelf: "flex-start" }} onClick={() => setAppPw(false)}>Use forwarding instead (no password)</button>
           </div>
         )}
@@ -508,7 +508,8 @@ function ForwardSetup({ meta, api }: { meta: Meta; api: (a: string, e?: object) 
             : <>Google sends a confirmation code to that address. It will appear right here in a few seconds. <span className="muted">(Waiting…)</span></>)}
           {step(3, working, <>Choose <b>Forward a copy of incoming mail to</b> {addr ? <code style={{ fontSize: 12 }}>{addr}</code> : "the address above"}, keep <b>Gmail&apos;s copy in the Inbox</b>, and click <b>Save Changes</b> at the bottom.</>)}
         </ol>
-        <p className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>Google Workspace: if the Forwarding tab is missing, your admin turns on <i>Automatic forwarding</i> in Admin console → Apps → Gmail → End user access. Other email is ignored and never stored; only guest enquiries are kept.{working && <> <button type="button" className="auth-link" style={{ fontSize: 12.5 }} onClick={() => setOpen(false)}>Hide steps</button></>}</p>
+        <AdminHelp kind="forward" />
+        <p className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>Other email is ignored and never stored; only guest enquiries are kept.{working && <> <button type="button" className="auth-link" style={{ fontSize: 12.5 }} onClick={() => setOpen(false)}>Hide steps</button></>}</p>
       </>}
 
       <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14, display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
@@ -521,6 +522,53 @@ function ForwardSetup({ meta, api }: { meta: Meta; api: (a: string, e?: object) 
         </>}
       </div>
     </section>
+  );
+}
+
+const ADMIN_STEPS = {
+  forward: {
+    q: "Using Google Workspace and can't add a forwarding address?",
+    why: "Some Workspace accounts block forwarding until the admin allows it. If you are the admin, it takes about a minute:",
+    steps: [
+      <>Go to <a href="https://admin.google.com/ac/apps/gmail/enduseraccess" target="_blank" rel="noopener noreferrer">admin.google.com</a> and sign in with the admin account.</>,
+      <>Open <b>Apps → Google Workspace → Gmail → End User Access</b>.</>,
+      <>Under <b>Automatic forwarding</b>, tick <b>Allow users to automatically forward incoming email to another address</b> and click <b>Save</b>.</>,
+      <>Wait a few minutes (Google says up to 24 hours), then go back to step 1 above.</>,
+    ],
+    msg: "Hi, could you allow automatic email forwarding for our reservations mailbox? Google Admin console (admin.google.com) → Apps → Google Workspace → Gmail → End User Access → Automatic forwarding → tick \"Allow users to automatically forward incoming email to another address\" → Save. We need it for our booking enquiry tool. Thanks!",
+  },
+  apppw: {
+    q: "Google Workspace: app passwords page says the setting isn't available?",
+    why: "Your admin needs to allow two things first. If you are the admin:",
+    steps: [
+      <>Go to <a href="https://admin.google.com/ac/security/2sv" target="_blank" rel="noopener noreferrer">admin.google.com → Security → Authentication → 2-Step Verification</a>, tick <b>Allow users to turn on 2-Step Verification</b>, click <b>Save</b>.</>,
+      <>Go to <a href="https://admin.google.com/ac/apps/gmail/enduseraccess" target="_blank" rel="noopener noreferrer">Apps → Google Workspace → Gmail → End User Access</a>, set <b>POP and IMAP access</b> to <b>Enable IMAP access for all mail clients</b>, click <b>Save</b>.</>,
+      <>Sign in as the reservations mailbox, turn on 2-Step Verification at <a href="https://myaccount.google.com/signinoptions/twosv" target="_blank" rel="noopener noreferrer">myaccount.google.com</a>, then create the app password.</>,
+    ],
+    msg: "Hi, could you allow 2-Step Verification and IMAP for our reservations mailbox? Google Admin console (admin.google.com): 1) Security → Authentication → 2-Step Verification → tick \"Allow users to turn on 2-Step Verification\" → Save. 2) Apps → Google Workspace → Gmail → End User Access → POP and IMAP access → \"Enable IMAP access for all mail clients\" → Save. Thanks!",
+  },
+};
+
+/** Workspace admin steps, inline, with a ready message for when someone else is the admin. */
+function AdminHelp({ kind }: { kind: keyof typeof ADMIN_STEPS }) {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const d = ADMIN_STEPS[kind];
+  return (
+    <div style={{ border: "1px solid var(--line)", borderRadius: 12, background: "#fff", fontSize: 13, lineHeight: 1.55 }}>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+        style={{ all: "unset", cursor: "pointer", display: "flex", justifyContent: "space-between", gap: 10, width: "100%", boxSizing: "border-box", padding: "10px 12px", color: "var(--ink)", fontWeight: 500 }}>
+        <span>{d.q}</span><span aria-hidden style={{ transition: "transform .2s", transform: open ? "rotate(45deg)" : "none" }}>+</span>
+      </button>
+      {open && <div style={{ padding: "0 12px 12px", display: "flex", flexDirection: "column", gap: 8, color: "var(--ink)" }}>
+        <span className="muted">{d.why}</span>
+        <ol style={{ margin: 0, paddingLeft: 20, display: "grid", gap: 6 }}>{d.steps.map((x, i) => <li key={i}>{x}</li>)}</ol>
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 4 }}>
+          <span className="muted">Someone else manages your Google account?</span>
+          <button type="button" className="btn btn-o btn-sm" onClick={() => { navigator.clipboard?.writeText(d.msg); setCopied(true); setTimeout(() => setCopied(false), 1800); }}>{copied ? "Copied" : "Copy a message for your admin"}</button>
+        </div>
+      </div>}
+    </div>
   );
 }
 
