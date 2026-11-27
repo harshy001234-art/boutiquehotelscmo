@@ -38,14 +38,14 @@ const sections: LegalSection[] = [
     "The optional on-device AI runs entirely in your browser. The text it rewrites is not sent to us or to any AI provider.",
   ] },
   { h: "Google user data", p: [
-    "When you connect Gmail or Google Workspace, we ask Google for two permissions: to read your email (gmail.readonly) and to send email as you (gmail.send). We read messages in your Inbox and Sent folders from the last 30 to 90 days only to find guest booking enquiries and whether you already replied. We send email only when you press Send or turn on an automation such as instant replies.",
+    "Gmail and Google Workspace mailboxes connect by forwarding: you set Gmail to forward a copy of incoming mail to a private address of ours. We check each forwarded email once, keep only guest booking enquiries, and discard everything else without storing it.", "If you choose Allow sending, we ask Google for one permission only: to send email as you (gmail.send). We cannot read your mailbox with it. We send email only when you press Send or turn on an automation such as instant replies.",
     "We keep only the enquiry details listed above, not your mailbox. We do not use Google user data for advertising, do not sell it, do not use it to train AI models, and do not let people read it except with your permission for support, for security, or when the law requires it.",
     "boutiquehotelscmo's use and transfer of information received from Google APIs to any other app will adhere to the Google API Services User Data Policy, including the Limited Use requirements.",
     "You can remove our access at any time by disconnecting in Inbox or at myaccount.google.com/permissions. Disconnecting deletes the stored token.",
   ] },
   { h: "Service providers we use", p: [
     "We use trusted companies to run the service. They process information only to provide their service to us:",
-    ["Google Firebase (Google LLC): sign-in and secure data storage.", "Google (Gmail API) and Microsoft (Graph API): reading and sending email for mailboxes you connect.", "Brevo: delivering emails and recording delivery, open, click and unsubscribe results.", "Hostinger: website hosting and content delivery."],
+    ["Google Firebase (Google LLC): sign-in and secure data storage.", "Google (Gmail API) and Microsoft (Graph API): reading and sending email for mailboxes you connect.", "Brevo: delivering emails, receiving forwarded hotel email, and recording delivery, open, click and unsubscribe results.", "Hostinger: website hosting and content delivery."],
     "These providers may process data in the United States, the European Union or other countries, under their own security and data-protection commitments.",
   ] },
   { h: "Cookies and local storage", p: [

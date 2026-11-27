@@ -10,7 +10,8 @@ import type { Msg } from "./analyze";
 const AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN = "https://oauth2.googleapis.com/token";
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
-export const G_SCOPES = "openid email https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send";
+/** Send only: a "sensitive" scope (free verification, no security assessment). Reading comes in by forwarding. */
+export const G_SCOPES = "openid email https://www.googleapis.com/auth/gmail.send";
 
 export const gEnabled = () => !!process.env.GOOGLE_CLIENT_ID && !!process.env.GOOGLE_CLIENT_SECRET;
 export const gRedirect = (site: string) => `${site}/api/inbox/google/callback`;
@@ -40,8 +41,9 @@ async function gmail<T>(access: string, path: string, init: RequestInit = {}): P
 }
 
 export async function gMe(access: string) {
-  const p = await gmail<{ emailAddress?: string }>(access, "/profile");
-  return { email: (p.emailAddress || "").toLowerCase() };
+  const r = await fetch("https://openidconnect.googleapis.com/v1/userinfo", { headers: { authorization: `Bearer ${access}` } });
+  const p = (await r.json().catch(() => ({}))) as { email?: string };
+  return { email: (p.email || "").toLowerCase() };
 }
 
 type Part = { mimeType?: string; body?: { data?: string }; parts?: Part[]; headers?: { name: string; value: string }[] };

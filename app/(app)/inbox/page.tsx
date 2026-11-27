@@ -14,12 +14,17 @@ import { ackText, autoAnswer, draftFollowUp, draftReply } from "@/lib/inbox/draf
 import { aiSupported, polishReply } from "@/lib/inbox/localAI";
 
 type Automation = { briefing?: boolean; monthlyReport?: boolean; briefingTo?: string; briefingHour?: number; timezone?: string; autoAck?: boolean; ackMode?: "ack" | "answer"; ackWithin?: string; autoFollowUp?: boolean; followUpDays?: number };
-type Meta = { email: string; imapHost: string; connectedAt: number; lastScanAt?: number; lastScanDays?: number; scanned?: number; found?: number; error?: string; automation?: Automation; lastAutoAt?: number };
+type Meta = { email: string; imapHost: string; connectedAt: number; lastScanAt?: number; lastScanDays?: number; scanned?: number; found?: number; error?: string; automation?: Automation; lastAutoAt?: number; forwardTo?: string; sendVia?: "google" | "ms" | null; lastInboundAt?: number; forwardConfirm?: { code?: string; link?: string; at: number } };
+type Box = { email: string; direct: boolean };
 
 const PROVIDERS = [
   { id: "imap.gmail.com", label: "Gmail or Google Workspace" },
   { id: "outlook", label: "Outlook or Microsoft 365" },
 ];
+
+/** Gmail's compose window, signed in as the hotel's address, with the reply filled in. */
+const gmailCompose = (from: string, to: string, su: string, body: string) =>
+  `https://mail.google.com/mail/?authuser=${encodeURIComponent(from)}&view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(su)}&body=${encodeURIComponent(body)}`;
 
 const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 const ago = (t: number) => {
@@ -76,7 +81,9 @@ export default function InboxPage() {
     return { unanswered: unanswered.length, follow: follow.length, waiting, high: high.length, confirmed };
   }, [leads]);
 
-  useEffect(() => { const q0 = new URLSearchParams(window.location.search); if (q0.get("g") === "connected") { setMsg({ t: "Google connected. Reading your recent emails…" }); window.history.replaceState(null, "", "/inbox"); } if (q0.get("ms") === "connected") { setMsg({ t: "Outlook connected. Reading your recent emails…" }); window.history.replaceState(null, "", "/inbox"); } }, []);
+  useEffect(() => { const q0 = new URLSearchParams(window.location.search), g0 = q0.get("g");
+    if (g0 && g0 !== "connected") { setMsg({ t: g0 === "other" ? `You signed in as ${q0.get("email")}. Please sign in with the hotel's own address.` : g0 === "denied" ? "Google sign-in was cancelled. Reply in Gmail still works." : "Couldn't turn on sending. Please try again.", bad: true }); window.history.replaceState(null, "", "/inbox"); }
+    if (g0 === "connected") { setMsg({ t: "Done. Replies and automatic emails now go straight from your Gmail." }); window.history.replaceState(null, "", "/inbox"); } if (q0.get("ms") === "connected") { setMsg({ t: "Outlook connected. Reading your recent emails…" }); window.history.replaceState(null, "", "/inbox"); } }, []);
   // Refresh quietly when the last check is more than 30 minutes old.
   const auto = useRef(false);
   useEffect(() => {
@@ -103,6 +110,8 @@ export default function InboxPage() {
   if (!profile || !metaReady) return <p className="muted" style={{ padding: 40 }}>Loading…</p>;
   if (!meta?.email) return <Connect api={api} profileRate={rate} onRate={(n) => saveProfile({ ...profile, avgRate: n })} onConnected={(days) => scan(days)} />;
 
+  const forward = meta.imapHost === "forward";
+  const box: Box = { email: meta.email, direct: !forward || !!meta.sendVia };
   const list = tab === "todo" ? sorted.filter((l) => todo.includes(l)) : sorted;
   return (
     <div className="container" style={{ padding: "32px 24px 80px", display: "flex", flexDirection: "column", gap: 22 }}>
@@ -121,6 +130,7 @@ export default function InboxPage() {
       {busy === "scan" && !meta.lastScanAt && <p className="notice">Reading your recent emails. This can take up to a minute the first time.</p>}
       {msg && <p className={msg.bad ? "error" : "notice"} role="status">{msg.t}</p>}
       {meta.error && !msg && <p className="error">{meta.error}</p>}
+      {forward && <ForwardSetup meta={meta} api={api} />}
 
       <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "baseline" }}>
@@ -157,7 +167,7 @@ export default function InboxPage() {
           {list.length ? list.map((l) => {
             const locked = sorted.indexOf(l) >= can.inboxVisible;
             return locked ? <LockedCard key={l.id} l={l} /> : (
-              <LeadCard key={l.id} l={l} open={open === l.id} onToggle={() => setOpen(open === l.id ? null : l.id)} profile={profile} api={api} can={can}
+              <LeadCard key={l.id} l={l} open={open === l.id} onToggle={() => setOpen(open === l.id ? null : l.id)} profile={profile} api={api} can={can} box={box}
                 onUpdate={(p) => update(l.id, p)} />
             );
           }) : <p className="muted card" style={{ padding: 24 }}>Nothing waiting on you. Nice work.</p>}
@@ -207,9 +217,9 @@ function LockedCard({ l }: { l: Lead }) {
   );
 }
 
-function LeadCard({ l, open, onToggle, profile, api, onUpdate, can }: {
+function LeadCard({ l, open, onToggle, profile, api, onUpdate, can, box }: {
   l: Lead; open: boolean; onToggle: () => void; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>;
-  api: (a: string, e?: object) => Promise<unknown>; onUpdate: (p: Partial<Lead>) => void; can: Access;
+  api: (a: string, e?: object) => Promise<unknown>; onUpdate: (p: Partial<Lead>) => void; can: Access; box: Box;
 }) {
   const status = l.state === "needs-reply" && l.stage === "confirmed" ? { t: `Booked guest asked something ${ago(l.lastInAt)} ago`, c: "#2a8a7f" }
     : l.state === "needs-reply" ? { t: `No reply for ${ago(l.lastInAt)}`, c: l.priority === "high" ? "#b4232f" : "#8a5a00" }
@@ -240,12 +250,12 @@ function LeadCard({ l, open, onToggle, profile, api, onUpdate, can }: {
           <span className="muted" style={{ display: "block", fontSize: 12 }}>{STAGES.find((s) => s.id === l.stage)?.label}</span>
         </span>
       </button>
-      {open && <Reply l={l} profile={profile} api={api} onUpdate={onUpdate} can={can} />}
+      {open && <Reply l={l} profile={profile} api={api} onUpdate={onUpdate} can={can} box={box} />}
     </article>
   );
 }
 
-function Reply({ l, profile, api, onUpdate, can }: { l: Lead; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>; api: (a: string, e?: object) => Promise<unknown>; onUpdate: (p: Partial<Lead>) => void; can: Access }) {
+function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>; api: (a: string, e?: object) => Promise<unknown>; onUpdate: (p: Partial<Lead>) => void; can: Access; box: Box }) {
   const hotel = { name: profile.name, signer: profile.signer, signerRole: profile.signerRole, voice: profile.voice, bookingUrl: profile.bookingUrl, loves: profile.loves, kb: profile.kb };
   const make = (v: number) => (l.state === "follow-up" ? draftFollowUp(l, hotel) : draftReply(l, hotel, v));
   const [v, setV] = useState(0);
@@ -306,7 +316,9 @@ function Reply({ l, profile, api, onUpdate, can }: { l: Lead; profile: NonNullab
         <input className="input" value={subject} onChange={(e) => setSubject(e.target.value)} aria-label="Subject" />
         <textarea ref={box} className="input" value={body} onChange={(e) => setBody(e.target.value)} aria-label="Reply" style={{ lineHeight: 1.5, fontSize: 15 }} />
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {!confirm ? <button className="btn" disabled={!!busy} onClick={() => setConfirm(true)}>Send reply</button>
+          {!mbox.direct ? <a className="btn" href={gmailCompose(mbox.email, l.guestEmail, subject, body)} target="_blank" rel="noopener noreferrer"
+              onClick={() => { api("markReplied", { leadId: l.id }).catch(() => undefined); onUpdate({ state: "replied" }); setNote({ t: "Opened in Gmail with your reply filled in. Press Send there." }); }}>Reply in Gmail</a>
+          : !confirm ? <button className="btn" disabled={!!busy} onClick={() => setConfirm(true)}>Send reply</button>
             : <><button className="btn" disabled={!!busy} onClick={send}>{busy === "send" ? "Sending…" : `Send to ${l.guestEmail}`}</button><button className="btn btn-o" onClick={() => setConfirm(false)}>Cancel</button></>}
           <button className="btn btn-o" disabled={!!busy} onClick={() => { navigator.clipboard?.writeText(body); setNote({ t: "Copied. Paste it into your email." }); }}>Copy</button>
           {l.state !== "follow-up" && <button className="btn btn-o" disabled={!!busy} onClick={() => { const nv = v + 1; setV(nv); setBody(make(nv).body); }}>Another version</button>}
@@ -315,7 +327,7 @@ function Reply({ l, profile, api, onUpdate, can }: { l: Lead; profile: NonNullab
         {busy === "ai" && prog && prog.pct < 100 && <p className="muted" style={{ fontSize: 13 }}>First time only: downloading a free AI model (about 1 GB) into this browser. After that it starts in seconds.</p>}
         {ai === false && <p className="muted" style={{ fontSize: 12 }}>On-device AI needs Chrome or Edge on a computer. The draft above works everywhere.</p>}
         {note && <p className={note.bad ? "error" : "notice"} role="status">{note.t}</p>}
-        <p className="muted" style={{ fontSize: 12 }}>Sent from your own mailbox, in the guest&apos;s email thread. Check prices and availability before sending.</p>
+        <p className="muted" style={{ fontSize: 12 }}>{mbox.direct ? "Sent from your own mailbox, in the guest's email thread." : `Opens Gmail as ${mbox.email} with this reply ready, so it goes from your own address.`} Check prices and availability before sending.</p>
       </div>
     </div>
   );
@@ -357,11 +369,11 @@ function Connect({ api, profileRate, onRate, onConnected }: { api: (a: string, e
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [outlook, setOutlook] = useState<boolean | null>(null);
-  const [google, setGoogle] = useState(false);
   const [appPw, setAppPw] = useState(false);
-  useEffect(() => { fetch("/api/inbox", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "providers" }) }).then((r) => r.json()).then((d) => { setOutlook(!!d.outlook); setGoogle(!!d.google); }).catch(() => setOutlook(false)); }, []);
+  useEffect(() => { fetch("/api/inbox", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "providers" }) }).then((r) => r.json()).then((d) => { setOutlook(!!d.outlook); }).catch(() => setOutlook(false)); }, []);
   const gmail = provider === "imap.gmail.com";
-  const viaGoogle = gmail && google && !appPw;
+  const viaForward = gmail && !appPw;
+  const viaGoogle = false;
   useEffect(() => {
     const q = new URLSearchParams(window.location.search), m = q.get("ms"), why = q.get("why") || "";
     const hint = /invalid_client|AADSTS7000215/.test(why) ? " The app's Microsoft secret looks wrong (use the secret Value, not its ID)."
@@ -379,15 +391,15 @@ function Connect({ api, profileRate, onRate, onConnected }: { api: (a: string, e
     try { if (Number(rate) && Number(rate) !== profileRate) onRate(Number(rate)); const d = (await api("msStart")) as { url: string }; window.location.href = d.url; }
     catch (e2) { setErr((e2 as Error).message); setBusy(false); }
   };
-  const gSignIn = async () => {
-    setBusy(true); setErr("");
-    try { if (Number(rate) && Number(rate) !== profileRate) onRate(Number(rate)); const d = (await api("gStart", { email })) as { url: string }; window.location.href = d.url; }
-    catch (e2) { setErr((e2 as Error).message); setBusy(false); }
-  };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (provider === "outlook") return msSignIn();
-    if (viaGoogle) return gSignIn();
+    if (viaForward) {
+      setBusy(true); setErr("");
+      try { if (Number(rate) && Number(rate) !== profileRate) onRate(Number(rate)); await api("forward", { email }); location.reload(); }
+      catch (e2) { setErr((e2 as Error).message); setBusy(false); }
+      return;
+    }
     setBusy(true); setErr("");
     try {
       if (Number(rate) && Number(rate) !== profileRate) onRate(Number(rate));
@@ -417,10 +429,11 @@ function Connect({ api, profileRate, onRate, onConnected }: { api: (a: string, e
           outlook === false
             ? <p className="notice">Outlook and Microsoft 365 sign-in is being switched on. Please use a Gmail or Google Workspace mailbox for now.</p>
             : <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, background: "#faf9f5", padding: 12, borderRadius: 12 }}>You&apos;ll sign in with Microsoft and approve reading and sending mail for this mailbox. No password is shared with us, and you can remove access any time.</p>
-        ) : viaGoogle ? (
+        ) : viaForward ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, background: "#faf9f5", padding: 12, borderRadius: 12, margin: 0 }}>Works with Gmail and Google Workspace. You&apos;ll sign in with Google and allow reading and sending mail. No password is shared with us, and you can remove access any time.</p>
-            <button type="button" className="auth-link" style={{ fontSize: 13, alignSelf: "flex-start" }} onClick={() => setAppPw(true)}>Use an app password instead</button>
+            <label className="field"><span>Reservations email address</span><input className="input" type="email" required autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="reservations@yourhotel.com" /></label>
+            <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, background: "#faf9f5", padding: 12, borderRadius: 12, margin: 0 }}>Works with Gmail and Google Workspace. No password and no Google sign-in: you turn on forwarding in Gmail (about 2 minutes, we show you how). Guests still write to your address, and your replies still go from your address.</p>
+            <button type="button" className="auth-link" style={{ fontSize: 13, alignSelf: "flex-start" }} onClick={() => setAppPw(true)}>Also check past emails? Use an app password instead</button>
           </div>
         ) : <>
         <label className="field"><span>Reservations email address</span><input className="input" type="email" required autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="reservations@yourhotel.com" /></label>
@@ -428,13 +441,13 @@ function Connect({ api, profileRate, onRate, onConnected }: { api: (a: string, e
           <input className="input" type="password" required autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={provider === "imap.gmail.com" ? "16-letter app password" : ""} />
         </label>
         </>}
-        {gmail && !viaGoogle && (
+        {gmail && !viaForward && (
           <div className="muted" style={{ fontSize: 13, lineHeight: 1.55, background: "#faf9f5", padding: 12, borderRadius: 12, display: "flex", flexDirection: "column", gap: 6 }}>
             <span>Gmail needs an <b>app password</b>, not your normal password:</span>
             <span>1. Turn on 2-Step Verification in your Google account.</span>
             <span>2. Create a password at <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">myaccount.google.com/apppasswords</a> and paste it above.</span>
             <span><b>Google Workspace:</b> if that page says the setting isn&apos;t available, your admin must allow 2-Step Verification and IMAP (Admin console → Apps → Google Workspace → Gmail → End user access).</span>
-            {google && <button type="button" className="auth-link" style={{ fontSize: 13, alignSelf: "flex-start" }} onClick={() => setAppPw(false)}>Sign in with Google instead</button>}
+            <button type="button" className="auth-link" style={{ fontSize: 13, alignSelf: "flex-start" }} onClick={() => setAppPw(false)}>Use forwarding instead (no password)</button>
           </div>
         )}
         {provider === "other" && <>
@@ -445,10 +458,69 @@ function Connect({ api, profileRate, onRate, onConnected }: { api: (a: string, e
           <label className="field"><span>Average nightly rate ($)</span><input className="input" inputMode="numeric" value={rate} onChange={(e) => setRate(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder="220" /></label>
           <label className="field"><span>Look back</span><select className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}><option value={30}>30 days</option><option value={60}>60 days</option><option value={90}>90 days</option></select></label>
         </div>
-        <button className="btn" disabled={busy || (provider === "outlook" && outlook === false)} style={{ minHeight: 50 }}>{busy ? "Connecting…" : provider === "outlook" ? "Sign in with Microsoft" : viaGoogle ? "Continue with Google" : "Connect and check inbox"}</button>
+        <button className="btn" disabled={busy || (provider === "outlook" && outlook === false)} style={{ minHeight: 50 }}>{busy ? "Connecting…" : provider === "outlook" ? "Sign in with Microsoft" : viaForward ? "Continue" : "Connect and check inbox"}</button>
         {err && <p className="error" role="alert">{err}</p>}
       </form>
     </div>
+  );
+}
+
+function ForwardSetup({ meta, api }: { meta: Meta; api: (a: string, e?: object) => Promise<unknown> }) {
+  const [copied, setCopied] = useState("");
+  const [canSend, setCanSend] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { fetch("/api/inbox", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "providers" }) }).then((r) => r.json()).then((d) => setCanSend(!!d.google)).catch(() => undefined); }, []);
+  const addr = meta.forwardTo || "";
+  const confirmAt = meta.forwardConfirm?.at || 0;
+  const working = !!meta.lastInboundAt && meta.lastInboundAt > confirmAt + 2000;
+  const copy = (t: string, k: string) => { navigator.clipboard?.writeText(t); setCopied(k); setTimeout(() => setCopied(""), 1600); };
+  const allowSend = async () => { setBusy(true); try { const d = (await api("gStart", { email: meta.email })) as { url: string }; window.location.href = d.url; } catch { setBusy(false); } };
+  const step = (n: number, done: boolean, body: React.ReactNode) => (
+    <li style={{ display: "grid", gridTemplateColumns: "28px 1fr", gap: 12, alignItems: "start" }}>
+      <span style={{ width: 26, height: 26, borderRadius: 99, display: "grid", placeItems: "center", fontSize: 13, fontWeight: 600, background: done ? "var(--meadow)" : "var(--surface-2)", color: done ? "#fff" : "var(--ink)" }}>{done ? "✓" : n}</span>
+      <div style={{ fontSize: 14, lineHeight: 1.55 }}>{body}</div>
+    </li>
+  );
+  const chip = (t: string, k: string) => (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 8, background: "var(--surface-2)", border: "1px solid var(--line)", borderRadius: 10, padding: "6px 6px 6px 12px", margin: "6px 0", maxWidth: "100%" }}>
+      <code style={{ fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t}</code>
+      <button type="button" className="btn btn-o btn-sm" onClick={() => copy(t, k)}>{copied === k ? "Copied" : "Copy"}</button>
+    </span>
+  );
+
+  return (
+    <section className="card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 14 }}>
+      {working && !open ? (
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+          <div style={{ display: "flex", gap: 10, alignItems: "center" }}><span style={{ width: 8, height: 8, borderRadius: 99, background: "var(--meadow)" }} /><span style={{ fontSize: 14 }}><b style={{ fontWeight: 600 }}>Forwarding is on.</b> <span className="muted">Last email {ago(meta.lastInboundAt!)} ago. New enquiries show up here within a minute.</span></span></div>
+          <button type="button" className="auth-link" style={{ fontSize: 13 }} onClick={() => setOpen(true)}>Setup steps</button>
+        </div>
+      ) : <>
+        <div>
+          <h2 style={{ fontSize: 20 }}>Turn on forwarding in Gmail</h2>
+          <p className="muted" style={{ fontSize: 14, marginTop: 4 }}>About 2 minutes, once. Guests keep writing to {meta.email}; a copy of each email comes here so we can spot enquiries.</p>
+        </div>
+        <ol style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 14 }}>
+          {step(1, !!confirmAt, <>Open <a href="https://mail.google.com/mail/u/0/#settings/fwdandpop" target="_blank" rel="noopener noreferrer">Gmail → Settings → Forwarding and POP/IMAP</a> as {meta.email}, click <b>Add a forwarding address</b> and paste:<br />{chip(addr, "addr")}</>)}
+          {step(2, working, meta.forwardConfirm?.code
+            ? <>Google sent a confirmation code. Back in Gmail, enter it and click <b>Verify</b>:<br />{chip(meta.forwardConfirm.code, "code")}</>
+            : <>Google sends a confirmation code to that address. It will appear right here in a few seconds. <span className="muted">(Waiting…)</span></>)}
+          {step(3, working, <>Choose <b>Forward a copy of incoming mail to</b> {addr ? <code style={{ fontSize: 12 }}>{addr}</code> : "the address above"}, keep <b>Gmail&apos;s copy in the Inbox</b>, and click <b>Save Changes</b> at the bottom.</>)}
+        </ol>
+        <p className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>Google Workspace: if the Forwarding tab is missing, your admin turns on <i>Automatic forwarding</i> in Admin console → Apps → Gmail → End user access. Other email is ignored and never stored; only guest enquiries are kept.{working && <> <button type="button" className="auth-link" style={{ fontSize: 12.5 }} onClick={() => setOpen(false)}>Hide steps</button></>}</p>
+      </>}
+
+      <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14, display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+        {meta.sendVia ? <>
+          <span style={{ fontSize: 14 }}><b style={{ fontWeight: 600 }}>Sending from {meta.email} is on.</b> <span className="muted">Replies and automatic emails go out from your Gmail, in the guest&apos;s thread.</span></span>
+          <button type="button" className="auth-link" style={{ fontSize: 13 }} onClick={() => api("dropSend").then(() => location.reload())}>Turn off</button>
+        </> : <>
+          <span style={{ fontSize: 14, flex: "1 1 320px" }}><b style={{ fontWeight: 600 }}>Replies open in Gmail</b> <span className="muted">with the text ready, so they always come from {meta.email}.{canSend ? " For one-click sending and automatic replies, let us send (we can't read your mail)." : ""}</span></span>
+          {canSend && <button type="button" className="btn btn-o btn-sm" disabled={busy} onClick={allowSend}>{busy ? "Opening Google…" : "Allow sending"}</button>}
+        </>}
+      </div>
+    </section>
   );
 }
 

@@ -21,8 +21,10 @@ export class InboxError extends Error { constructor(msg: string, public status =
 export type ImapCreds = { kind?: "imap"; email: string; password: string; imapHost: string; imapPort: number; smtpHost: string; smtpPort: number };
 export type MsCreds = { kind: "ms"; email: string; refresh: string };
 export type GoogleCreds = { kind: "google"; email: string; refresh: string };
-export type Creds = ImapCreds | MsCreds | GoogleCreds;
-export type InboxMeta = { email: string; imapHost: string; connectedAt: number; lastScanAt?: number; lastScanDays?: number; scanned?: number; found?: number; error?: string };
+/** Mail arrives by forwarding to {fwd}@INBOUND_DOMAIN; optional `send` lets us reply from the hotel's own address. */
+export type ForwardCreds = { kind: "forward"; email: string; fwd: string; send?: GoogleCreds | MsCreds };
+export type Creds = ImapCreds | MsCreds | GoogleCreds | ForwardCreds;
+export type InboxMeta = { email: string; imapHost: string; connectedAt: number; forwardTo?: string; sendVia?: "google" | "ms"; lastInboundAt?: number; forwardConfirm?: { code?: string; link?: string; at: number }; lastScanAt?: number; lastScanDays?: number; scanned?: number; found?: number; error?: string };
 
 export const PRESETS: Record<string, { imap: string; smtp: string; smtpPort: number }> = {
   "imap.gmail.com": { imap: "imap.gmail.com", smtp: "smtp.gmail.com", smtpPort: 465 },
@@ -100,6 +102,8 @@ export async function connectInbox(uid: string, input: { email: string; password
 }
 
 export async function disconnectInbox(uid: string) {
+  const c = await creds(uid).catch(() => null);
+  if (c?.kind === "forward") await docs().collection("inboundAddrs").doc(c.fwd).delete();
   await docs().collection("inboxes").doc(uid).delete();
   await metaRef(uid).delete();
 }
@@ -147,7 +151,8 @@ export async function scanInbox(uid: string, days: number, rate: number) {
   let read: { msgs: Msg[]; scanned: number };
   try {
     const sys = (f: string) => isSystemSender(f, c.email.split("@")[1]);
-    read = c.kind === "ms" ? await msReadMailbox(await msAccess(uid, c), c.email, days, sys)
+    read = c.kind === "forward" ? await storedMail(uid, days)
+      : c.kind === "ms" ? await msReadMailbox(await msAccess(uid, c), c.email, days, sys)
       : c.kind === "google" ? await gReadMailbox(await gAccess(uid, c), c.email, days, sys)
       : await readMailbox(c, days);
   }
@@ -295,6 +300,12 @@ export async function sendReply(uid: string, leadId: string, subject: string, bo
 /** Deliver one email to a guest from the hotel's mailbox. `auto` marks automatic messages so scans can tell them apart. */
 export async function sendToGuest(uid: string, lead: Lead, subject: string, body: string, auto?: "ack" | "follow-up", c?: Creds) {
   c = c || (await creds(uid));
+  if (c.kind === "forward") {
+    if (!c.send) throw new InboxError("Sending from here isn't set up yet. Use Reply in Gmail, or allow sending in Inbox.", 409);
+    await sendToGuest(uid, lead, subject, body, auto, c.send);
+    await storeMail(uid, [{ dir: "out", date: Date.now(), from: c.email, to: [lead.guestEmail], subject: subject || lead.subject, text: body, auto }]);
+    return;
+  }
   // Reply to the guest's latest message under its own subject, or Gmail starts a new thread.
   const base = lead.lastInMessageId && lead.lastInSubject ? lead.lastInSubject : subject || lead.subject;
   const subj = /^re:/i.test(base) ? base : `Re: ${normSubject(base) || lead.subject}`;
@@ -380,7 +391,8 @@ export async function saveJourney(uid: string, input: Partial<JourneySettings> &
 export async function sendFromHotel(uid: string, to: string, subject: string, body: string, footer = "") {
   const snap = await docs().collection("inboxes").doc(uid).get();
   if (!snap.exists) return false;
-  const c = await creds(uid);
+  let c = await creds(uid);
+  if (c.kind === "forward") { if (!c.send) return false; c = c.send; }
   if (c.kind === "ms") { await msSend(await msAccess(uid, c), to, subject, body, footer, "journey"); return true; }
   if (c.kind === "google") { await gSend(await gAccess(uid, c), { from: c.email, to, subject, text: body.trim() + (footer ? `\n\n${footer}` : ""), html: mailHtml(body, footer), auto: "journey" }); return true; }
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a">${body.trim().split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}${footer ? `<p style="margin:22px 0 0;font-size:12px;color:#8a9a99">${esc(footer)}</p>` : ""}</div>`;
@@ -433,14 +445,118 @@ export async function gFinish(code: string, state: string, site: string, scope: 
   const { uid, exp } = snap.data() as { uid: string; exp: number };
   await ref.delete();
   if (Date.now() > exp) return "/inbox?g=expired";
-  if (!/gmail\.readonly/.test(scope) || !/gmail\.send/.test(scope)) return "/inbox?g=scopes";
+  if (!/gmail\.send/.test(scope)) return "/inbox?g=scopes";
   try {
     const t = await gExchangeCode(code, site);
     if (!t.refresh_token) return "/inbox?g=failed&why=no_refresh_token";
     const me = await gMe(t.access_token);
     if (!me.email) return "/inbox?g=failed&why=no_email";
-    await storeCreds(uid, { kind: "google", email: me.email, refresh: t.refresh_token });
-    await metaRef(uid).set({ email: me.email, imapHost: "google", connectedAt: Date.now() });
+    const send: GoogleCreds = { kind: "google", email: me.email, refresh: t.refresh_token };
+    const cur = await creds(uid).catch(() => null);
+    if (cur?.kind !== "forward") return "/inbox?g=forward-first";
+    if (cur.email !== me.email) return `/inbox?g=other&email=${encodeURIComponent(me.email)}`;
+    await storeCreds(uid, { ...cur, send });
+    await metaRef(uid).set({ sendVia: "google" }, { merge: true });
     return "/inbox?g=connected";
   } catch (e) { const why = (e as Error).message.replace(/[^\w: -]/g, "").slice(0, 80); console.error("google finish", why); return `/inbox?g=failed&why=${encodeURIComponent(why)}`; }
+}
+
+
+/* ---------- Forwarding: mail comes in by Gmail/Workspace auto-forward, replies still go from the hotel's address ---------- */
+
+export const inboundDomain = () => (process.env.INBOUND_DOMAIN || "in.boutiquehotelscmo.com").toLowerCase();
+const mailCol = (uid: string) => docs().collection("hotels").doc(uid).collection("mail");
+type Stored = Msg & { at: number };
+
+/** Turn on forwarding for this hotel: a private address only our server knows about. */
+export async function connectForward(uid: string, emailIn: string) {
+  const email = (emailIn || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new InboxError("Enter the hotel's email address.");
+  const cur = await creds(uid).catch(() => null);
+  const fwd = cur?.kind === "forward" && cur.email === email ? cur.fwd : `h${randomBytes(7).toString("hex")}`;
+  const send = cur?.kind === "forward" && cur.email === email ? cur.send : undefined;
+  await docs().collection("inboundAddrs").doc(fwd).set({ uid, email, createdAt: Date.now() });
+  await storeCreds(uid, { kind: "forward", email, fwd, ...(send ? { send } : {}) });
+  const meta: InboxMeta = { email, imapHost: "forward", connectedAt: Date.now(), forwardTo: `${fwd}@${inboundDomain()}`, ...(send ? { sendVia: send.kind === "ms" ? "ms" : "google" } : {}) };
+  await metaRef(uid).set(meta);
+  return meta;
+}
+
+/** Stop sending from the hotel's own address (forwarding keeps working). */
+export async function dropSend(uid: string) {
+  const c = await creds(uid);
+  if (c.kind !== "forward") return;
+  await storeCreds(uid, { kind: "forward", email: c.email, fwd: c.fwd });
+  await metaRef(uid).set({ sendVia: null }, { merge: true });
+}
+
+export async function storeMail(uid: string, msgs: Msg[]) {
+  const batch = docs().batch();
+  for (const m of msgs) {
+    const id = createHash("sha1").update(`${m.messageId || ""}|${m.dir}|${m.date}|${m.from}|${m.subject}`).digest("hex").slice(0, 24);
+    batch.set(mailCol(uid).doc(id), JSON.parse(JSON.stringify({ ...m, text: (m.text || "").slice(0, 6000), at: Date.now() })));
+  }
+  await batch.commit();
+}
+
+/** Mail that reached us by forwarding, read back like a mailbox. */
+async function storedMail(uid: string, days: number) {
+  const since = Date.now() - days * 864e5;
+  const snap = await mailCol(uid).where("date", ">=", since).get();
+  const msgs = snap.docs.map((d) => d.data() as Stored);
+  return { msgs: msgs as Msg[], scanned: msgs.length };
+}
+
+type Inbound = {
+  MessageId?: string; InReplyTo?: string; Subject?: string; SentAtDate?: string; RawTextBody?: string; ExtractedMarkdownMessage?: string; RawHtmlBody?: string;
+  From?: { Address?: string; Name?: string }; ReplyTo?: { Address?: string; Name?: string } | null; To?: { Address?: string }[]; Recipients?: string[];
+  Headers?: Record<string, string | string[]>;
+};
+
+const strip = (h: string) => h.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, " ").replace(/<br\s*\/?>|<\/p>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/[ \t]+/g, " ").trim();
+const hdr = (h: Inbound["Headers"], k: string) => { if (!h) return ""; const e = Object.entries(h).find(([n]) => n.toLowerCase() === k); const v = e?.[1]; return Array.isArray(v) ? v.join(" ") : v || ""; };
+
+/** One email from the inbound webhook. Keeps guest enquiries only; everything else is dropped unread. */
+export async function handleInbound(it: Inbound) {
+  const rcpts = [...(it.Recipients || []), ...(it.To || []).map((t) => t.Address || "")].map((a) => a.toLowerCase());
+  const dom = "@" + inboundDomain();
+  const token = rcpts.find((a) => a.endsWith(dom))?.split("@")[0];
+  if (!token) return "no-recipient";
+  const map = await docs().collection("inboundAddrs").doc(token).get();
+  if (!map.exists) return "unknown";
+  const { uid, email } = map.data() as { uid: string; email: string };
+  const from = (it.ReplyTo?.Address || it.From?.Address || "").toLowerCase();
+  const subject = it.Subject || "";
+  const text = (it.RawTextBody || it.ExtractedMarkdownMessage || strip(it.RawHtmlBody || "")).trim();
+
+  // Gmail's "confirm forwarding" message: show the code in Inbox so the hotel can finish setup.
+  if (/forwarding-noreply@google\.com/.test(from) || /forwarding confirmation/i.test(subject)) {
+    const code = (text.match(/confirmation code:?\s*(\d{6,12})/i) || subject.match(/#(\d{6,12})/) || [])[1];
+    const link = (text.match(/https:\/\/mail(?:-settings)?\.google\.com\/mail\/[^\s>"]+/) || [])[0];
+    await metaRef(uid).set({ forwardConfirm: { code: code || "", link: link || "", at: Date.now() }, lastInboundAt: Date.now() }, { merge: true });
+    return "confirm";
+  }
+  await metaRef(uid).set({ lastInboundAt: Date.now() }, { merge: true });
+  if (!from || from === email || isSystemSender(from, email.split("@")[1])) return "skipped";
+  if (hdr(it.Headers, "list-unsubscribe") || hdr(it.Headers, "list-id") || /bulk|list|junk/i.test(hdr(it.Headers, "precedence")) || /auto-replied|auto-generated/i.test(hdr(it.Headers, "auto-submitted"))) return "skipped";
+
+  const msg: Msg = { dir: "in", date: Date.parse(it.SentAtDate || "") || Date.now(), from, fromName: it.ReplyTo?.Name || it.From?.Name || "", to: [email], subject, text: text.slice(0, 6000),
+    messageId: it.MessageId || hdr(it.Headers, "message-id") || undefined, references: hdr(it.Headers, "references").split(/\s+/).filter(Boolean) };
+  // Keep it if it reads as an enquiry, or the guest already has one with us (a follow-up question).
+  const isLead = buildLeads([msg], { hotelEmail: email, rate: 0 }).length > 0;
+  const known = !isLead && !(await mailCol(uid).where("from", "==", from).limit(1).get()).empty;
+  if (!isLead && !known) return "not-enquiry";
+  await storeMail(uid, [msg]);
+  const prof = (await docs().collection("hotels").doc(uid).get()).data()?.profile as { avgRate?: number } | undefined;
+  await scanInbox(uid, 30, Number(prof?.avgRate) || 0).catch((e) => console.error("inbound scan", (e as Error).message));
+  return "saved";
+}
+
+/** Staff replied in Gmail themselves: record it so the enquiry stops showing as waiting. */
+export async function markReplied(uid: string, leadId: string, text = "") {
+  const c = await creds(uid);
+  const lead = (await docs().collection("hotels").doc(uid).collection("leads").doc(leadId).get()).data() as Lead | undefined;
+  if (!lead) throw new InboxError("Enquiry not found.", 404);
+  if (c.kind === "forward") await storeMail(uid, [{ dir: "out", date: Date.now(), from: c.email, to: [lead.guestEmail], subject: lead.lastInSubject || lead.subject, text: text || "(replied in Gmail)" }]);
+  await docs().collection("hotels").doc(uid).collection("leads").doc(leadId).set({ state: "replied", lastOutAt: Date.now() }, { merge: true });
 }
