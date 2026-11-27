@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { siteUrl } from "@/lib/blogCms";
+import { GuideToc } from "./GuideToc";
 
 export const metadata: Metadata = {
   title: "Studio guide: how to use every feature",
@@ -80,12 +81,12 @@ const schema = {
 function Shot({ src, alt }: { src: string; alt: string }) {
   return (
     <figure style={{ margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={{ borderRadius: 16, overflow: "hidden", border: "1px solid var(--line)", background: "#fff", boxShadow: "0 24px 48px -32px rgba(0,31,31,.45)" }}>
+      <div style={{ borderRadius: 14, overflow: "hidden", border: "1px solid var(--line)", background: "#fff", boxShadow: "0 20px 40px -30px rgba(0,31,31,.45)" }}>
         <div aria-hidden style={{ display: "flex", gap: 6, padding: "9px 12px", borderBottom: "1px solid var(--line)", background: "#faf9f6" }}>{["#e7e3da", "#e7e3da", "#e7e3da"].map((c, i) => <span key={i} style={{ width: 9, height: 9, borderRadius: "50%", background: c }} />)}</div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={`/guide/${src}.webp`} alt={alt} width={1440} height={900} loading="lazy" decoding="async" style={{ display: "block", width: "100%", height: "auto" }} />
       </div>
-      <figcaption className="muted" style={{ fontSize: 13 }}>{alt}</figcaption>
+      <figcaption className="muted" style={{ fontSize: 13, textAlign: "center" }}>{alt}</figcaption>
     </figure>
   );
 }
@@ -95,32 +96,27 @@ export default function GuidePage() {
     <>
       <SiteHeader />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
-      <main className="container" style={{ padding: "56px 24px 104px" }}>
-        <header style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 760, marginBottom: 48 }}>
+      <main className="container" style={{ padding: "56px 24px 104px", maxWidth: 1160, margin: "0 auto" }}>
+        <header className="guide-head">
           <span className="label">Studio guide</span>
-          <h1 className="h1" style={{ fontSize: "clamp(40px,5vw,64px)" }}>How to use the studio</h1>
-          <p className="lead">Every feature, step by step, with screenshots. Start with your hotel profile, then connect your inbox.</p>
+          <h1 style={{ fontSize: "clamp(36px,4.4vw,52px)", lineHeight: 1.05, letterSpacing: "-0.03em", fontWeight: 500, margin: 0 }}>How to use the studio</h1>
+          <p className="lead" style={{ margin: 0 }}>Every feature, step by step, with screenshots. Start with your hotel profile, then connect your inbox.</p>
         </header>
         <div className="guide-grid">
-          <nav aria-label="Guide sections" className="guide-toc">
-            <span className="label" style={{ marginBottom: 6 }}>On this page</span>
-            {SECTIONS.map((s, i) => <a key={s.id} href={`#${s.id}`}><span className="muted" style={{ fontVariantNumeric: "tabular-nums", width: 22, display: "inline-block" }}>{String(i + 1).padStart(2, "0")}</span>{s.title}</a>)}
-            <Link href="/contact" className="btn btn-o btn-sm" style={{ marginTop: 14, alignSelf: "flex-start" }}>Still stuck? Contact us</Link>
-          </nav>
-          <div style={{ display: "flex", flexDirection: "column", gap: 72, minWidth: 0 }}>
+          <GuideToc items={SECTIONS.map(({ id, title }) => ({ id, title }))} />
+          <div className="guide-body">
             {SECTIONS.map((s, i) => (
-              <section key={s.id} id={s.id} style={{ scrollMarginTop: 100, display: "flex", flexDirection: "column", gap: 18 }}>
-                <span className="label">{String(i + 1).padStart(2, "0")}</span>
-                <h2 className="h2" style={{ fontSize: "clamp(28px,3vw,38px)" }}>{s.title}</h2>
-                <p style={{ fontSize: 18, lineHeight: 1.55, color: "var(--slate)", maxWidth: 720, margin: 0 }}>{s.what}</p>
+              <section key={s.id} id={s.id} className="guide-sec">
+                <h2 className="guide-h2"><span className="guide-num">{String(i + 1).padStart(2, "0")}</span>{s.title}</h2>
+                <p className="guide-what">{s.what}</p>
                 <ol className="guide-steps">{s.steps.map((t) => <li key={t}>{t}</li>)}</ol>
-                {s.tip && <p style={{ margin: 0, display: "flex", gap: 10, alignItems: "flex-start", background: "#fff", border: "1px solid var(--line)", borderRadius: 14, padding: "12px 16px", fontSize: 15, maxWidth: 720 }}><b style={{ fontWeight: 600, color: "var(--forest)", flex: "none" }}>Tip</b><span>{s.tip}</span></p>}
+                {s.tip && <p className="guide-tip"><b>Tip</b><span>{s.tip}</span></p>}
                 {s.shot && <Shot src={s.shot[0]} alt={s.shot[1]} />}
                 {s.href && <Link href={s.href} className="btn btn-o btn-sm" style={{ alignSelf: "flex-start" }}>Open in the studio →</Link>}
               </section>
             ))}
-            <section style={{ background: "var(--ink)", color: "#fff", borderRadius: 28, padding: "clamp(28px,4vw,48px)", display: "flex", flexWrap: "wrap", gap: 20, alignItems: "center", justifyContent: "space-between" }}>
-              <span style={{ display: "flex", flexDirection: "column", gap: 8 }}><b style={{ fontSize: 28, fontWeight: 500 }}>Need a hand?</b><span style={{ color: "#b9cbc9" }}>Send us a message and a real person will reply.</span></span>
+            <section style={{ background: "var(--ink)", color: "#fff", borderRadius: 24, padding: "clamp(26px,3.5vw,40px)", display: "flex", flexWrap: "wrap", gap: 20, alignItems: "center", justifyContent: "space-between" }}>
+              <span style={{ display: "flex", flexDirection: "column", gap: 6 }}><b style={{ fontSize: 24, fontWeight: 500 }}>Need a hand?</b><span style={{ color: "#b9cbc9" }}>Send us a message and a real person will reply.</span></span>
               <Link href="/contact" className="btn btn-meadow">Contact us</Link>
             </section>
           </div>
