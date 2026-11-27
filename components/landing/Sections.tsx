@@ -149,7 +149,7 @@ export function InboxAudit() {
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             <Link href={user ? "/inbox" : "/signup?audit=1"} className="btn btn-meadow">Get my free inbox audit</Link>
           </div>
-          <p style={{ color: "#8fa6a4", fontSize: 13 }}>Read-only. Nothing is sent without you. Works with Gmail, Google Workspace, Outlook, Microsoft 365, Zoho, Yahoo, iCloud, Hostinger and GoDaddy mail.</p>
+          <p style={{ color: "#8fa6a4", fontSize: 13 }}>Read-only. Nothing is sent without you. Works with Gmail, Google Workspace, Outlook and Microsoft 365.</p>
         </div>
         <div ref={card} style={{ background: "#fff", color: "var(--ink)", borderRadius: 24, padding: 26, display: "flex", flexDirection: "column", gap: 14 }}>
           <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><span className="muted" style={{ fontSize: 13 }}>Example audit report</span><span className="pill" style={{ background: "var(--meadow)", color: "var(--forest)", fontSize: 12, gap: 6 }}><span style={{ position: "relative", width: 7, height: 7 }}><span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--forest)" }} /><span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--forest)", animation: "ping 1.6s ease-out infinite" }} /></span>Checking inbox</span></span>

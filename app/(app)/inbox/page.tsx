@@ -19,12 +19,6 @@ type Meta = { email: string; imapHost: string; connectedAt: number; lastScanAt?:
 const PROVIDERS = [
   { id: "imap.gmail.com", label: "Gmail or Google Workspace" },
   { id: "outlook", label: "Outlook or Microsoft 365" },
-  { id: "imap.hostinger.com", label: "Hostinger email" },
-  { id: "imap.secureserver.net", label: "GoDaddy email" },
-  { id: "imap.zoho.com", label: "Zoho Mail" },
-  { id: "imap.mail.yahoo.com", label: "Yahoo Mail" },
-  { id: "imap.mail.me.com", label: "iCloud Mail" },
-  { id: "other", label: "Other (IMAP)" },
 ];
 
 const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
@@ -421,7 +415,7 @@ function Connect({ api, profileRate, onRate, onConnected }: { api: (a: string, e
         </label>
         {provider === "outlook" ? (
           outlook === false
-            ? <p className="notice">Outlook and Microsoft 365 are coming soon. For now, you can connect most Microsoft 365 mailboxes that allow IMAP under &quot;Other (IMAP)&quot;, or use a Gmail, Hostinger, GoDaddy, Zoho, Yahoo or iCloud mailbox.</p>
+            ? <p className="notice">Outlook and Microsoft 365 sign-in is being switched on. Please use a Gmail or Google Workspace mailbox for now.</p>
             : <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, background: "#faf9f5", padding: 12, borderRadius: 12 }}>You&apos;ll sign in with Microsoft and approve reading and sending mail for this mailbox. No password is shared with us, and you can remove access any time.</p>
         ) : viaGoogle ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
