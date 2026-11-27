@@ -33,13 +33,19 @@ const sections: LegalSection[] = [
     "When you send an enquiry from a hotel's page at boutiquehotelscmo.com/stays, we pass your name, email, dates, party size and message to that hotel so they can reply, and we email you a copy. The hotel handles your booking and its own privacy practices apply to it. We don't sell your details or send you marketing unless you ask.",
   ] },
   { h: "Connected inboxes", p: [
-    "If you connect your hotel’s mailbox in Inbox, you give us the email address, mail server and a password or app password, or, for Outlook and Microsoft 365, you sign in with Microsoft and we receive an access token instead of a password. These are stored encrypted and used only to read your inbox and sent mail when you press Check inbox or open Inbox, and to send a reply when you press Send.",
+    "If you connect your hotel’s mailbox in Inbox, you give us the email address, mail server and a password or app password, or, for Gmail, Google Workspace, Outlook and Microsoft 365, you sign in with Google or Microsoft and we receive an access token instead of a password. These are stored encrypted and used only to read your inbox and sent mail when you press Check inbox, when Inbox refreshes (about once an hour), and to send a reply when you press Send or turn on an automation.",
     "From each check we keep only the booking enquiries we find: the guest’s name and email address, the subject, dates, room and guest counts, an estimated value, a short excerpt of their latest message, and the status. We do not store your mailbox. You can disconnect at any time, which deletes the stored password or token.",
     "The optional on-device AI runs entirely in your browser. The text it rewrites is not sent to us or to any AI provider.",
   ] },
+  { h: "Google user data", p: [
+    "When you connect Gmail or Google Workspace, we ask Google for two permissions: to read your email (gmail.readonly) and to send email as you (gmail.send). We read messages in your Inbox and Sent folders from the last 30 to 90 days only to find guest booking enquiries and whether you already replied. We send email only when you press Send or turn on an automation such as instant replies.",
+    "We keep only the enquiry details listed above, not your mailbox. We do not use Google user data for advertising, do not sell it, do not use it to train AI models, and do not let people read it except with your permission for support, for security, or when the law requires it.",
+    "boutiquehotelscmo's use and transfer of information received from Google APIs to any other app will adhere to the Google API Services User Data Policy, including the Limited Use requirements.",
+    "You can remove our access at any time by disconnecting in Inbox or at myaccount.google.com/permissions. Disconnecting deletes the stored token.",
+  ] },
   { h: "Service providers we use", p: [
     "We use trusted companies to run the service. They process information only to provide their service to us:",
-    ["Google Firebase (Google LLC): sign-in and secure data storage.", "Brevo: delivering emails and recording delivery, open, click and unsubscribe results.", "Hostinger: website hosting and content delivery."],
+    ["Google Firebase (Google LLC): sign-in and secure data storage.", "Google (Gmail API) and Microsoft (Graph API): reading and sending email for mailboxes you connect.", "Brevo: delivering emails and recording delivery, open, click and unsubscribe results.", "Hostinger: website hosting and content delivery."],
     "These providers may process data in the United States, the European Union or other countries, under their own security and data-protection commitments.",
   ] },
   { h: "Cookies and local storage", p: [
@@ -67,5 +73,5 @@ const sections: LegalSection[] = [
 ];
 
 export default function PrivacyPage() {
-  return <LegalPage title="Privacy Policy" updated="November 25, 2026" intro="How we collect, use and protect information about hotels using boutiquehotelscmo and the guests they email." sections={sections} />;
+  return <LegalPage title="Privacy Policy" updated="November 27, 2026" intro="How we collect, use and protect information about hotels using boutiquehotelscmo and the guests they email." sections={sections} />;
 }
