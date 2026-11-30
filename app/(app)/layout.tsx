@@ -120,8 +120,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="shell">
-      {demo && <div className="shell-wide" style={{ background: "var(--butter)", color: "#6b4a0f", fontSize: 13, textAlign: "center", padding: "8px 16px" }}>Demo mode: add your Firebase keys to .env.local to turn on real accounts.</div>}
-      <div className="shell-wide"><BillingBanner billing={billing} /></div>
+      <div className="shell-wide">
+        {demo && <div style={{ background: "var(--butter)", color: "#6b4a0f", fontSize: 13, textAlign: "center", padding: "8px 16px" }}>Demo mode: add your Firebase keys to .env.local to turn on real accounts.</div>}
+        <BillingBanner billing={billing} />
+      </div>
 
       <aside className="sb" aria-label="Studio">
         <div className="sb-top"><Logo href="/" size={17} /></div>
