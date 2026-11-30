@@ -8,7 +8,7 @@ export type Item = { id: string; done: boolean; title: string; why: string; href
 export function GettingStarted({ d, inbox, googleDone, emailed, onHide }: { d: Demand | null; inbox: boolean; googleDone: boolean; emailed: boolean; onHide: () => void }) {
   if (!d) return null;
   const items: Item[] = [
-    { id: "page", done: d.published, title: "Your hotel page is live", why: "Travellers find you through it and the event pages near you.", href: d.published ? `/stays/hotel/${d.slug}` : "/hotel-page", cta: d.published ? "View" : "Finish page" },
+    { id: "page", done: d.published, title: d.published ? "Your hotel page is live" : d.building ? "Building your hotel page…" : "Publish your hotel page", why: d.problems?.length && !d.building ? d.problems[0] : "Travellers find you through it and the event pages near you.", href: d.published ? `/stays/hotel/${d.slug}` : "/hotel-page", cta: d.published ? "View" : "Finish page" },
     { id: "inbox", done: inbox, title: "Connect your inbox", why: "See guest enquiries that never got a reply, and what they're worth.", href: "/inbox", cta: "Connect" },
     { id: "booking", done: d.bookingUrl, title: "Add your booking link", why: "So every traveller we send can book with you directly.", href: "/hotel-page", cta: "Add link" },
     { id: "google", done: googleDone, title: "Get booked from Google", why: "Put your own rate next to the OTAs on Google, free per click.", href: "/google", cta: "Start" },
