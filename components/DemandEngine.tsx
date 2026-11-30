@@ -46,6 +46,7 @@ export function DemandEngine() {
             : "Enter your website and we build your free hotel page from it, then find events near you every day and send their travellers to your own booking page."}</p>
         </div>
       </div>
+      {d.building && on && <div style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 14px", borderRadius: 14, background: "var(--surface-2)", fontSize: 14 }}><span className="demand-dot on" />Refreshing your page from your website…</div>}
       {!on && (d.building ? (
         <div style={{ display: "flex", gap: 12, alignItems: "center", padding: "12px 14px", borderRadius: 14, background: "var(--surface-2)" }}>
           <span className="demand-dot on" /><span style={{ fontSize: 14 }}><b style={{ fontWeight: 600 }}>Building your page from your website…</b> <span className="muted">Photos, description and booking link. About a minute.</span></span>
@@ -72,6 +73,11 @@ export function DemandEngine() {
             <span className="muted">{day(e.date)}</span><b>{e.name}</b><span className="muted">{e.venue}{e.miles != null ? ` · ${e.miles} mi` : ""}</span><span aria-hidden>↗</span>
           </a></li>))}</ul>
           : <p className="muted" style={{ fontSize: 14 }}>Looking for events near you. New ones show up here within a day.</p>}
+        {d.website && <form onSubmit={build} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
+          <span className="muted">Changed your website? </span>
+          <button className="auth-link" style={{ fontSize: 13 }} disabled={busy}>{busy ? "Starting…" : "Refresh my page from it"}</button>
+          {d.slug && <a href={`/stays/hotel/${d.slug}`} target="_blank" rel="noopener" style={{ marginLeft: "auto" }}>View my page ↗</a>}
+        </form>}
       </>}
     </section>
   );
