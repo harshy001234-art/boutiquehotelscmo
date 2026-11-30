@@ -266,7 +266,7 @@ export async function runEventRadar(force = false) {
   const sorted = [...found.entries()].sort((a, b) => a[1].at - b[1].at);
   let batch = d.batch(), inBatch = 0, n = 0;
   for (const [slug, e] of sorted) {
-    const near = [...e.near].sort((a, b) => a[1] - b[1]).filter(([s]) => (perHotel.get(s) || 0) < 60).slice(0, MAX_HOTELS_PER_EVENT);
+    const near = [...e.near].sort((a, b) => a[1] - b[1]).filter(([s]) => (perHotel.get(s) || 0) < 300).slice(0, MAX_HOTELS_PER_EVENT);
     if (!near.length) continue;
     near.forEach(([s]) => perHotel.set(s, (perHotel.get(s) || 0) + 1));
     const doc: StayEvent = { id: e.id, slug, name: e.name, date: e.date, time: e.time, at: e.at, venue: e.venue, venueAddress: e.venueAddress, city: e.city, state: e.state, country: e.country || "US",
