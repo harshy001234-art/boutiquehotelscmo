@@ -23,7 +23,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <span className="pill" style={{ background: "var(--meadow)", color: "var(--forest)" }}>Admin</span>
           {allowed && (
             <nav style={{ display: "flex", gap: 4, flex: 1, fontSize: 14 }}>
-              {[["/admin/blog", "Posts"], ["/admin/blog/edit", "New post"]].map(([h, l]) => <Link key={h} href={h} style={{ padding: "7px 12px", borderRadius: 18, color: "var(--ink)", textDecoration: "none", background: path === h ? "var(--meadow)" : "transparent" }}>{l}</Link>)}
+              {[["/admin/blog", "Posts"], ["/admin/blog/edit", "New post"], ["/admin/hotels", "Hotel pages"]].map(([h, l]) => <Link key={h} href={h} style={{ padding: "7px 12px", borderRadius: 18, color: "var(--ink)", textDecoration: "none", background: path === h ? "var(--meadow)" : "transparent" }}>{l}</Link>)}
               <a href="/blog" target="_blank" rel="noopener" style={{ padding: "7px 12px", color: "var(--slate)", textDecoration: "none" }}>View blog ↗</a>
             </nav>
           )}

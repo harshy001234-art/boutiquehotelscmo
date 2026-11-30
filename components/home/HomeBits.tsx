@@ -94,7 +94,7 @@ export function TravellersChart({ months, live }: { months: { month: string; cli
             );
           })}
         </div>
-        {!empty && <div className="db-tip" style={{ left: `${((shown + 0.5) / rows.length) * 100}%` }}><b>{monthName(rows[shown].month, true)}</b> · {rows[shown].clicks} traveller{rows[shown].clicks === 1 ? "" : "s"}{rows[shown].event ? ` · ${rows[shown].event} from events` : ""}</div>}
+        {!empty && <div className="db-tip" style={{ left: `clamp(120px, ${((shown + 0.5) / rows.length) * 100}%, calc(100% - 120px))` }}><b>{monthName(rows[shown].month, true)}</b> · {rows[shown].clicks} traveller{rows[shown].clicks === 1 ? "" : "s"}{rows[shown].event ? ` · ${rows[shown].event} from events` : ""}</div>}
         {empty && <div className="db-empty"><b>{live ? "Your first traveller will show up here" : "Publish your page to start"}</b><span className="muted">{live ? "Event pages are live and sending people to your booking page." : "Each event near you gets a page that sends travellers to you."}</span></div>}
       </div>
     </section>
