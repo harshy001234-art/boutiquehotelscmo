@@ -1,5 +1,6 @@
 import { NextResponse, after } from "next/server";
 import { autoBuildPage } from "@/lib/autoPage";
+import { googleCheck } from "@/lib/googleCheck";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { adminAuth } from "@/lib/firebaseAdmin";
 import { InboxError } from "@/lib/inbox/server";
@@ -48,6 +49,7 @@ export async function POST(req: Request) {
         });
         return NextResponse.json({ ok: true, started: true }, { status: 202 });
       }
+      case "google": return NextResponse.json(await googleCheck(uid));
       case "demand": {
         const own = await getOwn(uid);
         const slug = own.listing.published ? own.listing.slug : undefined;
