@@ -25,16 +25,24 @@ export function CountUp({ value, suffix = "" }: { value: number; suffix?: string
   return <>{v.toLocaleString("en-US")}{suffix}</>;
 }
 
-/** A trend line across the bottom of a card that draws itself in. */
+/** A trend line across the bottom of a card: it draws itself in, the area under it fades up, and the latest point pulses. */
+let sparkId = 0;
 export function Spark({ data }: { data: number[] }) {
+  const [id] = useState(() => `sp${++sparkId}`);
   if (data.length < 2) return null;
-  const w = 200, h = 34, max = Math.max(...data, 1);
-  const pts = data.map((y, i) => [(i / (data.length - 1)) * w, h - 4 - (y / max) * (h - 8)]);
+  const w = 200, h = 40, max = Math.max(...data, 1);
+  const pts = data.map((y, i) => [(i / (data.length - 1)) * w, h - 5 - (y / max) * (h - 12)]);
   const d = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  const [lx, ly] = pts[pts.length - 1];
   return (
-    <svg className="db-spark" width="100%" height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden>
-      <path d={d} pathLength={1} fill="none" stroke="var(--fg)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-    </svg>
+    <span className="db-spark-w">
+      <svg className="db-spark" width="100%" height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden>
+        <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--fg)" stopOpacity=".22" /><stop offset="1" stopColor="var(--fg)" stopOpacity="0" /></linearGradient></defs>
+        <path className="db-spark-a" d={`${d} L${w} ${h} L0 ${h}Z`} fill={`url(#${id})`} />
+        <path className="db-spark-l" d={d} pathLength={1} fill="none" stroke="var(--fg)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <i className="db-spark-dot" style={{ left: `${(lx / w) * 100}%`, top: `${(ly / h) * 100}%` }} aria-hidden />
+    </span>
   );
 }
 
@@ -93,7 +101,7 @@ export function TravellersChart({ months, live }: { months: { month: string; cli
             const isCur = i === rows.length - 1;
             return (
               <button key={r.month} type="button" className={`db-bar${isCur ? " cur" : ""}${hover === i ? " on" : ""}`} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} aria-label={`${monthName(r.month, true)}: ${r.clicks} travellers`}>
-                <span className="db-fill" style={{ height: `${empty ? 4 : Math.max(2, (r.clicks / top) * 100)}%`, animationDelay: `${i * 0.05}s` }} />
+                <span className={empty ? "db-fill ghost" : "db-fill"} style={{ height: `${empty ? [34, 52, 40, 64, 48, 72, 44, 58, 38, 66, 50, 80][i % 12] : Math.max(2, (r.clicks / top) * 100)}%`, animationDelay: `${i * 0.05}s` }} />
                 <span className="db-x">{monthName(r.month)}</span>
               </button>
             );
