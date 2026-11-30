@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { money, photoUrl, placeName, type Listing } from "@/lib/stays";
+import { dist, distShort, money, photoUrl, placeName, type Listing } from "@/lib/stays";
 import { reach } from "@/lib/eventHubs";
 import type { StayEvent } from "@/lib/eventsServer";
 import { fmtDay, fmtTime, segColor } from "./EventStays";
@@ -16,12 +16,12 @@ export function HotelsByDistance({ hotels, from, from2, track }: { hotels: { h: 
             <Link href={`/stays/hotel/${h.slug}`} className="ev-img">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {cover && <img src={photoUrl(h.slug, cover)} alt={cover.alt || h.name} loading={i ? "lazy" : "eager"} />}
-              <span className="ev-dist">{mi < 1 ? `${mi} mi` : `${mi} mi`} to {from2 || from}</span>
+              <span className="ev-dist">{distShort(mi, h.country)} to {from2 || from}</span>
             </Link>
             <div className="ev-body">
               <Link href={`/stays/hotel/${h.slug}`} style={{ color: "inherit", textDecoration: "none" }}><b style={{ fontSize: 18, fontWeight: 600 }}>{h.name}</b></Link>
               <span className="muted" style={{ fontSize: 14 }}>{placeName(h)}{h.priceFrom ? ` · from ${money(h.priceFrom)}/night` : ""}</span>
-              <span style={{ fontSize: 14, color: "#1e7a46" }}>{mi} miles from {from}: {reach(mi)}</span>
+              <span style={{ fontSize: 14, color: "#1e7a46" }}>{dist(mi, h.country)} from {from}: {reach(mi)}</span>
               {h.tagline && <span style={{ fontSize: 14.5, lineHeight: 1.45 }}>{h.tagline}</span>}
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: "auto", paddingTop: 6 }}>
                 <a className="btn btn-sm" href={`/go/${h.slug}?from=${track}`} rel="nofollow">Book direct</a>

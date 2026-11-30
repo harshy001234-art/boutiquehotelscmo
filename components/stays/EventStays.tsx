@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { upcomingEvents, type StayEvent } from "@/lib/eventsServer";
 import { publishedListings } from "@/lib/staysServer";
-import { countryName, stateName } from "@/lib/stays";
+import { countryName, distShort, stateName } from "@/lib/stays";
 
 export const fmtDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 export const fmtTime = (t?: string) => { if (!t) return ""; const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
@@ -40,7 +40,7 @@ export async function EventStays({ state, country, hotel, title, limit = 4 }: { 
                 <span className="es-main">
                   <b>{e.name}</b>
                   <span className="muted">{e.venue}, {e.city}{e.country && e.country !== "US" ? `, ${countryName(e.country)}` : ""}{e.time ? ` · ${fmtTime(e.time)}` : ""}</span>
-                  {h?.l && <span className="es-stay">Stay {h.miles < 1 ? "under a mile" : `${h.miles} mi`} away at {h.l.name}{e.hotels.length > 1 ? ` +${e.hotels.length - 1} more` : ""}</span>}
+                  {h?.l && <span className="es-stay">Stay {distShort(h.miles, e.country)} away at {h.l.name}{e.hotels.length > 1 ? ` +${e.hotels.length - 1} more` : ""}</span>}
                 </span>
                 <span className="es-go" aria-hidden>→</span>
               </Link>

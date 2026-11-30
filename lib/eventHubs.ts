@@ -27,7 +27,7 @@ export function homeTeam(e: StayEvent) {
   const at = e.name.match(/^(.+?)\s+(?:at|@)\s+(.+)$/i);
   const vs = at ? null : e.name.match(/^(.+?)\s+(?:vs\.?|v\.?)\s+(.+)$/i);
   if (!at && !vs) return null;
-  const home = (at ? at[2] : vs![1]).replace(/\s*[-–(].*$/, "").trim();
+  const home = (at ? at[2] : vs![1]).replace(/\s+(?:[-–]\s|\().*$/, "").trim();
   return home.length > 3 && home.length < 50 ? home : null;
 }
 

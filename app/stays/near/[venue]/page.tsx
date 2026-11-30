@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eventHubs, homeTeam, hotelsNear, reach } from "@/lib/eventHubs";
+import { dist } from "@/lib/stays";
 import { fmtDay } from "@/components/stays/EventStays";
 import { EventList, Faq, HotelsByDistance, faqLd, serif } from "@/components/stays/HubParts";
 import { jsonLdScript } from "@/lib/seo";
@@ -16,7 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<{ venue: st
   const near = await hotelsNear(v.lat, v.lng);
   return {
     title: `Hotels Near ${v.name}, ${v.city}: Independent Stays, Book Direct`,
-    description: `${near.length} independent hotel${near.length === 1 ? "" : "s"} near ${v.name} in ${v.city}${near[0] ? `, the closest ${near[0].mi} miles away` : ""}. Distances, upcoming events and direct booking with no fees.`.slice(0, 158),
+    description: `${near.length} independent hotel${near.length === 1 ? "" : "s"} near ${v.name} in ${v.city}${near[0] ? `, the closest ${dist(near[0].mi, v.country)} away` : ""}. Distances, upcoming events and direct booking with no fees.`.slice(0, 158),
     alternates: { canonical: `/stays/near/${v.slug}` },
     robots: near.length ? undefined : { index: false, follow: true },
   };
@@ -30,8 +31,8 @@ export default async function VenuePage({ params }: { params: Promise<{ venue: s
   const teamPages = v.teamPages;
   const next = v.events[0];
   const faq: [string, string][] = [
-    ...(near[0] ? [[`What is the closest independent hotel to ${v.name}?`, `${near[0].h.name} is ${near[0].mi} miles from ${v.name}, ${reach(near[0].mi)}.${near[1] ? ` ${near[1].h.name} is ${near[1].mi} miles away.` : ""}`] as [string, string]] : []),
-    ...near.slice(0, 3).map(({ h, mi }) => [`How far is ${h.name} from ${v.name}?`, `${mi} miles in a straight line, ${reach(mi)}.`] as [string, string]),
+    ...(near[0] ? [[`What is the closest independent hotel to ${v.name}?`, `${near[0].h.name} is ${dist(near[0].mi, v.country)} from ${v.name}, ${reach(near[0].mi)}.${near[1] ? ` ${near[1].h.name} is ${dist(near[1].mi, v.country)} away.` : ""}`] as [string, string]] : []),
+    ...near.slice(0, 3).map(({ h, mi }) => [`How far is ${h.name} from ${v.name}?`, `${dist(mi, v.country)} in a straight line, ${reach(mi)}.`] as [string, string]),
     [`What's on at ${v.name}?`, `${v.events.length} upcoming event${v.events.length === 1 ? "" : "s"}, starting with ${next.name} on ${fmtDay(next.date)}.${teams.length ? ` Home games for ${teams.slice(0, 3).join(", ")}.` : ""}`],
     [`When should I book a hotel near ${v.name}?`, "As soon as you have tickets. Rooms close to big venues sell out first on event nights, and booking directly with the hotel avoids booking fees."],
   ];
@@ -45,7 +46,7 @@ export default async function VenuePage({ params }: { params: Promise<{ venue: s
       <section className="container" style={{ padding: "34px 24px 20px", display: "flex", flexDirection: "column", gap: 14 }}>
         <nav aria-label="Breadcrumb" className="muted" style={{ fontSize: 13 }}><Link href="/stays">Stays</Link> / <Link href="/stays/events">Events</Link> / {v.name}</nav>
         <h1 style={{ ...serif, fontSize: "clamp(34px,4.8vw,58px)", lineHeight: 1.02 }}>Hotels near {v.name}</h1>
-        <p className="lead" style={{ maxWidth: 680 }}>{v.address ? `${v.address}, ` : ""}{v.city}. {near.length ? `${near.length} independent hotel${near.length === 1 ? "" : "s"} within ${Math.ceil(near[near.length - 1].mi)} mile${Math.ceil(near[near.length - 1].mi) === 1 ? "" : "s"}, the closest ${near[0].mi} miles away.` : ""} {v.events.length} upcoming event{v.events.length === 1 ? "" : "s"} here.</p>
+        <p className="lead" style={{ maxWidth: 680 }}>{v.address ? `${v.address}, ` : ""}{v.city}. {near.length ? `${near.length} independent hotel${near.length === 1 ? "" : "s"} within ${dist(Math.ceil(near[near.length - 1].mi), v.country)}, the closest ${dist(near[0].mi, v.country)} away.` : ""} {v.events.length} upcoming event{v.events.length === 1 ? "" : "s"} here.</p>
         {teamPages.length > 0 && <div className="chips">{teamPages.map((t) => <Link key={t.slug} href={`/stays/team/${t.slug}`} className="pill" style={{ background: "#f0ece2", textDecoration: "none" }}>{t.name} home games</Link>)}</div>}
       </section>
       {near.length > 0 && <section className="container" style={{ padding: "0 24px 34px" }}>

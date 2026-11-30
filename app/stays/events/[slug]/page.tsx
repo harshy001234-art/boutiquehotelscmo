@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eventBySlug, upcomingEvents } from "@/lib/eventsServer";
 import { publishedListings } from "@/lib/staysServer";
-import { countryName, money, photoUrl, placeName, stateName, stateSlug } from "@/lib/stays";
+import { countryName, dist, distShort, money, photoUrl, placeName, stateName, stateSlug } from "@/lib/stays";
 import { fmtDay, fmtTime, segColor } from "@/components/stays/EventStays";
 import { jsonLdScript } from "@/lib/seo";
 import { citySlug, eventHubs, homeTeam, venueSlug } from "@/lib/eventHubs";
@@ -72,7 +72,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <p className="muted" style={{ fontSize: 17 }}>{e.venue}{e.venueAddress ? `, ${e.venueAddress}` : ""}, {e.city}{e.state ? `, ${e.state}` : e.country && e.country !== "US" ? `, ${countryName(e.country)}` : ""} · {day}{e.time ? ` at ${fmtTime(e.time)}` : ""}</p>
           {past ? <p className="notice">This event has passed. See what&apos;s coming up below.</p>
             : <p style={{ fontSize: 16, lineHeight: 1.55, maxWidth: 620 }}>
-                {hotels.length} independent {hotels.length === 1 ? "hotel" : "hotels"} within {Math.ceil(Math.max(...hotels.map((h) => h.miles), 1))} miles of {e.venue}{nearest ? <>, the closest <b>{nearest.miles < 1 ? "under a mile" : `${nearest.miles} miles`}</b> away</> : ""}. Rooms near big events go early: book the night of {nights} directly with the hotel, with no booking fees.
+                {hotels.length} independent {hotels.length === 1 ? "hotel" : "hotels"} within {dist(Math.ceil(Math.max(...hotels.map((h) => h.miles), 1)), e.country)} of {e.venue}{nearest ? <>, the closest <b>{dist(nearest.miles, e.country)}</b> away</> : ""}. Rooms near big events go early: book the night of {nights} directly with the hotel, with no booking fees.
               </p>}
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             {nearest && !past && <a className="btn" href={`/go/${nearest.slug}?from=event&e=${e.slug}`} rel="nofollow">Check rooms at {nearest.l.name}</a>}
@@ -91,7 +91,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                 <Link href={`/stays/hotel/${h.slug}`} className="ev-img">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {cover && <img src={photoUrl(h.slug, cover)} alt={cover.alt || h.l.name} loading={i ? "lazy" : "eager"} />}
-                  <span className="ev-dist">{h.miles < 1 ? "< 1 mi" : `${h.miles} mi`} to venue</span>
+                  <span className="ev-dist">{distShort(h.miles, e.country)} to venue</span>
                 </Link>
                 <div className="ev-body">
                   <Link href={`/stays/hotel/${h.slug}`} style={{ color: "inherit", textDecoration: "none" }}><b style={{ fontSize: 18, fontWeight: 600 }}>{h.l.name}</b></Link>

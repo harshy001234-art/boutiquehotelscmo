@@ -2,8 +2,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { distShort } from "@/lib/stays";
 
-type D = { building: boolean; problems: string[]; website: string; published: boolean; slug: string | null; bookingUrl: boolean; clicksMonth: number; fromEvents: number; clicksTotal: number; events: { slug: string; name: string; date: string; venue: string; miles: number | null }[] };
+type D = { building: boolean; problems: string[]; website: string; published: boolean; slug: string | null; bookingUrl: boolean; clicksMonth: number; fromEvents: number; clicksTotal: number; events: { slug: string; name: string; date: string; venue: string; country?: string; miles: number | null }[] };
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 /** Dashboard card: what the Demand Engine did this month, with nothing for the hotel to do except publish its page once. */
@@ -70,7 +71,7 @@ export function DemandEngine() {
         {!d.bookingUrl && <p className="notice" style={{ margin: 0 }}>Add your booking link on <Link href="/hotel-page">Hotel page</Link> so travellers can book directly. Until then they reach your page and can send a question.</p>}
         {d.events.length > 0 ? <ul className="demand-list">{d.events.slice(0, 4).map((e) => (
           <li key={e.slug}><a href={`/stays/events/${e.slug}`} target="_blank" rel="noopener">
-            <span className="muted">{day(e.date)}</span><b>{e.name}</b><span className="muted">{e.venue}{e.miles != null ? ` · ${e.miles} mi` : ""}</span><span aria-hidden>↗</span>
+            <span className="muted">{day(e.date)}</span><b>{e.name}</b><span className="muted">{e.venue}{e.miles != null ? ` · ${distShort(e.miles, e.country)}` : ""}</span><span aria-hidden>↗</span>
           </a></li>))}</ul>
           : <p className="muted" style={{ fontSize: 14 }}>Looking for events near you. New ones show up here within a day.</p>}
         {d.website && <form onSubmit={build} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>

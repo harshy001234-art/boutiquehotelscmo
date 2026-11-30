@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eventHubs, hotelsNear, reach } from "@/lib/eventHubs";
+import { dist } from "@/lib/stays";
 import { fmtDay } from "@/components/stays/EventStays";
 import { EventList, Faq, HotelsByDistance, faqLd, serif } from "@/components/stays/HubParts";
 import { jsonLdScript } from "@/lib/seo";
@@ -26,7 +27,7 @@ export default async function TeamPage({ params }: { params: Promise<{ team: str
   const near = await hotelsNear(e0.lat, e0.lng);
   const faq: [string, string][] = [
     [`When is the next ${t.name} home game?`, `${e0.name} on ${fmtDay(e0.date)} at ${t.venue}.`],
-    ...(near[0] ? [[`Which hotel is closest to ${t.venue}?`, `${near[0].h.name}, ${near[0].mi} miles away (${reach(near[0].mi)}).`] as [string, string]] : []),
+    ...(near[0] ? [[`Which hotel is closest to ${t.venue}?`, `${near[0].h.name}, ${dist(near[0].mi, e0.country)} away (${reach(near[0].mi)}).`] as [string, string]] : []),
     [`Where do ${t.name} play?`, `${t.venue} in ${t.city}.`],
   ];
   return (
@@ -35,7 +36,7 @@ export default async function TeamPage({ params }: { params: Promise<{ team: str
       <section className="container" style={{ padding: "34px 24px 20px", display: "flex", flexDirection: "column", gap: 14 }}>
         <nav aria-label="Breadcrumb" className="muted" style={{ fontSize: 13 }}><Link href="/stays">Stays</Link> / <Link href="/stays/events">Events</Link> / <Link href={`/stays/near/${t.venueSlug}`}>{t.venue}</Link> / {t.name}</nav>
         <h1 style={{ ...serif, fontSize: "clamp(34px,4.8vw,58px)", lineHeight: 1.02 }}>Where to stay for {t.name} home games</h1>
-        <p className="lead" style={{ maxWidth: 680 }}>{t.events.length} upcoming {t.league ? `${t.league} ` : ""}home games at {t.venue}, {t.city}.{near[0] ? ` The closest independent hotel is ${near[0].mi} miles away.` : ""}</p>
+        <p className="lead" style={{ maxWidth: 680 }}>{t.events.length} upcoming {t.league ? `${t.league} ` : ""}home games at {t.venue}, {t.city}.{near[0] ? ` The closest independent hotel is ${dist(near[0].mi, e0.country)} away.` : ""}</p>
       </section>
       <section className="container" style={{ padding: "0 24px 34px" }}>
         <h2 className="stay-h2" style={{ marginBottom: 14 }}>Home games</h2>

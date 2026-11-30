@@ -120,3 +120,8 @@ export const placeName = (l: { town: string; state?: string; country?: string })
 export const regionName = (l: { state?: string; country?: string }) => (isUS(l) ? stateName(l.state || "") : countryName(l.country));
 export const regionHref = (l: { state?: string; country?: string }) => (isUS(l) ? `/stays/${stateSlug(l.state || "")}` : `/stays/in/${countrySlug(l.country!)}`);
 export const sameRegion = (a: { state?: string; country?: string }, b: { state?: string; country?: string }) => (isUS(a) && isUS(b) ? a.state === b.state : (a.country || "US") === (b.country || "US"));
+
+/** Distances in the local unit: miles in the US and UK, kilometres elsewhere. */
+export const usesMiles = (cc?: string) => !cc || cc === "US" || cc === "GB" || cc === "LR" || cc === "MM";
+export const dist = (mi: number, cc?: string) => (usesMiles(cc) ? `${mi} ${mi === 1 ? "mile" : "miles"}` : `${Math.round(mi * 1.609 * 10) / 10} km`);
+export const distShort = (mi: number, cc?: string) => (usesMiles(cc) ? (mi < 1 ? `${mi} mi` : `${mi} mi`) : `${Math.round(mi * 1.609 * 10) / 10} km`);

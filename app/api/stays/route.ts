@@ -55,7 +55,7 @@ export async function POST(req: Request) {
         const slug = own.listing.published ? own.listing.slug : undefined;
         const stats = ((await adminDb()?.collection("hotels").doc(uid).collection("stats").doc("demand").get())?.data() || {}) as { clicks?: number; months?: Record<string, Record<string, number>>; building?: number; builtAt?: number };
         const month = new Date().toISOString().slice(0, 7);
-        const events = slug ? (await eventsForHotel(slug, 50)).map((e) => ({ slug: e.slug, name: e.name, date: e.date, venue: e.venue, miles: e.hotels.find((h) => h.slug === slug)?.miles ?? null })) : [];
+        const events = slug ? (await eventsForHotel(slug, 50)).map((e) => ({ slug: e.slug, name: e.name, date: e.date, venue: e.venue, country: e.country || "US", miles: e.hotels.find((h) => h.slug === slug)?.miles ?? null })) : [];
         return NextResponse.json({ building: !!stats.building && Date.now() - stats.building < 3 * 60_000, builtAt: stats.builtAt || null, photos: (own.listing.photos || []).length, problems: own.problems, website: own.listing.website || "", published: !!slug, slug: slug || null, bookingUrl: !!own.listing.bookingUrl, clicksMonth: stats.months?.[month]?.clicks || 0, fromEvents: stats.months?.[month]?.event || 0, clicksTotal: stats.clicks || 0, events });
       }
       case "save": { const r = await saveOwn(uid, (b.listing || {}) as never); refresh(r.listing.slug); return NextResponse.json(r); }

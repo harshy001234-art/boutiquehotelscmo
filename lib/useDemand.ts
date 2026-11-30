@@ -5,7 +5,7 @@ import { useAuth } from "./auth";
 export type Demand = {
   building: boolean; problems: string[]; website: string; published: boolean; slug: string | null; bookingUrl: boolean; photos: number;
   clicksMonth: number; fromEvents: number; clicksTotal: number; builtAt: number | null;
-  events: { slug: string; name: string; date: string; venue: string; miles: number | null }[];
+  events: { slug: string; name: string; date: string; venue: string; country?: string; miles: number | null }[];
 };
 
 /** The hotel's page, event and click status (one request, shared by the dashboard cards and the welcome screen). */

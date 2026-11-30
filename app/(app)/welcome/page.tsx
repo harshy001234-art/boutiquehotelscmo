@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
 import { useDemand } from "@/lib/useDemand";
+import { distShort } from "@/lib/stays";
 
 const GREEN = "#1e7a46";
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -53,7 +54,7 @@ export default function Welcome() {
           <Step state={live ? "done" : reading ? "wait" : "warn"} title={live ? "Your hotel page is live" : reading ? "Building your hotel page" : "Your page needs one more thing"}
             detail={live ? <><Link href={`/stays/hotel/${d!.slug}`} target="_blank">boutiquehotelscmo.com/stays/hotel/{d!.slug} ↗</Link></> : !reading && d?.problems.length ? <>{d.problems.join(" ")} <Link href="/hotel-page">Finish on Hotel page →</Link></> : undefined} />
           <Step state={events.length ? "done" : live ? "now" : "wait"} title={events.length ? `${events.length} events near you, each with a page` : live ? "Finding concerts, games and shows near you…" : "Finding events near you"}
-            detail={events.length ? <>First up: <b style={{ fontWeight: 600 }}>{events[0].name}</b>, {day(events[0].date)} at {events[0].venue}{events[0].miles != null ? ` (${events[0].miles} mi)` : ""}.</> : live && !looking ? "Nothing big nearby right now. We check every day and add pages as events are announced." : undefined} />
+            detail={events.length ? <>First up: <b style={{ fontWeight: 600 }}>{events[0].name}</b>, {day(events[0].date)} at {events[0].venue}{events[0].miles != null ? ` (${distShort(events[0].miles, events[0].country)})` : ""}.</> : live && !looking ? "Nothing big nearby right now. We check every day and add pages as events are announced." : undefined} />
         </>}
       </ol>
 
