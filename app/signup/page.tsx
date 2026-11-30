@@ -19,13 +19,13 @@ const fan = ["harbor-letter", "willow-letter", "alpine-card"];
 
 export default function SignupPage() {
   const router = useRouter();
-  const { user, loading, demo, signUp, signInWithGoogle, needsVerification } = useAuth();
+  const { user, loading, demo, signUp, signInWithGoogle, needsVerification, getToken } = useAuth();
   const { profile, ready, save } = useProfile(user?.uid);
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [hotel, setHotel] = useState({ name: "", town: "", rooms: "", type: "Boutique hotel" });
+  const [hotel, setHotel] = useState({ name: "", town: "", rooms: "", type: "Boutique hotel", website: "" });
 
   const [picked, setPicked] = useState<string | null>(null);
   const [plan, setPlan] = useState<"essential" | "pro" | null>(null);
@@ -61,7 +61,11 @@ export default function SignupPage() {
   };
   const finish = (e: React.FormEvent) => {
     e.preventDefault();
-    save({ ...defaultProfile, name: hotel.name || defaultProfile.name, town: hotel.town || defaultProfile.town, rooms: hotel.rooms || defaultProfile.rooms, type: hotel.type, address: hotel.town ? `Your street address, ${hotel.town}` : defaultProfile.address, signer: user?.name?.split(" ")[0] || "The team" });
+    const site = hotel.website.trim();
+    save({ ...defaultProfile, name: hotel.name || defaultProfile.name, town: hotel.town || defaultProfile.town, rooms: hotel.rooms || defaultProfile.rooms, type: hotel.type, address: hotel.town ? `Your street address, ${hotel.town}` : defaultProfile.address, signer: user?.name?.split(" ")[0] || "The team", ...(site ? { website: /^https?:\/\//i.test(site) ? site : `https://${site}` } : {}) });
+    // Build and publish the hotel's free /stays page from its own website, in the background.
+    if (site) getToken().then((idToken) => fetch("/api/stays", { method: "POST", keepalive: true, headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "autobuild", idToken, website: site, hints: { name: hotel.name.trim(), town: hotel.town.trim(), rooms: hotel.rooms, type: hotel.type } }) })).catch(() => undefined);
     router.push(after);
   };
 
@@ -105,6 +109,8 @@ export default function SignupPage() {
                 <p className="muted" style={{ fontSize: 17 }}>We use this to write every email in your voice.</p>
               </div>
               <label className="field">Hotel name<input className="input" required placeholder="The Willow House" value={hotel.name} onChange={(e) => setHotel({ ...hotel, name: e.target.value })} /></label>
+              <label className="field">Hotel website<input className="input" inputMode="url" autoComplete="url" placeholder="willowhouse.com" value={hotel.website} onChange={(e) => setHotel({ ...hotel, website: e.target.value })} />
+                <span className="muted" style={{ fontSize: 12.5, fontWeight: 400 }}>We build your free hotel page from it, with your photos and words, so travellers can find you. You can edit it any time.</span></label>
               <div className="grid-2" style={{ gridTemplateColumns: "minmax(0,1.4fr) minmax(0,1fr)", gap: 12 }}>
                 <label className="field">Town, state<input className="input" placeholder="Healdsburg, CA" value={hotel.town} onChange={(e) => setHotel({ ...hotel, town: e.target.value })} /></label>
                 <label className="field">Rooms<input className="input" type="number" min={1} placeholder="24" value={hotel.rooms} onChange={(e) => setHotel({ ...hotel, rooms: e.target.value })} /></label>

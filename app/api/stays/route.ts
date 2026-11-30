@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { autoBuildPage } from "@/lib/autoPage";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { adminAuth } from "@/lib/firebaseAdmin";
 import { InboxError } from "@/lib/inbox/server";
@@ -31,13 +32,23 @@ export async function POST(req: Request) {
     const uid = await uidFrom(b.idToken);
     switch (b.action) {
       case "get": return NextResponse.json(await getOwn(uid));
+      case "autobuild": {
+        const site = String(b.website || "").trim();
+        if (!/^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(site)) return NextResponse.json({ error: "Enter your hotel's website, like yourhotel.com" }, { status: 400 });
+        await adminDb()?.collection("hotels").doc(uid).collection("stats").doc("demand").set({ building: Date.now() }, { merge: true });
+        after(async () => {
+          try { const r = await autoBuildPage(uid, site, { force: !!b.force, hints: (b.hints || {}) as never }); refresh((r as { slug?: string }).slug); await adminDb()?.collection("hotels").doc(uid).collection("stats").doc("demand").set({ building: 0, built: r }, { merge: true }); }
+          catch (e) { console.error("autobuild", e); await adminDb()?.collection("hotels").doc(uid).collection("stats").doc("demand").set({ building: 0, built: { error: (e as Error).message } }, { merge: true }); }
+        });
+        return NextResponse.json({ ok: true, started: true }, { status: 202 });
+      }
       case "demand": {
         const own = await getOwn(uid);
         const slug = own.listing.published ? own.listing.slug : undefined;
-        const stats = ((await adminDb()?.collection("hotels").doc(uid).collection("stats").doc("demand").get())?.data() || {}) as { clicks?: number; months?: Record<string, Record<string, number>> };
+        const stats = ((await adminDb()?.collection("hotels").doc(uid).collection("stats").doc("demand").get())?.data() || {}) as { clicks?: number; months?: Record<string, Record<string, number>>; building?: number };
         const month = new Date().toISOString().slice(0, 7);
         const events = slug ? (await eventsForHotel(slug, 50)).map((e) => ({ slug: e.slug, name: e.name, date: e.date, venue: e.venue, miles: e.hotels.find((h) => h.slug === slug)?.miles ?? null })) : [];
-        return NextResponse.json({ published: !!slug, slug: slug || null, bookingUrl: !!own.listing.bookingUrl, clicksMonth: stats.months?.[month]?.clicks || 0, fromEvents: stats.months?.[month]?.event || 0, clicksTotal: stats.clicks || 0, events });
+        return NextResponse.json({ building: !!stats.building && Date.now() - stats.building < 3 * 60_000, problems: own.problems, website: own.listing.website || "", published: !!slug, slug: slug || null, bookingUrl: !!own.listing.bookingUrl, clicksMonth: stats.months?.[month]?.clicks || 0, fromEvents: stats.months?.[month]?.event || 0, clicksTotal: stats.clicks || 0, events });
       }
       case "save": { const r = await saveOwn(uid, (b.listing || {}) as never); refresh(r.listing.slug); return NextResponse.json(r); }
       case "photo": { const r = await addPhoto(uid, String(b.data || ""), String(b.alt || "")); refresh(); return NextResponse.json(r); }
