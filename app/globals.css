@@ -910,3 +910,27 @@ html:not(.is-scrolling) .ev-hotel:hover{box-shadow:0 20px 40px -28px rgba(0,31,3
 @keyframes scan { 0% { transform: scale(.3); opacity: .9; } 100% { transform: scale(1.25); opacity: 0; } }
 .db-cta { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 99px; background: var(--surface-2); color: var(--ink); font-size: 12.5px; font-weight: 500; transition: background-color .25s ease, gap .25s ease; }
 .db-kpi:hover .db-cta { background: var(--meadow); gap: 9px; }
+/* Coloured KPI cards (the same pastel pairs as the landing page) */
+.t-mint { --bg: var(--mint); --fg: var(--teal); }
+.t-lime { --bg: var(--lime); --fg: var(--olive); }
+.t-lav { --bg: var(--lav); --fg: var(--iris); }
+.t-blush { --bg: var(--blush); --fg: var(--plum); }
+.t-butter { --bg: #fff7d6; --fg: var(--saffron); }
+.t-leaf { --bg: var(--leaf); --fg: var(--forest); }
+.db-kpi { background: var(--bg, #fff); box-shadow: none; border-radius: 20px; padding: 16px 18px 14px; gap: 8px; }
+.db-kpi:hover { box-shadow: 0 0 0 1px rgba(0,31,31,.06), 0 16px 30px -18px rgba(0,31,31,.35); }
+.db-kpi-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 22px; }
+.db-kpi-l { font-size: 11px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: rgba(0,31,31,.62); }
+.db-pill { flex: none; padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,.75); color: var(--fg); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.db-pill.down { color: var(--oxblood); }
+.db-kpi-v { font-size: 36px; }
+.db-kpi-f { min-height: 34px; align-items: flex-end; }
+.db-kpi-n { color: rgba(0,31,31,.55); }
+.db-spark { display: block; width: 100%; }
+.db-kpi-e { color: rgba(0,31,31,.7); }
+.db-kpi-e.good { color: var(--fg); }
+.db-ok { background: rgba(255,255,255,.8); color: var(--fg); }
+.db-scan i { border-color: var(--fg); }
+.db-scan::after { background: var(--fg); }
+.db-cta { background: rgba(255,255,255,.75); }
+.db-kpi:hover .db-cta { background: #fff; color: var(--fg); }

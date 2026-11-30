@@ -25,17 +25,15 @@ export function CountUp({ value, suffix = "" }: { value: number; suffix?: string
   return <>{v.toLocaleString("en-US")}{suffix}</>;
 }
 
-/** A small trend line that draws itself in. */
+/** A trend line across the bottom of a card that draws itself in. */
 export function Spark({ data }: { data: number[] }) {
   if (data.length < 2) return null;
-  const w = 76, h = 26, max = Math.max(...data, 1);
-  const pts = data.map((y, i) => [(i / (data.length - 1)) * w, h - 3 - (y / max) * (h - 6)]);
+  const w = 200, h = 34, max = Math.max(...data, 1);
+  const pts = data.map((y, i) => [(i / (data.length - 1)) * w, h - 4 - (y / max) * (h - 8)]);
   const d = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
   return (
-    <svg className="db-spark" width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden>
-      <path d={`${d} L${w} ${h} L0 ${h}Z`} fill="var(--meadow)" opacity=".55" />
-      <path d={d} pathLength={1} fill="none" stroke="var(--teal)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={pts[pts.length - 1][0]} cy={pts[pts.length - 1][1]} r="2.4" fill="var(--teal)" />
+    <svg className="db-spark" width="100%" height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden>
+      <path d={d} pathLength={1} fill="none" stroke="var(--fg)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -43,10 +41,11 @@ export function Spark({ data }: { data: number[] }) {
 export type Kpi = { label: string; value: number; suffix?: string; note: React.ReactNode; delta?: { text: string; up: boolean | null }; spark?: number[]; href: string;
   /** No data yet: a calm line instead of a big 0, with the next step as a button (or a scanning animation while we look). */
   empty?: { text: string; cta?: string; loading?: boolean; good?: boolean } };
+const TONES = ["mint", "lime", "lav", "blush", "butter", "leaf"];
 export function KpiCard({ k, i }: { k: Kpi; i: number }) {
   return (
-    <Link href={k.href} className="db-kpi" style={{ animationDelay: `${i * 0.06}s` }}>
-      <span className="db-kpi-l">{k.label}</span>
+    <Link href={k.href} className={`db-kpi t-${TONES[i % TONES.length]}`} style={{ animationDelay: `${i * 0.06}s` }}>
+      <span className="db-kpi-h"><span className="db-kpi-l">{k.label}</span>{k.delta && <span className={`db-pill ${k.delta.up === false ? "down" : ""}`}>{k.delta.text}</span>}</span>
       {k.empty ? (
         <span className={`db-kpi-e${k.empty.good ? " good" : ""}`}>
           {k.empty.loading ? <span className="db-scan" aria-hidden><i /><i /><i /></span> : k.empty.good ? <span className="db-ok" aria-hidden>✓</span> : null}
@@ -54,8 +53,7 @@ export function KpiCard({ k, i }: { k: Kpi; i: number }) {
         </span>
       ) : <span className="db-kpi-v"><CountUp value={k.value} suffix={k.suffix} /></span>}
       <span className="db-kpi-f">
-        {k.empty?.cta ? <span className="db-cta">{k.empty.cta}<span aria-hidden>→</span></span> : k.delta ? <span className={`db-delta ${k.delta.up === true ? "up" : k.delta.up === false ? "down" : ""}`}>{k.delta.text}</span> : <span className="db-kpi-n">{k.note}</span>}
-        {k.spark && <Spark data={k.spark} />}
+        {k.empty?.cta ? <span className="db-cta">{k.empty.cta}<span aria-hidden>→</span></span> : k.spark && !k.empty ? <Spark data={k.spark} /> : <span className="db-kpi-n">{k.note}</span>}
       </span>
     </Link>
   );
@@ -119,7 +117,7 @@ export function SourcesCard({ sources, total, slug }: { sources: { event: number
           return (
             <div key={l} className="db-src">
               <div><span>{l}</span><span><b>{n}</b>{total ? <span className="muted"> · {pct}%</span> : null}</span></div>
-              <div className="db-track"><i style={{ width: `${pct}%`, animationDelay: `${0.15 + i * 0.1}s` }} /></div>
+              <div className="db-track"><i style={{ width: `${pct}%`, animationDelay: `${0.15 + i * 0.1}s`, background: ["#66e0e8", "#a8e6a8", "#d9b8e8"][i] }} /></div>
             </div>
           );
         })}
