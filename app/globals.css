@@ -489,3 +489,29 @@ html:not(.is-scrolling) .ev-hotel:hover{box-shadow:0 20px 40px -28px rgba(0,31,3
 .demand-list a:hover{background:var(--surface-2)}
 .demand-list b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:640px){.demand-stats{grid-template-columns:1fr}.demand-list a{grid-template-columns:56px minmax(0,1fr) 16px}.demand-list a>span:nth-child(3){display:none}}
+
+/* ---------- Welcome (first run) ---------- */
+.wl-steps{list-style:none;margin:0;padding:0;display:grid;gap:0;background:#fff;border:1px solid var(--line);border-radius:22px;padding:8px 22px}
+.wl-step{display:flex;gap:14px;align-items:flex-start;padding:16px 0;border-top:1px solid var(--line)}
+.wl-step:first-child{border-top:0}
+.wl-step b{font-weight:600;font-size:16px}
+.wl-dot{flex:0 0 auto;width:26px;height:26px;border-radius:99px;display:grid;place-items:center;font-size:13px;font-weight:700;border:1.5px solid var(--line);background:#fff;color:#fff;transition:background .3s,border-color .3s}
+.wl-done .wl-dot{background:#1e7a46;border-color:#1e7a46}
+.wl-warn .wl-dot{background:#fbe3d6;border-color:#f0c2a8;color:#a5481c}
+.wl-now .wl-dot{border-color:#1e7a46;border-top-color:transparent;animation:wlspin .8s linear infinite}
+.wl-wait{opacity:.5}
+@keyframes wlspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.wl-now .wl-dot{animation:none;border-top-color:#1e7a46}}
+.gs{padding:22px 24px;display:flex;flex-direction:column;gap:14px}
+.gs-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.gs-bar{height:6px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+.gs-bar span{display:block;height:100%;background:#1e7a46;border-radius:99px;transition:width .5s ease}
+.gs-list{list-style:none;margin:0;padding:0;display:grid}
+.gs-list li{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.gs-list li:first-child{border-top:0}
+.gs-list b{font-weight:600;font-size:15px}
+.gs-done b{color:var(--slate);font-weight:500;text-decoration:line-through;text-decoration-color:#b9c0c0}
+.gs-dot{flex:0 0 auto;width:24px;height:24px;border-radius:99px;display:grid;place-items:center;font-size:12px;font-weight:700;border:1.5px solid var(--line);color:#fff}
+.gs-done .gs-dot{background:#1e7a46;border-color:#1e7a46}
+.gs-next .gs-dot{border-color:#1e7a46;box-shadow:0 0 0 4px #e6f2ec}
+@media (max-width:560px){.gs-list li{flex-wrap:wrap}.gs-list li .btn{margin-left:36px}}

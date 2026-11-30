@@ -31,7 +31,9 @@ export default function SignupPage() {
   const [plan, setPlan] = useState<"essential" | "pro" | null>(null);
   const [audit, setAudit] = useState(false);
   const [nextPage, setNextPage] = useState<string | null>(null);
-  const after = plan ? `/billing?start=${plan}` : nextPage || (audit ? "/inbox" : "/dashboard");
+  const [goWelcome, setGoWelcome] = useState(false);
+  const [more, setMore] = useState(false);
+  const after = plan ? `/billing?start=${plan}` : nextPage || (audit ? "/inbox" : goWelcome ? "/welcome" : "/dashboard");
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const pl = q.get("plan");
@@ -62,11 +64,12 @@ export default function SignupPage() {
   const finish = (e: React.FormEvent) => {
     e.preventDefault();
     const site = hotel.website.trim();
-    save({ ...defaultProfile, name: hotel.name || defaultProfile.name, town: hotel.town || defaultProfile.town, rooms: hotel.rooms || defaultProfile.rooms, type: hotel.type, address: hotel.town ? `Your street address, ${hotel.town}` : defaultProfile.address, signer: user?.name?.split(" ")[0] || "The team", ...(site ? { website: /^https?:\/\//i.test(site) ? site : `https://${site}` } : {}) });
+    if (site) setGoWelcome(true);
+    save({ ...defaultProfile, name: hotel.name || defaultProfile.name, town: hotel.town || (site ? "" : defaultProfile.town), rooms: hotel.rooms || defaultProfile.rooms, type: hotel.type, address: hotel.town ? `Your street address, ${hotel.town}` : site ? "" : defaultProfile.address, signer: user?.name?.split(" ")[0] || "The team", ...(site ? { website: /^https?:\/\//i.test(site) ? site : `https://${site}` } : {}) });
     // Build and publish the hotel's free /stays page from its own website, in the background.
     if (site) getToken().then((idToken) => fetch("/api/stays", { method: "POST", keepalive: true, headers: { "content-type": "application/json" },
       body: JSON.stringify({ action: "autobuild", idToken, website: site, hints: { name: hotel.name.trim(), town: hotel.town.trim(), rooms: hotel.rooms, type: hotel.type } }) })).catch(() => undefined);
-    router.push(after);
+    router.push(plan ? `/billing?start=${plan}` : nextPage || (audit ? "/inbox" : site ? "/welcome" : "/dashboard"));
   };
 
   return (
@@ -106,19 +109,20 @@ export default function SignupPage() {
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 <span className="pill" style={{ background: "var(--lav)", color: "var(--iris)", fontSize: 13, padding: "5px 12px", alignSelf: "flex-start" }}>Step 2 · About your hotel</span>
                 <h1 style={{ fontSize: 47, lineHeight: 1 }}>Tell us about your hotel</h1>
-                <p className="muted" style={{ fontSize: 17 }}>We use this to write every email in your voice.</p>
+                <p className="muted" style={{ fontSize: 17 }}>Two details. We fill in the rest from your website.</p>
               </div>
               <label className="field">Hotel name<input className="input" required placeholder="The Willow House" value={hotel.name} onChange={(e) => setHotel({ ...hotel, name: e.target.value })} /></label>
               <label className="field">Hotel website<input className="input" inputMode="url" autoComplete="url" placeholder="willowhouse.com" value={hotel.website} onChange={(e) => setHotel({ ...hotel, website: e.target.value })} />
                 <span className="muted" style={{ fontSize: 12.5, fontWeight: 400 }}>We build your free hotel page from it, with your photos and words, so travellers can find you. You can edit it any time.</span></label>
-              <div className="grid-2" style={{ gridTemplateColumns: "minmax(0,1.4fr) minmax(0,1fr)", gap: 12 }}>
-                <label className="field">Town, state or country<input className="input" placeholder="Healdsburg, CA · Lisbon, Portugal" value={hotel.town} onChange={(e) => setHotel({ ...hotel, town: e.target.value })} /></label>
+              <label className="field">Town, state or country<input className="input" required={!hotel.website.trim()} placeholder="Healdsburg, CA · Lisbon, Portugal" value={hotel.town} onChange={(e) => setHotel({ ...hotel, town: e.target.value })} />
+                <span className="muted" style={{ fontSize: 12.5, fontWeight: 400 }}>{hotel.website.trim() ? "Optional: we read it from your website. Add it if you have more than one hotel." : "Needed when you have no website."}</span></label>
+              {!more ? <button type="button" className="auth-link" style={{ alignSelf: "flex-start", fontSize: 13.5 }} onClick={() => setMore(true)}>+ Rooms and type of property (optional)</button> : <>
                 <label className="field">Rooms<input className="input" type="number" min={1} placeholder="24" value={hotel.rooms} onChange={(e) => setHotel({ ...hotel, rooms: e.target.value })} /></label>
-              </div>
-              <div className="field"><span>Type of property</span>
-                <div className="chips" role="group" aria-label="Type of property">{types.map((t) => <button key={t} type="button" className="chip-btn" aria-pressed={t === hotel.type} onClick={() => setHotel({ ...hotel, type: t })}>{t}</button>)}</div>
-              </div>
-              <button type="submit" className="btn" style={{ minHeight: 52 }}>Open my studio →</button>
+                <div className="field"><span>Type of property</span>
+                  <div className="chips" role="group" aria-label="Type of property">{types.map((t) => <button key={t} type="button" className="chip-btn" aria-pressed={t === hotel.type} onClick={() => setHotel({ ...hotel, type: t })}>{t}</button>)}</div>
+                </div>
+              </>}
+              <button type="submit" className="btn" style={{ minHeight: 52 }}>{hotel.website.trim() ? "Build my hotel page →" : "Open my studio →"}</button>
             </form>
           )}
         </div>

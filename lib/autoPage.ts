@@ -151,23 +151,43 @@ const KINDS: [string, RegExp][] = [
 ];
 
 /** Make the page once. Never overwrites a page the hotel already wrote; never invents facts. */
+/** "LUMA Hotel Times Square" → New York, NY, US (OpenStreetMap; only lodging results count). */
+async function findPlace(name: string) {
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=3&addressdetails=1&q=${encodeURIComponent(name)}`, { headers: { "user-agent": "boutiquehotelscmo.com page builder (send@boutiquehotelscmo.com)" }, signal: AbortSignal.timeout(10000) });
+    const j = (await r.json()) as { class?: string; type?: string; address?: Record<string, string> }[];
+    const hit = j.find((x) => x.class === "tourism" && /hotel|guest_house|motel|hostel|apartment|chalet/.test(x.type || ""));
+    if (!hit?.address) return null;
+    const a = hit.address, cc = (a.country_code || "").toUpperCase();
+    const st = cc === "US" ? STATES.find(([, n]) => n === a.state)?.[0] || "" : "";
+    const town = a.city || a.town || a.village || a.hamlet || a.suburb || "";
+    return town ? { town: /^(Manhattan|Brooklyn|Queens|Bronx)$/i.test(a.suburb || "") && a.city ? a.city : town, state: st, country: cc || "US" } : null;
+  } catch { return null; }
+}
+
 export type Hints = { name?: string; town?: string; rooms?: string; type?: string };
 export async function autoBuildPage(uid: string, websiteIn: string, opts: { force?: boolean; hints?: Hints } = {}) {
   const own = await getOwn(uid);
   const cur = own.listing as Partial<Listing>;
+  // The studio starts from a sample hotel; never carry its town or address into a real page.
+  const SAMPLE = /^healdsburg\b/i;
+  if (cur.town && SAMPLE.test(cur.town) && !cur.published) { cur.town = ""; cur.state = ""; }
   if (!opts.force && cur.slug && ((cur.photos || []).length || (cur.description || "").length > 50)) return { skipped: "page exists", slug: cur.slug, published: !!cur.published };
   const website = /^https?:\/\//i.test(websiteIn) ? websiteIn.trim() : `https://${websiteIn.trim()}`;
   let s: Scraped | null = null;
-  const profTown = ((await adminDb()?.collection("hotels").doc(uid).get())?.data()?.profile as { town?: string } | undefined)?.town || "";
+  const profTown = ((t) => (SAMPLE.test(t) ? "" : t))(((await adminDb()?.collection("hotels").doc(uid).get())?.data()?.profile as { town?: string } | undefined)?.town || "");
   const townHint = opts.hints?.town || profTown || cur.town || "";
   try { s = await scrapeHotelSite(website, townHint); } catch (e) { console.error("autopage scrape", (e as Error).message); }
   const prof = { ...(((await adminDb()?.collection("hotels").doc(uid).get())?.data()?.profile || {}) as { name?: string; town?: string; rooms?: string; type?: string; loves?: string }), ...Object.fromEntries(Object.entries(opts.hints || {}).filter(([, v]) => v)) } as { name?: string; town?: string; rooms?: string; type?: string; loves?: string };
-  if (cur.address && /^Your street address/i.test(cur.address)) cur.address = "";
+  if (prof.town && SAMPLE.test(prof.town)) prof.town = "";
+  if (cur.address && /^Your street address|Example Lane/i.test(cur.address)) cur.address = "";
   if (cur.name === "The Willow House" && prof.name) cur.name = prof.name;
   const name = cur.name || prof.name || "";
-  const town = cur.town || s?.town || (prof.town || "").split(",")[0].trim();
-  const country = parseCountry(opts.hints?.town || prof.town || "") || (cur.country && cur.country !== "US" ? cur.country : "") || s?.country || "US";
-  const state = country !== "US" ? "" : cur.state || s?.state || STATES.find(([c, n]) => new RegExp(`\\b(${c}|${n})\\b`, "i").test(prof.town || ""))?.[0] || "";
+  // No town given and none on the website: look the hotel up by name on OpenStreetMap.
+  const found = !cur.town && !s?.town && !prof.town && name ? await findPlace(name) : null;
+  const town = cur.town || s?.town || (prof.town || "").split(",")[0].trim() || found?.town || "";
+  const country = parseCountry(opts.hints?.town || prof.town || "") || (cur.country && cur.country !== "US" ? cur.country : "") || s?.country || found?.country || "US";
+  const state = country !== "US" ? "" : cur.state || s?.state || found?.state || STATES.find(([c, n]) => new RegExp(`\\b(${c}|${n})\\b`, "i").test(prof.town || ""))?.[0] || "";
   const fallback = `${name} is a ${prof.rooms ? `${prof.rooms}-room ` : ""}${(prof.type || "boutique hotel").toLowerCase()} in ${town}${state ? `, ${state}` : country !== "US" ? `, ${COUNTRIES.find(([c]) => c === country)?.[1] || ""}` : ""}.${prof.loves && !/Vineyard views, wood-fired/.test(prof.loves) ? ` Guests come for ${prof.loves.replace(/\.$/, "")}.` : ""} Book directly with the hotel for the best rate, with no booking fees and no middleman, or send the team a question from this page: they read every message and reply personally, usually the same day.`;
   const description = (s?.description && s.description.length >= 200 ? s.description : [s?.description, fallback].filter(Boolean).join("\n\n")).slice(0, 3000);
   const hay = `${description} ${prof.type || ""}`;
@@ -180,7 +200,9 @@ export async function autoBuildPage(uid: string, websiteIn: string, opts: { forc
     description, collections, amenities: cur.amenities?.length ? cur.amenities : s?.amenities || [], priceFrom: cur.priceFrom ?? s?.priceFrom ?? null,
     bookingUrl: cur.bookingUrl || s?.bookingUrl || "", website,
   });
-  if (s?.bookingUrl || website) await adminDb()?.collection("hotels").doc(uid).set({ profile: { website, ...(s?.bookingUrl ? { bookingUrl: s.bookingUrl } : {}) } }, { merge: true });
+  const placeLine = [town, state || (country !== "US" ? COUNTRIES.find(([c]) => c === country)?.[1] : "")].filter(Boolean).join(", ");
+  await adminDb()?.collection("hotels").doc(uid).set({ profile: { website, ...(s?.bookingUrl ? { bookingUrl: s.bookingUrl } : {}),
+    ...(!profTown && placeLine ? { town: placeLine } : {}), ...((s?.address || cur.address) ? { address: [s?.address || cur.address, placeLine].filter(Boolean).join(", ") } : {}) } }, { merge: true });
 
   // Photos: up to 8 good ones from their site. A rebuild replaces the photos an earlier build added (never the hotel's own uploads).
   const statsRef = adminDb()?.collection("hotels").doc(uid).collection("stats").doc("demand");

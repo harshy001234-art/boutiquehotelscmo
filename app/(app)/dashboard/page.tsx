@@ -9,6 +9,8 @@ import { useHotelDoc } from "@/lib/db";
 import { useUiFlags } from "@/lib/ui";
 import { InboxWelcome } from "@/components/InboxWelcome";
 import { DemandEngine } from "@/components/DemandEngine";
+import { GettingStarted } from "@/components/GettingStarted";
+import { useDemand } from "@/lib/useDemand";
 
 const dayMs = 86_400_000;
 
@@ -21,6 +23,8 @@ export default function Dashboard() {
   const [leads] = useLeads(user?.uid);
   const { value: inbox, ready: inboxReady } = useHotelDoc<{ email?: string }>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
   const ui = useUiFlags(user?.uid);
+  const { d: demand } = useDemand();
+  const { value: gTicks } = useHotelDoc<Record<string, boolean>>(user?.uid, { sub: ["meta", "google"], localName: "google" });
   const waiting = leads.filter((l) => !l.ignored && (l.state === "needs-reply" || l.state === "follow-up"));
   const waitingValue = waiting.filter((l) => l.stage !== "confirmed" && l.stage !== "lost").reduce((t, l) => t + (l.value || 0), 0);
   const occ = useMemo(() => upcoming(new Date(), profile?.leadDays, profile?.customOccasions), [profile?.leadDays, profile?.customOccasions]);
@@ -48,6 +52,8 @@ export default function Dashboard() {
   const statusPill = (c: Campaign) => c.status === "sent" ? ["Sent", "var(--meadow)", "var(--forest)", c.sentAt] : c.status === "scheduled" ? ["Scheduled", "var(--lav)", "var(--iris)", c.sentAt] : ["Draft", "#f3f1ea", "var(--slate)", c.savedAt];
   const recent = campaigns.slice().sort((a, b) => +new Date(b.sentAt ?? b.savedAt) - +new Date(a.sentAt ?? a.savedAt)).slice(0, 5);
 
+  const googleDone = !!gTicks && ["found", "claimed", "links"].every((k) => gTicks[k]);
+  const showSteps = ui.ready && !ui.flags.gettingStartedHidden && !!demand;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
       <section style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "flex-end", justifyContent: "space-between" }}>
@@ -61,6 +67,8 @@ export default function Dashboard() {
         </div>
       </section>
 
+      {showSteps && <GettingStarted d={demand} inbox={!!inbox?.email} googleDone={googleDone} emailed={sentList.some((c) => c.status === "sent")} onHide={() => ui.set({ gettingStartedHidden: true })} />}
+
       {inboxReady && (inbox?.email ? (waiting.length > 0 && (
         <Link href="/inbox" className="lift" style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", justifyContent: "space-between", background: "#fff", border: "1.5px solid #e0566a", borderRadius: 24, padding: "22px 28px", textDecoration: "none" }}>
           <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -69,7 +77,7 @@ export default function Dashboard() {
           </span>
           <span className="btn">Open inbox →</span>
         </Link>
-      )) : ui.ready && !ui.flags.inboxCardHidden && (
+      )) : ui.ready && !ui.flags.inboxCardHidden && !showSteps && (
         <div style={{ position: "relative" }}>
           <Link href="/inbox" className="lift" style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", justifyContent: "space-between", background: "#fff", border: "1px solid var(--line)", borderRadius: 24, padding: "22px 56px 22px 28px", textDecoration: "none" }}>
             <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -81,7 +89,7 @@ export default function Dashboard() {
           <button type="button" aria-label="Hide this" onClick={() => ui.set({ inboxCardHidden: true, inboxPromptDone: true })} style={{ position: "absolute", top: 12, right: 14, width: 32, height: 32, borderRadius: "50%", border: 0, background: "var(--surface-2)", cursor: "pointer", fontSize: 16 }}>×</button>
         </div>
       ))}
-      {inboxReady && !inbox?.email && ui.ready && !ui.flags.inboxPromptDone && <InboxWelcome onClose={() => ui.set({ inboxPromptDone: true })} />}
+      {inboxReady && !inbox?.email && ui.ready && !ui.flags.inboxPromptDone && !showSteps && <InboxWelcome onClose={() => ui.set({ inboxPromptDone: true })} />}
 
       {due.length > 0 ? (
         <section className="fade-up" style={{ background: "var(--ink)", color: "#fff", borderRadius: 29, padding: "32px 36px", display: "flex", flexWrap: "wrap", gap: 20, alignItems: "center", justifyContent: "space-between" }}>
