@@ -3,6 +3,7 @@ import Link from "next/link";
 import { upcomingEvents } from "@/lib/eventsServer";
 import { countryName, stateName } from "@/lib/stays";
 import { fmtDay, fmtTime, segColor } from "@/components/stays/EventStays";
+import { eventHubs } from "@/lib/eventHubs";
 
 export const revalidate = 1800;
 export const metadata: Metadata = {
@@ -19,6 +20,8 @@ export default async function EventsHub({ searchParams }: { searchParams: Promis
   const regLabel = (r: string) => (r.startsWith("c-") ? countryName(r.slice(2)) : stateName(r));
   const states = [...new Set(all.map(reg))].filter(Boolean).sort((a, b) => regLabel(a).localeCompare(regLabel(b)));
   const list = s ? all.filter((e) => reg(e) === s) : all;
+  const hubs = await eventHubs().catch(() => ({ venues: [], teams: [], cities: [] }));
+  const topVenues = [...hubs.venues].sort((a, b) => b.events.length - a.events.length).slice(0, 12);
   const months = new Map<string, typeof list>();
   for (const e of list.slice(0, 300)) { const k = e.date.slice(0, 7); months.set(k, [...(months.get(k) || []), e]); }
   return (
@@ -32,6 +35,10 @@ export default async function EventsHub({ searchParams }: { searchParams: Promis
           {states.map((st) => <Link key={st} href={`/stays/events?s=${st}`} className="pill" style={{ background: s === st ? "var(--ink)" : "#f0ece2", color: s === st ? "#fff" : "inherit", textDecoration: "none" }}>{regLabel(st)}</Link>)}
         </nav>}
       </section>
+      {!s && (hubs.cities.length > 0 || topVenues.length > 0) && <section className="container" style={{ padding: "0 24px 24px", display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="chips">{hubs.cities.map((c) => <Link key={c.slug} href={`/stays/whats-on/${c.slug}`} className="pill" style={{ background: "#e6f2ec", color: "#1e5c3d", textDecoration: "none" }}>What&apos;s on in {c.name}</Link>)}</div>
+        <div className="chips">{topVenues.map((v) => <Link key={v.slug} href={`/stays/near/${v.slug}`} className="pill" style={{ background: "#f0ece2", textDecoration: "none" }}>Hotels near {v.name}</Link>)}</div>
+      </section>}
       <section className="container" style={{ padding: "8px 24px 70px" }}>
         {!list.length && <p className="muted">New events appear here every day. Check back soon.</p>}
         {[...months].map(([m, evs]) => (

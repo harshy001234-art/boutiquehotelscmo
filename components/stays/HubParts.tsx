@@ -1,0 +1,53 @@
+import Link from "next/link";
+import { money, photoUrl, placeName, type Listing } from "@/lib/stays";
+import { reach } from "@/lib/eventHubs";
+import type { StayEvent } from "@/lib/eventsServer";
+import { fmtDay, fmtTime, segColor } from "./EventStays";
+
+export const serif = { fontFamily: "Georgia, 'Times New Roman', serif", fontWeight: 400 } as const;
+
+export function HotelsByDistance({ hotels, from, from2, track }: { hotels: { h: Listing; mi: number }[]; from: string; from2?: string; track: string }) {
+  return (
+    <div className="ev-hotels">
+      {hotels.map(({ h, mi }, i) => {
+        const cover = h.photos[0];
+        return (
+          <article key={h.slug} className="ev-hotel">
+            <Link href={`/stays/hotel/${h.slug}`} className="ev-img">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {cover && <img src={photoUrl(h.slug, cover)} alt={cover.alt || h.name} loading={i ? "lazy" : "eager"} />}
+              <span className="ev-dist">{mi < 1 ? `${mi} mi` : `${mi} mi`} to {from2 || from}</span>
+            </Link>
+            <div className="ev-body">
+              <Link href={`/stays/hotel/${h.slug}`} style={{ color: "inherit", textDecoration: "none" }}><b style={{ fontSize: 18, fontWeight: 600 }}>{h.name}</b></Link>
+              <span className="muted" style={{ fontSize: 14 }}>{placeName(h)}{h.priceFrom ? ` · from ${money(h.priceFrom)}/night` : ""}</span>
+              <span style={{ fontSize: 14, color: "#1e7a46" }}>{mi} miles from {from}: {reach(mi)}</span>
+              {h.tagline && <span style={{ fontSize: 14.5, lineHeight: 1.45 }}>{h.tagline}</span>}
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: "auto", paddingTop: 6 }}>
+                <a className="btn btn-sm" href={`/go/${h.slug}?from=${track}`} rel="nofollow">Book direct</a>
+                <Link className="btn btn-o btn-sm" href={`/stays/hotel/${h.slug}#enquire`}>Ask the hotel</Link>
+              </div>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+export function EventList({ events, showVenue = true }: { events: StayEvent[]; showVenue?: boolean }) {
+  return (
+    <div className="ev-list">{events.map((e) => (
+      <Link key={e.slug} href={`/stays/events/${e.slug}`} className="ev-line" style={{ ["--ev" as string]: segColor(e.segment) }}>
+        <span className="ev-when"><b>{fmtDay(e.date)}</b>{e.time && <small>{fmtTime(e.time)}</small>}</span>
+        <span className="ev-what"><b>{e.name}</b><small className="muted">{showVenue ? `${e.venue}, ${e.city}` : e.genre && e.genre.toLowerCase() !== e.segment.toLowerCase() ? `${e.segment} · ${e.genre}` : e.segment}</small></span>
+        <span className="ev-n">Where to stay →</span>
+      </Link>))}
+    </div>
+  );
+}
+
+export function Faq({ items }: { items: [string, string][] }) {
+  return <div>{items.map(([q, a]) => <details key={q} className="stay-faq"><summary>{q}</summary><p>{a}</p></details>)}</div>;
+}
+export const faqLd = (items: [string, string][]) => ({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: items.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) });

@@ -6,6 +6,8 @@ import { publishedListings } from "@/lib/staysServer";
 import { countryName, money, photoUrl, placeName, stateName, stateSlug } from "@/lib/stays";
 import { fmtDay, fmtTime, segColor } from "@/components/stays/EventStays";
 import { jsonLdScript } from "@/lib/seo";
+import { citySlug, homeTeam, venueSlug } from "@/lib/eventHubs";
+import { slugify } from "@/lib/stays";
 
 export const revalidate = 1800;
 const SITE = "https://boutiquehotelscmo.com";
@@ -105,6 +107,13 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         <p className="muted" style={{ fontSize: 12.5, marginTop: 16 }}>Distances are straight-line from the hotel to the venue. Event details from {e.source === "espn" ? "ESPN" : e.source === "seatgeek" ? "SeatGeek" : e.source === "ticketmaster" ? "Ticketmaster" : "public listings"}; check the official listing before you travel.</p>
       </section>
 
+      <section className="container" style={{ padding: "0 24px 30px" }}>
+        <div className="chips">
+          <Link href={`/stays/near/${venueSlug(e)}`} className="pill" style={{ background: "#f0ece2", textDecoration: "none" }}>All hotels near {e.venue}</Link>
+          {homeTeam(e) && <Link href={`/stays/team/${slugify(homeTeam(e)!).slice(0, 60)}`} className="pill" style={{ background: "#f0ece2", textDecoration: "none" }}>Where to stay for {homeTeam(e)} games</Link>}
+          <Link href={`/stays/whats-on/${citySlug(e)}`} className="pill" style={{ background: "#f0ece2", textDecoration: "none" }}>What&apos;s on in {e.city}</Link>
+        </div>
+      </section>
       {more.length > 0 && <section className="container" style={{ padding: "0 24px 60px" }}>
         <h2 className="stay-h2" style={{ marginBottom: 14 }}>More events near these hotels</h2>
         <div className="ev-more">{more.map((x) => (
