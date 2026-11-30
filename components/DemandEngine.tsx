@@ -35,13 +35,13 @@ export function DemandEngine() {
 
   const on = d.published;
   return (
-    <section className="card demand" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
+    <section className={on ? "card demand" : "card demand demand-hero"} style={{ padding: on ? 24 : 32, display: "flex", flexDirection: "column", gap: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ display: "inline-flex", gap: 8, alignItems: "center", fontSize: 12, fontWeight: 600, letterSpacing: ".08em", textTransform: "uppercase", color: on ? "#1e7a46" : "var(--slate)" }}>
+          <span style={{ display: "inline-flex", gap: 8, alignItems: "center", fontSize: 12, fontWeight: 600, letterSpacing: ".08em", textTransform: "uppercase", color: on ? "#1e7a46" : "var(--meadow)" }}>
             <span className={on ? "demand-dot on" : "demand-dot"} />Demand Engine · {on ? "On" : "Off"}
           </span>
-          <h2 style={{ fontSize: 22 }}>{on ? "New travellers, found for you" : "Get found by new travellers"}</h2>
+          <h2 style={{ fontSize: on ? 22 : 30, letterSpacing: "-0.02em" }}>{on ? "New travellers, found for you" : "Get found by new travellers"}</h2>
           <p className="muted" style={{ fontSize: 14, maxWidth: 560 }}>{on
             ? "Every day we find concerts, games and shows near your hotel and publish a “where to stay” page for each one. Travellers land there and go straight to your booking page."
             : "Enter your website and we build your free hotel page from it, then find events near you every day and send their travellers to your own booking page."}</p>

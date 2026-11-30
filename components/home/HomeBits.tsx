@@ -82,7 +82,7 @@ export function TravellersChart({ months, live }: { months: { month: string; cli
         </div>
       </div>
       <div className="db-plot" onMouseLeave={() => setHover(null)}>
-        <div className="db-grid" aria-hidden>{[top, top / 2, 0].map((g) => <span key={g}><i>{g}</i></span>)}</div>
+        {!empty && <div className="db-grid" aria-hidden>{[top, top / 2, 0].map((g) => <span key={g}><i>{g}</i></span>)}</div>}
         <div className="db-bars" key={range}>
           {rows.map((r, i) => {
             const isCur = i === rows.length - 1;
@@ -147,14 +147,14 @@ export const clock = (t: string | null) => { if (!t) return ""; const [h, m] = t
 
 /** The next two weeks of events, a day strip on top and the events under it, each with Write email. */
 export function UpcomingCard({ events, ready, live }: { events: NearEvent[]; ready: boolean; live: boolean }) {
-  const days = useMemo(() => Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i); return d; }), []);
+  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i); return d; }), []);
   const byDay = useMemo(() => { const m = new Map<string, NearEvent[]>(); events.forEach((e) => m.set(e.date, [...(m.get(e.date) || []), e])); return m; }, [events]);
   const [pick, setPick] = useState<string | null>(null);
   const list = pick ? byDay.get(pick) || [] : events.slice(0, 5);
   return (
     <section className="card db-card">
-      <div className="db-head"><div><h2 className="db-h">Coming up near you</h2><span className="muted" style={{ fontSize: 13 }}>Email past guests 3–4 weeks before a big night</span></div><Link href="/events" className="db-link">Open calendar →</Link></div>
-      <div className="db-days" role="tablist" aria-label="Next two weeks">
+      <div className="db-head"><div><h2 className="db-h">Coming up near you</h2><span className="muted" style={{ fontSize: 13 }}>This week · email past guests 3–4 weeks before a big night</span></div><Link href="/events" className="db-link">Open calendar →</Link></div>
+      <div className="db-days" role="tablist" aria-label="Next seven days">
         {days.map((d, i) => {
           const k = iso(d), n = byDay.get(k)?.length || 0;
           return (

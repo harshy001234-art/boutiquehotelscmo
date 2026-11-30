@@ -50,11 +50,12 @@ export default function Dashboard() {
     { label: "Events near you", value: demand?.eventsCount ?? 0, note: live ? "Each with a page sending travellers" : "Turns on when your page is live", href: "/events" },
     { label: "Travellers this month", value: cur, note: live ? "Sent to your booking page" : "Publish your page first", delta: last ? { text: `${cur >= last ? "▲" : "▼"} ${Math.abs(Math.round(((cur - last) / last) * 100))}% vs last month`, up: cur >= last } : undefined, spark: months.length && months.some((m) => m.clicks) ? months.slice(-6).map((m) => m.clicks) : undefined, href: "/events" },
     { label: "From event pages", value: demand?.fromEvents || 0, note: cur ? `${Math.round(((demand?.fromEvents || 0) / cur) * 100)}% of this month's travellers` : "Game, concert and show pages", spark: months.some((m) => m.event) ? months.slice(-6).map((m) => m.event) : undefined, href: "/events" },
-    { label: "Guests on your list", value: guests.length, note: guests.length ? "Ready to email" : "Import your past guests →", href: "/guests" },
-    { label: "Emails sent", value: emailsSent, note: lastSent ? `Last sent ${fmtDate(new Date(lastSent))}` : "Write your first →", href: "/campaigns" },
-    { label: "Waiting for a reply", value: waiting.length, note: inbox?.email ? (waiting.length ? (waitingValue ? `About $${Math.round(waitingValue).toLocaleString("en-US")} in enquiries` : "Drafts are ready to check") : "Inbox is clear") : "Connect your inbox →", href: "/inbox" },
+    { label: "Guests on your list", value: guests.length, note: guests.length ? "Ready to email" : "Import your past guests\u00a0→", href: "/guests" },
+    { label: "Emails sent", value: emailsSent, note: lastSent ? `Last sent ${fmtDate(new Date(lastSent))}` : "Write your first\u00a0→", href: "/campaigns" },
+    { label: "Waiting for a reply", value: waiting.length, note: inbox?.email ? (waiting.length ? (waitingValue ? `About $${Math.round(waitingValue).toLocaleString("en-US")} in enquiries` : "Drafts are ready to check") : "Inbox is clear") : "Connect your inbox\u00a0→", href: "/inbox" },
   ];
 
+  const shownKpis = live ? kpis : kpis.slice(3);
   const todos: Todo[] = [];
   if (waiting.length) todos.push({ title: `${waiting.length} guest${waiting.length === 1 ? " is" : "s are"} waiting for a reply`, sub: waitingValue ? `About $${Math.round(waitingValue).toLocaleString("en-US")} in enquiries · drafts ready` : "Drafts are ready to check", href: "/inbox", tone: "hot" });
   if (due[0]) todos.push({ title: `Your ${due[0].name} email is due`, sub: `${due[0].name} is ${fmtDate(due[0].date, { month: "long", day: "numeric" })}. Send it this week.`, href: `/campaigns/new?occasion=${encodeURIComponent(due[0].name)}`, tone: "hot" });
@@ -66,32 +67,8 @@ export default function Dashboard() {
 
   const statusPill = (c: Campaign) => c.status === "sent" ? ["Sent", "var(--meadow)", "var(--forest)", c.sentAt] : c.status === "scheduled" ? ["Scheduled", "var(--lav)", "var(--iris)", c.sentAt] : ["Draft", "#f3f1ea", "var(--slate)", c.savedAt];
   const recent = campaigns.slice().sort((a, b) => +new Date(b.sentAt ?? b.savedAt) - +new Date(a.sentAt ?? a.savedAt)).slice(0, 5);
-  const showSteps = ui.ready && !ui.flags.gettingStartedHidden && !!demand;
-
-  return (
-    <div className="db">
-      <PageHeader kicker={`${fmtDate(new Date(), { weekday: "long", month: "long", day: "numeric" })} · ${profile?.name || ""}`} title={`${greet}${first ? `, ${first}` : ""}`}
-        status={waiting.length ? <><b>{waiting.length} guest{waiting.length === 1 ? "" : "s"}</b> waiting for a reply{waitingValue ? <>, about <b>${Math.round(waitingValue).toLocaleString("en-US")}</b></> : ""}.</> : live ? <>Your page is live and <b>{demand?.eventsCount ?? 0} events</b> near you are sending travellers your way.</> : "Here's what needs you today."}
-        actions={<><Link href="/guests" className="btn btn-o">Import guests</Link><Link href="/campaigns/new" className="btn btn-meadow">+ New email</Link></>} />
-
-      {showSteps && <GettingStarted d={demand} inbox={!!inbox?.email} emailed={sentList.some((c) => c.status === "sent")} skipped={ui.flags.skipped || []}
-        onSkip={(id) => ui.set({ skipped: [...(ui.flags.skipped || []).filter((x) => x !== id), id] })} onHide={() => ui.set({ gettingStartedHidden: true })} />}
-
-      {demand && (!live || demand.building) && <DemandEngine />}
-
-      <div className="db-top">
-        <div className="db-kpis">{kpis.map((k, i) => <KpiCard key={k.label} k={k} i={i} />)}</div>
-        {demand ? <TravellersChart months={months.length ? months : Array.from({ length: 12 }, (_, i) => ({ month: new Date(Date.UTC(today.getFullYear(), today.getMonth() - 11 + i, 1)).toISOString().slice(0, 7), clicks: 0, event: 0 }))} live={live} /> : <section className="card db-chart"><div className="db-skel" style={{ height: "100%" }} /></section>}
-      </div>
-
-      <div className="db-row">
-        <SourcesCard sources={demand?.sources || { event: 0, page: 0, other: 0 }} total={cur} slug={demand?.slug || null} />
-        <AttentionCard items={todos} calm={next ? <>Next up: {next.name}, send by {fmtDate(next.sendBy, { month: "long", day: "numeric" })}. <Link href={`/campaigns/new?occasion=${encodeURIComponent(next.name)}`}>Write it early →</Link></> : "Nothing is due right now."} />
-      </div>
-
-      <div className="db-row db-row-wide">
-        <UpcomingCard events={near?.events || []} ready={!!near} live={live} />
-        <section className="card db-card">
+  const emailsCard = (
+<section className="card db-card">
           <div className="db-head"><div><h2 className="db-h">Your emails</h2><span className="muted" style={{ fontSize: 13 }}>{campaigns.length ? `${sentList.length} sent · ${drafts} draft${drafts === 1 ? "" : "s"}` : "Nothing yet"}</span></div><Link href="/campaigns" className="db-link">All emails →</Link></div>
           {campaigns.length === 0 ? (
             <div className="db-calm" style={{ alignItems: "flex-start" }}>
@@ -108,7 +85,35 @@ export default function Dashboard() {
             );
           })}
         </section>
+  );
+  const showSteps = ui.ready && !ui.flags.gettingStartedHidden && !!demand;
+
+  return (
+    <div className="db">
+      <PageHeader kicker={`${fmtDate(new Date(), { weekday: "long", month: "long", day: "numeric" })} · ${profile?.name || ""}`} title={`${greet}${first ? `, ${first}` : ""}`}
+        status={waiting.length ? <><b>{waiting.length} guest{waiting.length === 1 ? "" : "s"}</b> waiting for a reply{waitingValue ? <>, about <b>${Math.round(waitingValue).toLocaleString("en-US")}</b></> : ""}.</> : live ? <>Your page is live and <b>{demand?.eventsCount ?? 0} events</b> near you are sending travellers your way.</> : "Here's what needs you today."}
+        actions={<><Link href="/guests" className="btn btn-o">Import guests</Link><Link href="/campaigns/new" className="btn btn-meadow">+ New email</Link></>} />
+
+      {showSteps && <GettingStarted d={demand} inbox={!!inbox?.email} emailed={sentList.some((c) => c.status === "sent")} skipped={ui.flags.skipped || []}
+        onSkip={(id) => ui.set({ skipped: [...(ui.flags.skipped || []).filter((x) => x !== id), id] })} onHide={() => ui.set({ gettingStartedHidden: true })} />}
+
+      {demand && (!live || demand.building) && <DemandEngine />}
+
+      <div className={live ? "db-top" : "db-top solo"}>
+        <div className="db-kpis">{shownKpis.map((k, i) => <KpiCard key={k.label} k={k} i={i} />)}</div>
+        {!demand ? <section className="card db-chart"><div className="db-skel" style={{ height: "100%" }} /></section> : live && <TravellersChart months={months.length ? months : Array.from({ length: 12 }, (_, i) => ({ month: new Date(Date.UTC(today.getFullYear(), today.getMonth() - 11 + i, 1)).toISOString().slice(0, 7), clicks: 0, event: 0 }))} live={live} />}
       </div>
+
+      <div className="db-row">
+        {live && <SourcesCard sources={demand?.sources || { event: 0, page: 0, other: 0 }} total={cur} slug={demand?.slug || null} />}
+        <AttentionCard items={todos} calm={next ? <>Next up: {next.name}, send by {fmtDate(next.sendBy, { month: "long", day: "numeric" })}. <Link href={`/campaigns/new?occasion=${encodeURIComponent(next.name)}`}>Write it early →</Link></> : "Nothing is due right now."} />
+        {!live && emailsCard}
+      </div>
+
+      {live && <div className="db-row db-row-wide">
+        <UpcomingCard events={near?.events || []} ready={!!near} live={live} />
+        {emailsCard}
+      </div>}
 
       <p className="db-trust"><span aria-hidden>🔒</span> Encrypted · nothing is sent to guests until you press Send{demand?.builtAt ? ` · page updated ${fmtDate(new Date(demand.builtAt))}` : ""}</p>
     </div>
