@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { COLLECTIONS, stateName, type Listing } from "@/lib/stays";
+import { COLLECTIONS, countryName, stateName, type Listing } from "@/lib/stays";
 import { HotelCardClient } from "./HotelCardClient";
 
 /** Search and filter the published hotels (all on the page; Phase 1 has a small, curated set). */
@@ -10,7 +10,7 @@ export function Browse({ listings, initialCollection = "", initialQuery = "" }: 
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = useMemo(() => listings.filter((l) => {
     if (c && !l.collections.includes(c)) return false;
-    const hay = `${l.name} ${l.town} ${stateName(l.state)} ${l.state} ${l.area || ""} ${l.tagline} ${l.collections.join(" ")} ${l.amenities.join(" ")}`.toLowerCase();
+    const hay = `${l.name} ${l.town} ${stateName(l.state)} ${l.state} ${countryName(l.country)} ${l.area || ""} ${l.tagline} ${l.collections.join(" ")} ${l.amenities.join(" ")}`.toLowerCase();
     return words.every((w) => hay.includes(w));
   }), [listings, c, words]);
   const used = COLLECTIONS.filter((x) => listings.some((l) => l.collections.includes(x.id)));

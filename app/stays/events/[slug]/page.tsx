@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eventBySlug, upcomingEvents } from "@/lib/eventsServer";
 import { publishedListings } from "@/lib/staysServer";
-import { money, photoUrl, stateName, stateSlug } from "@/lib/stays";
+import { countryName, money, photoUrl, placeName, stateName, stateSlug } from "@/lib/stays";
 import { fmtDay, fmtTime, segColor } from "@/components/stays/EventStays";
 import { jsonLdScript } from "@/lib/seo";
 
@@ -42,7 +42,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const ld = [{
     "@context": "https://schema.org", "@type": "ItemList", name: `Hotels near ${e.venue} for ${e.name}`,
     itemListElement: hotels.map((h, i) => ({ "@type": "ListItem", position: i + 1, item: { "@type": "Hotel", name: h.l.name, url: `${SITE}/stays/hotel/${h.slug}`,
-      address: { "@type": "PostalAddress", addressLocality: h.l.town, addressRegion: h.l.state, addressCountry: "US" }, ...(h.l.priceFrom ? { priceRange: `From ${money(h.l.priceFrom)}` } : {}) } })),
+      address: { "@type": "PostalAddress", addressLocality: h.l.town, ...(h.l.state ? { addressRegion: h.l.state } : {}), addressCountry: h.l.country || "US" }, ...(h.l.priceFrom ? { priceRange: `From ${money(h.l.priceFrom)}` } : {}) } })),
   }, { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
     { "@type": "ListItem", position: 1, name: "Stays", item: `${SITE}/stays` },
     { "@type": "ListItem", position: 2, name: "Events", item: `${SITE}/stays/events` },
@@ -53,7 +53,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(ld)} />
       <div className="container" style={{ padding: "26px 24px 0" }}>
-        <nav aria-label="Breadcrumb" className="muted" style={{ fontSize: 13 }}><Link href="/stays">Stays</Link> / <Link href="/stays/events">Events</Link> / {e.state && <><Link href={`/stays/${stateSlug(e.state)}`}>{stateName(e.state)}</Link> / </>}{e.name}</nav>
+        <nav aria-label="Breadcrumb" className="muted" style={{ fontSize: 13 }}><Link href="/stays">Stays</Link> / <Link href="/stays/events">Events</Link> / {e.state && (!e.country || e.country === "US") && <><Link href={`/stays/${stateSlug(e.state)}`}>{stateName(e.state)}</Link> / </>}{e.name}</nav>
       </div>
 
       <section className="container ev-hero" style={{ ["--ev" as string]: c }}>
@@ -65,7 +65,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
           <span className="ev-tag">{e.genre ? `${e.segment} · ${e.genre}` : e.segment}</span>
           <h1 style={{ ...serif, fontSize: "clamp(30px,4.4vw,52px)", lineHeight: 1.04, letterSpacing: "-0.015em" }}>Where to stay for {e.name}</h1>
-          <p className="muted" style={{ fontSize: 17 }}>{e.venue}{e.venueAddress ? `, ${e.venueAddress}` : ""}, {e.city}{e.state ? `, ${e.state}` : ""} · {day}{e.time ? ` at ${fmtTime(e.time)}` : ""}</p>
+          <p className="muted" style={{ fontSize: 17 }}>{e.venue}{e.venueAddress ? `, ${e.venueAddress}` : ""}, {e.city}{e.state ? `, ${e.state}` : e.country && e.country !== "US" ? `, ${countryName(e.country)}` : ""} · {day}{e.time ? ` at ${fmtTime(e.time)}` : ""}</p>
           {past ? <p className="notice">This event has passed. See what&apos;s coming up below.</p>
             : <p style={{ fontSize: 16, lineHeight: 1.55, maxWidth: 620 }}>
                 {hotels.length} independent {hotels.length === 1 ? "hotel" : "hotels"} within {Math.ceil(Math.max(...hotels.map((h) => h.miles), 1))} miles of {e.venue}{nearest ? <>, the closest <b>{nearest.miles < 1 ? "under a mile" : `${nearest.miles} miles`}</b> away</> : ""}. Rooms near big events go early: book the night of {nights} directly with the hotel, with no booking fees.
@@ -91,7 +91,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                 </Link>
                 <div className="ev-body">
                   <Link href={`/stays/hotel/${h.slug}`} style={{ color: "inherit", textDecoration: "none" }}><b style={{ fontSize: 18, fontWeight: 600 }}>{h.l.name}</b></Link>
-                  <span className="muted" style={{ fontSize: 14 }}>{h.l.town}, {stateName(h.l.state)}{h.l.priceFrom ? ` · from ${money(h.l.priceFrom)}/night` : ""}</span>
+                  <span className="muted" style={{ fontSize: 14 }}>{placeName(h.l)}{h.l.priceFrom ? ` · from ${money(h.l.priceFrom)}/night` : ""}</span>
                   {h.l.tagline && <span style={{ fontSize: 14.5, lineHeight: 1.45 }}>{h.l.tagline}</span>}
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: "auto", paddingTop: 6 }}>
                     {!past && <a className="btn btn-sm" href={`/go/${h.slug}?from=event&e=${e.slug}`} rel="nofollow">Book direct</a>}

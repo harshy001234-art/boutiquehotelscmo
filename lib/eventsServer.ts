@@ -9,18 +9,19 @@ import { createHash } from "crypto";
 import { unstable_cache, revalidateTag } from "next/cache";
 import { adminDb } from "./firebaseAdmin";
 import { publishedListings } from "./staysServer";
-import { slugify, type Listing } from "./stays";
+import tzlookup from "@photostructure/tz-lookup";
+import { COUNTRIES, countryName, isUS, parseCountry, slugify, type Listing } from "./stays";
 
 export const EVENTS_TAG = "events";
 export type StayEvent = {
   id: string; slug: string; name: string; date: string; time?: string; at: number;
-  venue: string; venueAddress?: string; city: string; state: string; lat: number; lng: number;
+  venue: string; venueAddress?: string; city: string; state: string; country?: string; lat: number; lng: number;
   segment: string; genre?: string; ticketUrl: string; priceMin?: number | null; source?: string;
   /** Hotels within reach, nearest first. */
   hotels: { slug: string; miles: number }[];
   updatedAt: number;
 };
-type Geo = { lat: number; lng: number; key?: string; at?: number; city?: string; state?: string };
+type Geo = { lat: number; lng: number; key?: string; at?: number; city?: string; state?: string; country?: string };
 
 const db = () => adminDb();
 const RADIUS_MI = 20;
@@ -48,14 +49,15 @@ export function miles(a: { lat: number; lng: number }, b: { lat: number; lng: nu
 /* ---------- hotel locations (geocoded once per address) ---------- */
 async function geoFor(l: Listing): Promise<Geo | null> {
   const d = db(); if (!d) return null;
-  const q = [l.address, l.town, l.state, "USA"].filter(Boolean).join(", ");
+  const cn = isUS(l) ? "USA" : countryName(l.country);
+  const q = [l.address, l.town, isUS(l) ? l.state : "", cn].filter(Boolean).join(", ");
   const key = createHash("sha1").update(q.toLowerCase()).digest("hex").slice(0, 16);
   const ref = d.collection("listingGeo").doc(l.slug);
   const have = (await ref.get()).data() as Geo | undefined;
   if (have?.key === key) return have.lat ? have : null;
-  const tries = l.address ? [q, [l.town, l.state, "USA"].join(", ")] : [q];
+  const tries = l.address ? [q, [l.town, isUS(l) ? l.state : "", cn].filter(Boolean).join(", ")] : [q];
   for (const t of tries) {
-    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=${encodeURIComponent(t)}`,
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=${(l.country || "US").toLowerCase()}&q=${encodeURIComponent(t)}`,
       { headers: { "user-agent": "boutiquehotelscmo.com event radar (send@boutiquehotelscmo.com)", "accept-language": "en" } }).catch(() => null);
     const j = (await r?.json().catch(() => [])) as { lat?: string; lon?: string }[] | undefined;
     await new Promise((s) => setTimeout(s, 1100)); // Nominatim: max 1 request per second
@@ -70,7 +72,9 @@ async function geoFor(l: Listing): Promise<Geo | null> {
  *  - ESPN public scoreboards: NFL, NBA, WNBA, MLB, NHL, MLS, college football and basketball (no key)
  *  - SeatGeek (SEATGEEK_CLIENT_ID, free self-serve) and Ticketmaster (TICKETMASTER_API_KEY), when available
  */
-type Raw = Omit<StayEvent, "hotels" | "updatedAt" | "slug" | "lat" | "lng"> & { lat?: number; lng?: number; source: string; venueKey: string };
+type Raw = Omit<StayEvent, "hotels" | "updatedAt" | "slug" | "lat" | "lng"> & { lat?: number; lng?: number; source: string; venueKey: string; utc?: string };
+/** "England" → GB, "Spain" → ES, "USA" → US. */
+const ccFromName = (n?: string) => { if (!n) return ""; const c = COUNTRIES.find(([, x]) => x.toLowerCase() === n.toLowerCase())?.[0]; return c || parseCountry(`, ${n}`) || ""; };
 const JUNK = /\b(parking|upgrade|vip package|add-?on|gift card|voucher|shuttle|tailgate|test event|premium seating|suite rental|merch)\b/i;
 const TZ: Record<string, string> = { IL: "America/Chicago", TX: "America/Chicago", MN: "America/Chicago", WI: "America/Chicago", MO: "America/Chicago", LA: "America/Chicago", TN: "America/Chicago", AL: "America/Chicago", OK: "America/Chicago", KS: "America/Chicago", NE: "America/Chicago", IA: "America/Chicago", AR: "America/Chicago", MS: "America/Chicago", SD: "America/Chicago", ND: "America/Chicago",
   CO: "America/Denver", UT: "America/Denver", NM: "America/Denver", MT: "America/Denver", WY: "America/Denver", ID: "America/Denver", AZ: "America/Phoenix",
@@ -87,9 +91,15 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const ESPN: [string, string, string][] = [
   ["football", "nfl", "NFL"], ["basketball", "nba", "NBA"], ["basketball", "wnba", "WNBA"], ["baseball", "mlb", "MLB"], ["hockey", "nhl", "NHL"],
   ["soccer", "usa.1", "MLS"], ["football", "college-football", "College football"], ["basketball", "mens-college-basketball", "College basketball"],
+  // Worldwide
+  ["soccer", "eng.1", "Premier League"], ["soccer", "eng.2", "EFL Championship"], ["soccer", "esp.1", "LaLiga"], ["soccer", "ger.1", "Bundesliga"], ["soccer", "ita.1", "Serie A"],
+  ["soccer", "fra.1", "Ligue 1"], ["soccer", "ned.1", "Eredivisie"], ["soccer", "por.1", "Liga Portugal"], ["soccer", "sco.1", "Scottish Premiership"], ["soccer", "tur.1", "Süper Lig"],
+  ["soccer", "bel.1", "Belgian Pro League"], ["soccer", "uefa.champions", "Champions League"], ["soccer", "uefa.europa", "Europa League"], ["soccer", "mex.1", "Liga MX"],
+  ["soccer", "bra.1", "Brasileirão"], ["soccer", "arg.1", "Argentine Primera"], ["soccer", "jpn.1", "J1 League"], ["soccer", "aus.1", "A-League"], ["soccer", "ksa.1", "Saudi Pro League"],
+  ["soccer", "ind.1", "Indian Super League"], ["soccer", "fifa.world", "FIFA World Cup"], ["racing", "f1", "Formula 1"],
 ];
 type EspnEv = { id: string; name: string; date: string; links?: { href?: string; rel?: string[] }[]; status?: { type?: { state?: string; name?: string } };
-  competitions?: { venue?: { id?: string; fullName?: string; address?: { city?: string; state?: string } }; neutralSite?: boolean }[] };
+  competitions?: { venue?: { id?: string; fullName?: string; address?: { city?: string; state?: string; country?: string } }; neutralSite?: boolean }[]; circuit?: { id?: string; fullName?: string; address?: { city?: string; country?: string } } };
 async function fromEspn(): Promise<Raw[]> {
   const out: Raw[] = [];
   for (const [sport, league, label] of ESPN) {
@@ -101,11 +111,13 @@ async function fromEspn(): Promise<Raw[]> {
       if (!r?.ok) continue;
       const j = (await r.json().catch(() => ({}))) as { events?: EspnEv[] };
       for (const e of j.events || []) {
-        const v = e.competitions?.[0]?.venue;
-        const st = (v?.address?.state || "").toUpperCase();
-        if (!v?.fullName || !v.address?.city || !/^[A-Z]{2}$/.test(st) || e.status?.type?.state === "post" || /postponed|canceled/i.test(e.status?.type?.name || "")) continue;
-        const { date, time } = localParts(e.date, st);
-        out.push({ id: `espn-${e.id}`, name: e.name, date, time, at: Date.parse(e.date), venue: v.fullName, city: v.address.city, state: st, segment: "Sports", genre: label,
+        const v = e.competitions?.[0]?.venue || e.circuit;
+        const addr = (v?.address || {}) as { city?: string; state?: string; country?: string };
+        const st = (addr.state || "").toUpperCase();
+        const cc = /^[A-Z]{2}$/.test(st) && (!addr.country || /usa|united states/i.test(addr.country)) ? "US" : ccFromName(addr.country);
+        if (!v?.fullName || !addr.city || !cc || e.status?.type?.state === "post" || /postponed|canceled/i.test(e.status?.type?.name || "")) continue;
+        const { date, time } = cc === "US" && st ? localParts(e.date, st) : { date: "", time: "" };
+        out.push({ id: `espn-${e.id}`, name: e.name, date, time, at: Date.parse(e.date), utc: e.date, venue: v.fullName, city: addr.city, state: cc === "US" ? st : "", country: cc, segment: "Sports", genre: label,
           ticketUrl: e.links?.find((l) => l.rel?.includes("summary") || l.rel?.includes("event"))?.href || e.links?.[0]?.href || "", priceMin: null, source: "espn", venueKey: `espn-${v.id || slugify(v.fullName)}` });
       }
     }
@@ -114,7 +126,7 @@ async function fromEspn(): Promise<Raw[]> {
 }
 
 type SgEv = { id: number; title: string; datetime_local: string; datetime_utc: string; url: string; type: string; taxonomies?: { name: string }[]; stats?: { lowest_price?: number | null };
-  venue: { id: number; name: string; address?: string; city: string; state: string; location?: { lat: number; lon: number } } };
+  venue: { id: number; name: string; address?: string; city: string; state: string; country?: string; location?: { lat: number; lon: number } } };
 async function fromSeatGeek(points: Geo[]): Promise<Raw[]> {
   const id = process.env.SEATGEEK_CLIENT_ID; if (!id) return [];
   const out: Raw[] = [];
@@ -130,7 +142,7 @@ async function fromSeatGeek(points: Geo[]): Promise<Raw[]> {
         const tax = e.taxonomies?.[0]?.name || e.type;
         const seg = /sport|nba|nfl|mlb|nhl|ncaa|mls|soccer|football|baseball|hockey|basketball/i.test(tax) ? "Sports" : /concert|music|festival/i.test(tax) ? "Music" : /theat|broadway|comedy|dance|classical|opera/i.test(tax) ? "Arts & Theatre" : "Miscellaneous";
         out.push({ id: `sg-${e.id}`, name: e.title, date: e.datetime_local.slice(0, 10), time: e.datetime_local.slice(11, 16), at: Date.parse(`${e.datetime_utc}Z`), venue: e.venue.name, venueAddress: e.venue.address,
-          city: e.venue.city, state: e.venue.state, lat: e.venue.location.lat, lng: e.venue.location.lon, segment: seg, genre: tax.replace(/_/g, " "), ticketUrl: e.url, priceMin: e.stats?.lowest_price ?? null, source: "seatgeek", venueKey: `sg-${e.venue.id}` });
+          city: e.venue.city, state: (e.venue.country || "US") === "US" ? e.venue.state : "", country: e.venue.country || "US", lat: e.venue.location.lat, lng: e.venue.location.lon, segment: seg, genre: tax.replace(/_/g, " "), ticketUrl: e.url, priceMin: e.stats?.lowest_price ?? null, source: "seatgeek", venueKey: `sg-${e.venue.id}` });
       }
       if ((j.events || []).length < 100) break;
     }
@@ -141,7 +153,7 @@ async function fromSeatGeek(points: Geo[]): Promise<Raw[]> {
 type TmEvent = {
   id: string; name: string; url: string; dates?: { start?: { localDate?: string; localTime?: string; dateTime?: string }; status?: { code?: string } };
   classifications?: { segment?: { name?: string }; genre?: { name?: string } }[]; priceRanges?: { min?: number }[];
-  _embedded?: { venues?: { id?: string; name?: string; address?: { line1?: string }; city?: { name?: string }; state?: { stateCode?: string }; location?: { latitude?: string; longitude?: string } }[] };
+  _embedded?: { venues?: { id?: string; name?: string; address?: { line1?: string }; city?: { name?: string }; state?: { stateCode?: string }; country?: { countryCode?: string }; location?: { latitude?: string; longitude?: string } }[] };
 };
 async function fromTicketmaster(points: Geo[]): Promise<Raw[]> {
   const key = process.env.TICKETMASTER_API_KEY; if (!key) return [];
@@ -149,7 +161,7 @@ async function fromTicketmaster(points: Geo[]): Promise<Raw[]> {
   const out: Raw[] = [];
   for (const g of points) {
     for (let page = 0; page < 3; page++) {
-      const u = `https://app.ticketmaster.com/discovery/v2/events.json?apikey=${key}&geoPoint=${geohash(g.lat, g.lng)}&radius=${RADIUS_MI}&unit=miles&countryCode=US&startDateTime=${start}&endDateTime=${end}&size=100&page=${page}&sort=relevance,desc&includeTBA=no&includeTBD=no`;
+      const u = `https://app.ticketmaster.com/discovery/v2/events.json?apikey=${key}&geoPoint=${geohash(g.lat, g.lng)}&radius=${RADIUS_MI}&unit=miles&startDateTime=${start}&endDateTime=${end}&size=100&page=${page}&sort=relevance,desc&includeTBA=no&includeTBD=no`;
       const r = await fetch(u, { signal: AbortSignal.timeout(15000) }).catch(() => null); await sleep(250);
       if (!r?.ok) break;
       const j = (await r.json().catch(() => ({}))) as { _embedded?: { events?: TmEvent[] }; page?: { totalPages?: number } };
@@ -158,7 +170,7 @@ async function fromTicketmaster(points: Geo[]): Promise<Raw[]> {
         if (!v?.location?.latitude || !st?.localDate || JUNK.test(e.name) || !["Music", "Sports", "Arts & Theatre", "Miscellaneous"].includes(seg) || /cancel|postpon/i.test(e.dates?.status?.code || "")) continue;
         const genre = e.classifications?.[0]?.genre?.name;
         out.push({ id: `tm-${e.id}`, name: e.name.replace(/\s+/g, " ").trim(), date: st.localDate, time: st.localTime?.slice(0, 5), at: Date.parse(st.dateTime || `${st.localDate}T17:00:00Z`), venue: v.name || "the venue", venueAddress: v.address?.line1,
-          city: v.city?.name || "", state: v.state?.stateCode || "", lat: +v.location.latitude, lng: +v.location.longitude!, segment: seg, genre: genre && genre !== "Undefined" ? genre : undefined, ticketUrl: e.url, priceMin: e.priceRanges?.[0]?.min ?? null, source: "ticketmaster", venueKey: `tm-${v.id}` });
+          city: v.city?.name || "", state: (v.country?.countryCode || "US") === "US" ? v.state?.stateCode || "" : "", country: v.country?.countryCode || "US", lat: +v.location.latitude, lng: +v.location.longitude!, segment: seg, genre: genre && genre !== "Undefined" ? genre : undefined, ticketUrl: e.url, priceMin: e.priceRanges?.[0]?.min ?? null, source: "ticketmaster", venueKey: `tm-${v.id}` });
       }
       if ((j.page?.totalPages || 0) <= page + 1) break;
     }
@@ -178,12 +190,12 @@ async function placeVenues(raws: Raw[], near: Geo[], budget = 120) {
     snaps.forEach((s, n) => { if (s.exists) { const v = s.data() as { lat: number; lng: number }; cache.set(keys[i + n], v.lat ? v : null); } });
   }
   // Only look up venues in a city that has (or is near) one of our hotels; ~1 per second, capped per run.
-  const nearCity = (r: Raw) => near.some((g) => g.city && g.state === r.state);
+  const nearCity = (r: Raw) => near.some((g) => (g.country || "US") === (r.country || "US") && ((r.country || "US") !== "US" || g.state === r.state));
   for (const [k, r] of need) {
     if (cache.has(k) || budget <= 0 || !nearCity(r)) continue;
     budget--;
-    const q = `${r.venue}, ${r.city}, ${r.state}, USA`;
-    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=${encodeURIComponent(q)}`, { headers: { "user-agent": "boutiquehotelscmo.com event radar (send@boutiquehotelscmo.com)" } }).catch(() => null);
+    const q = [r.venue, r.city, r.state, countryName(r.country || "US")].filter(Boolean).join(", ");
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=${(r.country || "US").toLowerCase()}&q=${encodeURIComponent(q)}`, { headers: { "user-agent": "boutiquehotelscmo.com event radar (send@boutiquehotelscmo.com)" } }).catch(() => null);
     const j = (await res?.json().catch(() => [])) as { lat?: string; lon?: string }[] | undefined;
     await sleep(1100);
     const v = j?.[0]?.lat ? { lat: +j[0].lat, lng: +j[0].lon! } : null;
@@ -191,6 +203,14 @@ async function placeVenues(raws: Raw[], near: Geo[], budget = 120) {
     await d.collection("venueGeo").doc(k.replace(/\//g, "-")).set(v ? { ...v, q } : { lat: 0, lng: 0, q });
   }
   for (const r of raws) if (r.lat == null) { const v = cache.get(r.venueKey); if (v) { r.lat = v.lat; r.lng = v.lng; } }
+  // Local date and time at the venue, from its coordinates (works in every country).
+  for (const r of raws) if (!r.date && r.lat != null && r.utc) {
+    try {
+      const f = new Intl.DateTimeFormat("en-CA", { timeZone: tzlookup(r.lat, r.lng!), year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(r.utc));
+      const g = (t: string) => f.find((x) => x.type === t)?.value || "";
+      r.date = `${g("year")}-${g("month")}-${g("day")}`; r.time = `${g("hour") === "24" ? "00" : g("hour")}:${g("minute")}`;
+    } catch { r.date = r.utc.slice(0, 10); }
+  }
 }
 
 /** The daily run: locate hotels, gather events from every source, attach nearby hotels, publish. */
@@ -205,8 +225,8 @@ export async function runEventRadar(force = false) {
   await state.set({ running: Date.now() }, { merge: true });
 
   const listings = await publishedListings();
-  const hotels: (Geo & { slug: string; city: string; state: string })[] = [];
-  for (const l of listings) { const g = await geoFor(l).catch(() => null); if (g) hotels.push({ ...g, slug: l.slug, city: l.town, state: l.state }); }
+  const hotels: (Geo & { slug: string; city: string; state: string; country: string })[] = [];
+  for (const l of listings) { const g = await geoFor(l).catch(() => null); if (g) hotels.push({ ...g, slug: l.slug, city: l.town, state: l.state, country: l.country || "US" }); }
   if (!hotels.length) { await state.set({ running: 0, hotels: 0 }, { merge: true }); return { hotels: 0 }; } // no lock: run again as soon as a hotel publishes
 
   // Search points: hotels closer than 8 miles share one.
@@ -241,7 +261,7 @@ export async function runEventRadar(force = false) {
     const near = [...e.near].sort((a, b) => a[1] - b[1]).filter(([s]) => (perHotel.get(s) || 0) < 60).slice(0, MAX_HOTELS_PER_EVENT);
     if (!near.length) continue;
     near.forEach(([s]) => perHotel.set(s, (perHotel.get(s) || 0) + 1));
-    const doc: StayEvent = { id: e.id, slug, name: e.name, date: e.date, time: e.time, at: e.at, venue: e.venue, venueAddress: e.venueAddress, city: e.city, state: e.state,
+    const doc: StayEvent = { id: e.id, slug, name: e.name, date: e.date, time: e.time, at: e.at, venue: e.venue, venueAddress: e.venueAddress, city: e.city, state: e.state, country: e.country || "US",
       lat: e.lat!, lng: e.lng!, segment: e.segment, genre: e.genre, ticketUrl: e.ticketUrl, priceMin: e.priceMin ?? null, source: e.source,
       hotels: near.map(([s, mi]) => ({ slug: s, miles: mi })), updatedAt: Date.now() };
     batch.set(d.collection("events").doc(slug), JSON.parse(JSON.stringify(doc)));

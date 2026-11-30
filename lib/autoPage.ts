@@ -9,7 +9,7 @@ import sharp from "sharp";
 import { parse, type HTMLElement } from "node-html-parser";
 import { adminDb } from "./firebaseAdmin";
 import { addPhoto, getOwn, removePhoto, saveOwn, setPublished } from "./staysServer";
-import { AMENITIES, STATES, publishProblems, type Listing } from "./stays";
+import { AMENITIES, COUNTRIES, STATES, parseCountry, publishProblems, type Listing } from "./stays";
 
 const UA = "Mozilla/5.0 (compatible; boutiquehotelscmo page builder; +https://boutiquehotelscmo.com)";
 
@@ -52,7 +52,7 @@ function ldBlocks(root: HTMLElement): LdThing[] {
   return out;
 }
 
-type Scraped = { description: string; tagline: string; address: string; town: string; state: string; images: string[]; bookingUrl: string; priceFrom: number | null; amenities: string[]; text: string };
+type Scraped = { description: string; tagline: string; address: string; town: string; state: string; country: string; images: string[]; bookingUrl: string; priceFrom: number | null; amenities: string[]; text: string };
 
 const BLOCKED = /<title>\s*(Just a moment|Attention Required|Access denied|Please Wait|Security check)|cf-browser-verification|challenge-platform|captcha/i;
 
@@ -118,11 +118,13 @@ export function parseHotelHtml(html: string, url: string, town = ""): Scraped {
   const text = clean(root.querySelector("body")?.text || "").slice(0, 20000);
   const pr = String(hotelLd.priceRange || "").match(/\$\s?(\d{2,4})/);
   const st = String(addr.addressRegion || "").trim();
-  const state = STATES.find(([c, n]) => c === st.toUpperCase() || n.toLowerCase() === st.toLowerCase())?.[0] || "";
+  const ac = String((addr as Record<string, unknown>).addressCountry && typeof (addr as Record<string, unknown>).addressCountry === "object" ? ((addr as Record<string, unknown>).addressCountry as { name?: string }).name : addr.addressCountry || "").trim();
+  const country = (/^[A-Z]{2}$/i.test(ac) ? ac.toUpperCase() : COUNTRIES.find(([, n]) => n.toLowerCase() === ac.toLowerCase())?.[0] || parseCountry(`, ${ac}`)) || "";
+  const state = (!country || country === "US") ? STATES.find(([c, n]) => c === st.toUpperCase() || n.toLowerCase() === st.toLowerCase())?.[0] || "" : "";
   const amenities = AMENITIES.filter((a) => new RegExp(`\\b${a.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&").replace(/\s+/g, "[\\s-]+")}\\b`, "i").test(text)).slice(0, 12);
   return {
     description, tagline: ((x) => (aboutUs(x) ? x : ""))(clean(meta("og:title") || root.querySelector("title")?.text).split(/\s[|–—-]\s/)[0].slice(0, 110)),
-    address: clean(addr.streetAddress), town: clean(addr.addressLocality), state, images: imgs.slice(0, 30),
+    address: clean(addr.streetAddress), town: clean(addr.addressLocality), state, country: country === "US" && !state ? "" : country || (state ? "US" : ""), images: imgs.slice(0, 30),
     bookingUrl: /^https:/.test(booking) ? booking : "", priceFrom: pr ? Number(pr[1]) : null, amenities, text,
   };
 }
@@ -164,16 +166,17 @@ export async function autoBuildPage(uid: string, websiteIn: string, opts: { forc
   if (cur.name === "The Willow House" && prof.name) cur.name = prof.name;
   const name = cur.name || prof.name || "";
   const town = cur.town || s?.town || (prof.town || "").split(",")[0].trim();
-  const state = cur.state || s?.state || STATES.find(([c, n]) => new RegExp(`\\b(${c}|${n})\\b`, "i").test(prof.town || ""))?.[0] || "";
-  const fallback = `${name} is a ${prof.rooms ? `${prof.rooms}-room ` : ""}${(prof.type || "boutique hotel").toLowerCase()} in ${town}${state ? `, ${state}` : ""}.${prof.loves && !/Vineyard views, wood-fired/.test(prof.loves) ? ` Guests come for ${prof.loves.replace(/\.$/, "")}.` : ""} Book directly with the hotel for the best rate, with no booking fees and no middleman, or send the team a question from this page: they read every message and reply personally, usually the same day.`;
+  const country = parseCountry(opts.hints?.town || prof.town || "") || (cur.country && cur.country !== "US" ? cur.country : "") || s?.country || "US";
+  const state = country !== "US" ? "" : cur.state || s?.state || STATES.find(([c, n]) => new RegExp(`\\b(${c}|${n})\\b`, "i").test(prof.town || ""))?.[0] || "";
+  const fallback = `${name} is a ${prof.rooms ? `${prof.rooms}-room ` : ""}${(prof.type || "boutique hotel").toLowerCase()} in ${town}${state ? `, ${state}` : country !== "US" ? `, ${COUNTRIES.find(([c]) => c === country)?.[1] || ""}` : ""}.${prof.loves && !/Vineyard views, wood-fired/.test(prof.loves) ? ` Guests come for ${prof.loves.replace(/\.$/, "")}.` : ""} Book directly with the hotel for the best rate, with no booking fees and no middleman, or send the team a question from this page: they read every message and reply personally, usually the same day.`;
   const description = (s?.description && s.description.length >= 200 ? s.description : [s?.description, fallback].filter(Boolean).join("\n\n")).slice(0, 3000);
   const hay = `${description} ${prof.type || ""}`;
   const collections = KINDS.filter(([, r]) => r.test(hay)).map(([k]) => k).slice(0, 3);
   if (!collections.length) collections.push(/inn|b&b|bed and breakfast/i.test(prof.type || "") ? "romantic" : "city");
 
-  if (!name || !town || !state) return { skipped: "need town and state", problems: ["Add your town and state on Hotel page."], published: false };
+  if (!name || !town || (country === "US" && !state)) return { skipped: "need town and place", problems: [country === "US" ? "Add your town and state on Hotel page." : "Add your town on Hotel page."], published: false };
   const saved = await saveOwn(uid, {
-    ...cur, name, town, state, address: cur.address || s?.address || "", tagline: cur.tagline || (s?.tagline && s.tagline.toLowerCase() !== name.toLowerCase() ? s.tagline : ""),
+    ...cur, name, town, state, country, address: cur.address || s?.address || "", tagline: cur.tagline || (s?.tagline && s.tagline.toLowerCase() !== name.toLowerCase() ? s.tagline : ""),
     description, collections, amenities: cur.amenities?.length ? cur.amenities : s?.amenities || [], priceFrom: cur.priceFrom ?? s?.priceFrom ?? null,
     bookingUrl: cur.bookingUrl || s?.bookingUrl || "", website,
   });

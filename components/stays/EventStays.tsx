@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { upcomingEvents, type StayEvent } from "@/lib/eventsServer";
 import { publishedListings } from "@/lib/staysServer";
-import { stateName } from "@/lib/stays";
+import { countryName, stateName } from "@/lib/stays";
 
 export const fmtDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 export const fmtTime = (t?: string) => { if (!t) return ""; const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
@@ -9,12 +9,13 @@ const SEG: Record<string, string> = { Music: "#6d3fd1", Sports: "#1e7a46", "Arts
 export const segColor = (s: string) => SEG[s] || "#2f5d8a";
 
 /** Upcoming events with a place to stay nearby. Used in blog posts and hotel pages. Shows nothing when there is nothing real to show. */
-export async function EventStays({ state, hotel, title, limit = 4 }: { state?: string; hotel?: string; title?: string; limit?: number }) {
+export async function EventStays({ state, country, hotel, title, limit = 4 }: { state?: string; country?: string; hotel?: string; title?: string; limit?: number }) {
   const [all, listings] = await Promise.all([upcomingEvents().catch(() => [] as StayEvent[]), publishedListings().catch(() => [])]);
   const now = Date.now();
   let list = all.filter((e) => e.at > now);
   if (hotel) list = list.filter((e) => e.hotels.some((h) => h.slug === hotel));
-  else if (state) list = list.filter((e) => e.state === state);
+  else if (country) list = list.filter((e) => (e.country || "US") === country);
+  else if (state) list = list.filter((e) => e.state === state && (e.country || "US") === "US");
   // Spread across the calendar: one per name.
   const seen = new Set<string>();
   list = list.filter((e) => { const k = e.name.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, limit);
@@ -38,7 +39,7 @@ export async function EventStays({ state, hotel, title, limit = 4 }: { state?: s
                 </span>
                 <span className="es-main">
                   <b>{e.name}</b>
-                  <span className="muted">{e.venue}, {e.city}{e.time ? ` · ${fmtTime(e.time)}` : ""}</span>
+                  <span className="muted">{e.venue}, {e.city}{e.country && e.country !== "US" ? `, ${countryName(e.country)}` : ""}{e.time ? ` · ${fmtTime(e.time)}` : ""}</span>
                   {h?.l && <span className="es-stay">Stay {h.miles < 1 ? "under a mile" : `${h.miles} mi`} away at {h.l.name}{e.hotels.length > 1 ? ` +${e.hotels.length - 1} more` : ""}</span>}
                 </span>
                 <span className="es-go" aria-hidden>→</span>

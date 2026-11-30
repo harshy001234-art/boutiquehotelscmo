@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { upcomingEvents } from "@/lib/eventsServer";
-import { stateName } from "@/lib/stays";
+import { countryName, stateName } from "@/lib/stays";
 import { fmtDay, fmtTime, segColor } from "@/components/stays/EventStays";
 
 export const revalidate = 1800;
@@ -15,8 +15,10 @@ const serif = { fontFamily: "Georgia, 'Times New Roman', serif", fontWeight: 400
 export default async function EventsHub({ searchParams }: { searchParams: Promise<{ s?: string }> }) {
   const { s } = await searchParams;
   const all = (await upcomingEvents().catch(() => [])).filter((e) => e.at > Date.now());
-  const states = [...new Set(all.map((e) => e.state))].filter(Boolean).sort();
-  const list = s ? all.filter((e) => e.state === s) : all;
+  const reg = (e: { state?: string; country?: string }) => (!e.country || e.country === "US" ? e.state || "" : `c-${e.country}`);
+  const regLabel = (r: string) => (r.startsWith("c-") ? countryName(r.slice(2)) : stateName(r));
+  const states = [...new Set(all.map(reg))].filter(Boolean).sort((a, b) => regLabel(a).localeCompare(regLabel(b)));
+  const list = s ? all.filter((e) => reg(e) === s) : all;
   const months = new Map<string, typeof list>();
   for (const e of list.slice(0, 300)) { const k = e.date.slice(0, 7); months.set(k, [...(months.get(k) || []), e]); }
   return (
@@ -27,7 +29,7 @@ export default async function EventsHub({ searchParams }: { searchParams: Promis
         <p className="lead" style={{ maxWidth: 600 }}>Concerts, games and festivals coming up, each with small independent hotels close by. Book on the hotel&apos;s own site, with no booking fees.</p>
         {states.length > 1 && <nav className="chips" aria-label="Filter by state">
           <Link href="/stays/events" className="pill" style={{ background: !s ? "var(--ink)" : "#f0ece2", color: !s ? "#fff" : "inherit", textDecoration: "none" }}>All</Link>
-          {states.map((st) => <Link key={st} href={`/stays/events?s=${st}`} className="pill" style={{ background: s === st ? "var(--ink)" : "#f0ece2", color: s === st ? "#fff" : "inherit", textDecoration: "none" }}>{stateName(st)}</Link>)}
+          {states.map((st) => <Link key={st} href={`/stays/events?s=${st}`} className="pill" style={{ background: s === st ? "var(--ink)" : "#f0ece2", color: s === st ? "#fff" : "inherit", textDecoration: "none" }}>{regLabel(st)}</Link>)}
         </nav>}
       </section>
       <section className="container" style={{ padding: "8px 24px 70px" }}>
@@ -38,7 +40,7 @@ export default async function EventsHub({ searchParams }: { searchParams: Promis
             <div className="ev-list">{evs.map((e) => (
               <Link key={e.slug} href={`/stays/events/${e.slug}`} className="ev-line" style={{ ["--ev" as string]: segColor(e.segment) }}>
                 <span className="ev-when"><b>{fmtDay(e.date)}</b>{e.time && <small>{fmtTime(e.time)}</small>}</span>
-                <span className="ev-what"><b>{e.name}</b><small className="muted">{e.venue}, {e.city}{e.state ? `, ${e.state}` : ""}</small></span>
+                <span className="ev-what"><b>{e.name}</b><small className="muted">{e.venue}, {e.city}{e.country && e.country !== "US" ? `, ${countryName(e.country)}` : e.state ? `, ${e.state}` : ""}</small></span>
                 <span className="ev-n">{e.hotels.length} {e.hotels.length === 1 ? "hotel" : "hotels"} nearby →</span>
               </Link>))}</div>
           </div>

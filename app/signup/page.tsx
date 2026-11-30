@@ -112,7 +112,7 @@ export default function SignupPage() {
               <label className="field">Hotel website<input className="input" inputMode="url" autoComplete="url" placeholder="willowhouse.com" value={hotel.website} onChange={(e) => setHotel({ ...hotel, website: e.target.value })} />
                 <span className="muted" style={{ fontSize: 12.5, fontWeight: 400 }}>We build your free hotel page from it, with your photos and words, so travellers can find you. You can edit it any time.</span></label>
               <div className="grid-2" style={{ gridTemplateColumns: "minmax(0,1.4fr) minmax(0,1fr)", gap: 12 }}>
-                <label className="field">Town, state<input className="input" placeholder="Healdsburg, CA" value={hotel.town} onChange={(e) => setHotel({ ...hotel, town: e.target.value })} /></label>
+                <label className="field">Town, state or country<input className="input" placeholder="Healdsburg, CA · Lisbon, Portugal" value={hotel.town} onChange={(e) => setHotel({ ...hotel, town: e.target.value })} /></label>
                 <label className="field">Rooms<input className="input" type="number" min={1} placeholder="24" value={hotel.rooms} onChange={(e) => setHotel({ ...hotel, rooms: e.target.value })} /></label>
               </div>
               <div className="field"><span>Type of property</span>

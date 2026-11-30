@@ -5,7 +5,7 @@ import { adminAuth, adminDb } from "./firebaseAdmin";
 import { InboxError } from "./inbox/server";
 import { brevoSend } from "./inbox/automation";
 import { extract, type Lead } from "./inbox/analyze";
-import { AMENITIES, COLLECTIONS, SECTIONS, STATES, publishProblems, slugify, stateName, type Listing } from "./stays";
+import { AMENITIES, COLLECTIONS, COUNTRY_CODES, SECTIONS, STATES, parseCountry, placeName, publishProblems, slugify, type Listing } from "./stays";
 
 export const STAYS_TAG = "stays";
 const db = () => { const d = adminDb(); if (!d) throw new InboxError("Hotel pages aren't switched on yet.", 503); return d; };
@@ -53,7 +53,8 @@ export async function getOwn(uid: string) {
     const d = await col().doc(slug).get();
     if (d.exists) { const l = d.data() as Listing; return { listing: { ...l, ...fromProfile(p) }, problems: publishProblems(l) }; }
   }
-  const draft: Partial<Listing> = { name: p.name || "", town: (p.town || "").split(",")[0].trim(), state: (STATES.find(([c, n]) => new RegExp(`\\b(${c}|${n})\\b`, "i").test(p.town || ""))?.[0]) || "",
+  const draftCountry = parseCountry(p.town || "") || "US";
+  const draft: Partial<Listing> = { name: p.name || "", town: (p.town || "").split(",")[0].trim(), country: draftCountry, state: draftCountry !== "US" ? "" : (STATES.find(([c, n]) => new RegExp(`\\b(${c}|${n})\\b`, "i").test(p.town || ""))?.[0]) || "",
     address: p.address || "", tagline: "", description: "", photos: [], collections: [], amenities: [], highlights: [], sections: {}, nearby: [], faqs: [], priceFrom: null, bookingUrl: url(p.bookingUrl), website: url(p.website), color: p.color, published: false, ...fromProfile(p) };
   return { listing: draft, problems: publishProblems(draft) };
 }
@@ -63,15 +64,16 @@ export async function saveOwn(uid: string, input: Partial<Listing>) {
   let slug = await ownSlug(uid);
   const name = clip(input.name, 120), town = clip(input.town, 80);
   if (!name || !town) throw new InboxError("Add your hotel's name and town.");
-  const state = STATES.some(([c]) => c === input.state) ? String(input.state) : "";
-  if (!state) throw new InboxError("Pick your state.");
+  const country = COUNTRY_CODES.includes(String(input.country || "US")) ? String(input.country || "US") : "US";
+  const state = country === "US" && STATES.some(([c]) => c === input.state) ? String(input.state) : "";
+  if (country === "US" && !state) throw new InboxError("Pick your state.");
   const existing = slug ? ((await col().doc(slug).get()).data() as Listing | undefined) : undefined;
   if (!existing) { slug = await slugFor(uid, name, town); }
   const now = Date.now();
   const keepPhotos = new Map((existing?.photos || []).map((x) => [x.id, x]));
   const photos = (Array.isArray(input.photos) ? input.photos : existing?.photos || []).filter((x) => keepPhotos.has(x.id)).map((x) => ({ ...keepPhotos.get(x.id)!, alt: clip(x.alt, 140) }));
   const l: Listing = {
-    slug: slug!, uid, name, town, state, area: clip(input.area, 60), address: clip(input.address, 200),
+    slug: slug!, uid, name, town, state, country, area: clip(input.area, 60), address: clip(input.address, 200),
     tagline: clip(input.tagline, 120), description: clip(input.description, 6000),
     photos, collections: (input.collections || []).filter((c) => COLLECTIONS.some((x) => x.id === c)).slice(0, 5),
     amenities: (input.amenities || []).filter((a) => AMENITIES.includes(a)).slice(0, 20),
@@ -221,6 +223,6 @@ export async function enquire(input: EnquiryInput, ip: string, site: string) {
   if (!to) { try { to = (await adminAuth()?.getUser(l.uid))?.email || ""; } catch { /* no owner email */ } }
   const lines = [summary, input.occasion && input.occasion !== "stay" ? `Occasion: ${input.occasion}` : ""].filter(Boolean).join("<br>");
   if (to) await brevoSend(to, `New enquiry from ${name} on your hotel page`, `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a"><p style="font-size:20px;color:#001f1f;margin:0 0 10px">New enquiry for ${esc(l.name)}</p><p><b>${esc(name)}</b> (${esc(email)})</p>${lines ? `<p>${lines}</p>` : ""}<p style="background:#f7f6f2;padding:12px;border-radius:10px;white-space:pre-wrap">${esc(message)}</p><p><a href="${site}/inbox">Reply from your inbox</a> or simply reply to ${esc(email)}.</p></div>`).catch((e) => console.error("stays notify", e));
-  await brevoSend(email, `Your enquiry to ${l.name}`, `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a"><p>Hi ${esc(name.split(" ")[0])},</p><p>Your enquiry has been sent to <b>${esc(l.name)}</b> in ${esc(l.town)}, ${esc(stateName(l.state))}. They'll reply to you directly at this address.</p>${lines ? `<p>${lines}</p>` : ""}<p style="background:#f7f6f2;padding:12px;border-radius:10px;white-space:pre-wrap">${esc(message)}</p><p style="font-size:13px;color:#5c7070">Sent from <a href="${site}/stays/hotel/${l.slug}">${esc(l.name)}'s page</a> on boutiquehotelscmo. We never charge a booking fee.</p></div>`, { name: l.name, replyTo: profile.replyEmail || to || undefined }).catch((e) => console.error("stays confirm", e));
+  await brevoSend(email, `Your enquiry to ${l.name}`, `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a"><p>Hi ${esc(name.split(" ")[0])},</p><p>Your enquiry has been sent to <b>${esc(l.name)}</b> in ${esc(placeName(l))}. They'll reply to you directly at this address.</p>${lines ? `<p>${lines}</p>` : ""}<p style="background:#f7f6f2;padding:12px;border-radius:10px;white-space:pre-wrap">${esc(message)}</p><p style="font-size:13px;color:#5c7070">Sent from <a href="${site}/stays/hotel/${l.slug}">${esc(l.name)}'s page</a> on boutiquehotelscmo. We never charge a booking fee.</p></div>`, { name: l.name, replyTo: profile.replyEmail || to || undefined }).catch((e) => console.error("stays confirm", e));
   return { ok: true };
 }

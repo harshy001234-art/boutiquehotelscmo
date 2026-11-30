@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { listingBySlug, publishedListings } from "@/lib/staysServer";
-import { COLLECTIONS, SECTIONS, money, photoUrl, stateName, stateSlug } from "@/lib/stays";
+import { COLLECTIONS, SECTIONS, money, photoUrl, placeName, regionHref, regionName, sameRegion } from "@/lib/stays";
 import { EnquiryForm } from "@/components/stays/EnquiryForm";
 import { HotelCard } from "@/components/stays/HotelCard";
 import { jsonLdScript } from "@/lib/seo";
@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const l = await listingBySlug(slug);
   if (!l) return { title: "Hotel not found", robots: { index: false } };
-  const where = `${l.town}, ${stateName(l.state)}`;
+  const where = placeName(l);
   const desc = (l.tagline ? `${l.tagline}. ` : "") + l.description.replace(/\s+/g, " ").slice(0, 150);
   return {
     title: `${l.name}, ${where}: Boutique Hotel, Book Direct`,
@@ -30,14 +30,14 @@ export default async function HotelPage({ params }: { params: Promise<{ slug: st
   const l = await listingBySlug(slug);
   if (!l) notFound();
   const c = l.color || "#1f3b33";
-  const where = `${l.town}, ${stateName(l.state)}`;
-  const more = (await publishedListings()).filter((x) => x.state === l.state && x.slug !== l.slug).slice(0, 3);
+  const where = placeName(l);
+  const more = (await publishedListings()).filter((x) => sameRegion(x, l) && x.slug !== l.slug).slice(0, 3);
   const pol = l.policies;
   const policyRows = [["Check-in", pol.checkIn], ["Check-out", pol.checkOut], ["Cancellation", pol.cancellation], ["Breakfast", pol.breakfast], ["Parking", pol.parking], ["Pets", pol.pets]].filter(([, v]) => v) as [string, string][];
   const ld = [{
     "@context": "https://schema.org", "@type": "Hotel", name: l.name, url: `${SITE}/stays/hotel/${l.slug}`, description: l.description.slice(0, 500),
     image: l.photos.map((p) => `${SITE}${photoUrl(l.slug, p)}`),
-    address: { "@type": "PostalAddress", ...(l.address ? { streetAddress: l.address } : {}), addressLocality: l.town, addressRegion: l.state, addressCountry: "US" },
+    address: { "@type": "PostalAddress", ...(l.address ? { streetAddress: l.address } : {}), addressLocality: l.town, ...(l.state ? { addressRegion: l.state } : {}), addressCountry: l.country || "US" },
     ...(l.priceFrom ? { priceRange: `From ${money(l.priceFrom)} per night` } : {}),
     ...(l.amenities.length ? { amenityFeature: l.amenities.map((a) => ({ "@type": "LocationFeatureSpecification", name: a, value: true })) } : {}),
     ...(pol.checkIn ? { checkinTime: pol.checkIn } : {}), ...(pol.checkOut ? { checkoutTime: pol.checkOut } : {}),
@@ -45,7 +45,7 @@ export default async function HotelPage({ params }: { params: Promise<{ slug: st
   }, {
     "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
       { "@type": "ListItem", position: 1, name: "Stays", item: `${SITE}/stays` },
-      { "@type": "ListItem", position: 2, name: stateName(l.state), item: `${SITE}/stays/${stateSlug(l.state)}` },
+      { "@type": "ListItem", position: 2, name: regionName(l), item: `${SITE}${regionHref(l)}` },
       { "@type": "ListItem", position: 3, name: l.name, item: `${SITE}/stays/hotel/${l.slug}` },
     ] }, ...((l.faqs || []).length ? [{ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: (l.faqs || []).map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }] : [])];
   const [cover, ...rest] = l.photos;
@@ -55,7 +55,7 @@ export default async function HotelPage({ params }: { params: Promise<{ slug: st
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(ld)} />
       <div className="container" style={{ padding: "26px 24px 0" }}>
-        <nav aria-label="Breadcrumb" className="muted" style={{ fontSize: 13 }}><Link href="/stays">Stays</Link> / <Link href={`/stays/${stateSlug(l.state)}`}>{stateName(l.state)}</Link> / {l.name}</nav>
+        <nav aria-label="Breadcrumb" className="muted" style={{ fontSize: 13 }}><Link href="/stays">Stays</Link> / <Link href={regionHref(l)}>{regionName(l)}</Link> / {l.name}</nav>
       </div>
       <section className="container" style={{ padding: "14px 24px 0" }}>
         <div className="stay-gallery">
@@ -120,7 +120,7 @@ export default async function HotelPage({ params }: { params: Promise<{ slug: st
         <a href="#enquire" className={l.bookingUrl ? "btn btn-o" : "btn"} style={{ flex: 1, ...(l.bookingUrl ? { background: "#fff" } : { background: c, borderColor: c }) }}>Ask the hotel</a>
       </div>
       {more.length > 0 && <section className="container" style={{ paddingBottom: 30 }}>
-        <h2 style={{ fontSize: 24, marginBottom: 16 }}>More boutique hotels in {stateName(l.state)}</h2>
+        <h2 style={{ fontSize: 24, marginBottom: 16 }}>More boutique hotels in {regionName(l)}</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 24 }}>{more.map((x) => <HotelCard key={x.slug} l={x} />)}</div>
       </section>}
     </>

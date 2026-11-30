@@ -8,7 +8,9 @@ export type Listing = {
   uid: string;
   name: string;
   town: string;
-  state: string; // two-letter code
+  state: string; // two-letter US state code; empty outside the US
+  /** ISO 3166 country code; missing on older pages means "US". */
+  country?: string;
   area?: string; // e.g. "Hudson Valley"
   address?: string;
   tagline: string;
@@ -82,8 +84,9 @@ export const photoUrl = (slug: string, p: { id: string; v: number }) => `/stays/
 /** What a page needs before it can go live, so every published page is useful. */
 export function publishProblems(l: Partial<Listing>) {
   const out: string[] = [];
+  const cc = l.country || "US";
   if (!l.name?.trim()) out.push("Add your hotel's name.");
-  if (!l.town?.trim() || !l.state) out.push("Add your town and state.");
+  if (!l.town?.trim() || (cc === "US" ? !l.state : !COUNTRY_CODES.includes(cc))) out.push(cc === "US" ? "Add your town and state." : "Add your town and country.");
   if ((l.description || "").trim().length < 200) out.push("Write a description of at least 200 characters, in your own words.");
   if ((l.photos || []).length < 3) out.push("Add at least 3 photos of your own.");
   if (!(l.collections || []).length) out.push("Pick at least one kind of stay.");
@@ -91,3 +94,29 @@ export function publishProblems(l: Partial<Listing>) {
 }
 
 export const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+
+
+/* ---------- Worldwide: countries ---------- */
+export const COUNTRY_CODES = "US CA MX GB IE FR IT ES PT DE NL BE LU CH AT DK NO SE FI IS PL CZ SK HU SI HR BA RS ME MK AL GR CY MT TR RO BG MD UA EE LV LT GE AM AZ IN LK NP BT BD MV PK AE SA QA BH OM KW JO IL EG MA TN ZA KE TZ UG RW ET NA BW ZW ZM MU SC MG GH NG SN CI CV TH VN KH LA MY SG ID PH JP KR TW HK MO CN MN AU NZ FJ PF NC BR AR CL PE CO EC UY PY BO VE CR PA GT BZ HN NI SV DO JM BS BB TT CU PR LC AG KN VC GD AW CW TC KY BM VG VI".split(" ");
+const dn = (() => { try { return new Intl.DisplayNames(["en"], { type: "region" }); } catch { return null; } })();
+export const countryName = (cc?: string) => (cc ? (cc === "US" ? "United States" : dn?.of(cc) || cc) : "");
+export const COUNTRIES: [string, string][] = COUNTRY_CODES.map((c) => [c, countryName(c)] as [string, string]).sort((a, b) => (a[0] === "US" ? -1 : b[0] === "US" ? 1 : a[1].localeCompare(b[1])));
+export const countrySlug = (cc: string) => countryName(cc).toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/&/g, "and").replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
+export const countryFromSlug = (slug: string) => COUNTRY_CODES.find((c) => countrySlug(c) === slug) || null;
+const ALIASES: Record<string, string> = { usa: "US", "u.s.": "US", "u.s.a.": "US", america: "US", uk: "GB", england: "GB", scotland: "GB", wales: "GB", britain: "GB", "great britain": "GB", uae: "AE", dubai: "AE", holland: "NL", "south korea": "KR", korea: "KR", "czech republic": "CZ", turkiye: "TR", bali: "ID" };
+/** Country from free text like "Jaipur, India", "Lisbon, PT" or "Stowe, VT" (US state means US). */
+export function parseCountry(text: string): string {
+  const t = ` ${text.toLowerCase()} `;
+  for (const [a, c] of Object.entries(ALIASES)) if (new RegExp(`[\\s,]${a.replace(/\./g, "\\.")}[\\s,.]`).test(t)) return c;
+  for (const [c, n] of COUNTRIES) if (c !== "US" && t.includes(` ${n.toLowerCase()}`)) return c;
+  const last = text.split(",").pop()?.trim() || "";
+  if (/^[A-Za-z]{2}$/.test(last)) { const up = last.toUpperCase(); if (STATES.some(([s]) => s === up)) return "US"; if (COUNTRY_CODES.includes(up)) return up; }
+  if (STATES.some(([, n]) => t.includes(` ${n.toLowerCase()}`)) || /united states/.test(t)) return "US";
+  return "";
+}
+export const isUS = (l: { country?: string }) => !l.country || l.country === "US";
+/** "Stowe, Vermont" or "Jaipur, India". */
+export const placeName = (l: { town: string; state?: string; country?: string }) => `${l.town}, ${isUS(l) ? stateName(l.state || "") : countryName(l.country)}`;
+export const regionName = (l: { state?: string; country?: string }) => (isUS(l) ? stateName(l.state || "") : countryName(l.country));
+export const regionHref = (l: { state?: string; country?: string }) => (isUS(l) ? `/stays/${stateSlug(l.state || "")}` : `/stays/in/${countrySlug(l.country!)}`);
+export const sameRegion = (a: { state?: string; country?: string }, b: { state?: string; country?: string }) => (isUS(a) && isUS(b) ? a.state === b.state : (a.country || "US") === (b.country || "US"));

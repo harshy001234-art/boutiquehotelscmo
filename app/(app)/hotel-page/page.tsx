@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Notice } from "@/components/Notice";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
-import { AMENITIES, COLLECTIONS, FOCUS_STATES, SECTIONS, STATES, contentWords, photoUrl, publishProblems, type Listing } from "@/lib/stays";
+import { AMENITIES, COLLECTIONS, COUNTRIES, FOCUS_STATES, SECTIONS, STATES, contentWords, photoUrl, publishProblems, type Listing } from "@/lib/stays";
 
 /** Shrink a photo in the browser before upload: max 1600px, WebP (JPEG fallback). */
 async function shrink(file: File): Promise<string> {
@@ -92,8 +92,13 @@ export default function HotelPageEditor() {
           <label className="field">Town<input className="input" value={l.town || ""} onChange={(e) => set({ town: e.target.value })} placeholder="Stowe" /></label>
         </div>
         <div className="grid-2" style={{ gap: 12 }}>
-          <label className="field">State<select className="input" value={l.state || ""} onChange={(e) => set({ state: e.target.value })}><option value="">Choose…</option>{states.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></label>
-          <label className="field">Area <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Optional, e.g. Hudson Valley</span><input className="input" value={l.area || ""} onChange={(e) => set({ area: e.target.value })} /></label>
+          <label className="field">Country<select className="input" value={l.country || "US"} onChange={(e) => set({ country: e.target.value, ...(e.target.value !== "US" ? { state: "" } : {}) })}>{COUNTRIES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></label>
+          {(l.country || "US") === "US"
+            ? <label className="field">State<select className="input" value={l.state || ""} onChange={(e) => set({ state: e.target.value })}><option value="">Choose…</option>{states.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></label>
+            : <span />}
+        </div>
+        <div className="grid-2" style={{ gap: 12 }}>
+          <label className="field">Area <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Optional, e.g. Hudson Valley, Tuscany, Goa</span><input className="input" value={l.area || ""} onChange={(e) => set({ area: e.target.value })} /></label>
         </div>
         <label className="field">One line about your hotel<input className="input" maxLength={120} value={l.tagline || ""} onChange={(e) => set({ tagline: e.target.value })} placeholder="A 12-room lodge at the foot of Mount Mansfield" /></label>
         <label className="field">Description <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>In your own words: the rooms, the setting, what guests love. {(l.description || "").length}/200+</span>

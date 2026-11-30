@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { publishedListings } from "@/lib/staysServer";
-import { COLLECTIONS, FOCUS_STATES, stateName, stateSlug } from "@/lib/stays";
+import { COLLECTIONS, FOCUS_STATES, countryName, countrySlug, stateName, stateSlug } from "@/lib/stays";
 import { stateIntro } from "@/lib/staysCopy";
 import { Browse } from "@/components/stays/Browse";
 import { Art, COLLECTION_SCENE, STATE_SCENE } from "@/components/stays/Art";
@@ -10,7 +10,7 @@ import { jsonLdScript } from "@/lib/seo";
 export const revalidate = 300;
 export const metadata: Metadata = {
   title: { absolute: "Boutique Hotels: Discover Unique Stays and Book Direct | boutiquehotelscmo" },
-  description: "Find independent boutique hotels in New York, California, Vermont and beyond. Every page is written by the hotel itself. Book direct, with no booking fees.",
+  description: "Find independent boutique hotels in the US and around the world. Every page is written by the hotel itself. Book direct, with no booking fees.",
   alternates: { canonical: "/stays" },
   openGraph: { title: "Discover boutique hotels. Book direct.", description: "Independent hotels, in their own words. No booking fees.", url: "/stays" },
 };
@@ -21,7 +21,8 @@ export default async function StaysHome({ searchParams }: { searchParams: Promis
   const listings = await publishedListings();
   const { c, q } = await searchParams;
   const counts = new Map<string, number>();
-  for (const l of listings) counts.set(l.state, (counts.get(l.state) || 0) + 1);
+  const world = new Map<string, number>();
+  for (const l of listings) { if (l.country && l.country !== "US") world.set(l.country, (world.get(l.country) || 0) + 1); else counts.set(l.state, (counts.get(l.state) || 0) + 1); }
   const ld = { "@context": "https://schema.org", "@type": "CollectionPage", name: "Boutique hotels", url: "https://boutiquehotelscmo.com/stays",
     mainEntity: { "@type": "ItemList", itemListElement: listings.slice(0, 30).map((l, i) => ({ "@type": "ListItem", position: i + 1, url: `https://boutiquehotelscmo.com/stays/hotel/${l.slug}`, name: l.name })) } };
   const filtering = !!(c || q);
@@ -89,6 +90,10 @@ export default async function StaysHome({ searchParams }: { searchParams: Promis
           ))}
         </div>
         {[...counts.keys()].filter((s) => !FOCUS_STATES.includes(s)).length > 0 && <div className="chips">{[...counts.keys()].filter((s) => !FOCUS_STATES.includes(s)).map((s) => <Link key={s} href={`/stays/${stateSlug(s)}`} className="chip-btn" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>{stateName(s)} <span style={{ opacity: 0.6, marginLeft: 6 }}>{counts.get(s)}</span></Link>)}</div>}
+        {world.size > 0 && <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
+          <span className="st-kicker">Around the world</span>
+          <div className="chips">{[...world].sort((a, b) => b[1] - a[1]).map(([c, n]) => <Link key={c} href={`/stays/in/${countrySlug(c)}`} className="chip-btn" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>{countryName(c)} <span style={{ opacity: 0.6, marginLeft: 6 }}>{n}</span></Link>)}</div>
+        </div>}
       </section>
 
       {!listings.length && !filtering && (

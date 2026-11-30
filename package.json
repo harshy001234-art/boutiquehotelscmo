@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@mlc-ai/web-llm": "^0.2.89",
+    "@photostructure/tz-lookup": "^11.8.0",
     "chrono-node": "^2.10.3",
     "dodopayments": "^2.63.1",
     "firebase": "^13.4.0",
