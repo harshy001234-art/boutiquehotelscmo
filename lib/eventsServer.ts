@@ -142,10 +142,10 @@ async function fromSeatGeek(points: Geo[]): Promise<Raw[]> {
       const j = (await r.json().catch(() => ({}))) as { events?: SgEv[] };
       for (const e of j.events || []) {
         if (JUNK.test(e.title) || !e.venue?.location) continue;
-        const tax = e.taxonomies?.[0]?.name || e.type;
+        const tax = e.taxonomies?.[e.taxonomies.length - 1]?.name || e.type;
         const seg = /sport|nba|nfl|mlb|nhl|ncaa|mls|soccer|football|baseball|hockey|basketball/i.test(tax) ? "Sports" : /concert|music|festival/i.test(tax) ? "Music" : /theat|broadway|comedy|dance|classical|opera/i.test(tax) ? "Arts & Theatre" : "Miscellaneous";
         out.push({ id: `sg-${e.id}`, name: e.title, date: e.datetime_local.slice(0, 10), time: e.datetime_local.slice(11, 16), at: Date.parse(`${e.datetime_utc}Z`), venue: e.venue.name, venueAddress: e.venue.address,
-          city: e.venue.city, state: (e.venue.country || "US") === "US" ? e.venue.state : "", country: e.venue.country || "US", lat: e.venue.location.lat, lng: e.venue.location.lon, segment: seg, genre: tax.replace(/_/g, " "), ticketUrl: e.url, priceMin: e.stats?.lowest_price ?? null, source: "seatgeek", venueKey: `sg-${e.venue.id}` });
+          city: e.venue.city, state: (e.venue.country || "US") === "US" ? e.venue.state : "", country: e.venue.country || "US", lat: e.venue.location.lat, lng: e.venue.location.lon, segment: seg, genre: ((g) => (/^(nba|nfl|nhl|mlb|mls|ncaa|wnba|ufc|wwe|pga)/i.test(g) ? g.toUpperCase() : g.replace(/\b\w/g, (c) => c.toUpperCase())))(tax.replace(/_/g, " ")), ticketUrl: e.url, priceMin: e.stats?.lowest_price ?? null, source: "seatgeek", venueKey: `sg-${e.venue.id}` });
       }
       if ((j.events || []).length < 100) break;
     }

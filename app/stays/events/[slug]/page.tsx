@@ -63,7 +63,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <span className="ev-wd">{checkIn.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })}</span>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
-          <span className="ev-tag">{e.genre ? `${e.segment} · ${e.genre}` : e.segment}</span>
+          <span className="ev-tag">{e.genre && e.genre.toLowerCase() !== e.segment.toLowerCase() ? `${e.segment} · ${e.genre}` : e.segment}</span>
           <h1 style={{ ...serif, fontSize: "clamp(30px,4.4vw,52px)", lineHeight: 1.04, letterSpacing: "-0.015em" }}>Where to stay for {e.name}</h1>
           <p className="muted" style={{ fontSize: 17 }}>{e.venue}{e.venueAddress ? `, ${e.venueAddress}` : ""}, {e.city}{e.state ? `, ${e.state}` : e.country && e.country !== "US" ? `, ${countryName(e.country)}` : ""} · {day}{e.time ? ` at ${fmtTime(e.time)}` : ""}</p>
           {past ? <p className="notice">This event has passed. See what&apos;s coming up below.</p>
