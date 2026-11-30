@@ -9,11 +9,11 @@ const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US"
 
 const STEPS = ["Reading your website", "Picking your best photos", "Writing your description", "Finding your booking link", "Putting your page live"];
 /** While the page is built: each step appears in turn, works for a moment, then ticks off. The last one keeps working until the page is live. */
-function BuildSteps({ site }: { site: string }) {
+export function BuildSteps({ site, light }: { site: string; light?: boolean }) {
   const [n, setN] = useState(0);
   useEffect(() => { const t = setInterval(() => setN((x) => Math.min(STEPS.length - 1, x + 1)), 6000); return () => clearInterval(t); }, []);
   return (
-    <div className="demand-status bs">
+    <div className={light ? "bs light" : "demand-status bs"}>
       <div className="bs-top"><span className="bs-ring" aria-hidden /><b>Building your page{site ? ` from ${site.replace(/^https?:\/\//, "").replace(/\/$/, "")}` : ""}</b><span className="muted" style={{ marginLeft: "auto", fontSize: 13 }}>About a minute</span></div>
       <div className="bs-bar" aria-hidden><i style={{ width: `${((n + 1) / STEPS.length) * 100}%` }} /></div>
       <ol className="bs-steps">

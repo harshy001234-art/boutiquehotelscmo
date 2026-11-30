@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { BuildSteps } from "@/components/DemandEngine";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
@@ -68,7 +69,7 @@ export default function Welcome() {
         {noSite ? (
           <Step state="warn" title="Add your website" detail={<>We build your page from it. <Link href="/dashboard">Add it on your dashboard →</Link></>} />
         ) : <>
-          <Step state={reading ? "now" : "done"} title={reading ? `Reading ${site || "your website"}…` : `Read ${site || "your website"}`} detail={!reading && d ? `${d.photos} photo${d.photos === 1 ? "" : "s"} and your description` : undefined} />
+          {reading ? <li className="wl-build"><BuildSteps site={site || ""} light /></li> : <Step state="done" title={`Read ${site || "your website"}`} detail={d ? `${d.photos} photo${d.photos === 1 ? "" : "s"} and your description` : undefined} />}
           {!reading && <Step state={live ? "done" : "warn"} title={live ? "Your hotel page is live" : "Your page needs one more thing"}
             detail={live ? <Link href={`/stays/hotel/${d!.slug}`} target="_blank" className="wl-link">View your page ↗</Link> : d?.problems.length ? <>{d.problems.join(" ")} <Link href="/hotel-page">Finish on Hotel page →</Link></> : undefined} />}
           {live && <Step state={events.length ? "done" : looking ? "now" : "skip"} title={events.length ? `${d?.eventsCount || events.length} events near you, each with a page` : looking ? "Finding concerts, games and shows near you…" : "No big events nearby right now"}
