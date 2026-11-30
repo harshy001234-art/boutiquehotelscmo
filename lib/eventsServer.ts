@@ -269,3 +269,25 @@ export const eventBySlug = unstable_cache(async (slug: string) => {
 }, ["events-one"], { revalidate: 1800, tags: [EVENTS_TAG] });
 
 export const eventsForHotel = async (slug: string, n = 6) => (await upcomingEvents()).filter((e) => e.at > Date.now() && e.hotels.some((h) => h.slug === slug)).slice(0, n);
+
+/** Diagnostics: what each source finds around a point, without saving anything. */
+export async function previewSources(lat: number, lng: number) {
+  const g: Geo & { city: string; state: string } = { lat, lng, city: "x", state: "" };
+  const out: Record<string, unknown> = {};
+  for (const [name, fn] of [["espn", () => fromEspn()], ["seatgeek", () => fromSeatGeek([g])], ["ticketmaster", () => fromTicketmaster([g])]] as [string, () => Promise<Raw[]>][]) {
+    const t = Date.now();
+    try {
+      const raws = await fn();
+      if (name === "espn") {
+        // Only venues in the same city area matter; locate a few to prove the path works.
+        const close = raws.filter((r) => r.lat == null);
+        const sample = [...new Map(close.map((r) => [r.venueKey, r])).values()].slice(0, 400);
+        const d = db();
+        if (d) for (const r of sample) { const s = await d.collection("venueGeo").doc(r.venueKey.replace(/\//g, "-")).get(); if (s.exists) { const v = s.data() as { lat: number; lng: number }; if (v.lat) { r.lat = v.lat; r.lng = v.lng; } } }
+      }
+      const near = raws.filter((r) => r.lat != null && miles(g, { lat: r.lat, lng: r.lng! }) <= RADIUS_MI);
+      out[name] = { total: raws.length, nearby: near.length, ms: Date.now() - t, sample: near.slice(0, 5).map((r) => `${r.date} ${r.time || ""} · ${r.name} · ${r.venue}`) };
+    } catch (e) { out[name] = { error: (e as Error).message }; }
+  }
+  return out;
+}
