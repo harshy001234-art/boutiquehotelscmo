@@ -5,6 +5,8 @@ import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { postBySlug, publishedPosts } from "@/lib/blogServer";
 import { WillowArt } from "@/components/WillowArt";
 import { ReadingProgress, Share } from "@/components/blog/PostExtras";
+import { EventStays } from "@/components/stays/EventStays";
+import { STATES } from "@/lib/stays";
 import { colorsFor, fmtPostDate, headingsOf, imageUrl, renderMarkdown, siteUrl } from "@/lib/blogCms";
 
 export const revalidate = 300;
@@ -40,6 +42,13 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   if (slug !== post.slug) permanentRedirect(`/blog/${post.slug}`);
   const [bg, ink] = colorsFor(post.category);
   const html = renderMarkdown(post.body);
+  // Event Radar widget: [[events]] or [[events NY]] in the post places it; otherwise it goes after the post,
+  // using the state the post is about (if any).
+  const SC = /<p>\s*\[\[events(?:\s+([A-Za-z]{2}))?\]\]\s*<\/p>/i;
+  const scm = SC.exec(html);
+  const parts = scm ? [html.slice(0, scm.index), html.slice(scm.index + scm[0].length)] : [html];
+  const text = `${post.title} ${post.body}`;
+  const postState = (scm?.[1] || "").toUpperCase() || STATES.find(([, n]) => n.length > 4 && new RegExp(`\\b${n}\\b`).test(text))?.[0];
   const toc = headingsOf(post.body).filter((h) => h.depth === 2);
   const related = (await publishedPosts()).filter((p) => p.slug !== post.slug).sort((a, b) => Number(b.category === post.category) - Number(a.category === post.category)).slice(0, 3);
   const url = `${siteUrl}/blog/${post.slug}`;
@@ -89,7 +98,10 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
 
           <div className="post-grid" style={{ marginTop: 48 }}>
             <div className="col">
-              <div className="prose" dangerouslySetInnerHTML={{ __html: html }} />
+              <div className="prose" dangerouslySetInnerHTML={{ __html: parts[0] }} />
+              {scm && <EventStays state={postState} />}
+              {parts[1] && <div className="prose" dangerouslySetInnerHTML={{ __html: parts[1] }} />}
+              {!scm && <EventStays state={postState} />}
               {post.tags?.length > 0 && <div className="chips" style={{ marginTop: 36 }}>{post.tags.map((t) => <span key={t} className="pill" style={{ background: "#f3f1ea", fontSize: 13 }}>#{t}</span>)}</div>}
               <div style={{ marginTop: 36, paddingTop: 24, borderTop: "1px solid #e6e2d8" }}><Share url={url} title={post.title} /></div>
               <div style={{ marginTop: 32, background: "var(--meadow)", borderRadius: 22, padding: 28, display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", justifyContent: "space-between" }}>

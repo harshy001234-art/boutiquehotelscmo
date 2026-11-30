@@ -6,6 +6,7 @@ import { COLLECTIONS, SECTIONS, money, photoUrl, stateName, stateSlug } from "@/
 import { EnquiryForm } from "@/components/stays/EnquiryForm";
 import { HotelCard } from "@/components/stays/HotelCard";
 import { jsonLdScript } from "@/lib/seo";
+import { EventStays } from "@/components/stays/EventStays";
 
 export const revalidate = 300;
 const SITE = "https://boutiquehotelscmo.com";
@@ -100,12 +101,13 @@ export default async function HotelPage({ params }: { params: Promise<{ slug: st
             <h2 className="stay-h2">Questions guests ask</h2>
             {(l.faqs || []).map((f) => <details key={f.q} className="stay-faq"><summary>{f.q}</summary><p>{f.a}</p></details>)}
           </div>}
+          <EventStays hotel={l.slug} title={`Events near ${l.name}`} limit={5} />
           {l.address && <p className="muted" style={{ fontSize: 14 }}>{l.address} · <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${l.name} ${l.address}`)}`} target="_blank" rel="noopener noreferrer">Open in Maps</a></p>}
         </div>
         <aside className="stay-aside" id="enquire" style={{ scrollMarginTop: 80 }}>
           <div className="card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 14 }}>
             {l.priceFrom ? <span><span className="muted">Rooms from</span> <b style={{ fontSize: 24, fontWeight: 600 }}>{money(l.priceFrom)}</b><span className="muted"> / night</span></span> : null}
-            {l.bookingUrl && <a href={l.bookingUrl} target="_blank" rel="noopener nofollow" className="btn" style={{ minHeight: 52, background: c, borderColor: c }}>Check rates and book direct ↗</a>}
+            {l.bookingUrl && <a href={`/go/${l.slug}?from=page`} target="_blank" rel="noopener nofollow" className="btn" style={{ minHeight: 52, background: c, borderColor: c }}>Check rates and book direct ↗</a>}
             <div style={{ borderTop: l.bookingUrl ? "1px solid #ece8df" : "none", paddingTop: l.bookingUrl ? 14 : 0, display: "flex", flexDirection: "column", gap: 10 }}>
               <b style={{ fontWeight: 500 }}>{l.bookingUrl ? "Or ask the hotel a question" : `Ask ${l.name} about a stay`}</b>
               <EnquiryForm slug={l.slug} hotel={l.name} color={c} />
@@ -114,7 +116,7 @@ export default async function HotelPage({ params }: { params: Promise<{ slug: st
         </aside>
       </section>
       <div className="stay-mobile-cta">
-        {l.bookingUrl && <a href={l.bookingUrl} target="_blank" rel="noopener nofollow" className="btn" style={{ flex: 1, background: c, borderColor: c }}>Book direct ↗</a>}
+        {l.bookingUrl && <a href={`/go/${l.slug}?from=page`} target="_blank" rel="noopener nofollow" className="btn" style={{ flex: 1, background: c, borderColor: c }}>Book direct ↗</a>}
         <a href="#enquire" className={l.bookingUrl ? "btn btn-o" : "btn"} style={{ flex: 1, ...(l.bookingUrl ? { background: "#fff" } : { background: c, borderColor: c }) }}>Ask the hotel</a>
       </div>
       {more.length > 0 && <section className="container" style={{ paddingBottom: 30 }}>

@@ -8,6 +8,7 @@ import { useCampaigns, useGuests, useLeads, useReviews, type Campaign } from "@/
 import { useHotelDoc } from "@/lib/db";
 import { useUiFlags } from "@/lib/ui";
 import { InboxWelcome } from "@/components/InboxWelcome";
+import { DemandEngine } from "@/components/DemandEngine";
 
 const dayMs = 86_400_000;
 
@@ -104,6 +105,8 @@ export default function Dashboard() {
       ) : null}
 
 
+
+      <DemandEngine />
 
       <section className="grid-4">
         {kpis.map((k, i) => (

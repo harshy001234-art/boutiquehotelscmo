@@ -13,6 +13,7 @@ export function StaysHeader() {
         </span>
         <nav aria-label="Stays" style={{ display: "flex", gap: 22, fontSize: 14, fontWeight: 500, alignItems: "center" }}>
           <Link href="/stays" style={{ textDecoration: "none" }} className="hide-sm">Explore</Link>
+          <Link href="/stays/events" style={{ textDecoration: "none" }} className="hide-sm">Events</Link>
           <Link href={`/stays/${stateSlug("NY")}`} style={{ textDecoration: "none" }} className="hide-sm">{stateName("NY")}</Link>
           <Link href="/" style={{ textDecoration: "none", color: "var(--slate)", whiteSpace: "nowrap" }}>For hotels →</Link>
         </nav>

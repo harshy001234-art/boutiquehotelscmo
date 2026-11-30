@@ -4,6 +4,8 @@ import { adminAuth } from "@/lib/firebaseAdmin";
 import { InboxError } from "@/lib/inbox/server";
 import { STAYS_TAG, addPhoto, enquire, getOwn, removePhoto, saveOwn, setPublished } from "@/lib/staysServer";
 import { siteUrl } from "@/lib/blogCms";
+import { adminDb } from "@/lib/firebaseAdmin";
+import { eventsForHotel } from "@/lib/eventsServer";
 
 export const runtime = "nodejs";
 
@@ -29,6 +31,14 @@ export async function POST(req: Request) {
     const uid = await uidFrom(b.idToken);
     switch (b.action) {
       case "get": return NextResponse.json(await getOwn(uid));
+      case "demand": {
+        const own = await getOwn(uid);
+        const slug = own.listing.published ? own.listing.slug : undefined;
+        const stats = ((await adminDb()?.collection("hotels").doc(uid).collection("stats").doc("demand").get())?.data() || {}) as { clicks?: number; months?: Record<string, Record<string, number>> };
+        const month = new Date().toISOString().slice(0, 7);
+        const events = slug ? (await eventsForHotel(slug, 50)).map((e) => ({ slug: e.slug, name: e.name, date: e.date, venue: e.venue, miles: e.hotels.find((h) => h.slug === slug)?.miles ?? null })) : [];
+        return NextResponse.json({ published: !!slug, slug: slug || null, bookingUrl: !!own.listing.bookingUrl, clicksMonth: stats.months?.[month]?.clicks || 0, fromEvents: stats.months?.[month]?.event || 0, clicksTotal: stats.clicks || 0, events });
+      }
       case "save": { const r = await saveOwn(uid, (b.listing || {}) as never); refresh(r.listing.slug); return NextResponse.json(r); }
       case "photo": { const r = await addPhoto(uid, String(b.data || ""), String(b.alt || "")); refresh(); return NextResponse.json(r); }
       case "removePhoto": { const r = await removePhoto(uid, String(b.id || "")); refresh(); return NextResponse.json(r); }
