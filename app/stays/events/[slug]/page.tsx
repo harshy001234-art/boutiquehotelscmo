@@ -72,7 +72,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               </p>}
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             {nearest && !past && <a className="btn" href={`/go/${nearest.slug}?from=event&e=${e.slug}`} rel="nofollow">Check rooms at {nearest.l.name}</a>}
-            <a className="btn btn-o" href={e.ticketUrl} target="_blank" rel="noopener nofollow">Event tickets ↗</a>
+            {e.ticketUrl && <a className="btn btn-o" href={e.ticketUrl} target="_blank" rel="noopener nofollow">{e.source === "espn" ? "Game details ↗" : "Event tickets ↗"}</a>}
           </div>
         </div>
       </section>
@@ -102,7 +102,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             );
           })}
         </div>
-        <p className="muted" style={{ fontSize: 12.5, marginTop: 16 }}>Distances are straight-line from the hotel to the venue. Event details from Ticketmaster; check the official listing before you travel.</p>
+        <p className="muted" style={{ fontSize: 12.5, marginTop: 16 }}>Distances are straight-line from the hotel to the venue. Event details from {e.source === "espn" ? "ESPN" : e.source === "seatgeek" ? "SeatGeek" : e.source === "ticketmaster" ? "Ticketmaster" : "public listings"}; check the official listing before you travel.</p>
       </section>
 
       {more.length > 0 && <section className="container" style={{ padding: "0 24px 60px" }}>

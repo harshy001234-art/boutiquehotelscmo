@@ -3,7 +3,7 @@
  * a "where to stay" page per event that points travellers to those hotels' own booking pages.
  * Runs on the hourly cron (does real work at most once a day). Hotels do nothing.
  *
- * Events: Ticketmaster Discovery API (TICKETMASTER_API_KEY). Hotel locations: OpenStreetMap Nominatim, cached.
+ * Events: ESPN public scoreboards (no key), plus SeatGeek / Ticketmaster when keys are set. Locations: OpenStreetMap Nominatim, cached.
  */
 import { createHash } from "crypto";
 import { unstable_cache, revalidateTag } from "next/cache";
@@ -15,12 +15,12 @@ export const EVENTS_TAG = "events";
 export type StayEvent = {
   id: string; slug: string; name: string; date: string; time?: string; at: number;
   venue: string; venueAddress?: string; city: string; state: string; lat: number; lng: number;
-  segment: string; genre?: string; ticketUrl: string; priceMin?: number | null;
+  segment: string; genre?: string; ticketUrl: string; priceMin?: number | null; source?: string;
   /** Hotels within reach, nearest first. */
   hotels: { slug: string; miles: number }[];
   updatedAt: number;
 };
-type Geo = { lat: number; lng: number; key: string; at: number };
+type Geo = { lat: number; lng: number; key?: string; at?: number; city?: string; state?: string };
 
 const db = () => adminDb();
 const RADIUS_MI = 20;
@@ -65,99 +65,195 @@ async function geoFor(l: Listing): Promise<Geo | null> {
   return null;
 }
 
-/* ---------- events ---------- */
-type TmEvent = {
-  id: string; name: string; url: string; dates?: { start?: { localDate?: string; localTime?: string; dateTime?: string }; status?: { code?: string } };
-  classifications?: { segment?: { name?: string }; genre?: { name?: string } }[]; priceRanges?: { min?: number }[];
-  _embedded?: { venues?: { name?: string; address?: { line1?: string }; city?: { name?: string }; state?: { stateCode?: string }; location?: { latitude?: string; longitude?: string } }[] };
-};
+/* ---------- event sources ----------
+ * Each source returns events with a venue. Sources run when their key is set; ESPN needs none.
+ *  - ESPN public scoreboards: NFL, NBA, WNBA, MLB, NHL, MLS, college football and basketball (no key)
+ *  - SeatGeek (SEATGEEK_CLIENT_ID, free self-serve) and Ticketmaster (TICKETMASTER_API_KEY), when available
+ */
+type Raw = Omit<StayEvent, "hotels" | "updatedAt" | "slug" | "lat" | "lng"> & { lat?: number; lng?: number; source: string; venueKey: string };
 const JUNK = /\b(parking|upgrade|vip package|add-?on|gift card|voucher|shuttle|tailgate|test event|premium seating|suite rental|merch)\b/i;
-const SEGMENTS = new Set(["Music", "Sports", "Arts & Theatre", "Miscellaneous"]);
+const TZ: Record<string, string> = { IL: "America/Chicago", TX: "America/Chicago", MN: "America/Chicago", WI: "America/Chicago", MO: "America/Chicago", LA: "America/Chicago", TN: "America/Chicago", AL: "America/Chicago", OK: "America/Chicago", KS: "America/Chicago", NE: "America/Chicago", IA: "America/Chicago", AR: "America/Chicago", MS: "America/Chicago", SD: "America/Chicago", ND: "America/Chicago",
+  CO: "America/Denver", UT: "America/Denver", NM: "America/Denver", MT: "America/Denver", WY: "America/Denver", ID: "America/Denver", AZ: "America/Phoenix",
+  CA: "America/Los_Angeles", WA: "America/Los_Angeles", OR: "America/Los_Angeles", NV: "America/Los_Angeles", AK: "America/Anchorage", HI: "Pacific/Honolulu" };
+function localParts(iso: string, state: string) {
+  const d = new Date(iso);
+  const f = new Intl.DateTimeFormat("en-CA", { timeZone: TZ[state] || "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(d);
+  const g = (t: string) => f.find((x) => x.type === t)?.value || "";
+  return { date: `${g("year")}-${g("month")}-${g("day")}`, time: `${g("hour") === "24" ? "00" : g("hour")}:${g("minute")}` };
+}
+const ymd = (t: number) => new Date(t).toISOString().slice(0, 10).replace(/-/g, "");
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function tmNear(g: Geo, key: string) {
-  const start = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 19) + "Z";
-  const end = new Date(Date.now() + DAYS_AHEAD * 864e5).toISOString().slice(0, 19) + "Z";
-  const out: TmEvent[] = [];
-  for (let page = 0; page < 3; page++) {
-    const u = `https://app.ticketmaster.com/discovery/v2/events.json?apikey=${key}&geoPoint=${geohash(g.lat, g.lng)}&radius=${RADIUS_MI}&unit=miles&countryCode=US&startDateTime=${start}&endDateTime=${end}&size=100&page=${page}&sort=relevance,desc&includeTBA=no&includeTBD=no`;
-    const r = await fetch(u).catch(() => null);
-    await new Promise((s) => setTimeout(s, 250)); // stay under 5 requests/second
-    if (!r?.ok) break;
-    const j = (await r.json().catch(() => ({}))) as { _embedded?: { events?: TmEvent[] }; page?: { totalPages?: number } };
-    out.push(...(j._embedded?.events || []));
-    if ((j.page?.totalPages || 0) <= page + 1) break;
+const ESPN: [string, string, string][] = [
+  ["football", "nfl", "NFL"], ["basketball", "nba", "NBA"], ["basketball", "wnba", "WNBA"], ["baseball", "mlb", "MLB"], ["hockey", "nhl", "NHL"],
+  ["soccer", "usa.1", "MLS"], ["football", "college-football", "College football"], ["basketball", "mens-college-basketball", "College basketball"],
+];
+type EspnEv = { id: string; name: string; date: string; links?: { href?: string; rel?: string[] }[]; status?: { type?: { state?: string; name?: string } };
+  competitions?: { venue?: { id?: string; fullName?: string; address?: { city?: string; state?: string } }; neutralSite?: boolean }[] };
+async function fromEspn(): Promise<Raw[]> {
+  const out: Raw[] = [];
+  for (const [sport, league, label] of ESPN) {
+    for (let from = Date.now() + 2 * 864e5; from < Date.now() + DAYS_AHEAD * 864e5; from += 28 * 864e5) {
+      const to = Math.min(from + 27 * 864e5, Date.now() + DAYS_AHEAD * 864e5);
+      const u = `https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/scoreboard?dates=${ymd(from)}-${ymd(to)}&limit=1000${league === "college-football" ? "&groups=80" : league === "mens-college-basketball" ? "&groups=50" : ""}`;
+      const r = await fetch(u, { headers: { "user-agent": "Mozilla/5.0 boutiquehotelscmo event radar" }, signal: AbortSignal.timeout(15000) }).catch(() => null);
+      await sleep(300);
+      if (!r?.ok) continue;
+      const j = (await r.json().catch(() => ({}))) as { events?: EspnEv[] };
+      for (const e of j.events || []) {
+        const v = e.competitions?.[0]?.venue;
+        const st = (v?.address?.state || "").toUpperCase();
+        if (!v?.fullName || !v.address?.city || !/^[A-Z]{2}$/.test(st) || e.status?.type?.state === "post" || /postponed|canceled/i.test(e.status?.type?.name || "")) continue;
+        const { date, time } = localParts(e.date, st);
+        out.push({ id: `espn-${e.id}`, name: e.name, date, time, at: Date.parse(e.date), venue: v.fullName, city: v.address.city, state: st, segment: "Sports", genre: label,
+          ticketUrl: e.links?.find((l) => l.rel?.includes("summary") || l.rel?.includes("event"))?.href || e.links?.[0]?.href || "", priceMin: null, source: "espn", venueKey: `espn-${v.id || slugify(v.fullName)}` });
+      }
+    }
   }
   return out;
 }
 
-function toEvent(e: TmEvent): Omit<StayEvent, "hotels" | "updatedAt"> | null {
-  const v = e._embedded?.venues?.[0], s = e.dates?.start;
-  const seg = e.classifications?.[0]?.segment?.name || "";
-  if (!v?.location?.latitude || !s?.localDate || JUNK.test(e.name) || !SEGMENTS.has(seg)) return null;
-  if (/cancel|postpon/i.test(e.dates?.status?.code || "")) return null;
-  const venue = v.name || "the venue";
-  const name = e.name.replace(/\s+/g, " ").trim();
-  return {
-    id: e.id, slug: slugify(`${name} ${venue} ${s.localDate}`).slice(0, 90), name, date: s.localDate, time: s.localTime?.slice(0, 5),
-    at: Date.parse(s.dateTime || `${s.localDate}T12:00:00Z`), venue, venueAddress: v.address?.line1, city: v.city?.name || "", state: v.state?.stateCode || "",
-    lat: +v.location.latitude, lng: +v.location.longitude!, segment: seg, genre: e.classifications?.[0]?.genre?.name && e.classifications[0].genre.name !== "Undefined" ? e.classifications[0].genre.name : undefined,
-    ticketUrl: e.url, priceMin: e.priceRanges?.[0]?.min ?? null,
-  };
+type SgEv = { id: number; title: string; datetime_local: string; datetime_utc: string; url: string; type: string; taxonomies?: { name: string }[]; stats?: { lowest_price?: number | null };
+  venue: { id: number; name: string; address?: string; city: string; state: string; location?: { lat: number; lon: number } } };
+async function fromSeatGeek(points: Geo[]): Promise<Raw[]> {
+  const id = process.env.SEATGEEK_CLIENT_ID; if (!id) return [];
+  const out: Raw[] = [];
+  const start = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10), end = new Date(Date.now() + DAYS_AHEAD * 864e5).toISOString().slice(0, 10);
+  for (const g of points) {
+    for (let page = 1; page <= 3; page++) {
+      const u = `https://api.seatgeek.com/2/events?client_id=${id}&lat=${g.lat}&lon=${g.lng}&range=${RADIUS_MI}mi&datetime_local.gte=${start}&datetime_local.lte=${end}&per_page=100&page=${page}&sort=score.desc`;
+      const r = await fetch(u, { signal: AbortSignal.timeout(15000) }).catch(() => null); await sleep(400);
+      if (!r?.ok) break;
+      const j = (await r.json().catch(() => ({}))) as { events?: SgEv[] };
+      for (const e of j.events || []) {
+        if (JUNK.test(e.title) || !e.venue?.location) continue;
+        const tax = e.taxonomies?.[0]?.name || e.type;
+        const seg = /sport|nba|nfl|mlb|nhl|ncaa|mls|soccer|football|baseball|hockey|basketball/i.test(tax) ? "Sports" : /concert|music|festival/i.test(tax) ? "Music" : /theat|broadway|comedy|dance|classical|opera/i.test(tax) ? "Arts & Theatre" : "Miscellaneous";
+        out.push({ id: `sg-${e.id}`, name: e.title, date: e.datetime_local.slice(0, 10), time: e.datetime_local.slice(11, 16), at: Date.parse(`${e.datetime_utc}Z`), venue: e.venue.name, venueAddress: e.venue.address,
+          city: e.venue.city, state: e.venue.state, lat: e.venue.location.lat, lng: e.venue.location.lon, segment: seg, genre: tax.replace(/_/g, " "), ticketUrl: e.url, priceMin: e.stats?.lowest_price ?? null, source: "seatgeek", venueKey: `sg-${e.venue.id}` });
+      }
+      if ((j.events || []).length < 100) break;
+    }
+  }
+  return out;
 }
 
-/** The daily run: geocode hotels, pull nearby events, attach hotels, publish. */
+type TmEvent = {
+  id: string; name: string; url: string; dates?: { start?: { localDate?: string; localTime?: string; dateTime?: string }; status?: { code?: string } };
+  classifications?: { segment?: { name?: string }; genre?: { name?: string } }[]; priceRanges?: { min?: number }[];
+  _embedded?: { venues?: { id?: string; name?: string; address?: { line1?: string }; city?: { name?: string }; state?: { stateCode?: string }; location?: { latitude?: string; longitude?: string } }[] };
+};
+async function fromTicketmaster(points: Geo[]): Promise<Raw[]> {
+  const key = process.env.TICKETMASTER_API_KEY; if (!key) return [];
+  const start = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 19) + "Z", end = new Date(Date.now() + DAYS_AHEAD * 864e5).toISOString().slice(0, 19) + "Z";
+  const out: Raw[] = [];
+  for (const g of points) {
+    for (let page = 0; page < 3; page++) {
+      const u = `https://app.ticketmaster.com/discovery/v2/events.json?apikey=${key}&geoPoint=${geohash(g.lat, g.lng)}&radius=${RADIUS_MI}&unit=miles&countryCode=US&startDateTime=${start}&endDateTime=${end}&size=100&page=${page}&sort=relevance,desc&includeTBA=no&includeTBD=no`;
+      const r = await fetch(u, { signal: AbortSignal.timeout(15000) }).catch(() => null); await sleep(250);
+      if (!r?.ok) break;
+      const j = (await r.json().catch(() => ({}))) as { _embedded?: { events?: TmEvent[] }; page?: { totalPages?: number } };
+      for (const e of j._embedded?.events || []) {
+        const v = e._embedded?.venues?.[0], st = e.dates?.start, seg = e.classifications?.[0]?.segment?.name || "";
+        if (!v?.location?.latitude || !st?.localDate || JUNK.test(e.name) || !["Music", "Sports", "Arts & Theatre", "Miscellaneous"].includes(seg) || /cancel|postpon/i.test(e.dates?.status?.code || "")) continue;
+        const genre = e.classifications?.[0]?.genre?.name;
+        out.push({ id: `tm-${e.id}`, name: e.name.replace(/\s+/g, " ").trim(), date: st.localDate, time: st.localTime?.slice(0, 5), at: Date.parse(st.dateTime || `${st.localDate}T17:00:00Z`), venue: v.name || "the venue", venueAddress: v.address?.line1,
+          city: v.city?.name || "", state: v.state?.stateCode || "", lat: +v.location.latitude, lng: +v.location.longitude!, segment: seg, genre: genre && genre !== "Undefined" ? genre : undefined, ticketUrl: e.url, priceMin: e.priceRanges?.[0]?.min ?? null, source: "ticketmaster", venueKey: `tm-${v.id}` });
+      }
+      if ((j.page?.totalPages || 0) <= page + 1) break;
+    }
+  }
+  return out;
+}
+
+/** Venues without coordinates (ESPN): look them up once and keep them. */
+async function placeVenues(raws: Raw[], near: Geo[], budget = 120) {
+  const d = db()!;
+  const need = new Map<string, Raw>();
+  for (const r of raws) if (r.lat == null && !need.has(r.venueKey)) need.set(r.venueKey, r);
+  const cache = new Map<string, { lat: number; lng: number } | null>();
+  const keys = [...need.keys()];
+  for (let i = 0; i < keys.length; i += 30) {
+    const snaps = await d.getAll(...keys.slice(i, i + 30).map((k) => d.collection("venueGeo").doc(k.replace(/\//g, "-"))));
+    snaps.forEach((s, n) => { if (s.exists) { const v = s.data() as { lat: number; lng: number }; cache.set(keys[i + n], v.lat ? v : null); } });
+  }
+  // Only look up venues in a city that has (or is near) one of our hotels; ~1 per second, capped per run.
+  const nearCity = (r: Raw) => near.some((g) => g.city && g.state === r.state);
+  for (const [k, r] of need) {
+    if (cache.has(k) || budget <= 0 || !nearCity(r)) continue;
+    budget--;
+    const q = `${r.venue}, ${r.city}, ${r.state}, USA`;
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=${encodeURIComponent(q)}`, { headers: { "user-agent": "boutiquehotelscmo.com event radar (send@boutiquehotelscmo.com)" } }).catch(() => null);
+    const j = (await res?.json().catch(() => [])) as { lat?: string; lon?: string }[] | undefined;
+    await sleep(1100);
+    const v = j?.[0]?.lat ? { lat: +j[0].lat, lng: +j[0].lon! } : null;
+    cache.set(k, v);
+    await d.collection("venueGeo").doc(k.replace(/\//g, "-")).set(v ? { ...v, q } : { lat: 0, lng: 0, q });
+  }
+  for (const r of raws) if (r.lat == null) { const v = cache.get(r.venueKey); if (v) { r.lat = v.lat; r.lng = v.lng; } }
+}
+
+/** The daily run: locate hotels, gather events from every source, attach nearby hotels, publish. */
 export async function runEventRadar(force = false) {
-  const d = db(), key = process.env.TICKETMASTER_API_KEY;
-  if (!d || !key) return { skipped: key ? "no db" : "TICKETMASTER_API_KEY missing" };
+  const d = db();
+  if (!d) return { skipped: "no db" };
   const state = d.collection("system").doc("eventRadar");
   const last = ((await state.get()).data() as { at?: number } | undefined)?.at || 0;
   if (!force && Date.now() - last < 20 * 3600_000) return { skipped: "ran recently" };
   await state.set({ at: Date.now(), running: true }, { merge: true });
 
   const listings = await publishedListings();
-  const found = new Map<string, Omit<StayEvent, "hotels" | "updatedAt"> & { near: Map<string, number> }>();
-  let geocoded = 0;
-  for (const l of listings) {
-    const g = await geoFor(l).catch(() => null);
-    if (!g) continue;
-    geocoded++;
-    for (const raw of await tmNear(g, key)) {
-      const e = toEvent(raw);
-      if (!e) continue;
-      const mi = miles(g, e);
+  const hotels: (Geo & { slug: string; city: string; state: string })[] = [];
+  for (const l of listings) { const g = await geoFor(l).catch(() => null); if (g) hotels.push({ ...g, slug: l.slug, city: l.town, state: l.state }); }
+  if (!hotels.length) { await state.set({ at: Date.now(), running: false, hotels: 0 }, { merge: true }); return { hotels: 0 }; }
+
+  // Search points: hotels closer than 8 miles share one.
+  const points: Geo[] = [];
+  for (const h of hotels) if (!points.some((p) => miles(p, h) < 8)) points.push(h);
+  const counts: Record<string, number> = {};
+  const raws: Raw[] = [];
+  for (const [name, fn] of [["espn", () => fromEspn()], ["seatgeek", () => fromSeatGeek(points)], ["ticketmaster", () => fromTicketmaster(points)]] as [string, () => Promise<Raw[]>][]) {
+    try { const r = await fn(); counts[name] = r.length; raws.push(...r); } catch (e) { counts[name] = -1; console.error("events", name, (e as Error).message); }
+  }
+  await placeVenues(raws, hotels);
+
+  // Attach hotels; one page per show (same name, venue and day from different sources merge).
+  const found = new Map<string, Raw & { near: Map<string, number> }>();
+  for (const r of raws) {
+    if (r.lat == null || r.lng == null || !r.date) continue;
+    const slug = slugify(`${r.name} ${r.venue} ${r.date}`).slice(0, 90);
+    for (const h of hotels) {
+      const mi = miles(h, { lat: r.lat, lng: r.lng });
       if (mi > RADIUS_MI) continue;
-      // One page per show: merge Ticketmaster duplicates of the same name, venue and day.
-      const k = e.slug;
-      const cur = found.get(k) || { ...e, near: new Map<string, number>() };
-      cur.near.set(l.slug, Math.round(mi * 10) / 10);
-      found.set(k, cur);
+      const cur = found.get(slug) || { ...r, near: new Map<string, number>() };
+      if (r.source !== "espn" && cur.source === "espn") Object.assign(cur, { ...r, near: cur.near }); // richer source wins
+      cur.near.set(h.slug, Math.round(mi * 10) / 10);
+      found.set(slug, cur);
     }
   }
 
-  // Keep the events that matter: one per name per day, max 40 per hotel (nearest venues first).
   const perHotel = new Map<string, number>();
-  const sorted = [...found.values()].sort((a, b) => Math.min(...a.near.values()) - Math.min(...b.near.values()));
-  const batch = d.batch(); let n = 0;
-  const keep = new Set<string>();
-  for (const e of sorted) {
-    const hotels = [...e.near].sort((a, b) => a[1] - b[1]).filter(([s]) => (perHotel.get(s) || 0) < 40).slice(0, MAX_HOTELS_PER_EVENT);
-    if (!hotels.length) continue;
-    hotels.forEach(([s]) => perHotel.set(s, (perHotel.get(s) || 0) + 1));
-    const { near: _near, ...rest } = e; void _near;
-    const doc: StayEvent = { ...rest, hotels: hotels.map(([slug, mi]) => ({ slug, miles: mi })), updatedAt: Date.now() };
-    batch.set(d.collection("events").doc(e.slug), JSON.parse(JSON.stringify(doc)));
-    keep.add(e.slug);
-    if (++n >= 450) break;
+  const sorted = [...found.entries()].sort((a, b) => a[1].at - b[1].at);
+  let batch = d.batch(), inBatch = 0, n = 0;
+  for (const [slug, e] of sorted) {
+    const near = [...e.near].sort((a, b) => a[1] - b[1]).filter(([s]) => (perHotel.get(s) || 0) < 60).slice(0, MAX_HOTELS_PER_EVENT);
+    if (!near.length) continue;
+    near.forEach(([s]) => perHotel.set(s, (perHotel.get(s) || 0) + 1));
+    const doc: StayEvent = { id: e.id, slug, name: e.name, date: e.date, time: e.time, at: e.at, venue: e.venue, venueAddress: e.venueAddress, city: e.city, state: e.state,
+      lat: e.lat!, lng: e.lng!, segment: e.segment, genre: e.genre, ticketUrl: e.ticketUrl, priceMin: e.priceMin ?? null, source: e.source,
+      hotels: near.map(([s, mi]) => ({ slug: s, miles: mi })), updatedAt: Date.now() };
+    batch.set(d.collection("events").doc(slug), JSON.parse(JSON.stringify(doc)));
+    n++;
+    if (++inBatch >= 400) { await batch.commit(); batch = d.batch(); inBatch = 0; }
   }
-  await batch.commit();
+  if (inBatch) await batch.commit();
 
-  // Drop events that are over, or no longer near any hotel.
   const old = await d.collection("events").where("at", "<", Date.now() - 2 * 864e5).limit(400).get();
-  const gone = d.batch(); old.docs.forEach((x) => gone.delete(x.ref)); if (!old.empty) await gone.commit();
+  if (!old.empty) { const gone = d.batch(); old.docs.forEach((x) => gone.delete(x.ref)); await gone.commit(); }
 
-  await state.set({ at: Date.now(), running: false, hotels: listings.length, geocoded, events: n }, { merge: true });
+  await state.set({ at: Date.now(), running: false, hotels: listings.length, located: hotels.length, sources: counts, events: n }, { merge: true });
   revalidateTag(EVENTS_TAG, "max");
-  return { hotels: listings.length, geocoded, events: n };
+  return { hotels: listings.length, located: hotels.length, sources: counts, events: n };
 }
 
 /* ---------- public reads ---------- */
