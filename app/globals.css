@@ -514,7 +514,7 @@ html:not(.is-scrolling) .ev-hotel:hover{box-shadow:0 20px 40px -28px rgba(0,31,3
 .gs-dot{flex:0 0 auto;width:24px;height:24px;border-radius:99px;display:grid;place-items:center;font-size:12px;font-weight:700;border:1.5px solid var(--line);color:#fff}
 .gs-done .gs-dot{background:#1e7a46;border-color:#1e7a46}
 .gs-next .gs-dot{border-color:#1e7a46;box-shadow:0 0 0 4px #e6f2ec}
-@media (max-width:560px){.gs-list li{flex-wrap:wrap}.gs-list li .btn{margin-left:36px}}
+@media (max-width:560px){.gs-list li{flex-wrap:wrap}}
 
 /* ---------- Studio page header (same on every tab) ---------- */
 .ph{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-end;justify-content:space-between;padding-bottom:22px;border-bottom:1px solid var(--line)}
@@ -562,3 +562,25 @@ html:not(.is-scrolling) .ev-hotel:hover{box-shadow:0 20px 40px -28px rgba(0,31,3
   .gs2-cta{width:100%}
   .gs2-cta .btn{width:100%;justify-content:center}
 }
+
+/* ---------- Getting started: rows appear one by one ---------- */
+.gs-row{animation:gsIn .42s cubic-bezier(.2,.7,.2,1) both;transition:opacity .35s ease,transform .35s ease,max-height .4s ease,padding .4s ease;max-height:140px;overflow:hidden}
+@keyframes gsIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.gs-leave{opacity:0;transform:translateX(24px);max-height:0;padding-top:0!important;padding-bottom:0!important;border-top-color:transparent!important}
+.gs-spin{border-color:#cfe6d8!important;border-top-color:#1e7a46!important;animation:gsSpin .7s linear infinite}
+@keyframes gsSpin{to{transform:rotate(360deg)}}
+.gs-done .gs-dot{animation:gsPop .35s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes gsPop{from{transform:scale(.4)}to{transform:scale(1)}}
+.gs-shimmer{background:linear-gradient(90deg,var(--slate) 0%,#c9d2d2 40%,var(--slate) 80%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:gsShim 1s linear infinite;font-weight:500}
+@keyframes gsShim{from{background-position:100% 0}to{background-position:-100% 0}}
+.gs-why{animation:gsFade .3s ease both}
+@keyframes gsFade{from{opacity:0}to{opacity:1}}
+.gs-thinking i{font-style:normal;animation:gsDot 1s infinite both}
+.gs-thinking i:nth-child(2){animation-delay:.15s}.gs-thinking i:nth-child(3){animation-delay:.3s}
+@keyframes gsDot{0%,100%{opacity:.2}50%{opacity:1}}
+.gs-bar span{transition:width .8s cubic-bezier(.2,.7,.2,1)}
+.gs-actions{display:flex;gap:10px;align-items:center;animation:gsFade .3s ease both}
+.gs-skip{background:none;border:0;font:inherit;font-size:13px;color:var(--slate);cursor:pointer;padding:6px 4px}
+.gs-skip:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+@media (prefers-reduced-motion:reduce){.gs-row,.gs-spin,.gs-shimmer,.gs-done .gs-dot,.gs-thinking i{animation:none!important}}
+@media (max-width:560px){.gs-actions{margin-left:36px}}

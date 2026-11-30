@@ -7,7 +7,6 @@ import { useProfile } from "@/lib/profile";
 import { useCampaigns, useGuests, useLeads, useReviews, type Campaign } from "@/lib/store";
 import { useHotelDoc } from "@/lib/db";
 import { useUiFlags } from "@/lib/ui";
-import { InboxWelcome } from "@/components/InboxWelcome";
 import { PageHeader } from "@/components/PageHeader";
 import { DemandEngine } from "@/components/DemandEngine";
 import { GettingStarted } from "@/components/GettingStarted";
@@ -70,19 +69,7 @@ export default function Dashboard() {
           </span>
           <span className="btn">Open inbox →</span>
         </Link>
-      )) : ui.ready && !ui.flags.inboxCardHidden && !showSteps && (
-        <div style={{ position: "relative" }}>
-          <Link href="/inbox" className="lift" style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", justifyContent: "space-between", background: "#fff", border: "1px solid var(--line)", borderRadius: 24, padding: "22px 56px 22px 28px", textDecoration: "none" }}>
-            <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <span style={{ fontSize: 22, fontWeight: 500, letterSpacing: "-0.01em" }}>Find guests who never got a reply</span>
-              <span className="muted">Connect your reservations email. It takes about a minute and is read-only.</span>
-            </span>
-            <span className="btn">Connect inbox →</span>
-          </Link>
-          <button type="button" aria-label="Hide this" onClick={() => ui.set({ inboxCardHidden: true, inboxPromptDone: true })} style={{ position: "absolute", top: 12, right: 14, width: 32, height: 32, borderRadius: "50%", border: 0, background: "var(--surface-2)", cursor: "pointer", fontSize: 16 }}>×</button>
-        </div>
-      ))}
-      {inboxReady && !inbox?.email && ui.ready && !ui.flags.inboxPromptDone && !showSteps && <InboxWelcome onClose={() => ui.set({ inboxPromptDone: true })} />}
+      )) : null)}
 
       <DemandEngine />
 
