@@ -35,7 +35,7 @@ async function safeFetch(u: string, ms = 12000, maxBytes = 3_000_000) {
   throw new Error("too many redirects");
 }
 
-const clean = (s?: string | null) => (s || "").replace(/\s+/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&rsquo;/g, "'").replace(/&quot;/g, '"').trim();
+const clean = (s?: string | null) => (s || "").replace(/(^|\s)#[\p{L}\d_]+/gu, " ").replace(/\s+/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&rsquo;/g, "'").replace(/&quot;/g, '"').trim();
 const BOOKING = /book|reserv|availability|check-?rates|cloudbeds|synxis|thinkreservations|resnexus|webrezpro|littlehotelier|siteminder|ihotelier|travelclick|mews|guesty|beds24|direct-book|secure\./i;
 const SKIP_IMG = /logo|icon|sprite|favicon|badge|award|tripadvisor|map|avatar|placeholder|pixel|spinner|\.svg|\.gif|data:/i;
 
