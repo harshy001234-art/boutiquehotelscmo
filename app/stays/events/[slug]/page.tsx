@@ -6,8 +6,7 @@ import { publishedListings } from "@/lib/staysServer";
 import { countryName, money, photoUrl, placeName, stateName, stateSlug } from "@/lib/stays";
 import { fmtDay, fmtTime, segColor } from "@/components/stays/EventStays";
 import { jsonLdScript } from "@/lib/seo";
-import { citySlug, homeTeam, venueSlug } from "@/lib/eventHubs";
-import { slugify } from "@/lib/stays";
+import { citySlug, eventHubs, homeTeam, venueSlug } from "@/lib/eventHubs";
 
 export const revalidate = 1800;
 const SITE = "https://boutiquehotelscmo.com";
@@ -38,6 +37,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const day = fmtDay(e.date);
   const more = (await upcomingEvents()).filter((x) => x.slug !== e.slug && x.at > Date.now() && x.hotels.some((h) => hotels.some((y) => y.slug === h.slug))).slice(0, 6);
   const nearest = hotels[0];
+  const team = homeTeam(e);
+  const teamPage = team ? (await eventHubs().catch(() => ({ teams: [] as { slug: string; name: string }[] }))).teams.find((t) => t.name === team) : undefined;
   const checkIn = new Date(`${e.date}T12:00:00Z`), checkOut = new Date(checkIn.getTime() + 864e5);
   const nights = `${checkIn.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })} – ${checkOut.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`;
   const c = segColor(e.segment);
@@ -110,7 +111,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
       <section className="container" style={{ padding: "0 24px 30px" }}>
         <div className="chips">
           <Link href={`/stays/near/${venueSlug(e)}`} className="pill" style={{ background: "#f0ece2", textDecoration: "none" }}>All hotels near {e.venue}</Link>
-          {homeTeam(e) && <Link href={`/stays/team/${slugify(homeTeam(e)!).slice(0, 60)}`} className="pill" style={{ background: "#f0ece2", textDecoration: "none" }}>Where to stay for {homeTeam(e)} games</Link>}
+          {teamPage && <Link href={`/stays/team/${teamPage.slug}`} className="pill" style={{ background: "#f0ece2", textDecoration: "none" }}>Where to stay for {teamPage.name} games</Link>}
           <Link href={`/stays/whats-on/${citySlug(e)}`} className="pill" style={{ background: "#f0ece2", textDecoration: "none" }}>What&apos;s on in {e.city}</Link>
         </div>
       </section>
