@@ -69,6 +69,8 @@ export type Lead = {
   stageAt?: number;
   lostReason?: string;
   proposalId?: string;
+  /** Accepted a proposal; waiting for them to book and pay on the hotel's booking engine. */
+  awaitingBooking?: boolean;
   /** "stays" when it came from the hotel's public page rather than email. */
   source?: string;
   updatedAt: number;

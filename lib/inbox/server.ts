@@ -250,6 +250,7 @@ async function saveLeads(uid: string, leads: Lead[], since: number) {
     if (old?.atRiskAt) next.atRiskAt = Math.min(old.atRiskAt, next.atRiskAt ?? Infinity);
     if (old?.lostReason) next.lostReason = old.lostReason;
     if (old?.proposalId) next.proposalId = old.proposalId;
+    if (old?.awaitingBooking) next.awaitingBooking = true;
     // Enquiries from the hotel's public page aren't in the mailbox: keep their newest message and history.
     if (old?.source) {
       next.source = old.source;

@@ -223,7 +223,8 @@ function LeadCard({ l, open, onToggle, profile, api, onUpdate, can, box }: {
   l: Lead; open: boolean; onToggle: () => void; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>;
   api: (a: string, e?: object) => Promise<unknown>; onUpdate: (p: Partial<Lead>) => void; can: Access; box: Box;
 }) {
-  const status = l.state === "needs-reply" && l.stage === "confirmed" ? { t: `Booked guest asked something ${ago(l.lastInAt)} ago`, c: "#2a8a7f" }
+  const status = l.awaitingBooking && l.stage !== "confirmed" && l.state !== "needs-reply" ? { t: "Accepted · waiting for booking and payment", c: "#6b4fb0" }
+    : l.state === "needs-reply" && l.stage === "confirmed" ? { t: `Booked guest asked something ${ago(l.lastInAt)} ago`, c: "#2a8a7f" }
     : l.state === "needs-reply" ? { t: `No reply for ${ago(l.lastInAt)}`, c: l.priority === "high" ? "#b4232f" : "#8a5a00" }
     : l.state === "follow-up" ? { t: `Quote sent ${ago(l.lastOutAt || l.lastInAt)} ago, no answer`, c: "#8a5a00" }
     : l.state === "cancellation" ? { t: "Cancellation request", c: "#b4232f" } : { t: "Replied", c: "var(--lichen)" };

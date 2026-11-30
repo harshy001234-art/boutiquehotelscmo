@@ -5,7 +5,7 @@ import { InboxError, ensureStay, sendFromHotel, sendToGuest } from "./inbox/serv
 import { brevoSend } from "./inbox/automation";
 import { PlanError, planOf, takeQuota, upgradeMsg } from "./planServer";
 import type { Lead } from "./inbox/analyze";
-import { proposalTotal, usd2, longDay, type Proposal, type ProposalLine } from "./proposal";
+import { engineLink, proposalTotal, usd2, longDay, type Proposal, type ProposalLine } from "./proposal";
 
 const db = () => { const d = adminDb(); if (!d) throw new InboxError("Proposals aren't switched on yet.", 503); return d; };
 const col = () => db().collection("proposals");
@@ -34,7 +34,7 @@ export async function saveProposal(uid: string, input: Partial<Proposal>) {
     title: clip(input.title, 160) || "Your stay", intro: clip(input.intro, 3000),
     arrival: iso(input.arrival), departure: iso(input.departure),
     rooms: lines(input.rooms), extras: lines(input.extras), terms: clip(input.terms, 3000), validUntil: iso(input.validUntil),
-    hotel: { name: clip(h.name, 120), town: clip(h.town, 120), address: clip(h.address, 200), color: /^#[0-9a-f]{6}$/i.test(String(h.color)) ? h.color : "#1f3b33", signer: clip(h.signer, 80), signerRole: clip(h.signerRole, 80), email: clip(h.email, 200), website: clip(h.website, 200) },
+    hotel: { name: clip(h.name, 120), town: clip(h.town, 120), address: clip(h.address, 200), color: /^#[0-9a-f]{6}$/i.test(String(h.color)) ? h.color : "#1f3b33", signer: clip(h.signer, 80), signerRole: clip(h.signerRole, 80), email: clip(h.email, 200), website: clip(h.website, 200), bookingUrl: /^https:\/\/[^\s]+$/i.test(String(h.bookingUrl || "")) && !/booking\.com|expedia|boutiquehotelscmo/i.test(String(h.bookingUrl)) ? clip(h.bookingUrl, 500) : "" },
     status: existing?.status || "draft", createdAt: existing?.createdAt || now, updatedAt: now,
     ...(existing?.sentAt ? { sentAt: existing.sentAt } : {}), ...(existing?.viewedAt ? { viewedAt: existing.viewedAt } : {}),
   };
@@ -107,10 +107,12 @@ export async function respond(id: string, accept: boolean, name: string, note: s
     const leadRef = hotelRef.collection("leads").doc(p.leadId);
     const lead = (await leadRef.get()).data() as Lead | undefined;
     if (lead) {
-      await leadRef.set({ stage: accept ? "confirmed" : "lost", stageByHand: true, stageAt: now, state: "replied", updatedAt: now, ...(accept ? { value: proposalTotal(p), valueByHand: true, arrival: p.arrival ?? lead.arrival, departure: p.departure ?? lead.departure } : { lostReason: "Declined proposal" }) }, { merge: true });
-      if (accept) await ensureStay(p.uid, { ...lead, arrival: p.arrival ?? lead.arrival, departure: p.departure ?? lead.departure });
+      // With a booking engine, accepting is not a booking: the enquiry waits until the guest books and pays there.
+      const viaEngine = accept && !!p.hotel.bookingUrl;
+      await leadRef.set({ stage: !accept ? "lost" : viaEngine ? "quoted" : "confirmed", stageByHand: true, stageAt: now, state: "replied", updatedAt: now, ...(accept ? { value: proposalTotal(p), valueByHand: true, arrival: p.arrival ?? lead.arrival, departure: p.departure ?? lead.departure, awaitingBooking: viaEngine } : { lostReason: "Declined proposal" }) }, { merge: true });
+      if (accept && !viaEngine) await ensureStay(p.uid, { ...lead, arrival: p.arrival ?? lead.arrival, departure: p.departure ?? lead.departure });
     }
-  } else if (accept) {
+  } else if (accept && !p.hotel.bookingUrl) {
     await ensureStay(p.uid, { id: `p-${p.id}`, guestEmail: p.guestEmail, guestName: p.guestName, arrival: p.arrival, departure: p.departure, rooms: p.rooms.reduce((t, r) => t + r.qty, 0) } as Lead);
   }
   // Tell the hotel straight away.
@@ -118,8 +120,58 @@ export async function respond(id: string, accept: boolean, name: string, note: s
   const to = meta?.automation?.briefingTo || p.hotel.email || meta?.email;
   if (to) {
     const total = usd2(proposalTotal(p));
-    const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a"><p style="font-size:22px;color:#001f1f;margin:0 0 10px">${accept ? "🎉 Proposal accepted" : "Proposal declined"}</p><p>${p.guestName} (${p.guestEmail}) ${accept ? `accepted <b>${p.title}</b> (${total})` : `declined <b>${p.title}</b>`}${p.arrival ? ` for ${longDay(p.arrival)}` : ""}.</p>${note ? `<p style="background:#f7f6f2;padding:12px;border-radius:10px">“${note.replace(/[<>&]/g, "")}”</p>` : ""}<p><a href="${site}/inbox">Open your inbox</a></p></div>`;
+    const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a"><p style="font-size:22px;color:#001f1f;margin:0 0 10px">${accept ? "🎉 Proposal accepted" : "Proposal declined"}</p><p>${p.guestName} (${p.guestEmail}) ${accept ? `accepted <b>${p.title}</b> (${total})` : `declined <b>${p.title}</b>`}${p.arrival ? ` for ${longDay(p.arrival)}` : ""}.</p>${accept && p.hotel.bookingUrl ? `<p>They've been sent to your booking engine to book and pay. When the reservation comes in, open the proposal and press <b>Booking received</b> to mark it Confirmed.</p>` : ""}${note ? `<p style="background:#f7f6f2;padding:12px;border-radius:10px">“${note.replace(/[<>&]/g, "")}”</p>` : ""}<p><a href="${site}/inbox">Open your inbox</a></p></div>`;
     await brevoSend(to, `${p.guestName} ${accept ? "accepted" : "declined"} your proposal`, html).catch((e) => console.error("proposal notify", e));
   }
   return { ok: true, status: accept ? "accepted" : "declined" };
+}
+
+/** The guest pressed "Book and pay": remember it, then send them to the hotel's booking engine on their dates. */
+export async function bookingLinkFor(id: string) {
+  const p = await publicProposal(id, false);
+  if (!p || p.status !== "accepted" || !p.hotel.bookingUrl) return null;
+  if (!p.bookClickedAt) await col().doc(id).set({ bookClickedAt: Date.now() }, { merge: true });
+  return engineLink(p.hotel.bookingUrl, p.arrival, p.departure, p.rooms.reduce((t, r) => t + (r.qty || 0), 0));
+}
+
+/** The hotel saw the reservation and payment arrive: the enquiry becomes Confirmed and the guest joins the journey. */
+export async function markBooked(uid: string, id: string) {
+  const s = await col().doc(id).get();
+  const p = s.data() as Proposal | undefined;
+  if (!p || p.uid !== uid) throw new InboxError("Not found.", 404);
+  if (p.status !== "accepted") throw new InboxError("The guest hasn't accepted this proposal yet.");
+  const now = Date.now();
+  await col().doc(id).set({ bookedAt: now }, { merge: true });
+  const hotelRef = db().collection("hotels").doc(uid);
+  if (p.leadId) {
+    const leadRef = hotelRef.collection("leads").doc(p.leadId);
+    const lead = (await leadRef.get()).data() as Lead | undefined;
+    if (lead) {
+      await leadRef.set({ stage: "confirmed", stageByHand: true, stageAt: now, state: "replied", awaitingBooking: false, updatedAt: now }, { merge: true });
+      await ensureStay(uid, { ...lead, arrival: p.arrival ?? lead.arrival, departure: p.departure ?? lead.departure });
+    }
+  } else {
+    await ensureStay(uid, { id: `p-${p.id}`, guestEmail: p.guestEmail, guestName: p.guestName, arrival: p.arrival, departure: p.departure, rooms: p.rooms.reduce((t, r) => t + r.qty, 0) } as Lead);
+  }
+  return { ...p, bookedAt: now };
+}
+
+/** A day after accepting without booking: one friendly reminder with the booking link. */
+export async function nudgeUnbooked(uid: string, site: string) {
+  const snap = await col().where("uid", "==", uid).where("status", "==", "accepted").get();
+  let n = 0;
+  for (const d of snap.docs) {
+    const p = d.data() as Proposal;
+    if (!p.hotel.bookingUrl || p.bookedAt || p.bookNudgedAt || !p.respondedAt || Date.now() - p.respondedAt < 24 * 36e5 || Date.now() - p.respondedAt > 6 * 864e5) continue;
+    if (p.arrival && new Date(p.arrival + "T12:00:00").getTime() < Date.now()) continue;
+    const first = (p.guestName || "").split(" ")[0];
+    const body = [first ? `Hi ${first},` : "Hello,", `Thank you again for accepting your proposal${p.arrival ? ` for ${longDay(p.arrival)}` : ""}. Your room is reserved once the booking is completed, so here is the link to finish it whenever you're ready:`, `${site}/p/${p.id}/book`, "If anything has changed, just reply to this email and we'll adjust it.", ["Warm regards,", p.hotel.signer, [p.hotel.signerRole, p.hotel.name].filter(Boolean).join(", ")].filter(Boolean).join("\n")].join("\n\n");
+    try {
+      if (p.leadId) {
+        const lead = (await db().collection("hotels").doc(uid).collection("leads").doc(p.leadId).get()).data() as Lead | undefined;
+        if (lead) { await sendToGuest(uid, lead, lead.subject, body, "follow-up"); await d.ref.set({ bookNudgedAt: Date.now() }, { merge: true }); n++; }
+      }
+    } catch (e) { console.error("book nudge", (e as Error).message); }
+  }
+  return n;
 }

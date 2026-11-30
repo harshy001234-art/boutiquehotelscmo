@@ -1052,3 +1052,8 @@ html:not(.is-scrolling) .ev-hotel:hover{box-shadow:0 20px 40px -28px rgba(0,31,3
 .pr-total b { font-size: 30px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 @media (max-width: 980px) { .pr-grid { grid-template-columns: 1fr; } .pr-side { position: static; } }
 @media (max-width: 640px) { .pr-dates { grid-template-columns: 1fr 1fr; } .pr-line, .pr-cols { grid-template-columns: 1fr 56px 56px 80px !important; } .pr-tot, .pr-cols span:nth-child(5), .pr-cols span:nth-child(6) { display: none; } .pr-x { grid-column: 4; justify-self: end; } }
+.pr-state { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 14px; font-size: 13.5px; }
+.pr-state.ok { background: var(--meadow); color: var(--forest); font-weight: 600; }
+.pr-state.wait { background: var(--warn-bg); color: var(--warn-fg); }
+.pr-state.wait b { font-weight: 600; font-size: 14px; }
+.pr-state .btn { align-self: flex-start; }

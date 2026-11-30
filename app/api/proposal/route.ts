@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminAuth } from "@/lib/firebaseAdmin";
 import { InboxError } from "@/lib/inbox/server";
-import { listProposals, respond, saveProposal, sendProposal } from "@/lib/proposalServer";
+import { listProposals, markBooked, respond, saveProposal, sendProposal } from "@/lib/proposalServer";
 import { PlanError } from "@/lib/planServer";
 import { siteUrl } from "@/lib/blogCms";
 
@@ -21,6 +21,7 @@ export async function POST(req: Request) {
       case "save": return NextResponse.json(await saveProposal(await uidFrom(b.idToken), (b.proposal || {}) as never));
       case "list": return NextResponse.json(await listProposals(await uidFrom(b.idToken)));
       case "send": return NextResponse.json(await sendProposal(await uidFrom(b.idToken), String(b.id || ""), siteUrl));
+      case "booked": return NextResponse.json(await markBooked(await uidFrom(b.idToken), String(b.id || "")));
       case "accept": case "decline": return NextResponse.json(await respond(String(b.id || ""), b.action === "accept", String(b.name || ""), String(b.note || ""), siteUrl));
       default: return NextResponse.json({ error: "Unknown action" }, { status: 400 });
     }

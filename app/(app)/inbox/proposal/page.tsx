@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
 import { useLeads } from "@/lib/store";
+import { useDemand } from "@/lib/useDemand";
 import { TYPE_LABEL } from "@/lib/inbox/analyze";
 import { lineTotal, nightsBetween, proposalTotal, roomOptions, usd2, type Proposal, type ProposalLine } from "@/lib/proposal";
 
@@ -16,6 +17,7 @@ function Editor() {
   const { user, getToken } = useAuth();
   const { profile } = useProfile(user?.uid);
   const [leads] = useLeads(user?.uid);
+  const { d: demand } = useDemand();
   const lead = leads.find((l) => l.id === q.get("lead"));
   const [p, setP] = useState<Partial<Proposal> | null>(null);
   const [msg, setMsg] = useState<{ t: string; bad?: boolean; link?: string } | null>(null);
@@ -50,7 +52,7 @@ function Editor() {
         extras: [],
         terms: [profile.kb?.cancellation && `Cancellation: ${profile.kb.cancellation}`, profile.kb?.checkIn && `Check-in: ${profile.kb.checkIn}`, profile.kb?.checkOut && `Check-out: ${profile.kb.checkOut}`, "Rooms are held once you accept and we confirm availability."].filter(Boolean).join("\n"),
         validUntil: lead?.arrival && lead.arrival <= plus(15) ? (lead.arrival > plus(2) ? new Date(new Date(lead.arrival + "T12:00:00").getTime() - 864e5).toISOString().slice(0, 10) : plus(1)) : plus(14),
-        hotel: { name: proper(profile.name), town: profile.town, address: profile.address, color: profile.color, signer: profile.signer, signerRole: profile.signerRole, email: profile.replyEmail || user?.email || "", website: profile.website },
+        hotel: { name: proper(profile.name), bookingUrl: profile.bookingUrl || "", town: (demand?.town || profile.town || "").split(",")[0].trim(), address: profile.address, color: profile.color, signer: profile.signer, signerRole: profile.signerRole, email: profile.replyEmail || user?.email || "", website: profile.website },
       });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -158,6 +160,10 @@ function Editor() {
         </div>
 
         <aside className="pr-side card">
+          {p.status === "accepted" && (p.bookedAt
+            ? <div className="pr-state ok">✓ Booked and paid · Confirmed</div>
+            : p.hotel?.bookingUrl ? <div className="pr-state wait"><b>Accepted · waiting for booking</b><span>{p.bookClickedAt ? "The guest opened your booking page." : "The guest was sent to your booking page to pay."} When the reservation arrives, mark it here.</span><button className="btn btn-sm" disabled={!!busy} onClick={async () => { setBusy("booked"); try { const r = (await api("booked", { id: p.id })) as Proposal; setP(r); setMsg({ t: "Marked as booked. The enquiry is now Confirmed." }); } catch (e) { setMsg({ t: (e as Error).message, bad: true }); } setBusy(""); }}>{busy === "booked" ? "Saving…" : "✓ Booking received"}</button></div>
+            : <div className="pr-state ok">✓ Accepted · Confirmed</div>)}
           <span className="rp-k">Summary</span>
           <div className="pr-sum">
             <div><span>Guest</span><b>{p.guestName || "—"}</b></div>
@@ -174,7 +180,7 @@ function Editor() {
           {p.id && p.status !== "draft" && <a className="db-link" style={{ textAlign: "center" }} href={`/p/${p.id}`} target="_blank" rel="noopener noreferrer">Open guest page ↗</a>}
           {msg && <p className={msg.bad ? "error" : "notice"} role="status" style={{ margin: 0 }}>{msg.t}{msg.link && !msg.bad && p.status !== "draft" ? <> <a href={msg.link} target="_blank" rel="noopener noreferrer" style={{ color: "inherit", fontWeight: 600 }}>Open guest page</a></> : null}</p>}
           {p.respondedAt && <p className="notice" style={{ margin: 0 }}>{p.responseName || p.guestName} {p.status} on {new Date(p.respondedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}{p.responseNote ? `: “${p.responseNote}”` : ""}</p>}
-          <p className="muted" style={{ fontSize: 12, margin: 0 }}>The guest gets a private link from your address and can accept or decline there. You get an email straight away.</p>
+          <p className="muted" style={{ fontSize: 12, margin: 0 }}>{p.hotel?.bookingUrl ? "When the guest accepts, they go straight to your booking engine on their dates to book and pay. It's Confirmed once you see the reservation." : <>The guest accepts or declines on a private page. <Link href="/hotel-page#booking">Add your booking link</Link> so they can book and pay right after accepting.</>}</p>
         </aside>
       </div>
     </div>

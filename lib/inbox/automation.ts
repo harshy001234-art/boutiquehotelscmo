@@ -10,6 +10,8 @@ import type { Lead } from "./analyze";
 import { TYPE_LABEL } from "./analyze";
 import { ackText, autoAnswer, draftFollowUp } from "./draft";
 import { aiReply } from "./aiServer";
+import { nudgeUnbooked } from "../proposalServer";
+const SITE_URL = "https://boutiquehotelscmo.com";
 import { fmtHours, pct, results, usd } from "./results";
 import { planOf, takeQuota } from "../planServer";
 import { accessFor } from "../plan";
@@ -114,6 +116,8 @@ export async function runForHotel(uid: string, site: string) {
   const now = Date.now();
   let acks = 0, follows = 0;
 
+  // Accepted proposals not yet booked on the hotel's engine get one reminder after a day.
+  if (a.autoFollowUp) { try { await nudgeUnbooked(uid, SITE_URL); } catch (e) { log.push(`book nudge: ${(e as Error).message}`); } }
   if (a.autoAck || a.autoFollowUp) {
     const c = await inboxCreds(uid);
     for (const l of leads) {

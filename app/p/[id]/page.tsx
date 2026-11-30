@@ -28,7 +28,7 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
       <style>{`@media print { .no-print { display: none !important } main { padding: 0 !important; background: #fff !important } .sheet { box-shadow: none !important } }`}</style>
       <div className="sheet" style={{ maxWidth: 820, margin: "0 auto", background: "#fff", borderRadius: 24, overflow: "hidden", boxShadow: "0 20px 60px rgba(0,31,31,.08)" }}>
         <header style={{ background: c, color: "#fff", padding: "40px 44px" }}>
-          <div style={{ fontSize: 13, letterSpacing: ".14em", textTransform: "uppercase", opacity: 0.85 }}>{p.hotel.name}{p.hotel.town ? ` · ${p.hotel.town}` : ""}</div>
+          <div style={{ fontSize: 13, letterSpacing: ".14em", textTransform: "uppercase", opacity: 0.85 }}>{p.hotel.name}{p.hotel.town && !/\d/.test(p.hotel.town) ? ` · ${p.hotel.town}` : ""}</div>
           <h1 style={{ fontFamily: "Georgia, 'Times New Roman', serif", fontWeight: 400, fontSize: "clamp(32px,5vw,48px)", lineHeight: 1.05, margin: "14px 0 10px" }}>{p.title}</h1>
           <div style={{ opacity: 0.9 }}>Prepared for {p.guestName}{p.arrival ? ` · ${longDay(p.arrival)}${p.departure ? ` to ${longDay(p.departure)}` : ""}${nights ? ` (${nights} night${nights === 1 ? "" : "s"})` : ""}` : ""}</div>
         </header>
@@ -49,7 +49,7 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
           </div>
           {p.terms && <section><h2 style={{ fontSize: 18, marginBottom: 8 }}>Terms</h2><p style={{ whiteSpace: "pre-wrap", color: "#4a5b59", lineHeight: 1.6 }}>{p.terms}</p></section>}
           {p.validUntil && <p style={{ color: expired ? "#9b1c1c" : "#4a5b59" }}>{expired ? `This proposal expired on ${longDay(p.validUntil)}.` : `This proposal is held for you until ${longDay(p.validUntil)}.`}</p>}
-          <Respond id={p.id} status={p.status} expired={expired} color={c} hotel={p.hotel.name} respondedName={p.responseName} />
+          <Respond id={p.id} status={p.status} expired={expired} color={c} hotel={p.hotel.name} respondedName={p.responseName} bookable={!!p.hotel.bookingUrl} booked={!!p.bookedAt} total={usd2(total)} />
           <footer style={{ borderTop: "1px solid #ece8df", paddingTop: 20, color: "#6b7a78", fontSize: 14, display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
             <span>{[p.hotel.signer, p.hotel.signerRole].filter(Boolean).join(", ")}{p.hotel.signer ? " · " : ""}{p.hotel.name}{p.hotel.address ? ` · ${p.hotel.address}` : ""}</span>
             <PrintButton />

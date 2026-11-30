@@ -16,7 +16,7 @@ export type Proposal = {
   extras: ProposalLine[];
   terms: string;
   validUntil: string | null;
-  hotel: { name: string; town?: string; address?: string; color?: string; signer?: string; signerRole?: string; email?: string; website?: string };
+  hotel: { name: string; town?: string; address?: string; color?: string; signer?: string; signerRole?: string; email?: string; website?: string; bookingUrl?: string };
   status: ProposalStatus;
   createdAt: number;
   updatedAt: number;
@@ -25,6 +25,12 @@ export type Proposal = {
   respondedAt?: number;
   responseName?: string;
   responseNote?: string;
+  /** The guest opened the hotel's booking engine from the proposal. */
+  bookClickedAt?: number;
+  /** The hotel saw the booking and payment come in: the enquiry is Confirmed. */
+  bookedAt?: number;
+  /** One reminder to finish booking, sent a day after accepting. */
+  bookNudgedAt?: number;
 };
 
 export const lineTotal = (l: ProposalLine) => Math.max(0, l.qty || 0) * Math.max(0, l.price || 0) * (l.nights && l.nights > 0 ? l.nights : 1);
@@ -41,4 +47,23 @@ export function roomOptions(text?: string) {
     const detail = l.slice(label.length).replace(/^[\s,–—-]+/, "").replace(/(from\s+)?\$\s?[\d,.]+(\s*(\/|per)\s*night)?/i, "").replace(/[,\s]+$/, "").trim();
     return { label, detail, price };
   });
+}
+
+/**
+ * The hotel's own booking engine, opened on the guest's dates where the engine supports it.
+ * Payment happens there, so the room is only reserved once the guest books and pays.
+ */
+export function engineLink(url: string | undefined, arrival: string | null, departure: string | null, rooms = 1) {
+  if (!url || !/^https:\/\//i.test(url)) return "";
+  try {
+    const u = new URL(url);
+    if (arrival && departure) {
+      const h = u.hostname;
+      if (/synxis|travelclick|ihotelier/i.test(h)) { u.searchParams.set("arrive", arrival); u.searchParams.set("depart", departure); u.searchParams.set("rooms", String(Math.max(1, rooms))); }
+      else if (/cloudbeds/i.test(h)) u.hash = `checkin=${arrival}&checkout=${departure}`;
+      else if (/mews\./i.test(h)) { u.searchParams.set("mewsStart", arrival); u.searchParams.set("mewsEnd", departure); }
+      else if (/direct-book\.com|thebookingbutton|siteminder|littlehotelier/i.test(h)) { u.searchParams.set("checkInDate", arrival); u.searchParams.set("checkOutDate", departure); }
+    }
+    return u.toString();
+  } catch { return ""; }
 }
