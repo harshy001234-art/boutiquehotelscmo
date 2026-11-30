@@ -4,7 +4,7 @@ import { useAuth } from "./auth";
 
 export type Demand = {
   building: boolean; problems: string[]; website: string; published: boolean; slug: string | null; bookingUrl: boolean; photos: number;
-  clicksMonth: number; fromEvents: number; clicksTotal: number; builtAt: number | null;
+  clicksMonth: number; eventsCount?: number; fromEvents: number; clicksTotal: number; builtAt: number | null;
   events: { slug: string; name: string; date: string; venue: string; country?: string; miles: number | null }[];
 };
 

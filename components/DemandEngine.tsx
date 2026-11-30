@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { distShort } from "@/lib/stays";
 
-type D = { building: boolean; problems: string[]; website: string; published: boolean; slug: string | null; bookingUrl: boolean; clicksMonth: number; fromEvents: number; clicksTotal: number; events: { slug: string; name: string; date: string; venue: string; country?: string; miles: number | null }[] };
+type D = { building: boolean; problems: string[]; website: string; published: boolean; slug: string | null; bookingUrl: boolean; clicksMonth: number; eventsCount?: number; fromEvents: number; clicksTotal: number; events: { slug: string; name: string; date: string; venue: string; country?: string; miles: number | null }[] };
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 /** Dashboard card: what the Demand Engine did this month, with nothing for the hotel to do except publish its page once. */
@@ -64,7 +64,7 @@ export function DemandEngine() {
       ))}
       {on && <>
         <div className="demand-stats">
-          <div><b>{d.events.length}</b><span>events near you, with a page</span></div>
+          <div><b>{d.eventsCount ?? d.events.length}</b><span>events near you, with a page</span></div>
           <div><b>{d.clicksMonth}</b><span>travellers sent to your booking page this month</span></div>
           <div><b>{d.fromEvents}</b><span>of them from event pages</span></div>
         </div>
