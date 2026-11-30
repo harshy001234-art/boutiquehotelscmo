@@ -6,9 +6,10 @@ import { InboxError } from "@/lib/inbox/server";
 import { STAYS_TAG, addPhoto, enquire, getOwn, removePhoto, saveOwn, setPublished } from "@/lib/staysServer";
 import { siteUrl } from "@/lib/blogCms";
 import { adminDb } from "@/lib/firebaseAdmin";
-import { eventsForHotel } from "@/lib/eventsServer";
+import { eventsForHotel, runEventRadar } from "@/lib/eventsServer";
 
 export const runtime = "nodejs";
+export const maxDuration = 300;
 
 async function uidFrom(idToken?: string) {
   const auth = adminAuth();
@@ -37,7 +38,12 @@ export async function POST(req: Request) {
         if (!/^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(site)) return NextResponse.json({ error: "Enter your hotel's website, like yourhotel.com" }, { status: 400 });
         await adminDb()?.collection("hotels").doc(uid).collection("stats").doc("demand").set({ building: Date.now() }, { merge: true });
         after(async () => {
-          try { const r = await autoBuildPage(uid, site, { force: !!b.force, hints: (b.hints || {}) as never }); refresh((r as { slug?: string }).slug); await adminDb()?.collection("hotels").doc(uid).collection("stats").doc("demand").set({ building: 0, built: r }, { merge: true }); }
+          try {
+            const r = await autoBuildPage(uid, site, { force: !!b.force, hints: (b.hints || {}) as never }); refresh((r as { slug?: string }).slug);
+            await adminDb()?.collection("hotels").doc(uid).collection("stats").doc("demand").set({ building: 0, built: r }, { merge: true });
+            // A newly live hotel gets its nearby events today, not tomorrow.
+            if ((r as { published?: boolean }).published) await runEventRadar(true).catch((e) => console.error("events after publish", e));
+          }
           catch (e) { console.error("autobuild", e); await adminDb()?.collection("hotels").doc(uid).collection("stats").doc("demand").set({ building: 0, built: { error: (e as Error).message } }, { merge: true }); }
         });
         return NextResponse.json({ ok: true, started: true }, { status: 202 });
@@ -53,7 +59,7 @@ export async function POST(req: Request) {
       case "save": { const r = await saveOwn(uid, (b.listing || {}) as never); refresh(r.listing.slug); return NextResponse.json(r); }
       case "photo": { const r = await addPhoto(uid, String(b.data || ""), String(b.alt || "")); refresh(); return NextResponse.json(r); }
       case "removePhoto": { const r = await removePhoto(uid, String(b.id || "")); refresh(); return NextResponse.json(r); }
-      case "publish": { const r = await setPublished(uid, !!b.on); refresh(r.slug); return NextResponse.json(r); }
+      case "publish": { const r = await setPublished(uid, !!b.on); refresh(r.slug); if (r.published) after(() => runEventRadar(true).then(() => undefined).catch(() => undefined)); return NextResponse.json(r); }
       default: return NextResponse.json({ error: "Unknown action" }, { status: 400 });
     }
   } catch (e) {

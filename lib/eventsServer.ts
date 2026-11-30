@@ -199,13 +199,15 @@ export async function runEventRadar(force = false) {
   if (!d) return { skipped: "no db" };
   const state = d.collection("system").doc("eventRadar");
   const last = ((await state.get()).data() as { at?: number } | undefined)?.at || 0;
+  const cur = ((await state.get()).data() || {}) as { running?: number };
+  if (cur.running && Date.now() - cur.running < 15 * 60_000) return { skipped: "already running" };
   if (!force && Date.now() - last < 20 * 3600_000) return { skipped: "ran recently" };
-  await state.set({ at: Date.now(), running: true }, { merge: true });
+  await state.set({ running: Date.now() }, { merge: true });
 
   const listings = await publishedListings();
   const hotels: (Geo & { slug: string; city: string; state: string })[] = [];
   for (const l of listings) { const g = await geoFor(l).catch(() => null); if (g) hotels.push({ ...g, slug: l.slug, city: l.town, state: l.state }); }
-  if (!hotels.length) { await state.set({ at: Date.now(), running: false, hotels: 0 }, { merge: true }); return { hotels: 0 }; }
+  if (!hotels.length) { await state.set({ running: 0, hotels: 0 }, { merge: true }); return { hotels: 0 }; } // no lock: run again as soon as a hotel publishes
 
   // Search points: hotels closer than 8 miles share one.
   const points: Geo[] = [];
@@ -251,7 +253,7 @@ export async function runEventRadar(force = false) {
   const old = await d.collection("events").where("at", "<", Date.now() - 2 * 864e5).limit(400).get();
   if (!old.empty) { const gone = d.batch(); old.docs.forEach((x) => gone.delete(x.ref)); await gone.commit(); }
 
-  await state.set({ at: Date.now(), running: false, hotels: listings.length, located: hotels.length, sources: counts, events: n }, { merge: true });
+  await state.set({ at: Date.now(), running: 0, hotels: listings.length, located: hotels.length, sources: counts, events: n }, { merge: true });
   revalidateTag(EVENTS_TAG, "max");
   return { hotels: listings.length, located: hotels.length, sources: counts, events: n };
 }
