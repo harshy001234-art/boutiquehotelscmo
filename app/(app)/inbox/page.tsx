@@ -244,8 +244,10 @@ function LeadCard({ l, open, onToggle, profile, api, onUpdate, can, box }: {
   );
 }
 
+const properName = (n: string) => (n && n === n.toUpperCase() ? n.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : n);
+
 function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>; api: (a: string, e?: object) => Promise<unknown>; onUpdate: (p: Partial<Lead>) => void; can: Access; box: Box }) {
-  const hotel = { name: profile.name, signer: profile.signer, signerRole: profile.signerRole, voice: profile.voice, bookingUrl: profile.bookingUrl, loves: profile.loves, kb: profile.kb };
+  const hotel = { name: properName(profile.name), signer: profile.signer, signerRole: profile.signerRole, voice: profile.voice, bookingUrl: profile.bookingUrl, loves: profile.loves, kb: profile.kb };
   const make = (v: number) => (l.state === "follow-up" ? draftFollowUp(l, hotel) : draftReply(l, hotel, v));
   const [v, setV] = useState(0);
   const [body, setBody] = useState(() => make(0).body);
@@ -256,7 +258,22 @@ function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile
   const [prog, setProg] = useState<{ pct: number; text: string } | null>(null);
   const [confirm, setConfirm] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
+  const [cloud, setCloud] = useState(false);
+  const edited = useRef(false);
   useEffect(() => { aiSupported().then(setAi); }, []);
+  const cloudWrite = async (auto = false) => {
+    setBusy("cloud"); if (!auto) setNote(null);
+    try {
+      const r = (await api("aiDraft", { lead: l, guestText: l.snippet, template: make(v).body, hotel: { ...hotel, name: properName(hotel.name) } })) as { text?: string; error?: string };
+      if (r.text && !(auto && edited.current)) { setBody(r.text); setNote({ t: "Written from the guest's own email. Check it before sending." }); }
+      else if (!auto && r.error) setNote({ t: r.error });
+    } catch (e) { if (!auto) setNote({ t: (e as Error).message, bad: true }); }
+    setBusy("");
+  };
+  // With AI on, open each enquiry with a personal draft already written.
+  useEffect(() => {
+    fetch("/api/inbox", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "providers" }) }).then((r) => r.json()).then((d) => { if (d.ai) { setCloud(true); if (l.state !== "follow-up") cloudWrite(true); } }).catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = box.current; if (t) { t.style.height = "auto"; t.style.height = `${Math.max(200, t.scrollHeight + 4)}px`; } }, [body]);
 
   const polish = async () => {
@@ -303,16 +320,17 @@ function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile
 
       <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
         <input className="input" value={subject} onChange={(e) => setSubject(e.target.value)} aria-label="Subject" />
-        <textarea ref={box} className="input" value={body} onChange={(e) => setBody(e.target.value)} aria-label="Reply" style={{ lineHeight: 1.5, fontSize: 15 }} />
+        <div className={busy === "cloud" ? "ai-writing" : undefined} style={{ position: "relative" }}><textarea ref={box} className="input" value={body} onChange={(e) => { edited.current = true; setBody(e.target.value); }} aria-label="Reply" style={{ lineHeight: 1.5, fontSize: 15, width: "100%", boxSizing: "border-box" }} />{busy === "cloud" && <span className="ai-badge"><span className="bs-ring" />Writing a personal reply…</span>}</div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {!confirm ? <button className="btn" disabled={!!busy} onClick={() => setConfirm(true)}>Send reply</button>
             : <><button className="btn" disabled={!!busy} onClick={send}>{busy === "send" ? "Sending…" : `Send to ${l.guestEmail}`}</button><button className="btn btn-o" onClick={() => setConfirm(false)}>Cancel</button></>}
           <button className="btn btn-o" disabled={!!busy} onClick={() => { navigator.clipboard?.writeText(body); setNote({ t: "Copied. Paste it into your email." }); }}>Copy</button>
           {l.state !== "follow-up" && <button className="btn btn-o" disabled={!!busy} onClick={() => { const nv = v + 1; setV(nv); setBody(make(nv).body); }}>Another version</button>}
-          {ai && <button className="btn btn-o" disabled={!!busy} onClick={polish} title="Runs a small AI model in this browser. Nothing is sent anywhere.">{busy === "ai" ? (prog && prog.pct < 100 ? `Loading AI ${prog.pct}%` : "Writing…") : "✨ Improve with on-device AI"}</button>}
+          {cloud && l.state !== "follow-up" && <button className="btn btn-o" disabled={!!busy} onClick={() => cloudWrite(false)}>{busy === "cloud" ? "Writing…" : "✨ Rewrite with AI"}</button>}
+          {!cloud && ai && <button className="btn btn-o" disabled={!!busy} onClick={polish} title="Runs a small AI model in this browser. Nothing is sent anywhere.">{busy === "ai" ? (prog && prog.pct < 100 ? `Loading AI ${prog.pct}%` : "Writing…") : "✨ Improve with on-device AI"}</button>}
         </div>
         {busy === "ai" && prog && prog.pct < 100 && <p className="muted" style={{ fontSize: 13 }}>First time only: downloading a free AI model (about 1 GB) into this browser. After that it starts in seconds.</p>}
-        {ai === false && <p className="muted" style={{ fontSize: 12 }}>On-device AI needs Chrome or Edge on a computer. The draft above works everywhere.</p>}
+        {!cloud && ai === false && <p className="muted" style={{ fontSize: 12 }}>On-device AI needs Chrome or Edge on a computer. The draft above works everywhere.</p>}
         {note && <p className={note.bad ? "error" : "notice"} role="status">{note.t}</p>}
         <p className="muted" style={{ fontSize: 12 }}>Sent from your own mailbox, in the guest&apos;s email thread. Check prices and availability before sending.</p>
       </div>

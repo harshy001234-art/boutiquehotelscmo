@@ -5,6 +5,7 @@ import { msEnabled } from "@/lib/inbox/graph";
 import { gEnabled } from "@/lib/inbox/gmail";
 import { PlanError, planOf, takeQuota, upgradeMsg } from "@/lib/planServer";
 import { siteUrl } from "@/lib/blogCms";
+import { aiEnabled, aiReply } from "@/lib/inbox/aiServer";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -24,7 +25,7 @@ async function uidFrom(idToken?: string) {
 export async function POST(req: Request) {
   try {
     const b = (await req.json().catch(() => ({}))) as Record<string, unknown> & { action?: string; idToken?: string };
-    if (b.action === "providers") return NextResponse.json({ outlook: msEnabled(), google: gEnabled() });
+    if (b.action === "providers") return NextResponse.json({ outlook: msEnabled(), google: gEnabled(), ai: aiEnabled() });
     const uid = await uidFrom(b.idToken);
     switch (b.action) {
       case "connect": return NextResponse.json(await connectInbox(uid, b as never));
@@ -38,6 +39,11 @@ export async function POST(req: Request) {
         const plan = await planOf(uid);
         if (!(await takeQuota(uid, plan, "inboxSends"))) throw new PlanError(upgradeMsg(plan, "replies from Inbox"));
         return NextResponse.json(await sendReply(uid, String(b.leadId || ""), String(b.subject || ""), String(b.body || "")));
+      }
+      case "aiDraft": {
+        if (!aiEnabled()) return NextResponse.json({ error: "AI replies aren't switched on yet." }, { status: 501 });
+        const text = await aiReply(b.lead as never, String(b.guestText || "").slice(0, 4000), b.hotel as never, String(b.template || "").slice(0, 4000), "draft");
+        return NextResponse.json(text ? { text } : { error: "The AI's version didn't pass our checks, so we kept your draft." });
       }
       default: return NextResponse.json({ error: "Unknown action" }, { status: 400 });
     }

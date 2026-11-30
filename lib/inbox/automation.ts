@@ -9,6 +9,7 @@
 import type { Lead } from "./analyze";
 import { TYPE_LABEL } from "./analyze";
 import { ackText, autoAnswer, draftFollowUp } from "./draft";
+import { aiReply } from "./aiServer";
 import { fmtHours, pct, results, usd } from "./results";
 import { planOf, takeQuota } from "../planServer";
 import { accessFor } from "../plan";
@@ -118,7 +119,10 @@ export async function runForHotel(uid: string, site: string) {
     for (const l of leads) {
       try {
         if (a.autoAck && l.state === "needs-reply" && !l.ackSentAt && now - l.lastInAt < ACK_WINDOW && acks < 20 && await takeQuota(uid, plan, "inboxSends")) {
-          const body = a.ackMode === "answer" ? autoAnswer(l, { name: profile.name || "", signer: profile.signer || "", signerRole: profile.signerRole || "", voice: profile.voice || "", bookingUrl: profile.bookingUrl, kb: profile.kb }, a.ackWithin || "as soon as possible") : ackText(l, profile, a.ackWithin || "as soon as possible");
+          const hotelInfo = { name: profile.name || "", signer: profile.signer || "", signerRole: profile.signerRole || "", voice: profile.voice || "", bookingUrl: profile.bookingUrl, kb: profile.kb };
+          const tpl = a.ackMode === "answer" ? autoAnswer(l, hotelInfo, a.ackWithin || "as soon as possible") : ackText(l, profile, a.ackWithin || "as soon as possible");
+          // A personal note written from the guest's own words when AI is on; the template if AI is off or its text fails the checks.
+          const body = (a.ackMode === "answer" ? await aiReply(l, l.snippet, hotelInfo, tpl, "auto", a.ackWithin || "as soon as possible") : null) || tpl;
           await sendToGuest(uid, l, l.subject, body, "ack", c);
           await hotelRef.collection("leads").doc(l.id).set({ ackSentAt: now }, { merge: true });
           acks++;

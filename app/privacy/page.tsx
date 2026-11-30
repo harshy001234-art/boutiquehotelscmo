@@ -35,7 +35,7 @@ const sections: LegalSection[] = [
   { h: "Connected inboxes", p: [
     "If you connect your hotel’s mailbox in Inbox, you give us the email address, mail server and a password or app password, or, for Gmail, Google Workspace, Outlook and Microsoft 365, you sign in with Google or Microsoft and we receive an access token instead of a password. These are stored encrypted and used only to read your inbox and sent mail when you press Check inbox, when Inbox refreshes (about once an hour), and to send a reply when you press Send or turn on an automation.",
     "From each check we keep only the booking enquiries we find: the guest’s name and email address, the subject, dates, room and guest counts, an estimated value, a short excerpt of their latest message, and the status. We do not store your mailbox. You can disconnect at any time, which deletes the stored password or token.",
-    "The optional on-device AI runs entirely in your browser. The text it rewrites is not sent to us or to any AI provider.",
+    "When AI replies are switched on, the guest's message and your saved hotel details are sent to Groq to write a draft. Under Groq's terms this text is not used to train models. The optional on-device AI runs entirely in your browser and sends nothing anywhere.",
   ] },
   { h: "Service providers we use", p: [
     "We use trusted companies to run the service. They process information only to provide their service to us:",

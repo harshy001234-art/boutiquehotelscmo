@@ -968,3 +968,7 @@ html:not(.is-scrolling) .ev-hotel:hover{box-shadow:0 20px 40px -28px rgba(0,31,3
 .cmd-item[aria-selected="true"] { background: var(--mint); }
 .cmd-item[aria-selected="true"] .cmd-go { color: var(--teal); }
 .db-kpi-f .db-spark-w { flex: 1; }
+/* AI writing a reply */
+.ai-writing textarea { color: transparent; background: linear-gradient(90deg, #f6f5f0 25%, #fbfaf6 50%, #f6f5f0 75%); background-size: 200% 100%; animation: skel 1.3s linear infinite; }
+.ai-badge { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 99px; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 12px 30px -16px rgba(0,31,31,.45); font-size: 14px; font-weight: 500; }
+.ai-badge .bs-ring { border-color: rgba(0,61,61,.15); border-top-color: var(--teal); }

@@ -137,6 +137,10 @@ export type Extracted = { rooms: number | null; nights: number | null; guests: n
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
+/** Only real dates the guest wrote ("Dec 12", "12/3", "next Friday", "tomorrow"); "for 2 days" is a length, not a date. */
+const EXPLICIT_DATE = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\b|\b\d{1,2}[\/.-]\d{1,2}\b|\b(mon|tues|wednes|thurs|fri|satur|sun)day\b|\b(tomorrow|tonight|christmas|new year'?s|thanksgiving|easter)\b|\b\d{1,2}(st|nd|rd|th)\b/i;
+const DURATION = /^\s*(for\s+|in\s+)?(\d+|a|an|one|two|three|four|five|six|seven)\s+(days?|nights?|weeks?|months?)\s*$/i;
+
 export function extract(text: string, sentAt: number): Extracted {
   const t = clean(text);
   let rooms: number | null = null, nights: number | null = null, guests: number | null = null, budget: number | null = null;
@@ -156,7 +160,7 @@ export function extract(text: string, sentAt: number): Extracted {
   let arrival: string | null = null, departure: string | null = null, datesText = "";
   try {
     const ref = new Date(sentAt);
-    const found = chrono.en.parse(t, ref, { forwardDate: true }).filter((x) => x.start.isCertain("month") && x.start.isCertain("day"));
+    const found = chrono.en.parse(t, ref, { forwardDate: true }).filter((x) => x.start.isCertain("month") && x.start.isCertain("day") && EXPLICIT_DATE.test(x.text) && !DURATION.test(x.text));
     if (found[0]) {
       const a = found[0].start.date();
       while (a.getTime() < sentAt - 2 * 864e5) a.setFullYear(a.getFullYear() + 1);
@@ -244,9 +248,11 @@ export function buildLeads(msgs: Msg[], opts: { hotelEmail: string; rate: number
     else if (!repliedAfter) state = "needs-reply";
     else if (quoted && !confirmed && now - lastOut!.date > (opts.followUpDays ?? 3) * 864e5) state = "follow-up";
     else state = "replied";
-    const nights = ex.nights ?? (type === "booking" ? 2 : null);
-    const rooms = ex.rooms ?? (type === "booking" ? 1 : null);
-    const value = opts.rate > 0 && rooms && nights ? Math.round(rooms * nights * opts.rate) : ex.budget;
+    // Show only what the guest actually said; the value estimate may assume 1 room and 2 nights.
+    const nights = ex.nights;
+    const rooms = ex.rooms;
+    const estN = nights ?? (type === "booking" ? 2 : null), estR = rooms ?? (type === "booking" ? 1 : null);
+    const value = opts.rate > 0 && estR && estN ? Math.round(estR * estN * opts.rate) : ex.budget;
     const waitingH = state === "needs-reply" ? (now - lastIn.date) / 36e5 : 0;
     const priority: Lead["priority"] = type === "cancellation" ? "medium"
       : type === "wedding" || type === "corporate" || type === "group" || (value ?? 0) >= 2000 || waitingH >= 48 || state === "follow-up" ? "high"

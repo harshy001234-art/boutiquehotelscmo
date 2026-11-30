@@ -11,6 +11,8 @@ type Hotel = { name: string; signer: string; signerRole: string; voice: string; 
 /** The hotel's own booking page only: never a placeholder or a link to our site. */
 const realBooking = (u?: string) => (u && /^https:\/\/[^\s/]+\.[^\s/]+/i.test(u) && !/boutiquehotelscmo\.com|example\.(com|org|net)|yourhotel/i.test(u) ? u : "");
 
+/** "HOTEL BEACON" reads as shouting in a letter. */
+const proper = (n = "") => (n && n === n.toUpperCase() ? n.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : n);
 const sentence = (t: string) => { const x = t.trim().replace(/\s+/g, " "); return x ? (/[.!?]$/.test(x) ? x : x + ".") : ""; };
 
 /** Answers to what the guest asked, only from facts the hotel saved. */
@@ -40,7 +42,7 @@ const first = (name: string) => { const f = name.split(/\s+/)[0]; return f && /^
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 export function draftReply(l: Lead, hIn: Hotel, variant = 0): { subject: string; body: string } {
-  const h = { ...hIn, bookingUrl: realBooking(hIn.bookingUrl) };
+  const h = { ...hIn, name: proper(hIn.name), bookingUrl: realBooking(hIn.bookingUrl) };
   const formal = /formal|refined|polished|classic/i.test(h.voice || "");
   const name = first(l.guestName);
   const hi = name ? `${formal ? "Dear" : "Hi"} ${name},` : formal ? "Good day," : "Hello,";
@@ -80,7 +82,7 @@ export function draftReply(l: Lead, hIn: Hotel, variant = 0): { subject: string;
     wedding: "Our team will check availability for your dates and send you a personalized group proposal.",
     corporate: "We'll check availability and come back to you with a proposal for your team.",
     group: "We'll check availability for your group and send you our best group rate.",
-    booking: "We're checking availability now and will confirm the details and rate shortly.",
+    booking: l.arrival ? "We're checking availability for those dates now and will come back to you with the details and rate shortly." : "As soon as we have your dates, we'll check availability and send you the details and our best rate.",
     cancellation: "We'll look up your reservation and confirm the cancellation and any refund under your booking terms.",
     general: "We'll come back to you with the details shortly.",
   };
@@ -97,7 +99,8 @@ export function draftReply(l: Lead, hIn: Hotel, variant = 0): { subject: string;
 }
 
 /** A gentle nudge after a quote went unanswered. */
-export function draftFollowUp(l: Lead, h: Hotel): { subject: string; body: string } {
+export function draftFollowUp(l: Lead, hIn: Hotel): { subject: string; body: string } {
+  const h = { ...hIn, name: proper(hIn.name) };
   const name = first(l.guestName);
   const hi = name ? `Hi ${name},` : "Hello,";
   const when = l.arrival ? ` for ${fmt(l.arrival)}` : "";
@@ -110,7 +113,8 @@ export function draftFollowUp(l: Lead, h: Hotel): { subject: string; body: strin
 
 /** The automatic "we got your enquiry" note. No prices, no availability. */
 
-export function ackText(l: Lead, p: { name?: string; signer?: string; signerRole?: string; voice?: string }, within = "as soon as possible") {
+export function ackText(l: Lead, pIn: { name?: string; signer?: string; signerRole?: string; voice?: string }, within = "as soon as possible") {
+  const p = { ...pIn, name: proper(pIn.name) };
   const name = first(l.guestName);
   const formal = /formal|refined/i.test(p.voice || "");
   const what = l.type === "wedding" ? "your wedding enquiry" : l.type === "corporate" ? "your enquiry for your team" : l.type === "group" ? "your group enquiry" : l.type === "cancellation" ? "your message about your reservation" : "your enquiry";
@@ -128,7 +132,7 @@ export function ackText(l: Lead, p: { name?: string; signer?: string; signerRole
  * Never confirms availability; falls back to the short note when there is nothing approved to say.
  */
 export function autoAnswer(l: Lead, hIn: Hotel, within = "as soon as possible") {
-  const h = { ...hIn, bookingUrl: realBooking(hIn.bookingUrl) };
+  const h = { ...hIn, name: proper(hIn.name), bookingUrl: realBooking(hIn.bookingUrl) };
   const answers = kbAnswers(l.snippet, l.type, h.kb);
   const rooms = l.type !== "cancellation" ? roomLines(h.kb) : [];
   if (!answers.length && !rooms.length && !h.bookingUrl) return ackText(l, h, within);
