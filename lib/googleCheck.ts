@@ -4,7 +4,7 @@
  */
 import { scrapeHotelSite } from "./autoPage";
 import { getOwn } from "./staysServer";
-import { countryName, isUS, stateName, type Listing } from "./stays";
+import { countryName, isUS, type Listing } from "./stays";
 
 /** Booking engines we recognise from the booking link. `google`: listed in Google's connectivity partner directory when we checked. */
 const ENGINES: { re: RegExp; name: string; google?: boolean; help?: string }[] = [
@@ -22,7 +22,7 @@ export type Check = { id: string; ok: boolean | null; title: string; detail: str
 export function hotelSchema(l: Partial<Listing>, website: string) {
   return {
     "@context": "https://schema.org", "@type": "Hotel", name: l.name, url: website,
-    ...(l.description ? { description: l.description.slice(0, 300) } : {}),
+    ...(l.description ? { description: ((p) => (p.length <= 300 ? p : p.slice(0, 300).replace(/[^.!?]*$/, "").trim() || p.slice(0, 297) + "…"))(l.description.split(/\n+/)[0]) } : {}),
     address: { "@type": "PostalAddress", ...(l.address ? { streetAddress: l.address } : {}), addressLocality: l.town, ...(isUS(l) && l.state ? { addressRegion: l.state } : {}), addressCountry: l.country || "US" },
     ...(l.priceFrom ? { priceRange: `From $${l.priceFrom}` } : {}),
     ...(l.amenities?.length ? { amenityFeature: l.amenities.map((a) => ({ "@type": "LocationFeatureSpecification", name: a, value: true })) } : {}),
@@ -57,6 +57,7 @@ export async function googleCheck(uid: string) {
     detail: engine?.google ? `${engine.name} is in Google's list of connectivity partners. Ask them to switch on Google free booking links for your hotel.` : engine ? `Ask ${engine.name} whether they connect hotels to Google free booking links. If not, Google's partner directory lists providers that do.` : "Ask your booking engine provider to connect you to Google free booking links. Google's partner directory lists providers that do." });
   checks.push({ id: "stays", ok: !!l.published, title: "Listed on boutiquehotelscmo Stays", detail: l.published ? "Your page is live and linked from event pages near you." : "Publish your free hotel page." });
 
-  const place = [l.name, l.town, isUS(l) ? stateName(l.state || "") : countryName(l.country)].filter(Boolean).join(" ");
+  const region = isUS(l) ? l.state || "" : countryName(l.country);
+  const place = [l.name, l.town && !(l.name || "").toLowerCase().includes(l.town.toLowerCase()) ? l.town : "", region].filter(Boolean).join(", ");
   return { website, booking, engine: engine?.name || null, engineOnGoogle: !!engine?.google, place, checks, schema: siteHasSchema ? null : hotelSchema(l, website), title };
 }
