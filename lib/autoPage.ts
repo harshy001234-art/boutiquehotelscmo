@@ -54,12 +54,26 @@ function ldBlocks(root: HTMLElement): LdThing[] {
 
 type Scraped = { description: string; tagline: string; address: string; town: string; state: string; images: string[]; bookingUrl: string; priceFrom: number | null; amenities: string[]; text: string };
 
-export async function scrapeHotelSite(site: string): Promise<Scraped> {
-  const { buf, url } = await safeFetch(site);
-  return parseHotelHtml(buf.toString("utf8"), url);
-}
+const BLOCKED = /<title>\s*(Just a moment|Attention Required|Access denied|Please Wait|Security check)|cf-browser-verification|challenge-platform|captcha/i;
 
-export function parseHotelHtml(html: string, url: string): Scraped {
+/** Their site, or (when a bot wall blocks us) the latest public Internet Archive copy of it. */
+export async function scrapeHotelSite(site: string, scrapeTown = ""): Promise<Scraped & { via: "site" | "archive" }> {
+  let html = "", url = site, via: "site" | "archive" = "site";
+  try { const r = await safeFetch(site); html = r.buf.toString("utf8"); url = r.url; } catch { html = ""; }
+  if (!html || BLOCKED.test(html.slice(0, 20000)) || html.length < 3000) {
+    const a = (await (await fetch(`https://archive.org/wayback/available?url=${encodeURIComponent(site.replace(/^https?:\/\//, ""))}`, { signal: AbortSignal.timeout(15000) })).json().catch(() => ({}))) as { archived_snapshots?: { closest?: { url?: string; timestamp?: string; available?: boolean } } };
+    const c = a.archived_snapshots?.closest;
+    if (!c?.available || !c.timestamp) throw new Error(html ? "site blocks automated visits and has no archived copy" : "site unreachable");
+    const orig = c.url!.replace(/^https?:\/\/web\.archive\.org\/web\/\d+\//, "");
+    const r = await safeFetch(`https://web.archive.org/web/${c.timestamp}id_/${orig}`, 25000);
+    html = r.buf.toString("utf8"); url = orig; via = "archive";
+    archiveTs.set(new URL(orig).hostname, c.timestamp);
+  }
+  return { ...parseHotelHtml(html, url, scrapeTown), via };
+}
+const archiveTs = new Map<string, string>();
+
+export function parseHotelHtml(html: string, url: string, town = ""): Scraped {
   const root = parse(html, { blockTextElements: { script: true, style: false, noscript: false } });
   const meta = (k: string) => clean(root.querySelector(`meta[property="${k}"]`)?.getAttribute("content") || root.querySelector(`meta[name="${k}"]`)?.getAttribute("content"));
   const ld = ldBlocks(root);
@@ -71,13 +85,17 @@ export function parseHotelHtml(html: string, url: string): Scraped {
   const paras = root.querySelectorAll("main p, article p, section p, .content p, p").map((p) => clean(p.text))
     .filter((t) => t.length > 90 && t.length < 900 && !/cookie|privacy|©|copyright|all rights reserved|javascript|subscribe|newsletter|sign up/i.test(t));
   const uniq = [...new Set(paras)];
+  const CITIES = /\b(New York|Manhattan|San Francisco|Los Angeles|Chicago|Miami|Boston|Seattle|Austin|Nashville|New Orleans|Washington,? D\.?C|Las Vegas|San Diego|Denver|Philadelphia|Atlanta|Charleston|Savannah|Napa|Sonoma|Portland)\b/gi;
   const metaDesc = meta("og:description") || meta("description") || clean(String(hotelLd.description || ""));
-  const body = uniq.slice(0, 4);
+  const t = town.toLowerCase();
+  const aboutUs = (p: string) => { const cs = [...p.matchAll(CITIES)].map((m) => m[0].toLowerCase()); return !t || !cs.length || cs.some((c) => t.includes(c) || c.includes(t) || (c === "manhattan" && /new york/.test(t)) || (c === "new york" && /manhattan|brooklyn/.test(t))); };
+  const body = uniq.filter(aboutUs).slice(0, 4);
   const description = [metaDesc, ...body.filter((p) => !metaDesc || !p.includes(metaDesc.slice(0, 40)))].filter(Boolean).join("\n\n").slice(0, 2400);
 
   // Photos: og:image and schema images first, then large <img>/srcset on the page.
   const imgs: string[] = [];
-  const push = (u?: string) => { const a = abs(u); if (a && !SKIP_IMG.test(a) && !imgs.includes(a)) imgs.push(a); };
+  const unwrapImg = (u: string) => { const m = u.match(/[?&]url=([^&]+)/); return /\/_next\/image|\/_vercel\/image|\/cdn-cgi\/image/.test(u) && m ? decodeURIComponent(m[1]) : u; };
+  const push = (u?: string) => { const a = abs(u ? unwrapImg(u) : u); if (a && !SKIP_IMG.test(a) && !imgs.includes(a)) imgs.push(a); };
   push(meta("og:image")); push(meta("twitter:image"));
   const li = hotelLd.image; (Array.isArray(li) ? li : li ? [li] : []).forEach((x) => push(typeof x === "string" ? x : (x as LdThing)?.url as string));
   for (const im of root.querySelectorAll("img, source")) {
@@ -105,7 +123,10 @@ export function parseHotelHtml(html: string, url: string): Scraped {
 }
 
 async function photoData(u: string) {
-  const { buf, type } = await safeFetch(u, 10000, 12_000_000);
+  let got: { buf: Buffer; type: string };
+  try { got = await safeFetch(u, 10000, 12_000_000); if (!/^image\//.test(got.type)) throw new Error("not an image"); }
+  catch { const ts = archiveTs.get(new URL(u).hostname) || [...archiveTs.values()].pop(); if (!ts) throw new Error("image blocked"); got = await safeFetch(`https://web.archive.org/web/${ts}im_/${u}`, 15000, 12_000_000); }
+  const { buf, type } = got;
   if (!/^image\//.test(type) && !/\.(jpe?g|png|webp|avif)(\?|$)/i.test(u)) return null;
   const img = sharp(buf, { failOn: "none" });
   const m = await img.metadata();
@@ -130,14 +151,15 @@ export async function autoBuildPage(uid: string, websiteIn: string, opts: { forc
   if (!opts.force && cur.slug && ((cur.photos || []).length || (cur.description || "").length > 50)) return { skipped: "page exists", slug: cur.slug, published: !!cur.published };
   const website = /^https?:\/\//i.test(websiteIn) ? websiteIn.trim() : `https://${websiteIn.trim()}`;
   let s: Scraped | null = null;
-  try { s = await scrapeHotelSite(website); } catch (e) { console.error("autopage scrape", (e as Error).message); }
+  const townHint = opts.hints?.town || "";
+  try { s = await scrapeHotelSite(website, townHint); } catch (e) { console.error("autopage scrape", (e as Error).message); }
   const prof = { ...(((await adminDb()?.collection("hotels").doc(uid).get())?.data()?.profile || {}) as { name?: string; town?: string; rooms?: string; type?: string; loves?: string }), ...Object.fromEntries(Object.entries(opts.hints || {}).filter(([, v]) => v)) } as { name?: string; town?: string; rooms?: string; type?: string; loves?: string };
   if (cur.address && /^Your street address/i.test(cur.address)) cur.address = "";
   if (cur.name === "The Willow House" && prof.name) cur.name = prof.name;
   const name = cur.name || prof.name || "";
   const town = cur.town || s?.town || (prof.town || "").split(",")[0].trim();
   const state = cur.state || s?.state || STATES.find(([c, n]) => new RegExp(`\\b(${c}|${n})\\b`, "i").test(prof.town || ""))?.[0] || "";
-  const fallback = `${name} is a ${prof.rooms ? `${prof.rooms}-room ` : ""}${(prof.type || "boutique hotel").toLowerCase()} in ${town}${state ? `, ${state}` : ""}.${prof.loves && !/Vineyard views, wood-fired/.test(prof.loves) ? ` Guests come for ${prof.loves.replace(/\.$/, "")}.` : ""} Book directly with the hotel for the best rate, with no booking fees, or send a question and the team will reply personally.`;
+  const fallback = `${name} is a ${prof.rooms ? `${prof.rooms}-room ` : ""}${(prof.type || "boutique hotel").toLowerCase()} in ${town}${state ? `, ${state}` : ""}.${prof.loves && !/Vineyard views, wood-fired/.test(prof.loves) ? ` Guests come for ${prof.loves.replace(/\.$/, "")}.` : ""} Book directly with the hotel for the best rate, with no booking fees and no middleman, or send the team a question from this page: they read every message and reply personally, usually the same day.`;
   const description = (s?.description && s.description.length >= 200 ? s.description : [s?.description, fallback].filter(Boolean).join("\n\n")).slice(0, 3000);
   const hay = `${s?.text || ""} ${description} ${prof.type || ""}`;
   const collections = KINDS.filter(([, r]) => r.test(hay)).map(([k]) => k).slice(0, 3);

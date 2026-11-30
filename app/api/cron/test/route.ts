@@ -19,7 +19,7 @@ export async function GET(req: Request) {
   const out: Record<string, unknown> = { keys: { seatgeek: !!process.env.SEATGEEK_CLIENT_ID, ticketmaster: !!process.env.TICKETMASTER_API_KEY } };
   const site = q.get("site");
   if (site) {
-    try { const s = await scrapeHotelSite(/^https?:\/\//.test(site) ? site : `https://${site}`); out.site = { ...s, text: `${s.text.length} chars`, description: s.description.slice(0, 600), images: s.images.slice(0, 10), imageCount: s.images.length }; }
+    try { const s = await scrapeHotelSite(/^https?:\/\//.test(site) ? site : `https://${site}`, q.get("town") || ""); out.site = { ...s, text: `${s.text.length} chars`, description: s.description.slice(0, 600), images: s.images.slice(0, 10), imageCount: s.images.length }; }
     catch (e) { out.site = { error: (e as Error).message }; }
   }
   const lat = Number(q.get("lat")), lng = Number(q.get("lng"));
