@@ -8,6 +8,7 @@ export type Demand = {
   months?: { month: string; clicks: number; event: number }[];
   sources?: { event: number; page: number; other: number };
   lastMonth?: number;
+  cover?: string | null; town?: string;
   events: { slug: string; name: string; date: string; venue: string; country?: string; miles: number | null }[];
 };
 export type NearEvent = { slug: string; name: string; date: string; time: string | null; venue: string; city: string; country: string; segment: string; miles: number | null };

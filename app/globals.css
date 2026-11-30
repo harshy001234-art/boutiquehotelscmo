@@ -934,3 +934,16 @@ html:not(.is-scrolling) .ev-hotel:hover{box-shadow:0 20px 40px -28px rgba(0,31,3
 .db-scan::after { background: var(--fg); }
 .db-cta { background: rgba(255,255,255,.75); }
 .db-kpi:hover .db-cta { background: #fff; color: var(--fg); }
+/* Calmer, more premium Home */
+.ph-name { font-family: var(--serif); font-style: italic; font-weight: 500; letter-spacing: -0.01em; color: var(--teal); }
+.sb-photo { flex: none; width: 38px; height: 38px; border-radius: 12px; background: var(--surface-2) center / cover no-repeat; box-shadow: 0 0 0 1px rgba(0,31,31,.06); }
+.sb-mono { flex: none; width: 38px; height: 38px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: linear-gradient(140deg, var(--mint), var(--meadow)); color: var(--teal); font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 20px; }
+.db-count { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 7px; margin-left: 10px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 12px; font-weight: 600; vertical-align: 3px; box-sizing: border-box; }
+.db-todo b { font-size: 14.5px; }
+.db-kpi-e { font-size: 22px; font-weight: 400; color: rgba(0,31,31,.38); letter-spacing: -0.02em; min-height: 40px; }
+.db-kpi-e.good { font-weight: 500; }
+.db-kpi { min-height: 146px; }
+.db-empty { flex-direction: row; gap: 10px; background: none; }
+.db-empty .db-scan i { border-color: var(--teal); }
+.db-empty .db-scan::after { background: var(--teal); }
+.db-chart .db-x { opacity: .7; }

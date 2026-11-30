@@ -76,9 +76,9 @@ export function TravellersChart({ months, live }: { months: { month: string; cli
     <section className="card db-chart">
       <div className="db-head">
         <div>
-          <span className="db-kicker">Travellers sent to your booking page</span>
+          <span className="db-kicker">Travellers to your booking page</span>
           <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-            {empty ? <span className="db-kpi-e" style={{ fontSize: 17 }}>None yet</span> : <span className="db-big"><CountUp value={cur} /></span>}
+            {!empty && <span className="db-big"><CountUp value={cur} /></span>}
             {!empty && <span className="muted" style={{ fontSize: 13 }}>this month{delta !== null && <> · <span className={`db-delta ${delta >= 0 ? "up" : "down"}`}>{delta >= 0 ? "▲" : "▼"} {Math.abs(delta)}% vs {monthName(rows[rows.length - 2].month)}</span></>}</span>}
           </div>
         </div>
@@ -100,7 +100,7 @@ export function TravellersChart({ months, live }: { months: { month: string; cli
           })}
         </div>
         {!empty && <div className="db-tip" style={{ left: `clamp(120px, ${((shown + 0.5) / rows.length) * 100}%, calc(100% - 120px))` }}><b>{monthName(rows[shown].month, true)}</b> · {rows[shown].clicks} traveller{rows[shown].clicks === 1 ? "" : "s"}{rows[shown].event ? ` · ${rows[shown].event} from events` : ""}</div>}
-        {empty && <div className="db-empty"><b>{live ? "Your first traveller will show up here" : "Publish your page to start"}</b><span className="muted">{live ? "Event pages are live and sending people to your booking page." : "Each event near you gets a page that sends travellers to you."}</span></div>}
+        {empty && <div className="db-empty"><span className="db-scan" aria-hidden><i /><i /><i /></span><span className="muted">{live ? "Your first traveller appears here" : "Publish your page to start"}</span></div>}
       </div>
     </section>
   );
@@ -110,7 +110,7 @@ export function SourcesCard({ sources, total, slug }: { sources: { event: number
   const rows = [["Event pages", sources.event], ["Your hotel page", sources.page], ["Blog & other", sources.other]] as const;
   return (
     <section className="card db-card">
-      <div className="db-head"><div><h2 className="db-h">Where travellers come from</h2><span className="muted" style={{ fontSize: 13 }}>{total ? `${total} traveller${total === 1 ? "" : "s"} this month` : "Nobody yet this month"}</span></div>{slug && <a href={`/stays/hotel/${slug}`} target="_blank" rel="noopener" className="db-link">View my page ↗</a>}</div>
+      <div className="db-head"><div><h2 className="db-h">Where travellers come from</h2></div>{slug && <a href={`/stays/hotel/${slug}`} target="_blank" rel="noopener" className="db-link">View my page ↗</a>}</div>
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         {rows.map(([l, n], i) => {
           const pct = total ? Math.round((n / total) * 100) : 0;
@@ -130,13 +130,13 @@ export type Todo = { title: string; sub: string; href: string; tone: "warn" | "h
 export function AttentionCard({ items, calm }: { items: Todo[]; calm: React.ReactNode }) {
   return (
     <section className="card db-card">
-      <div className="db-head"><div><h2 className="db-h">Needs your attention</h2><span className="muted" style={{ fontSize: 13 }}>{items.length ? `${items.length} thing${items.length === 1 ? "" : "s"} to do` : "Nothing waiting"}</span></div></div>
+      <div className="db-head"><div><h2 className="db-h">Needs your attention{items.length ? <span className="db-count">{items.length}</span> : null}</h2></div></div>
       {items.length === 0 ? <div className="db-calm"><span className="db-check" aria-hidden>✓</span><div><b>You&apos;re all caught up</b><div className="muted" style={{ fontSize: 13.5 }}>{calm}</div></div></div> : (
         <div style={{ display: "flex", flexDirection: "column" }}>
           {items.slice(0, 4).map((t, i) => (
             <Link key={t.title} href={t.href} className="db-todo" style={{ animationDelay: `${0.1 + i * 0.07}s` }}>
               <span className={`db-dot ${t.tone}`} aria-hidden />
-              <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}><b>{t.title}</b><span className="muted">{t.sub}</span></span>
+              <span style={{ flex: 1, minWidth: 0 }}><b>{t.title}</b></span>
               <span className="db-arrow" aria-hidden>→</span>
             </Link>
           ))}
@@ -158,7 +158,7 @@ export function UpcomingCard({ events, ready, live }: { events: NearEvent[]; rea
   const list = pick ? byDay.get(pick) || [] : events.slice(0, 5);
   return (
     <section className="card db-card">
-      <div className="db-head"><div><h2 className="db-h">Coming up near you</h2><span className="muted" style={{ fontSize: 13 }}>This week · email past guests 3–4 weeks before a big night</span></div><Link href="/events" className="db-link">Open calendar →</Link></div>
+      <div className="db-head"><div><h2 className="db-h">Coming up near you</h2></div><Link href="/events" className="db-link">Open calendar →</Link></div>
       <div className="db-days" role="tablist" aria-label="Next seven days">
         {days.map((d, i) => {
           const k = iso(d), n = byDay.get(k)?.length || 0;

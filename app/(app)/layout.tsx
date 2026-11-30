@@ -92,6 +92,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   const hotelInitial = (profile.name.replace(/^the\s+/i, "") || "?").charAt(0).toUpperCase();
+  // Names typed in capitals read as shouting in the sidebar.
+  const hotelName = profile.name === profile.name.toUpperCase() ? profile.name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : profile.name;
+  const town = (demand?.town || profile.town || "").split(",")[0].trim();
   const waiting = leads.filter((l) => !l.ignored && (l.state === "needs-reply" || l.state === "follow-up")).length;
   const badge = (b?: Item["badge"]) => {
     if (b === "events" && demand?.eventsCount) return <span className="sb-badge">{demand.eventsCount}</span>;
@@ -145,10 +148,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <aside className="sb" aria-label="Studio">
         <div className="sb-top"><Logo href="/" size={17} /></div>
         <Link href="/hotel-page" className="sb-hotel">
-          {avatar(34)}
+          {demand?.cover ? <span className="sb-photo" style={{ backgroundImage: `url(${demand.cover})` }} aria-hidden /> : <span className="sb-mono" aria-hidden>{hotelInitial}</span>}
           <span style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-            <b>{profile.name}</b>
-            <span className={live ? "sb-live on" : "sb-live"}><i />{live ? `Live${profile.town ? ` · ${profile.town.split(",")[0]}` : ""}` : "Page not live yet"}</span>
+            <b>{hotelName}</b>
+            <span className={live ? "sb-live on" : "sb-live"}><i />{live ? `Live${town ? ` · ${town}` : ""}` : "Page not live yet"}</span>
           </span>
         </Link>
         <button type="button" className="sb-search" onClick={() => setCmd(true)}>

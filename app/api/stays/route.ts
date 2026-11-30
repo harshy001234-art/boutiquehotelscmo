@@ -6,6 +6,7 @@ import { adminAuth } from "@/lib/firebaseAdmin";
 import { InboxError } from "@/lib/inbox/server";
 import { STAYS_TAG, addPhoto, enquire, getOwn, removePhoto, saveOwn, setPublished } from "@/lib/staysServer";
 import { siteUrl } from "@/lib/blogCms";
+import { photoUrl } from "@/lib/stays";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { eventsForHotel, runEventRadar } from "@/lib/eventsServer";
 
@@ -61,7 +62,8 @@ export async function POST(req: Request) {
         const months = keys.map((k) => ({ month: k, clicks: stats.months?.[k]?.clicks || 0, event: stats.months?.[k]?.event || 0 }));
         const cur = stats.months?.[month] || {};
         const sources = { event: cur.event || 0, page: cur.page || 0, other: Math.max(0, (cur.clicks || 0) - (cur.event || 0) - (cur.page || 0)) };
-        return NextResponse.json({ months, sources, lastMonth: months[10]?.clicks || 0, eventsCount: allEv.length, building: !!stats.building && Date.now() - stats.building < 3 * 60_000, builtAt: stats.builtAt || null, photos: (own.listing.photos || []).length, problems: own.problems, website: own.listing.website || "", published: !!slug, slug: slug || null, bookingUrl: !!own.listing.bookingUrl, clicksMonth: stats.months?.[month]?.clicks || 0, fromEvents: stats.months?.[month]?.event || 0, clicksTotal: stats.clicks || 0, events });
+        const ph = (own.listing.photos || [])[0];
+        return NextResponse.json({ cover: ph && own.listing.slug ? photoUrl(own.listing.slug, ph) : null, town: own.listing.town || "", months, sources, lastMonth: months[10]?.clicks || 0, eventsCount: allEv.length, building: !!stats.building && Date.now() - stats.building < 3 * 60_000, builtAt: stats.builtAt || null, photos: (own.listing.photos || []).length, problems: own.problems, website: own.listing.website || "", published: !!slug, slug: slug || null, bookingUrl: !!own.listing.bookingUrl, clicksMonth: stats.months?.[month]?.clicks || 0, fromEvents: stats.months?.[month]?.event || 0, clicksTotal: stats.clicks || 0, events });
       }
       case "events": {
         const own = await getOwn(uid);

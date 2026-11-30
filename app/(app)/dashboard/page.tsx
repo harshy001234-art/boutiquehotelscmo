@@ -48,16 +48,18 @@ export default function Dashboard() {
 
   const finding = live && !demand?.eventsCount;
   const kpis: Kpi[] = [
-    { label: "Events near you", value: demand?.eventsCount ?? 0, note: "Each with a page sending travellers", href: "/events", empty: finding ? { text: "Scanning venues near you", loading: true } : undefined },
-    { label: "Travellers this month", value: cur, note: "Sent to your booking page", delta: last ? { text: `${cur >= last ? "↑" : "↓"} ${Math.abs(Math.round(((cur - last) / last) * 100))}%`, up: cur >= last } : undefined, spark: months.some((m) => m.clicks) ? months.slice(-6).map((m) => m.clicks) : undefined, href: "/events", empty: !cur && !last ? { text: "Your first one shows up here", loading: finding } : undefined },
-    { label: "From event pages", value: demand?.fromEvents || 0, note: cur ? `${Math.round(((demand?.fromEvents || 0) / cur) * 100)}% of this month's travellers` : "Game, concert and show pages", spark: months.some((m) => m.event) ? months.slice(-6).map((m) => m.event) : undefined, href: "/events", empty: !demand?.fromEvents && !months.some((m) => m.event) ? { text: finding ? "Pages go up as events are found" : "Event pages are live", cta: finding ? undefined : "See events" } : undefined },
-    { label: "Guests on your list", value: guests.length, note: "Ready to email", href: "/guests", empty: guests.length ? undefined : { text: "No guests yet", cta: "Import your list" } },
-    { label: "Emails sent", value: emailsSent, note: lastSent ? `Last sent ${fmtDate(new Date(lastSent))}` : "", href: emailsSent ? "/campaigns" : "/campaigns/new", empty: emailsSent ? undefined : { text: "Nothing sent yet", cta: "Write your first" } },
-    { label: "Waiting for a reply", value: waiting.length, note: waitingValue ? `About $${Math.round(waitingValue).toLocaleString("en-US")} in enquiries` : "Drafts are ready to check", href: "/inbox", empty: !inbox?.email ? { text: "Inbox not connected", cta: "Connect inbox" } : !waiting.length ? { text: "All caught up", good: true } : undefined },
+    { label: "Events near you", value: demand?.eventsCount ?? 0, note: "", href: "/events", empty: finding ? { text: "Scanning…", loading: true } : undefined },
+    { label: "Travellers", value: cur, note: "", delta: last ? { text: `${cur >= last ? "↑" : "↓"} ${Math.abs(Math.round(((cur - last) / last) * 100))}%`, up: cur >= last } : undefined, spark: months.some((m) => m.clicks) ? months.slice(-6).map((m) => m.clicks) : undefined, href: "/events", empty: !cur && !last ? { text: "None yet" } : undefined },
+    { label: "From events", value: demand?.fromEvents || 0, note: "", spark: months.some((m) => m.event) ? months.slice(-6).map((m) => m.event) : undefined, href: "/events", empty: !demand?.fromEvents && !months.some((m) => m.event) ? { text: "None yet" } : undefined },
+    { label: "Guests", value: guests.length, note: "", href: "/guests", empty: guests.length ? undefined : { text: "None yet", cta: "Import" } },
+    { label: "Emails sent", value: emailsSent, note: "", href: emailsSent ? "/campaigns" : "/campaigns/new", empty: emailsSent ? undefined : { text: "None yet", cta: "Write one" } },
+    { label: "Waiting reply", value: waiting.length, note: "", href: "/inbox", empty: !inbox?.email ? { text: "Not linked", cta: "Connect" } : !waiting.length ? { text: "All clear", good: true } : undefined },
   ];
 
 
+
   const shownKpis = live ? kpis : kpis.slice(3);
+  const hasTraffic = !!cur || months.some((m) => m.clicks);
   const todos: Todo[] = [];
   if (waiting.length) todos.push({ title: `${waiting.length} guest${waiting.length === 1 ? " is" : "s are"} waiting for a reply`, sub: waitingValue ? `About $${Math.round(waitingValue).toLocaleString("en-US")} in enquiries · drafts ready` : "Drafts are ready to check", href: "/inbox", tone: "hot" });
   if (due[0]) todos.push({ title: `Your ${due[0].name} email is due`, sub: `${due[0].name} is ${fmtDate(due[0].date, { month: "long", day: "numeric" })}. Send it this week.`, href: `/campaigns/new?occasion=${encodeURIComponent(due[0].name)}`, tone: "hot" });
@@ -71,11 +73,11 @@ export default function Dashboard() {
   const recent = campaigns.slice().sort((a, b) => +new Date(b.sentAt ?? b.savedAt) - +new Date(a.sentAt ?? a.savedAt)).slice(0, 5);
   const emailsCard = (
 <section className="card db-card">
-          <div className="db-head"><div><h2 className="db-h">Your emails</h2><span className="muted" style={{ fontSize: 13 }}>{campaigns.length ? `${sentList.length} sent · ${drafts} draft${drafts === 1 ? "" : "s"}` : "Nothing yet"}</span></div><Link href="/campaigns" className="db-link">All emails →</Link></div>
+          <div className="db-head"><div><h2 className="db-h">Your emails</h2></div><Link href="/campaigns" className="db-link">All emails →</Link></div>
           {campaigns.length === 0 ? (
             <div className="db-calm" style={{ alignItems: "flex-start" }}>
               <span className="db-check" aria-hidden style={{ background: "var(--lav)", color: "var(--iris)" }}>✎</span>
-              <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}><span className="muted" style={{ fontSize: 14 }}>Pick an occasion or an event near you and we write the first draft.</span><Link href="/campaigns/new" className="btn btn-sm">Write your first email</Link></div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}><span className="muted" style={{ fontSize: 14 }}>We write the first draft for you.</span><Link href="/campaigns/new" className="btn btn-sm">Write your first email</Link></div>
             </div>
           ) : recent.map((c, i) => {
             const [label, bg, fg, at] = statusPill(c);
@@ -92,8 +94,8 @@ export default function Dashboard() {
 
   return (
     <div className="db">
-      <PageHeader kicker={`${fmtDate(new Date(), { weekday: "long", month: "long", day: "numeric" })} · ${profile?.name || ""}`} title={`${greet}${first ? `, ${first}` : ""}`}
-        status={waiting.length ? <><b>{waiting.length} guest{waiting.length === 1 ? "" : "s"}</b> waiting for a reply{waitingValue ? <>, about <b>${Math.round(waitingValue).toLocaleString("en-US")}</b></> : ""}.</> : live ? (demand?.eventsCount ? <>Your page is live and <b>{demand.eventsCount} events</b> near you are sending travellers your way.</> : "Your page is live. We're finding events near you now.") : "Here's what needs you today."}
+      <PageHeader kicker={`${fmtDate(new Date(), { weekday: "long", month: "long", day: "numeric" })} · ${profile?.name || ""}`} title={<>{greet}{first ? <>, <em className="ph-name">{first}</em></> : ""}</>}
+        status={waiting.length ? <><b>{waiting.length} guest{waiting.length === 1 ? "" : "s"}</b> waiting for a reply{waitingValue ? <>, about <b>${Math.round(waitingValue).toLocaleString("en-US")}</b></> : ""}.</> : live ? (demand?.eventsCount ? <><b>{demand.eventsCount} events</b> near you are sending travellers your way.</> : "Your page is live. Finding events near you…") : "Here's what needs you today."}
         actions={<><Link href="/guests" className="btn btn-o">Import guests</Link><Link href="/campaigns/new" className="btn btn-meadow">+ New email</Link></>} />
 
       {showSteps && <GettingStarted d={demand} inbox={!!inbox?.email} emailed={sentList.some((c) => c.status === "sent")} skipped={ui.flags.skipped || []}
@@ -106,16 +108,13 @@ export default function Dashboard() {
         {!demand ? <section className="card db-chart"><div className="db-skel" style={{ height: "100%" }} /></section> : live && <TravellersChart months={months.length ? months : Array.from({ length: 12 }, (_, i) => ({ month: new Date(Date.UTC(today.getFullYear(), today.getMonth() - 11 + i, 1)).toISOString().slice(0, 7), clicks: 0, event: 0 }))} live={live} />}
       </div>
 
-      <div className="db-row">
-        {live && <SourcesCard sources={demand?.sources || { event: 0, page: 0, other: 0 }} total={cur} slug={demand?.slug || null} />}
-        <AttentionCard items={todos} calm={next ? <>Next up: {next.name}, send by {fmtDate(next.sendBy, { month: "long", day: "numeric" })}. <Link href={`/campaigns/new?occasion=${encodeURIComponent(next.name)}`}>Write it early →</Link></> : "Nothing is due right now."} />
-        {!live && emailsCard}
-      </div>
-
-      {live && <div className="db-row db-row-wide">
-        <UpcomingCard events={near?.events || []} ready={!!near} live={live} />
-        {emailsCard}
-      </div>}
+      {live && hasTraffic ? <>
+        <div className="db-row"><SourcesCard sources={demand?.sources || { event: 0, page: 0, other: 0 }} total={cur} slug={demand?.slug || null} /><AttentionCard items={todos} calm={next ? <>Next up: {next.name}, send by {fmtDate(next.sendBy, { month: "long", day: "numeric" })}. <Link href={`/campaigns/new?occasion=${encodeURIComponent(next.name)}`}>Write it early →</Link></> : "Nothing is due right now."} /></div>
+        <div className="db-row db-row-wide"><UpcomingCard events={near?.events || []} ready={!!near} live={live} />{emailsCard}</div>
+      </> : <>
+        <div className="db-row"><AttentionCard items={todos} calm={next ? <>Next up: {next.name}, send by {fmtDate(next.sendBy, { month: "long", day: "numeric" })}. <Link href={`/campaigns/new?occasion=${encodeURIComponent(next.name)}`}>Write it early →</Link></> : "Nothing is due right now."} />{emailsCard}</div>
+        {live && <UpcomingCard events={near?.events || []} ready={!!near} live={live} />}
+      </>}
 
       <p className="db-trust"><span aria-hidden>🔒</span> Encrypted · nothing is sent to guests until you press Send{demand?.builtAt ? ` · page updated ${fmtDate(new Date(demand.builtAt))}` : ""}</p>
     </div>
