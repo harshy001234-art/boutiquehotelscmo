@@ -52,7 +52,7 @@ function ldBlocks(root: HTMLElement): LdThing[] {
   return out;
 }
 
-type Scraped = { description: string; tagline: string; address: string; town: string; state: string; country: string; images: string[]; bookingUrl: string; priceFrom: number | null; amenities: string[]; text: string };
+type Scraped = { title: string; description: string; tagline: string; address: string; town: string; state: string; country: string; images: string[]; bookingUrl: string; priceFrom: number | null; amenities: string[]; text: string };
 
 const BLOCKED = /<title>\s*(Just a moment|Attention Required|Access denied|Please Wait|Security check)|cf-browser-verification|challenge-platform|captcha/i;
 
@@ -123,7 +123,7 @@ export function parseHotelHtml(html: string, url: string, town = ""): Scraped {
   const state = (!country || country === "US") ? STATES.find(([c, n]) => c === st.toUpperCase() || n.toLowerCase() === st.toLowerCase())?.[0] || "" : "";
   const amenities = AMENITIES.filter((a) => new RegExp(`\\b${a.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&").replace(/\s+/g, "[\\s-]+")}\\b`, "i").test(text)).slice(0, 12);
   return {
-    description, tagline: ((x) => (aboutUs(x) ? x : ""))(clean(meta("og:title") || root.querySelector("title")?.text).split(/\s[|–—-]\s/)[0].slice(0, 110)),
+    title: clean(meta("og:title") || root.querySelector("title")?.text), description, tagline: ((x) => (aboutUs(x) ? x : ""))(clean(meta("og:title") || root.querySelector("title")?.text).split(/\s[|–—-]\s/)[0].slice(0, 110)),
     address: clean(addr.streetAddress), town: clean(addr.addressLocality), state, country: country === "US" && !state ? "" : country || (state ? "US" : ""), images: imgs.slice(0, 30),
     bookingUrl: /^https:/.test(booking) ? booking : "", priceFrom: pr ? Number(pr[1]) : null, amenities, text,
   };
@@ -151,17 +151,30 @@ const KINDS: [string, RegExp][] = [
 ];
 
 /** Make the page once. Never overwrites a page the hotel already wrote; never invents facts. */
-/** "LUMA Hotel Times Square" → New York, NY, US (OpenStreetMap; only lodging results count). */
-async function findPlace(name: string) {
+/** Where a hotel is when nobody told us: OpenStreetMap lookup by name, then by place names in its own title and description. */
+async function osm(q: string) {
+  const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&addressdetails=1&accept-language=en&q=${encodeURIComponent(q)}`, { headers: { "user-agent": "boutiquehotelscmo.com page builder (send@boutiquehotelscmo.com)" }, signal: AbortSignal.timeout(10000) }).catch(() => null);
+  await new Promise((x) => setTimeout(x, 1100));
+  return ((await r?.json().catch(() => [])) || []) as { class?: string; type?: string; address?: Record<string, string> }[];
+}
+const toPlace = (a: Record<string, string>) => {
+  const cc = (a.country_code || "").toUpperCase();
+  const town = (/^(Manhattan|Brooklyn|Queens|Bronx)$/i.test(a.suburb || "") && a.city) ? a.city : a.city || a.town || a.village || a.hamlet || "";
+  return town ? { town, state: cc === "US" ? STATES.find(([, n]) => n === a.state)?.[0] || "" : "", country: cc || "US" } : null;
+};
+async function findPlace(name: string, title = "", desc = "") {
   try {
-    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=3&addressdetails=1&q=${encodeURIComponent(name)}`, { headers: { "user-agent": "boutiquehotelscmo.com page builder (send@boutiquehotelscmo.com)" }, signal: AbortSignal.timeout(10000) });
-    const j = (await r.json()) as { class?: string; type?: string; address?: Record<string, string> }[];
-    const hit = j.find((x) => x.class === "tourism" && /hotel|guest_house|motel|hostel|apartment|chalet/.test(x.type || ""));
-    if (!hit?.address) return null;
-    const a = hit.address, cc = (a.country_code || "").toUpperCase();
-    const st = cc === "US" ? STATES.find(([, n]) => n === a.state)?.[0] || "" : "";
-    const town = a.city || a.town || a.village || a.hamlet || a.suburb || "";
-    return town ? { town: /^(Manhattan|Brooklyn|Queens|Bronx)$/i.test(a.suburb || "") && a.city ? a.city : town, state: st, country: cc || "US" } : null;
+    const lodging = (j: Awaited<ReturnType<typeof osm>>) => j.find((x) => x.class === "tourism" && /hotel|guest_house|motel|hostel|apartment|chalet/.test(x.type || ""));
+    // Place words the hotel uses about itself: "Hotel X | Paris | Official site", "a boutique hotel in Paris' 13th".
+    const generic = /official|website|site|home|welcome|hotel|boutique|book|rooms?|suites?|best rate/i;
+    const cands = [...new Set([
+      ...title.split(/\s[|–—·-]\s|,/).map((x) => x.trim()).filter((x) => x && x.length < 40 && !generic.test(x) && !name.toLowerCase().includes(x.toLowerCase())),
+      ...[...desc.matchAll(/\b(?:in|of)\s+(?:the\s+)?([A-Z][\p{L}'.-]+(?:\s[A-Z][\p{L}'.-]+){0,2})/gu)].map((m) => m[1].replace(/'s?$/, "")).filter((x) => !generic.test(x)),
+    ])].slice(0, 4);
+    for (const c of cands) { const hit = lodging(await osm(`${name}, ${c}`)); if (hit?.address) return toPlace(hit.address); }
+    const byName = lodging(await osm(name)); if (byName?.address) return toPlace(byName.address);
+    for (const c of cands) { const p = (await osm(c)).find((x) => x.class === "place" || x.class === "boundary"); if (p?.address) { const t = toPlace(p.address); if (t) return t; } }
+    return null;
   } catch { return null; }
 }
 
@@ -184,7 +197,7 @@ export async function autoBuildPage(uid: string, websiteIn: string, opts: { forc
   if (cur.name === "The Willow House" && prof.name) cur.name = prof.name;
   const name = cur.name || prof.name || "";
   // No town given and none on the website: look the hotel up by name on OpenStreetMap.
-  const found = !cur.town && !s?.town && !prof.town && name ? await findPlace(name) : null;
+  const found = !cur.town && !s?.town && !prof.town && name ? await findPlace(name, s?.title, s?.description.split("\n")[0]) : null;
   const town = cur.town || s?.town || (prof.town || "").split(",")[0].trim() || found?.town || "";
   const country = parseCountry(opts.hints?.town || prof.town || "") || (cur.country && cur.country !== "US" ? cur.country : "") || s?.country || found?.country || "US";
   const state = country !== "US" ? "" : cur.state || s?.state || found?.state || STATES.find(([c, n]) => new RegExp(`\\b(${c}|${n})\\b`, "i").test(prof.town || ""))?.[0] || "";
