@@ -80,7 +80,6 @@ export default function HotelPageEditor() {
         actions={<><span className="pill" style={{ background: live ? "#e6f2ec" : "#f0eee8", color: live ? "#1e7a46" : "var(--slate)", fontSize: 13, fontWeight: 500 }}>{live ? "● Live" : "Not published"}</span>
           {live && <a href={`/stays/hotel/${l.slug}`} target="_blank" rel="noopener noreferrer" className="btn">View page ↗</a>}</>} />
 
-      {live && <Notice tone="success">Live at <a href={`/stays/hotel/${l.slug}`} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 500 }}>boutiquehotelscmo.com/stays/hotel/{l.slug}</a></Notice>}
 
       <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
         <h2 style={{ fontSize: 20 }}>The basics</h2>

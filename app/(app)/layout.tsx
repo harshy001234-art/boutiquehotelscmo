@@ -72,7 +72,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </nav>
           <div className="app-account" ref={acct} style={{ position: "relative" }}>
             <button type="button" className="acct-btn" onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu}>
-                            <PlanBadge billing={billing} />
+                            <span className="hide-sm"><PlanBadge billing={billing} /></span>
               <span style={{ width: 34, height: 34, borderRadius: "50%", background: profile.color || "var(--forest)", color: "#fff", fontWeight: 500, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--serif)", fontStyle: "italic", fontSize: 16 }}>{hotelInitial}</span>
               <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden style={{ transform: menu ? "rotate(180deg)" : "none", transition: "transform .2s ease" }}><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
             </button>

@@ -70,11 +70,11 @@ export function TemplateStudio({ variant, brand, photos: extPhotos, onPhotos, in
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-end", justifyContent: "space-between" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {variant === "landing" ? <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <span className="badge">{templates.length} designs<span className="dot">✦</span></span>
           <h2 style={{ fontSize: "clamp(30px,4vw,46px)", lineHeight: 1.02, letterSpacing: "-0.02em" }}>{variant === "landing" ? "Emails your guests will actually open" : "Choose a design"}</h2>
           <p className="muted" style={{ maxWidth: 560 }}>{variant === "landing" ? "Ten layouts, thirty looks. Add your own photo and pick a font to see it as yours. Sample hotels shown." : "Every design uses your hotel name, address and photos. Change the font any time."}</p>
-        </div>
+        </div> : <span className="muted" style={{ fontSize: 14 }}>{templates.length} designs · your name, address and photos in every one</span>}
         <div className="chips" role="group" aria-label="Filter designs">
           {categories.map((c) => <button key={c} type="button" className="chip-btn chip-dark" aria-pressed={cat === c} onClick={() => setCat(c)}>{c} <span style={{ opacity: 0.55 }}>{c === "All" ? templates.length : templates.filter((x) => x.category === c).length}</span></button>)}
         </div>
