@@ -33,7 +33,7 @@ export default function EventsPage() {
   const hByDay = useMemo(() => { const m = new Map<string, Holiday[]>(); if (kind === "All" || kind === "Holidays") holidays.forEach((h) => m.set(h.date, [...(m.get(h.date) || []), h])); return m; }, [holidays, kind]);
 
   // Open on the first day that has something, once events arrive.
-  useEffect(() => { if (near?.events.length && !byDay.has(todayIso)) setPick(near.events[0].date); }, [near]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (near?.events.length && !byDay.has(todayIso)) { const f = near.events[0].date; setPick(f); setMonth(new Date(+f.slice(0, 4), +f.slice(5, 7) - 1, 1)); } }, [near]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cells = useMemo(() => {
     const first = new Date(month), lead = (first.getDay() + 6) % 7, out: (Date | null)[] = Array(lead).fill(null);

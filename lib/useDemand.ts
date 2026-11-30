@@ -14,6 +14,8 @@ export type NearEvent = { slug: string; name: string; date: string; time: string
 
 /** One request shared by the sidebar, Home and the welcome screen (cached for 30 seconds). */
 let cache: { at: number; uid: string; p: Promise<Demand | null> } | null = null;
+/** Every mounted hook hears a fresh answer, so the sidebar updates when Home or the welcome screen polls. */
+const subs = new Set<(d: Demand) => void>();
 const post = async (body: object) => {
   const r = await fetch("/api/stays", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
   return r?.ok ? r.json() : null;
@@ -30,8 +32,9 @@ export function useDemand(pollMs = 0) {
       cache = { at: Date.now(), uid: user.uid, p: (async () => (await post({ action: "demand", idToken: await getToken() })) as Demand | null)() };
     }
     const v = await cache.p;
-    if (v) setD(v);
+    if (v) subs.forEach((f) => f(v));
   }, [user, getToken]);
+  useEffect(() => { subs.add(setD); return () => { subs.delete(setD); }; }, []);
   useEffect(() => { load(tick > 0); }, [load, tick]);
   useEffect(() => { if (!pollMs) return; const t = setInterval(() => setTick((x) => x + 1), pollMs); return () => clearInterval(t); }, [pollMs]);
   return { d, reload: () => setTick((x) => x + 1) };

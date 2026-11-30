@@ -10,6 +10,7 @@ import { PLAN_INFO, timeLeft, useBilling } from "@/lib/useBilling";
 import { VerifyEmail } from "@/components/auth/VerifyEmail";
 import { useDemand } from "@/lib/useDemand";
 import { useGuests, useLeads } from "@/lib/store";
+import { CommandMenu } from "@/components/CommandMenu";
 
 const I = {
   home: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
@@ -44,6 +45,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, signOut, demo, needsVerification } = useAuth();
   const { profile, ready } = useProfile(user?.uid);
   const [menu, setMenu] = useState(false);
+  const [cmd, setCmd] = useState(false);
+  const [mac, setMac] = useState(true);
+  useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)), []);
   const { billing } = useBilling();
   const { d: demand } = useDemand();
   const [leads] = useLeads(user?.uid);
@@ -78,7 +82,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   if (user && needsVerification) return <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}><VerifyEmail /></div>;
   if (loading || !user || !ready || !profile) {
-    return <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}><span className="muted">{closing || leaving.current ? "Closing your studio…" : "Opening your studio…"}</span></div>;
+    if (closing || leaving.current) return <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}><span className="muted">Closing your studio…</span></div>;
+    return (
+      <div className="shell" aria-busy="true">
+        <aside className="sb sk-side" aria-hidden><span className="sk" style={{ width: 150, height: 22 }} /><span className="sk" style={{ height: 54, borderRadius: 16 }} />{[0, 1, 2, 3, 4, 5, 6].map((i) => <span key={i} className="sk" style={{ height: 18, width: `${60 + (i % 3) * 12}%`, margin: "8px 12px" }} />)}</aside>
+        <main className="shell-main" aria-hidden><span className="sk" style={{ width: 180, height: 12 }} /><span className="sk" style={{ width: 360, height: 44, margin: "12px 0 30px" }} /><div className="sk-grid">{[0, 1, 2, 3].map((i) => <span key={i} className="sk" style={{ height: i === 3 ? 230 : 110, borderRadius: 18 }} />)}</div></main>
+      </div>
+    );
   }
 
   const hotelInitial = (profile.name.replace(/^the\s+/i, "") || "?").charAt(0).toUpperCase();
@@ -134,6 +144,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <span className={live ? "sb-live on" : "sb-live"}><i />{live ? `Live${profile.town ? ` · ${profile.town.split(",")[0]}` : ""}` : "Page not live yet"}</span>
           </span>
         </Link>
+        <button type="button" className="sb-search" onClick={() => setCmd(true)}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+          <span>Search or jump to…</span><kbd>{mac ? "⌘" : "Ctrl"} K</kbd>
+        </button>
         <nav ref={navRef} className="sb-nav" aria-label="App">
           {mark && <span className="sb-mark" style={{ transform: `translateY(${mark.top}px)`, height: mark.h }} aria-hidden />}
           {groups.map((g) => (
@@ -172,7 +186,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
       <header className="mb-top">
         <Logo href="/" size={17} />
-        <div data-acct style={{ position: "relative", marginLeft: "auto" }}>
+        <button type="button" className="mb-search" onClick={() => setCmd(true)} aria-label="Search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg></button>
+        <div data-acct style={{ position: "relative" }}>
           <button type="button" className="acct-btn" onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu}>
             <PlanBadge billing={billing} />{avatar(32)}
           </button>
@@ -180,7 +195,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="shell-main">{children}</main>
+      <main className="shell-main"><div key={base} className="page-in">{children}</div></main>
+      <CommandMenu open={cmd} setOpen={setCmd} />
 
       <nav className="mb-tabs" aria-label="App">
         {tabs.map((it) => (

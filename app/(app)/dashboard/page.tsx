@@ -47,7 +47,7 @@ export default function Dashboard() {
   const cur = demand?.clicksMonth || 0, last = demand?.lastMonth || 0;
 
   const kpis: Kpi[] = [
-    { label: "Events near you", value: demand?.eventsCount ?? 0, note: live ? "Each with a page sending travellers" : "Turns on when your page is live", href: "/events" },
+    { label: "Events near you", value: demand?.eventsCount ?? 0, note: live ? (demand?.eventsCount ? "Each with a page sending travellers" : "Finding events near you…") : "Turns on when your page is live", href: "/events" },
     { label: "Travellers this month", value: cur, note: live ? "Sent to your booking page" : "Publish your page first", delta: last ? { text: `${cur >= last ? "▲" : "▼"} ${Math.abs(Math.round(((cur - last) / last) * 100))}% vs last month`, up: cur >= last } : undefined, spark: months.length && months.some((m) => m.clicks) ? months.slice(-6).map((m) => m.clicks) : undefined, href: "/events" },
     { label: "From event pages", value: demand?.fromEvents || 0, note: cur ? `${Math.round(((demand?.fromEvents || 0) / cur) * 100)}% of this month's travellers` : "Game, concert and show pages", spark: months.some((m) => m.event) ? months.slice(-6).map((m) => m.event) : undefined, href: "/events" },
     { label: "Guests on your list", value: guests.length, note: guests.length ? "Ready to email" : "Import your past guests\u00a0→", href: "/guests" },
@@ -91,7 +91,7 @@ export default function Dashboard() {
   return (
     <div className="db">
       <PageHeader kicker={`${fmtDate(new Date(), { weekday: "long", month: "long", day: "numeric" })} · ${profile?.name || ""}`} title={`${greet}${first ? `, ${first}` : ""}`}
-        status={waiting.length ? <><b>{waiting.length} guest{waiting.length === 1 ? "" : "s"}</b> waiting for a reply{waitingValue ? <>, about <b>${Math.round(waitingValue).toLocaleString("en-US")}</b></> : ""}.</> : live ? <>Your page is live and <b>{demand?.eventsCount ?? 0} events</b> near you are sending travellers your way.</> : "Here's what needs you today."}
+        status={waiting.length ? <><b>{waiting.length} guest{waiting.length === 1 ? "" : "s"}</b> waiting for a reply{waitingValue ? <>, about <b>${Math.round(waitingValue).toLocaleString("en-US")}</b></> : ""}.</> : live ? (demand?.eventsCount ? <>Your page is live and <b>{demand.eventsCount} events</b> near you are sending travellers your way.</> : "Your page is live. We're finding events near you now.") : "Here's what needs you today."}
         actions={<><Link href="/guests" className="btn btn-o">Import guests</Link><Link href="/campaigns/new" className="btn btn-meadow">+ New email</Link></>} />
 
       {showSteps && <GettingStarted d={demand} inbox={!!inbox?.email} emailed={sentList.some((c) => c.status === "sent")} skipped={ui.flags.skipped || []}
