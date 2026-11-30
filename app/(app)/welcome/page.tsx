@@ -65,11 +65,11 @@ export default function Welcome() {
         <p className="muted" style={{ fontSize: 16 }}>{live ? "Your page is live. While we finish finding events, two optional steps." : "This takes about a minute."}</p>
       </div>
 
-      <ol className="wl-steps">
+      {reading && !noSite ? <BuildSteps site={site || ""} light /> : <ol className="wl-steps">
         {noSite ? (
           <Step state="warn" title="Add your website" detail={<>We build your page from it. <Link href="/dashboard">Add it on your dashboard →</Link></>} />
         ) : <>
-          {reading ? <li className="wl-build"><BuildSteps site={site || ""} light /></li> : <Step state="done" title={`Read ${site || "your website"}`} detail={d ? `${d.photos} photo${d.photos === 1 ? "" : "s"} and your description` : undefined} />}
+          {reading ? null : <Step state="done" title={`Read ${site || "your website"}`} detail={d ? `${d.photos} photo${d.photos === 1 ? "" : "s"} and your description` : undefined} />}
           {!reading && <Step state={live ? "done" : "warn"} title={live ? "Your hotel page is live" : "Your page needs one more thing"}
             detail={live ? <Link href={`/stays/hotel/${d!.slug}`} target="_blank" className="wl-link">View your page ↗</Link> : d?.problems.length ? <>{d.problems.join(" ")} <Link href="/hotel-page">Finish on Hotel page →</Link></> : undefined} />}
           {live && <Step state={events.length ? "done" : looking ? "now" : "skip"} title={events.length ? `${d?.eventsCount || events.length} events near you, each with a page` : looking ? "Finding concerts, games and shows near you…" : "No big events nearby right now"}
@@ -90,7 +90,7 @@ export default function Welcome() {
             <button type="button" className="gs-skip" onClick={() => finish(true)}>Skip and go to my dashboard</button>
           </Step>
         )}
-      </ol>
+      </ol>}
 
       {ready && <button type="button" className="auth-link" style={{ alignSelf: "center", fontSize: 14 }} onClick={() => finish(false)}>Go to my dashboard →</button>}
     </div>

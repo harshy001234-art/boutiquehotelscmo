@@ -889,3 +889,24 @@ html:not(.is-scrolling) .ev-hotel:hover{box-shadow:0 20px 40px -28px rgba(0,31,3
 .bs.light .bs-ring, .bs.light .bs-steps li.now .bs-ico { border-color: rgba(0,61,61,.15); border-top-color: var(--teal); }
 .bs.light .bs-steps li.done .bs-ico { background: var(--meadow); color: var(--forest); }
 .bs.light .bs-steps { font-size: 15px; gap: 10px; }
+.bs-steps li { transition: opacity .4s ease, color .4s ease; }
+.bs-steps li.next { opacity: .38; }
+.bs-steps li.next .bs-ico { border: 1.5px dashed currentColor; box-sizing: border-box; opacity: .7; }
+.bs-steps li.now { font-weight: 500; }
+.bs-pct { font-variant-numeric: tabular-nums; }
+.bs.light { padding: 26px 28px !important; border-radius: 22px; gap: 16px; animation: fadeUp .5s cubic-bezier(.2,.8,.2,1) both; }
+.bs.light .bs-top { font-size: 16px; }
+.bs.light .bs-steps { gap: 14px; }
+.bs.light .bs-ico { width: 22px; height: 22px; font-size: 12px; }
+/* KPI empty states */
+.db-kpi-e { display: flex; align-items: center; gap: 9px; min-height: 34px; font-size: 15px; font-weight: 500; color: var(--slate); letter-spacing: -0.01em; line-height: 1.25; }
+.db-kpi-e.good { color: var(--forest); }
+.db-ok { width: 22px; height: 22px; border-radius: 50%; background: var(--meadow); color: var(--forest); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; flex: none; animation: gsPop .4s ease both .3s; }
+.db-scan { position: relative; width: 22px; height: 22px; flex: none; }
+.db-scan i { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid var(--teal); opacity: 0; animation: scan 2.1s ease-out infinite; }
+.db-scan i:nth-child(2) { animation-delay: .7s; }
+.db-scan i:nth-child(3) { animation-delay: 1.4s; }
+.db-scan::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--teal); }
+@keyframes scan { 0% { transform: scale(.3); opacity: .9; } 100% { transform: scale(1.25); opacity: 0; } }
+.db-cta { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 99px; background: var(--surface-2); color: var(--ink); font-size: 12.5px; font-weight: 500; transition: background-color .25s ease, gap .25s ease; }
+.db-kpi:hover .db-cta { background: var(--meadow); gap: 9px; }

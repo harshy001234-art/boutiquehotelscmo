@@ -40,14 +40,21 @@ export function Spark({ data }: { data: number[] }) {
   );
 }
 
-export type Kpi = { label: string; value: number; suffix?: string; note: React.ReactNode; delta?: { text: string; up: boolean | null }; spark?: number[]; href: string };
+export type Kpi = { label: string; value: number; suffix?: string; note: React.ReactNode; delta?: { text: string; up: boolean | null }; spark?: number[]; href: string;
+  /** No data yet: a calm line instead of a big 0, with the next step as a button (or a scanning animation while we look). */
+  empty?: { text: string; cta?: string; loading?: boolean; good?: boolean } };
 export function KpiCard({ k, i }: { k: Kpi; i: number }) {
   return (
     <Link href={k.href} className="db-kpi" style={{ animationDelay: `${i * 0.06}s` }}>
       <span className="db-kpi-l">{k.label}</span>
-      <span className="db-kpi-v"><CountUp value={k.value} suffix={k.suffix} /></span>
+      {k.empty ? (
+        <span className={`db-kpi-e${k.empty.good ? " good" : ""}`}>
+          {k.empty.loading ? <span className="db-scan" aria-hidden><i /><i /><i /></span> : k.empty.good ? <span className="db-ok" aria-hidden>✓</span> : null}
+          {k.empty.text}
+        </span>
+      ) : <span className="db-kpi-v"><CountUp value={k.value} suffix={k.suffix} /></span>}
       <span className="db-kpi-f">
-        {k.delta ? <span className={`db-delta ${k.delta.up === true ? "up" : k.delta.up === false ? "down" : ""}`}>{k.delta.text}</span> : <span className="db-kpi-n">{k.note}</span>}
+        {k.empty?.cta ? <span className="db-cta">{k.empty.cta}<span aria-hidden>→</span></span> : k.delta ? <span className={`db-delta ${k.delta.up === true ? "up" : k.delta.up === false ? "down" : ""}`}>{k.delta.text}</span> : <span className="db-kpi-n">{k.note}</span>}
         {k.spark && <Spark data={k.spark} />}
       </span>
     </Link>
@@ -73,8 +80,8 @@ export function TravellersChart({ months, live }: { months: { month: string; cli
         <div>
           <span className="db-kicker">Travellers sent to your booking page</span>
           <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-            <span className="db-big"><CountUp value={cur} /></span>
-            <span className="muted" style={{ fontSize: 13 }}>this month{delta !== null && <> · <span className={`db-delta ${delta >= 0 ? "up" : "down"}`}>{delta >= 0 ? "▲" : "▼"} {Math.abs(delta)}% vs {monthName(rows[rows.length - 2].month)}</span></>}</span>
+            {empty ? <span className="db-kpi-e" style={{ fontSize: 17 }}>None yet</span> : <span className="db-big"><CountUp value={cur} /></span>}
+            {!empty && <span className="muted" style={{ fontSize: 13 }}>this month{delta !== null && <> · <span className={`db-delta ${delta >= 0 ? "up" : "down"}`}>{delta >= 0 ? "▲" : "▼"} {Math.abs(delta)}% vs {monthName(rows[rows.length - 2].month)}</span></>}</span>}
           </div>
         </div>
         <div className="db-seg" role="group" aria-label="Range">

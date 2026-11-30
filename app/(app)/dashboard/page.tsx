@@ -46,14 +46,16 @@ export default function Dashboard() {
   const months = demand?.months || [];
   const cur = demand?.clicksMonth || 0, last = demand?.lastMonth || 0;
 
+  const finding = live && !demand?.eventsCount;
   const kpis: Kpi[] = [
-    { label: "Events near you", value: demand?.eventsCount ?? 0, note: live ? (demand?.eventsCount ? "Each with a page sending travellers" : "Finding events near you…") : "Turns on when your page is live", href: "/events" },
-    { label: "Travellers this month", value: cur, note: live ? "Sent to your booking page" : "Publish your page first", delta: last ? { text: `${cur >= last ? "▲" : "▼"} ${Math.abs(Math.round(((cur - last) / last) * 100))}% vs last month`, up: cur >= last } : undefined, spark: months.length && months.some((m) => m.clicks) ? months.slice(-6).map((m) => m.clicks) : undefined, href: "/events" },
-    { label: "From event pages", value: demand?.fromEvents || 0, note: cur ? `${Math.round(((demand?.fromEvents || 0) / cur) * 100)}% of this month's travellers` : "Game, concert and show pages", spark: months.some((m) => m.event) ? months.slice(-6).map((m) => m.event) : undefined, href: "/events" },
-    { label: "Guests on your list", value: guests.length, note: guests.length ? "Ready to email" : "Import your past guests\u00a0→", href: "/guests" },
-    { label: "Emails sent", value: emailsSent, note: lastSent ? `Last sent ${fmtDate(new Date(lastSent))}` : "Write your first\u00a0→", href: "/campaigns" },
-    { label: "Waiting for a reply", value: waiting.length, note: inbox?.email ? (waiting.length ? (waitingValue ? `About $${Math.round(waitingValue).toLocaleString("en-US")} in enquiries` : "Drafts are ready to check") : "Inbox is clear") : "Connect your inbox\u00a0→", href: "/inbox" },
+    { label: "Events near you", value: demand?.eventsCount ?? 0, note: "Each with a page sending travellers", href: "/events", empty: finding ? { text: "Scanning venues near you", loading: true } : undefined },
+    { label: "Travellers this month", value: cur, note: "Sent to your booking page", delta: last ? { text: `${cur >= last ? "▲" : "▼"} ${Math.abs(Math.round(((cur - last) / last) * 100))}% vs last month`, up: cur >= last } : undefined, spark: months.some((m) => m.clicks) ? months.slice(-6).map((m) => m.clicks) : undefined, href: "/events", empty: !cur && !last ? { text: "Your first one shows up here", loading: finding } : undefined },
+    { label: "From event pages", value: demand?.fromEvents || 0, note: cur ? `${Math.round(((demand?.fromEvents || 0) / cur) * 100)}% of this month's travellers` : "Game, concert and show pages", spark: months.some((m) => m.event) ? months.slice(-6).map((m) => m.event) : undefined, href: "/events", empty: !demand?.fromEvents && !months.some((m) => m.event) ? { text: finding ? "Pages go up as events are found" : "Event pages are live", cta: finding ? undefined : "See events" } : undefined },
+    { label: "Guests on your list", value: guests.length, note: "Ready to email", href: "/guests", empty: guests.length ? undefined : { text: "No guests yet", cta: "Import your list" } },
+    { label: "Emails sent", value: emailsSent, note: lastSent ? `Last sent ${fmtDate(new Date(lastSent))}` : "", href: emailsSent ? "/campaigns" : "/campaigns/new", empty: emailsSent ? undefined : { text: "Nothing sent yet", cta: "Write your first" } },
+    { label: "Waiting for a reply", value: waiting.length, note: waitingValue ? `About $${Math.round(waitingValue).toLocaleString("en-US")} in enquiries` : "Drafts are ready to check", href: "/inbox", empty: !inbox?.email ? { text: "Inbox not connected", cta: "Connect inbox" } : !waiting.length ? { text: "All caught up", good: true } : undefined },
   ];
+
 
   const shownKpis = live ? kpis : kpis.slice(3);
   const todos: Todo[] = [];

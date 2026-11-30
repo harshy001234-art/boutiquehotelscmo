@@ -14,11 +14,11 @@ export function BuildSteps({ site, light }: { site: string; light?: boolean }) {
   useEffect(() => { const t = setInterval(() => setN((x) => Math.min(STEPS.length - 1, x + 1)), 6000); return () => clearInterval(t); }, []);
   return (
     <div className={light ? "bs light" : "demand-status bs"}>
-      <div className="bs-top"><span className="bs-ring" aria-hidden /><b>Building your page{site ? ` from ${site.replace(/^https?:\/\//, "").replace(/\/$/, "")}` : ""}</b><span className="muted" style={{ marginLeft: "auto", fontSize: 13 }}>About a minute</span></div>
+      <div className="bs-top"><span className="bs-ring" aria-hidden /><b>Building your page{site ? ` from ${site.replace(/^https?:\/\//, "").replace(/\/$/, "")}` : ""}</b><span className="muted bs-pct" style={{ marginLeft: "auto", fontSize: 13 }}>{Math.round(((n + 0.5) / STEPS.length) * 100)}%</span></div>
       <div className="bs-bar" aria-hidden><i style={{ width: `${((n + 1) / STEPS.length) * 100}%` }} /></div>
       <ol className="bs-steps">
-        {STEPS.slice(0, n + 1).map((t, i) => (
-          <li key={t} className={i < n ? "done" : "now"}><span className="bs-ico" aria-hidden>{i < n ? "✓" : ""}</span>{t}{i === n ? <span className="bs-dots" aria-hidden /> : null}</li>
+        {STEPS.map((t, i) => (
+          <li key={t} className={i < n ? "done" : i === n ? "now" : "next"} style={{ animationDelay: `${i * 0.08}s` }}><span className="bs-ico" aria-hidden>{i < n ? "✓" : ""}</span>{t}{i === n ? <span className="bs-dots" aria-hidden /> : null}</li>
         ))}
       </ol>
     </div>
