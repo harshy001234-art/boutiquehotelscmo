@@ -45,7 +45,7 @@ export default async function VenuePage({ params }: { params: Promise<{ venue: s
       <section className="container" style={{ padding: "34px 24px 20px", display: "flex", flexDirection: "column", gap: 14 }}>
         <nav aria-label="Breadcrumb" className="muted" style={{ fontSize: 13 }}><Link href="/stays">Stays</Link> / <Link href="/stays/events">Events</Link> / {v.name}</nav>
         <h1 style={{ ...serif, fontSize: "clamp(34px,4.8vw,58px)", lineHeight: 1.02 }}>Hotels near {v.name}</h1>
-        <p className="lead" style={{ maxWidth: 680 }}>{v.address ? `${v.address}, ` : ""}{v.city}. {near.length ? `${near.length} independent hotel${near.length === 1 ? "" : "s"} within ${Math.ceil(near[near.length - 1].mi)} miles, the closest ${near[0].mi} miles away.` : ""} {v.events.length} upcoming event{v.events.length === 1 ? "" : "s"} here.</p>
+        <p className="lead" style={{ maxWidth: 680 }}>{v.address ? `${v.address}, ` : ""}{v.city}. {near.length ? `${near.length} independent hotel${near.length === 1 ? "" : "s"} within ${Math.ceil(near[near.length - 1].mi)} mile${Math.ceil(near[near.length - 1].mi) === 1 ? "" : "s"}, the closest ${near[0].mi} miles away.` : ""} {v.events.length} upcoming event{v.events.length === 1 ? "" : "s"} here.</p>
         {teams.length > 0 && <div className="chips">{teams.map((t) => <Link key={t} href={`/stays/team/${slugify(t).slice(0, 60)}`} className="pill" style={{ background: "#f0ece2", textDecoration: "none" }}>{t} home games</Link>)}</div>}
       </section>
       {near.length > 0 && <section className="container" style={{ padding: "0 24px 34px" }}>
