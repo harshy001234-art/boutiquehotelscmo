@@ -176,7 +176,7 @@ export async function autoBuildPage(uid: string, websiteIn: string, opts: { forc
 
   if (!name || !town || (country === "US" && !state)) return { skipped: "need town and place", problems: [country === "US" ? "Add your town and state on Hotel page." : "Add your town on Hotel page."], published: false };
   const saved = await saveOwn(uid, {
-    ...cur, name, town, state, country, address: cur.address || s?.address || "", tagline: cur.tagline || (s?.tagline && s.tagline.toLowerCase() !== name.toLowerCase() ? s.tagline : ""),
+    ...cur, name, town, state, country, address: cur.address || s?.address || "", tagline: (opts.force && s ? "" : cur.tagline) || (s?.tagline && s.tagline.toLowerCase() !== name.toLowerCase() ? s.tagline : ""),
     description, collections, amenities: cur.amenities?.length ? cur.amenities : s?.amenities || [], priceFrom: cur.priceFrom ?? s?.priceFrom ?? null,
     bookingUrl: cur.bookingUrl || s?.bookingUrl || "", website,
   });
