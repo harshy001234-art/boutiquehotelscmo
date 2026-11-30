@@ -51,11 +51,14 @@ async function geoFor(l: Listing): Promise<Geo | null> {
   const d = db(); if (!d) return null;
   const cn = isUS(l) ? "USA" : countryName(l.country);
   const q = [l.address, l.town, isUS(l) ? l.state : "", cn].filter(Boolean).join(", ");
-  const key = createHash("sha1").update(q.toLowerCase()).digest("hex").slice(0, 16);
+  const key = createHash("sha1").update(`v2|${l.name}|${q}`.toLowerCase()).digest("hex").slice(0, 16);
   const ref = d.collection("listingGeo").doc(l.slug);
   const have = (await ref.get()).data() as Geo | undefined;
   if (have?.key === key) return have.lat ? have : null;
-  const tries = l.address ? [q, [l.town, isUS(l) ? l.state : "", cn].filter(Boolean).join(", ")] : [q];
+  // Exact address first, then the hotel's own name (OpenStreetMap knows most hotels), then just the town.
+  const named = [l.name, l.town, isUS(l) ? l.state : "", cn].filter(Boolean).join(", ");
+  const townOnly = [l.town, isUS(l) ? l.state : "", cn].filter(Boolean).join(", ");
+  const tries = [...new Set([l.address ? q : "", named, townOnly].filter(Boolean))];
   for (const t of tries) {
     const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=${(l.country || "US").toLowerCase()}&q=${encodeURIComponent(t)}`,
       { headers: { "user-agent": "boutiquehotelscmo.com event radar (send@boutiquehotelscmo.com)", "accept-language": "en" } }).catch(() => null);
