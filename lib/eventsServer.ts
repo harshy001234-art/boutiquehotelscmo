@@ -103,9 +103,14 @@ const ESPN: [string, string, string][] = [
 ];
 type EspnEv = { id: string; name: string; date: string; links?: { href?: string; rel?: string[] }[]; status?: { type?: { state?: string; name?: string } };
   competitions?: { venue?: { id?: string; fullName?: string; address?: { city?: string; state?: string; country?: string } }; neutralSite?: boolean }[]; circuit?: { id?: string; fullName?: string; address?: { city?: string; country?: string } } };
-async function fromEspn(): Promise<Raw[]> {
+/** Which country a league plays in ("" = several countries, always fetched). */
+const LEAGUE_CC: Record<string, string> = { "eng.1": "GB", "eng.2": "GB", "sco.1": "GB", "esp.1": "ES", "ger.1": "DE", "ita.1": "IT", "fra.1": "FR", "ned.1": "NL", "por.1": "PT", "tur.1": "TR", "bel.1": "BE",
+  "mex.1": "MX", "bra.1": "BR", "arg.1": "AR", "jpn.1": "JP", "aus.1": "AU", "ksa.1": "SA", "ind.1": "IN", "uefa.champions": "", "uefa.europa": "", "fifa.world": "", f1: "", "usa.1": "US|CA" };
+async function fromEspn(countries?: Set<string>): Promise<Raw[]> {
   const out: Raw[] = [];
   for (const [sport, league, label] of ESPN) {
+    const lc = LEAGUE_CC[league] ?? "US";
+    if (countries && lc && !lc.split("|").some((c) => countries.has(c))) continue; // no hotels where this league plays
     for (let from = Date.now() + 2 * 864e5; from < Date.now() + DAYS_AHEAD * 864e5; from += 28 * 864e5) {
       const to = Math.min(from + 27 * 864e5, Date.now() + DAYS_AHEAD * 864e5);
       const u = `https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/scoreboard?dates=${ymd(from)}-${ymd(to)}&limit=1000${league === "college-football" ? "&groups=80" : league === "mens-college-basketball" ? "&groups=50" : ""}`;
@@ -237,7 +242,7 @@ export async function runEventRadar(force = false) {
   for (const h of hotels) if (!points.some((p) => miles(p, h) < 8)) points.push(h);
   const counts: Record<string, number> = {};
   const raws: Raw[] = [];
-  for (const [name, fn] of [["espn", () => fromEspn()], ["seatgeek", () => fromSeatGeek(points)], ["ticketmaster", () => fromTicketmaster(points)]] as [string, () => Promise<Raw[]>][]) {
+  for (const [name, fn] of [["espn", () => fromEspn(new Set(hotels.map((h) => h.country)))], ["seatgeek", () => fromSeatGeek(points)], ["ticketmaster", () => fromTicketmaster(points)]] as [string, () => Promise<Raw[]>][]) {
     try { const r = await fn(); counts[name] = r.length; raws.push(...r); } catch (e) { counts[name] = -1; console.error("events", name, (e as Error).message); }
   }
   await placeVenues(raws, hotels);
