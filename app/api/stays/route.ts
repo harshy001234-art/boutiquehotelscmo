@@ -59,7 +59,7 @@ export async function POST(req: Request) {
       case "save": { const r = await saveOwn(uid, (b.listing || {}) as never); refresh(r.listing.slug); return NextResponse.json(r); }
       case "photo": { const r = await addPhoto(uid, String(b.data || ""), String(b.alt || "")); refresh(); return NextResponse.json(r); }
       case "removePhoto": { const r = await removePhoto(uid, String(b.id || "")); refresh(); return NextResponse.json(r); }
-      case "publish": { const r = await setPublished(uid, !!b.on); refresh(r.slug); if (r.published) after(() => runEventRadar(true).then(() => undefined).catch(() => undefined)); return NextResponse.json(r); }
+      case "publish": { const r = await setPublished(uid, !!b.on); refresh(r.slug); after(() => runEventRadar(true).then(() => undefined).catch(() => undefined)); // add or drop this hotel's events now return NextResponse.json(r); }
       default: return NextResponse.json({ error: "Unknown action" }, { status: 400 });
     }
   } catch (e) {

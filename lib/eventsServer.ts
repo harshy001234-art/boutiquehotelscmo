@@ -235,7 +235,11 @@ export async function runEventRadar(force = false) {
   const listings = await publishedListings();
   const hotels: (Geo & { slug: string; city: string; state: string; country: string })[] = [];
   for (const l of listings) { const g = await geoFor(l).catch(() => null); if (g) hotels.push({ ...g, slug: l.slug, city: l.town, state: l.state, country: l.country || "US" }); }
-  if (!hotels.length) { await state.set({ running: 0, hotels: 0 }, { merge: true }); return { hotels: 0 }; } // no lock: run again as soon as a hotel publishes
+  if (!hotels.length) { // nothing published: clear old event pages; no lock, so it runs again as soon as a hotel publishes
+    const all = await d.collection("events").select().get();
+    for (let i = 0; i < all.docs.length; i += 400) { const b = d.batch(); all.docs.slice(i, i + 400).forEach((x) => b.delete(x.ref)); await b.commit(); }
+    await state.set({ running: 0, hotels: 0 }, { merge: true }); revalidateTag(EVENTS_TAG, "max"); return { hotels: 0 };
+  }
 
   // Search points: hotels closer than 8 miles share one.
   const points: Geo[] = [];
@@ -278,8 +282,10 @@ export async function runEventRadar(force = false) {
   }
   if (inBatch) await batch.commit();
 
-  const old = await d.collection("events").where("at", "<", Date.now() - 2 * 864e5).limit(400).get();
-  if (!old.empty) { const gone = d.batch(); old.docs.forEach((x) => gone.delete(x.ref)); await gone.commit(); }
+  // Remove events that are over, or no longer near any published hotel.
+  const written = new Set(sorted.map(([slug]) => slug));
+  const stale = (await d.collection("events").select("at").get()).docs.filter((x) => (x.get("at") as number) < Date.now() - 2 * 864e5 || !written.has(x.id));
+  for (let i = 0; i < stale.length; i += 400) { const gone = d.batch(); stale.slice(i, i + 400).forEach((x) => gone.delete(x.ref)); await gone.commit(); }
 
   await state.set({ at: Date.now(), running: 0, hotels: listings.length, located: hotels.length, sources: counts, events: n }, { merge: true });
   revalidateTag(EVENTS_TAG, "max");

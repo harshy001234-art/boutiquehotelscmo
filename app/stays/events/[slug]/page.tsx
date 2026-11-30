@@ -33,6 +33,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   if (!e) notFound();
   const listings = new Map((await publishedListings()).map((l) => [l.slug, l]));
   const hotels = e.hotels.map((h) => ({ ...h, l: listings.get(h.slug)! })).filter((h) => h.l);
+  if (!hotels.length) notFound(); // no published hotel near it any more
   const past = e.at < Date.now() - 864e5;
   const day = fmtDay(e.date);
   const more = (await upcomingEvents()).filter((x) => x.slug !== e.slug && x.at > Date.now() && x.hotels.some((h) => hotels.some((y) => y.slug === h.slug))).slice(0, 6);
