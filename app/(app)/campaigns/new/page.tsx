@@ -27,11 +27,14 @@ function Composer() {
   const [guests] = useGuests(user?.uid);
   const [campaigns, saveCampaigns] = useCampaigns(user?.uid);
   const [photos, setPhotos] = usePhotos(user?.uid);
-  const occasions = useMemo(() => [...new Set([...upcoming(new Date(), undefined, profile?.customOccasions).map((o) => o.name), ...evergreen])], [profile?.customOccasions]);
+  const evName = params.get("event") || "";
+  const evWhen = params.get("when") || "";
+  const evInfo = useMemo(() => (evName ? { when: evWhen ? new Date(`${evWhen}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" }) : "", venue: params.get("venue") || "" } : undefined), [evName, evWhen, params]);
+  const occasions = useMemo(() => [...new Set([...(evName ? [evName] : []), ...upcoming(new Date(), undefined, profile?.customOccasions).map((o) => o.name), ...evergreen])], [profile?.customOccasions, evName]);
 
-  const [occasion, setOccasion] = useState(params.get("occasion") || occasions[0]);
+  const [occasion, setOccasion] = useState(params.get("occasion") || evName || occasions[0]);
   const [audience, setAudience] = useState(audiences[0]);
-  const [offer, setOffer] = useState("Stay 3 nights, first dinner on us");
+  const [offer, setOffer] = useState(evName ? "Stay the night, late checkout" : "Stay 3 nights, first dinner on us");
   const [voice, setVoice] = useState(profile?.voice ?? voices[0]);
   const [subjects, setSubjects] = useState<string[]>([]);
   const [pick, setPick] = useState(0);
@@ -62,9 +65,9 @@ function Composer() {
   }, [params, campaigns]);
   useEffect(() => {
     if (!profile || edited || params.get("draft")) return;
-    const r = writeEmail({ hotel: profile, occasion, audience, offer, voice }, variant);
+    const r = writeEmail({ hotel: profile, occasion, audience, offer, voice, event: evInfo && occasion === evName ? evInfo : undefined }, variant);
     setSubjects(r.subjects); setContent(r.content); setPick(0); setBaked(null);
-  }, [profile, occasion, audience, offer, voice, variant, edited, params]);
+  }, [profile, occasion, audience, offer, voice, variant, edited, params, evInfo, evName]);
   useEffect(() => {
     document.body.style.overflow = picker ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };

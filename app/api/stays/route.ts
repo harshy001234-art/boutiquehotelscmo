@@ -57,7 +57,17 @@ export async function POST(req: Request) {
         const month = new Date().toISOString().slice(0, 7);
         const allEv = slug ? await eventsForHotel(slug, 1000) : [];
         const events = allEv.slice(0, 12).map((e) => ({ slug: e.slug, name: e.name, date: e.date, venue: e.venue, country: e.country || "US", miles: e.hotels.find((h) => h.slug === slug)?.miles ?? null }));
-        return NextResponse.json({ eventsCount: allEv.length, building: !!stats.building && Date.now() - stats.building < 3 * 60_000, builtAt: stats.builtAt || null, photos: (own.listing.photos || []).length, problems: own.problems, website: own.listing.website || "", published: !!slug, slug: slug || null, bookingUrl: !!own.listing.bookingUrl, clicksMonth: stats.months?.[month]?.clicks || 0, fromEvents: stats.months?.[month]?.event || 0, clicksTotal: stats.clicks || 0, events });
+        const now = new Date(); const keys = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11 + i, 1)).toISOString().slice(0, 7));
+        const months = keys.map((k) => ({ month: k, clicks: stats.months?.[k]?.clicks || 0, event: stats.months?.[k]?.event || 0 }));
+        const cur = stats.months?.[month] || {};
+        const sources = { event: cur.event || 0, page: cur.page || 0, other: Math.max(0, (cur.clicks || 0) - (cur.event || 0) - (cur.page || 0)) };
+        return NextResponse.json({ months, sources, lastMonth: months[10]?.clicks || 0, eventsCount: allEv.length, building: !!stats.building && Date.now() - stats.building < 3 * 60_000, builtAt: stats.builtAt || null, photos: (own.listing.photos || []).length, problems: own.problems, website: own.listing.website || "", published: !!slug, slug: slug || null, bookingUrl: !!own.listing.bookingUrl, clicksMonth: stats.months?.[month]?.clicks || 0, fromEvents: stats.months?.[month]?.event || 0, clicksTotal: stats.clicks || 0, events });
+      }
+      case "events": {
+        const own = await getOwn(uid);
+        const slug = own.listing.published ? own.listing.slug : undefined;
+        const all = slug ? await eventsForHotel(slug, 1000) : [];
+        return NextResponse.json({ town: own.listing.town || "", events: all.map((e) => ({ slug: e.slug, name: e.name, date: e.date, time: e.time || null, venue: e.venue, city: e.city, country: e.country || "US", segment: e.segment, miles: e.hotels.find((h) => h.slug === slug)?.miles ?? null })) });
       }
       case "save": { const r = await saveOwn(uid, (b.listing || {}) as never); refresh(r.listing.slug); return NextResponse.json(r); }
       case "photo": { const r = await addPhoto(uid, String(b.data || ""), String(b.alt || "")); refresh(); return NextResponse.json(r); }

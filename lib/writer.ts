@@ -4,7 +4,7 @@ import type { LetterContent } from "@/components/EmailLetter";
  * Built-in email writer: a hand-written copy library for every occasion, filled in with the
  * hotel's own details, offer, audience and voice. No outside AI service is used.
  */
-export type Brief = { hotel: { name: string; town: string; loves: string; signer?: string }; occasion: string; audience: string; offer: string; voice: string };
+export type Brief = { hotel: { name: string; town: string; loves: string; signer?: string }; occasion: string; audience: string; offer: string; voice: string; event?: { when: string; venue: string } };
 
 type Entry = { subjects: string[]; pre: string; eyebrow: string; headline: string; p1: string; p2: string; title: string; offer: string; items: [string, string][]; cta: string; ps: string };
 type Lib = Record<string, Entry[]>;
@@ -84,6 +84,13 @@ const custom: Entry[] = [
   { subjects: ["Your invitation for {occ}", "{occ}: plan your stay", "Make a weekend of {occ}"], pre: "Make a weekend of it at {hotel}", eyebrow: "{occ}", headline: "Make a weekend of it", p1: "{occ} brings {town} to life, and the best way to enjoy it is to stay close by.", p2: "We'll have the {love} ready and a room with your name on it.", title: "{occ} Weekend", offer: "Stay the weekend", items: [["2", "Nights"], ["Late", "Checkout"], ["Direct", "Book"]], cta: "Plan the weekend", ps: "Weekend rooms book quickly around {occ}." },
 ];
 
+/** Copy for an event near the hotel (a game, a concert, a show). {occ} is the event, {when} its date, {venue} where it is. */
+const eventCopy: Entry[] = [
+  { subjects: ["Going to {occ}? Stay with us", "{occ} on {when}: your room is close by", "A room near {venue} for {occ}"], pre: "{occ} is on {when}, and we're close to {venue}", eyebrow: "{when} · {venue}", headline: "Make a night of {occ}", p1: "{occ} is at {venue} on {when}, and {hotel} is the easy place to stay before and after.", p2: "Skip the late drive home: stay the night, enjoy the {love}, and take your time in the morning.", title: "{occ}", offer: "Stay the night of {occ}", items: [["1+", "Nights"], ["Close", "To the venue"], ["Direct", "Best rate"]], cta: "Book your room", ps: "Rooms near {venue} go fast around {occ}, so book early." },
+  { subjects: ["Your stay for {occ}", "{occ} weekend at {hotel}", "Tickets for {occ}? Here's your room"], pre: "The best way to do {occ} is to stay close", eyebrow: "{occ}", headline: "Your room for {occ}", p1: "If you're heading to {occ} at {venue} on {when}, we'd love to have you stay with us.", p2: "We'll have the {love} ready, and you can walk in without a long trip home afterwards.", title: "{occ} Stay", offer: "A room for {occ}", items: [["Late", "Checkout"], ["Close", "To the venue"], ["Direct", "Book"]], cta: "Reserve a room", ps: "Reply to this email and we'll help plan your evening." },
+  { subjects: ["{when}: {occ}, and a room nearby", "Turn {occ} into a weekend", "Stay close to {venue}"], pre: "Turn {occ} into a weekend at {hotel}", eyebrow: "{when}", headline: "Turn it into a weekend", p1: "{occ} brings a lot of people to {town} on {when}. Stay with us and make more of the trip.", p2: "Come a day early or stay a day after, enjoy the {love}, and let us look after the rest.", title: "{occ} Weekend", offer: "Stay the weekend", items: [["2", "Nights"], ["Close", "To {venue}"], ["Direct", "Best rate"]], cta: "Plan the weekend", ps: "Weekend rooms around {occ} book quickly." },
+];
+
 const audienceLine: Record<string, string> = {
   "VIP and repeat guests": "You've stayed with us more than once, so you're hearing about this first.",
   "Guests who booked via OTAs": "Next time, book with us directly: it's always our best rate, and we can hold the room you liked.",
@@ -107,15 +114,15 @@ export function offerItems(offer: string, fallback: [string, string][]): [string
   return out.slice(0, 3);
 }
 
-export const variantCount = (occasion: string) => (lib[occasion] ?? custom).length;
+export const variantCount = (occasion: string, event?: boolean) => (event ? eventCopy : lib[occasion] ?? custom).length;
 
 export function writeEmail(b: Brief, variant = 0): { subjects: string[]; content: LetterContent } {
-  const list = lib[b.occasion] ?? custom;
+  const list = b.event ? eventCopy : lib[b.occasion] ?? custom;
   const e = list[variant % list.length];
   const loves = b.hotel.loves.split(/[,;\n]/).map((s) => s.trim()).filter(Boolean);
   const town = cap((b.hotel.town || "town").split(",")[0].trim());
   const love = (loves[(variant) % Math.max(loves.length, 1)] ?? "the view").replace(/^./, (c) => c.toLowerCase());
-  const fill = (s: string) => s.replace(/\{occ\}/g, b.occasion.trim()).replace(/\{hotel\}/g, b.hotel.name || "our hotel").replace(/\{town\}/g, town).replace(/\{love\}/g, love);
+  const fill = (s: string) => s.replace(/\{occ\}/g, b.occasion.trim()).replace(/\{hotel\}/g, b.hotel.name || "our hotel").replace(/\{town\}/g, town).replace(/\{love\}/g, love).replace(/\{when\}/g, b.event?.when || "").replace(/\{venue\}/g, b.event?.venue || "the venue");
   const tone = (s: string) => (b.voice === "Refined and formal" ? formal(fill(s)) : fill(s));
   const offer = b.offer.trim();
   const extra = audienceLine[b.audience];
@@ -127,7 +134,7 @@ export function writeEmail(b: Brief, variant = 0): { subjects: string[]; content
     paragraphs: [tone(e.p1), tone(extra ? `${e.p2} ${extra}` : e.p2)],
     offerTitle: fill(e.title),
     offerHeadline: offer ? cap(offer.replace(/\.$/, "")) : tone(e.offer),
-    offerItems: offer ? offerItems(offer, e.items) : e.items,
+    offerItems: ((its) => (offer ? offerItems(offer, its) : its))(e.items.map(([x, y]) => [fill(x), fill(y)] as [string, string])),
     cta: e.cta,
     ps: tone(e.ps),
   };

@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import Lenis from "lenis";
 
 /** Soft, weighted page scrolling (Lenis). Off for people who ask their device for less motion. */
-const APP = ["/dashboard", "/inbox", "/campaigns", "/templates", "/guests", "/reviews", "/settings", "/billing", "/calendar", "/hotel-page", "/google", "/welcome"];
+const APP = ["/dashboard", "/inbox", "/campaigns", "/templates", "/guests", "/reviews", "/settings", "/billing", "/calendar", "/hotel-page", "/google", "/welcome", "/events"];
 
 export function SmoothScroll() {
   const path = usePathname();

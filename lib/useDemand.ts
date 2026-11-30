@@ -5,20 +5,51 @@ import { useAuth } from "./auth";
 export type Demand = {
   building: boolean; problems: string[]; website: string; published: boolean; slug: string | null; bookingUrl: boolean; photos: number;
   clicksMonth: number; eventsCount?: number; fromEvents: number; clicksTotal: number; builtAt: number | null;
+  months?: { month: string; clicks: number; event: number }[];
+  sources?: { event: number; page: number; other: number };
+  lastMonth?: number;
   events: { slug: string; name: string; date: string; venue: string; country?: string; miles: number | null }[];
 };
+export type NearEvent = { slug: string; name: string; date: string; time: string | null; venue: string; city: string; country: string; segment: string; miles: number | null };
 
-/** The hotel's page, event and click status (one request, shared by the dashboard cards and the welcome screen). */
+/** One request shared by the sidebar, Home and the welcome screen (cached for 30 seconds). */
+let cache: { at: number; uid: string; p: Promise<Demand | null> } | null = null;
+const post = async (body: object) => {
+  const r = await fetch("/api/stays", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  return r?.ok ? r.json() : null;
+};
+
+/** The hotel's page, event and click status. */
 export function useDemand(pollMs = 0) {
   const { user, getToken } = useAuth();
   const [d, setD] = useState<Demand | null>(null);
   const [tick, setTick] = useState(0);
-  const load = useCallback(async () => {
+  const load = useCallback(async (fresh: boolean) => {
     if (!user) return;
-    const r = await fetch("/api/stays", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "demand", idToken: await getToken() }) }).catch(() => null);
-    if (r?.ok) setD(await r.json());
+    if (fresh || !cache || cache.uid !== user.uid || Date.now() - cache.at > 30_000) {
+      cache = { at: Date.now(), uid: user.uid, p: (async () => (await post({ action: "demand", idToken: await getToken() })) as Demand | null)() };
+    }
+    const v = await cache.p;
+    if (v) setD(v);
   }, [user, getToken]);
-  useEffect(() => { load(); }, [load, tick]);
+  useEffect(() => { load(tick > 0); }, [load, tick]);
   useEffect(() => { if (!pollMs) return; const t = setInterval(() => setTick((x) => x + 1), pollMs); return () => clearInterval(t); }, [pollMs]);
   return { d, reload: () => setTick((x) => x + 1) };
 }
+
+/** Every upcoming event near the hotel (for the Events calendar and Home). */
+export function useNearEvents() {
+  const { user, getToken } = useAuth();
+  const [v, setV] = useState<{ town: string; events: NearEvent[] } | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    let live = true;
+    (async () => { const r = await post({ action: "events", idToken: await getToken() }); if (live) setV(r || { town: "", events: [] }); })();
+    return () => { live = false; };
+  }, [user, getToken]);
+  return v;
+}
+
+/** A link that opens the email writer for one event. */
+export const eventEmailHref = (e: { name: string; date: string; venue: string }) =>
+  `/campaigns/new?event=${encodeURIComponent(e.name)}&when=${encodeURIComponent(e.date)}&venue=${encodeURIComponent(e.venue)}`;
