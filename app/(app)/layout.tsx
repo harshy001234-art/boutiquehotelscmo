@@ -93,7 +93,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const paid = billing?.plan === "essential" || billing?.plan === "pro";
   const plan = billing?.enabled ? (paid ? PLAN_INFO[billing.plan as "essential" | "pro"] : PLAN_INFO.trial) : null;
   const used = plan ? Math.min(1, guests.length / plan.guests) : 0;
-  const planLine = !billing?.enabled ? "" : billing.plan === "expired" ? "Trial ended" : billing.plan === "trial" ? `Free trial · ${timeLeft(billing.trialEndsAt)}` : billing.subscription?.cancelAtPeriodEnd ? `Ends ${billing.subscription.renewsAt ? new Date(billing.subscription.renewsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "soon"}` : billing.subscription?.renewsAt ? `Renews ${new Date(billing.subscription.renewsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "Monthly";
+  const planLine = !billing?.enabled ? "" : billing.plan === "expired" ? "Trial ended" : billing.plan === "trial" ? timeLeft(billing.trialEndsAt) : billing.subscription?.cancelAtPeriodEnd ? `Ends ${billing.subscription.renewsAt ? new Date(billing.subscription.renewsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "soon"}` : billing.subscription?.renewsAt ? `Renews ${new Date(billing.subscription.renewsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "Monthly";
 
   const avatar = (s: number) => <span className="sb-av" style={{ width: s, height: s, background: profile.color || "var(--forest)", fontSize: s * 0.46 }}>{hotelInitial}</span>;
   const menuBox = (
