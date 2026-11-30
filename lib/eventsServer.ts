@@ -111,9 +111,11 @@ async function fromEspn(countries?: Set<string>): Promise<Raw[]> {
   for (const [sport, league, label] of ESPN) {
     const lc = LEAGUE_CC[league] ?? "US";
     if (countries && lc && !lc.split("|").some((c) => countries.has(c))) continue; // no hotels where this league plays
-    for (let from = Date.now() + 2 * 864e5; from < Date.now() + DAYS_AHEAD * 864e5; from += 28 * 864e5) {
-      const to = Math.min(from + 27 * 864e5, Date.now() + DAYS_AHEAD * 864e5);
-      const u = `https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/scoreboard?dates=${ymd(from)}-${ymd(to)}&limit=1000${league === "college-football" ? "&groups=80" : league === "mens-college-basketball" ? "&groups=50" : ""}`;
+    // ESPN takes a whole month as dates=YYYYMM (day ranges are refused).
+    const months: string[] = [];
+    for (let k = 0; k <= Math.ceil(DAYS_AHEAD / 30); k++) { const t = new Date(); t.setUTCDate(1); t.setUTCMonth(t.getUTCMonth() + k); months.push(`${t.getUTCFullYear()}${String(t.getUTCMonth() + 1).padStart(2, "0")}`); }
+    for (const month of months) {
+      const u = `https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/scoreboard?dates=${month}${sport === "soccer" || sport === "racing" ? "" : "&limit=1000"}${league === "college-football" ? "&groups=80" : league === "mens-college-basketball" ? "&groups=50" : ""}`;
       const r = await fetch(u, { headers: { "user-agent": "Mozilla/5.0 boutiquehotelscmo event radar" }, signal: AbortSignal.timeout(15000) }).catch(() => null);
       await sleep(300);
       if (!r?.ok) continue;
@@ -123,6 +125,8 @@ async function fromEspn(countries?: Set<string>): Promise<Raw[]> {
         const addr = (v?.address || {}) as { city?: string; state?: string; country?: string };
         const st = (addr.state || "").toUpperCase();
         const cc = /^[A-Z]{2}$/.test(st) && (!addr.country || /usa|united states/i.test(addr.country)) ? "US" : ccFromName(addr.country);
+        const t0 = Date.parse(e.date);
+        if (!(t0 > Date.now() + 864e5 && t0 < Date.now() + DAYS_AHEAD * 864e5)) continue;
         if (!v?.fullName || !addr.city || !cc || e.status?.type?.state === "post" || /postponed|canceled/i.test(e.status?.type?.name || "")) continue;
         const { date, time } = cc === "US" && st ? localParts(e.date, st) : { date: "", time: "" };
         out.push({ id: `espn-${e.id}`, name: e.name, date, time, at: Date.parse(e.date), utc: e.date, venue: v.fullName, city: addr.city, state: cc === "US" ? st : "", country: cc, segment: "Sports", genre: label,
