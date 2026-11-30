@@ -8,7 +8,7 @@ import { isIP } from "net";
 import sharp from "sharp";
 import { parse, type HTMLElement } from "node-html-parser";
 import { adminDb } from "./firebaseAdmin";
-import { addPhoto, getOwn, saveOwn, setPublished } from "./staysServer";
+import { addPhoto, getOwn, removePhoto, saveOwn, setPublished } from "./staysServer";
 import { AMENITIES, STATES, publishProblems, type Listing } from "./stays";
 
 const UA = "Mozilla/5.0 (compatible; boutiquehotelscmo page builder; +https://boutiquehotelscmo.com)";
@@ -85,10 +85,13 @@ export function parseHotelHtml(html: string, url: string, town = ""): Scraped {
   const paras = root.querySelectorAll("main p, article p, section p, .content p, p").map((p) => clean(p.text))
     .filter((t) => t.length > 90 && t.length < 900 && !/cookie|privacy|©|copyright|all rights reserved|javascript|subscribe|newsletter|sign up/i.test(t));
   const uniq = [...new Set(paras)];
-  const CITIES = /\b(New York|Manhattan|San Francisco|Los Angeles|Chicago|Miami|Boston|Seattle|Austin|Nashville|New Orleans|Washington,? D\.?C|Las Vegas|San Diego|Denver|Philadelphia|Atlanta|Charleston|Savannah|Napa|Sonoma|Portland)\b/gi;
-  const metaDesc = meta("og:description") || meta("description") || clean(String(hotelLd.description || ""));
+  const CITIES = /\b(New York|Manhattan|San Francisco|Los Angeles|Chicago|Miami|Boston|Seattle|Austin|Nashville|New Orleans|Washington,? D\.?C|Las Vegas|San Diego|Denver|Philadelphia|Atlanta|Charleston|Savannah|Napa|Sonoma|Portland|NYC|SF|Mission Bay|Brooklyn)\b/gi;
   const t = town.toLowerCase();
-  const aboutUs = (p: string) => { const cs = [...p.matchAll(CITIES)].map((m) => m[0].toLowerCase()); return !t || !cs.length || cs.some((c) => t.includes(c) || c.includes(t) || (c === "manhattan" && /new york/.test(t)) || (c === "new york" && /manhattan|brooklyn/.test(t))); };
+  const ALIAS: Record<string, string> = { nyc: "new york", manhattan: "new york", brooklyn: "new york", sf: "san francisco", "mission bay": "san francisco" };
+  const ours = (c: string) => { const n = ALIAS[c] || c; return t.includes(n) || n.includes(t.split(",")[0].trim()); };
+  // Keep text about this hotel's city; drop text that names another city (sites with several hotels).
+  const aboutUs = (p: string) => !t || [...p.matchAll(CITIES)].every((m) => ours(m[0].toLowerCase()));
+  const metaDesc = [meta("og:description"), meta("description"), clean(String(hotelLd.description || ""))].find((x) => x && aboutUs(x)) || "";
   const body = uniq.filter(aboutUs).slice(0, 4);
   const description = [metaDesc, ...body.filter((p) => !metaDesc || !p.includes(metaDesc.slice(0, 40)))].filter(Boolean).join("\n\n").slice(0, 2400);
 
@@ -99,6 +102,8 @@ export function parseHotelHtml(html: string, url: string, town = ""): Scraped {
   push(meta("og:image")); push(meta("twitter:image"));
   const li = hotelLd.image; (Array.isArray(li) ? li : li ? [li] : []).forEach((x) => push(typeof x === "string" ? x : (x as LdThing)?.url as string));
   for (const im of root.querySelectorAll("img, source")) {
+    const cap = (im.parentNode as HTMLElement | null)?.text || "";
+    if (!aboutUs(`${im.getAttribute("alt") || ""} ${cap.length < 160 ? cap : ""}`)) continue;
     const set = im.getAttribute("srcset") || im.getAttribute("data-srcset") || "";
     const best = set.split(",").map((s) => s.trim().split(/\s+/)).sort((a, b) => parseInt(b[1] || "0") - parseInt(a[1] || "0"))[0]?.[0];
     push(best || im.getAttribute("data-src") || im.getAttribute("data-lazy-src") || im.getAttribute("src") || undefined);
@@ -116,7 +121,7 @@ export function parseHotelHtml(html: string, url: string, town = ""): Scraped {
   const state = STATES.find(([c, n]) => c === st.toUpperCase() || n.toLowerCase() === st.toLowerCase())?.[0] || "";
   const amenities = AMENITIES.filter((a) => new RegExp(`\\b${a.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&").replace(/\s+/g, "[\\s-]+")}\\b`, "i").test(text)).slice(0, 12);
   return {
-    description, tagline: clean(meta("og:title") || root.querySelector("title")?.text).split(/\s[|–—-]\s/)[0].slice(0, 110),
+    description, tagline: ((x) => (aboutUs(x) ? x : ""))(clean(meta("og:title") || root.querySelector("title")?.text).split(/\s[|–—-]\s/)[0].slice(0, 110)),
     address: clean(addr.streetAddress), town: clean(addr.addressLocality), state, images: imgs.slice(0, 30),
     bookingUrl: /^https:/.test(booking) ? booking : "", priceFrom: pr ? Number(pr[1]) : null, amenities, text,
   };
@@ -151,7 +156,8 @@ export async function autoBuildPage(uid: string, websiteIn: string, opts: { forc
   if (!opts.force && cur.slug && ((cur.photos || []).length || (cur.description || "").length > 50)) return { skipped: "page exists", slug: cur.slug, published: !!cur.published };
   const website = /^https?:\/\//i.test(websiteIn) ? websiteIn.trim() : `https://${websiteIn.trim()}`;
   let s: Scraped | null = null;
-  const townHint = opts.hints?.town || "";
+  const profTown = ((await adminDb()?.collection("hotels").doc(uid).get())?.data()?.profile as { town?: string } | undefined)?.town || "";
+  const townHint = opts.hints?.town || profTown || cur.town || "";
   try { s = await scrapeHotelSite(website, townHint); } catch (e) { console.error("autopage scrape", (e as Error).message); }
   const prof = { ...(((await adminDb()?.collection("hotels").doc(uid).get())?.data()?.profile || {}) as { name?: string; town?: string; rooms?: string; type?: string; loves?: string }), ...Object.fromEntries(Object.entries(opts.hints || {}).filter(([, v]) => v)) } as { name?: string; town?: string; rooms?: string; type?: string; loves?: string };
   if (cur.address && /^Your street address/i.test(cur.address)) cur.address = "";
@@ -161,7 +167,7 @@ export async function autoBuildPage(uid: string, websiteIn: string, opts: { forc
   const state = cur.state || s?.state || STATES.find(([c, n]) => new RegExp(`\\b(${c}|${n})\\b`, "i").test(prof.town || ""))?.[0] || "";
   const fallback = `${name} is a ${prof.rooms ? `${prof.rooms}-room ` : ""}${(prof.type || "boutique hotel").toLowerCase()} in ${town}${state ? `, ${state}` : ""}.${prof.loves && !/Vineyard views, wood-fired/.test(prof.loves) ? ` Guests come for ${prof.loves.replace(/\.$/, "")}.` : ""} Book directly with the hotel for the best rate, with no booking fees and no middleman, or send the team a question from this page: they read every message and reply personally, usually the same day.`;
   const description = (s?.description && s.description.length >= 200 ? s.description : [s?.description, fallback].filter(Boolean).join("\n\n")).slice(0, 3000);
-  const hay = `${s?.text || ""} ${description} ${prof.type || ""}`;
+  const hay = `${description} ${prof.type || ""}`;
   const collections = KINDS.filter(([, r]) => r.test(hay)).map(([k]) => k).slice(0, 3);
   if (!collections.length) collections.push(/inn|b&b|bed and breakfast/i.test(prof.type || "") ? "romantic" : "city");
 
@@ -173,12 +179,17 @@ export async function autoBuildPage(uid: string, websiteIn: string, opts: { forc
   });
   if (s?.bookingUrl || website) await adminDb()?.collection("hotels").doc(uid).set({ profile: { website, ...(s?.bookingUrl ? { bookingUrl: s.bookingUrl } : {}) } }, { merge: true });
 
-  // Photos: up to 8 good ones from their site.
-  let added = saved.listing.photos.length;
+  // Photos: up to 8 good ones from their site. A rebuild replaces the photos an earlier build added (never the hotel's own uploads).
+  const statsRef = adminDb()?.collection("hotels").doc(uid).collection("stats").doc("demand");
+  const prevAuto = (((await statsRef?.get())?.data() || {}) as { autoPhotos?: string[] }).autoPhotos || [];
+  if (opts.force && prevAuto.length && (s?.images || []).length >= 3) for (const id of prevAuto) await removePhoto(uid, id).catch(() => undefined);
+  let added = (await getOwn(uid)).listing.photos?.length || 0;
+  const autoIds: string[] = opts.force ? [] : [...prevAuto];
   for (const u of s?.images || []) {
     if (added >= 8) break;
-    try { const d = await photoData(u); if (d) { await addPhoto(uid, d, `${name}${town ? `, ${town}` : ""}`); added++; } } catch { /* skip that image */ }
+    try { const d = await photoData(u); if (d) { const ph = await addPhoto(uid, d, `${name}${town ? `, ${town}` : ""}`); autoIds.push(ph.id); added++; } } catch { /* skip that image */ }
   }
+  await statsRef?.set({ autoPhotos: autoIds }, { merge: true });
   const after = await getOwn(uid);
   const problems = publishProblems(after.listing);
   let published = !!after.listing.published;
