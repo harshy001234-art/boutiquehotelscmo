@@ -47,9 +47,9 @@ export function DemandEngine() {
             : "Enter your website and we build your free hotel page from it, then find events near you every day and send their travellers to your own booking page."}</p>
         </div>
       </div>
-      {d.building && on && <div style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 14px", borderRadius: 14, background: "var(--surface-2)", fontSize: 14 }}><span className="demand-dot on" />Refreshing your page from your website…</div>}
+      {d.building && on && <div className="demand-status" style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 14px", borderRadius: 14, background: "var(--surface-2)", fontSize: 14 }}><span className="demand-dot on" />Refreshing your page from your website…</div>}
       {!on && (d.building ? (
-        <div style={{ display: "flex", gap: 12, alignItems: "center", padding: "12px 14px", borderRadius: 14, background: "var(--surface-2)" }}>
+        <div className="demand-status" style={{ display: "flex", gap: 12, alignItems: "center", padding: "12px 14px", borderRadius: 14, background: "var(--surface-2)" }}>
           <span className="demand-dot on" /><span style={{ fontSize: 14 }}><b style={{ fontWeight: 600 }}>Building your page from your website…</b> <span className="muted">Photos, description and booking link. About a minute.</span></span>
         </div>
       ) : (
