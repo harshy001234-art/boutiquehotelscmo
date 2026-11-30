@@ -8,6 +8,7 @@ import { useLeads } from "@/lib/store";
 import { TYPE_LABEL } from "@/lib/inbox/analyze";
 import { lineTotal, nightsBetween, proposalTotal, roomOptions, usd2, type Proposal, type ProposalLine } from "@/lib/proposal";
 
+const proper = (n = "") => { const t = n.trim(); return t && t === t.toUpperCase() ? t.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : t; };
 const plus = (days: number) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
 
 function Editor() {
@@ -38,20 +39,18 @@ function Editor() {
         const found = list.find((x) => x.id === wanted);
         if (found) { setP(found); return; }
       }
-      const nights = lead ? (lead.nights || nightsBetween(lead.arrival, lead.departure) || 1) : 1;
-      const opts = roomOptions(profile.kb?.rooms);
-      const firstRoom = opts[0];
       const kind = lead ? (lead.type === "wedding" ? "wedding" : lead.type === "corporate" ? "team's stay" : lead.type === "group" ? "group stay" : "stay") : "stay";
       setP({
         leadId: lead?.id, guestName: lead?.guestName || "", guestEmail: lead?.guestEmail || "",
-        title: `Your ${kind} at ${profile.name}`,
-        intro: `${lead?.guestName ? `Dear ${lead.guestName.split(" ")[0]},\n\n` : ""}Thank you for considering ${profile.name}. Here is what we'd suggest for your ${kind}. Everything can be adjusted, so just let us know what you'd like to change.`,
+        title: `Your ${kind} at ${proper(profile.name)}`,
+        intro: `${lead?.guestName ? `Dear ${lead.guestName.split(" ")[0]},\n\n` : ""}Thank you for considering ${proper(profile.name)}. Here is what we'd suggest for your ${kind}. Everything can be adjusted, so just let us know what you'd like to change.`,
         arrival: lead?.arrival || null, departure: lead?.departure || null,
-        rooms: [{ label: firstRoom?.label || "Guest room", detail: firstRoom?.detail || "", qty: lead?.rooms || 1, nights, price: firstRoom?.price || profile.avgRate || 0 }],
-        extras: lead?.type === "wedding" || lead?.type === "corporate" ? [{ label: lead.type === "wedding" ? "Ceremony and reception space" : "Meeting room", detail: "", qty: 1, price: 0 }] : [],
+        // Nothing is added for the hotel: they pick the rooms they want to offer.
+        rooms: [],
+        extras: [],
         terms: [profile.kb?.cancellation && `Cancellation: ${profile.kb.cancellation}`, profile.kb?.checkIn && `Check-in: ${profile.kb.checkIn}`, profile.kb?.checkOut && `Check-out: ${profile.kb.checkOut}`, "Rooms are held once you accept and we confirm availability."].filter(Boolean).join("\n"),
         validUntil: lead?.arrival && lead.arrival <= plus(15) ? (lead.arrival > plus(2) ? new Date(new Date(lead.arrival + "T12:00:00").getTime() - 864e5).toISOString().slice(0, 10) : plus(1)) : plus(14),
-        hotel: { name: profile.name, town: profile.town, address: profile.address, color: profile.color, signer: profile.signer, signerRole: profile.signerRole, email: profile.replyEmail || user?.email || "", website: profile.website },
+        hotel: { name: proper(profile.name), town: profile.town, address: profile.address, color: profile.color, signer: profile.signer, signerRole: profile.signerRole, email: profile.replyEmail || user?.email || "", website: profile.website },
       });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -72,84 +71,112 @@ function Editor() {
     setBusy("");
   };
 
-  const lines = (k: "rooms" | "extras", title: string, addLabel: string) => {
+  const stayNights = nightsBetween(p.arrival || null, p.departure || null) || lead?.nights || 1;
+  const cols = (k: "rooms" | "extras") => (k === "rooms" ? "minmax(0,2fr) 64px 64px 96px 92px 28px" : "minmax(0,2fr) 64px 96px 92px 28px");
+  const lines = (k: "rooms" | "extras", title: string, hint: string) => {
     const list = (p[k] || []) as ProposalLine[];
     const upd = (i: number, patch: Partial<ProposalLine>) => set({ [k]: list.map((l, j) => (j === i ? { ...l, ...patch } : l)) } as Partial<Proposal>);
+    const add = (line: Partial<ProposalLine>) => set({ [k]: [...list, { label: "", detail: "", qty: 1, price: 0, ...(k === "rooms" ? { nights: stayNights } : {}), ...line }] } as Partial<Proposal>);
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <b style={{ fontWeight: 500 }}>{title}</b>
+      <div className="pr-sec">
+        <div className="pr-sec-h"><b>{title}</b><span className="muted">{hint}</span></div>
+        {list.length > 0 && <div className="pr-cols muted" style={{ gridTemplateColumns: cols(k) }}><span>Item</span><span>{k === "rooms" ? "Rooms" : "Qty"}</span>{k === "rooms" && <span>Nights</span>}<span>{k === "rooms" ? "$ / night" : "$ each"}</span><span style={{ textAlign: "right" }}>Total</span><span /></div>}
         {list.map((l, i) => (
-          <div key={i} style={{ display: "grid", gridTemplateColumns: k === "rooms" ? "minmax(0,2fr) 70px 80px 100px 90px 28px" : "minmax(0,2fr) 70px 100px 90px 28px", gap: 6, alignItems: "center" }} className="prop-line">
+          <div key={i} className="pr-line prop-line" style={{ gridTemplateColumns: cols(k) }}>
             <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              {k === "rooms" && opts.length > 0 ? (
-                <select className="input" style={{ minHeight: 40 }} value={opts.some((o) => o.label === l.label) ? l.label : "__custom"} disabled={locked} onChange={(e) => { const o = opts.find((x) => x.label === e.target.value); if (o) upd(i, { label: o.label, detail: o.detail, price: o.price || l.price }); else upd(i, { label: "" }); }}>
-                  {opts.map((o) => <option key={o.label} value={o.label}>{o.label}</option>)}
-                  <option value="__custom">Something else…</option>
-                </select>
-              ) : null}
-              {(k !== "rooms" || !opts.some((o) => o.label === l.label)) && <input className="input" style={{ minHeight: 40 }} value={l.label} disabled={locked} placeholder={k === "rooms" ? "Room type" : "e.g. Welcome dinner for 40"} onChange={(e) => upd(i, { label: e.target.value })} />}
-              <input className="input" style={{ minHeight: 34, fontSize: 13 }} value={l.detail || ""} disabled={locked} placeholder="Details (optional)" onChange={(e) => upd(i, { detail: e.target.value })} />
+              <input className="input" value={l.label} disabled={locked} placeholder={k === "rooms" ? "Room type" : "e.g. Welcome dinner for 40"} onChange={(e) => upd(i, { label: e.target.value })} />
+              <input className="input pr-detail" value={l.detail || ""} disabled={locked} placeholder="Details (optional)" onChange={(e) => upd(i, { detail: e.target.value })} />
             </span>
-            <input className="input" style={{ minHeight: 40 }} inputMode="numeric" aria-label="Quantity" value={l.qty} disabled={locked} onChange={(e) => upd(i, { qty: Number(e.target.value.replace(/\D/g, "")) })} />
-            {k === "rooms" && <input className="input" style={{ minHeight: 40 }} inputMode="numeric" aria-label="Nights" value={l.nights ?? ""} disabled={locked} onChange={(e) => upd(i, { nights: Number(e.target.value.replace(/\D/g, "")) })} />}
-            <input className="input" style={{ minHeight: 40 }} inputMode="decimal" aria-label={k === "rooms" ? "Price per night" : "Price"} value={l.price} disabled={locked} onChange={(e) => upd(i, { price: Number(e.target.value.replace(/[^\d.]/g, "")) })} />
-            <span style={{ textAlign: "right", fontWeight: 500 }}>{usd2(lineTotal(l))}</span>
-            <button type="button" aria-label="Remove line" disabled={locked} onClick={() => set({ [k]: list.filter((_, j) => j !== i) } as Partial<Proposal>)} style={{ border: 0, background: "none", cursor: "pointer", fontSize: 18, color: "var(--lichen)" }}>×</button>
+            <input className="input" inputMode="numeric" aria-label="Quantity" value={l.qty} disabled={locked} onChange={(e) => upd(i, { qty: Number(e.target.value.replace(/\D/g, "")) })} />
+            {k === "rooms" && <input className="input" inputMode="numeric" aria-label="Nights" value={l.nights ?? ""} disabled={locked} onChange={(e) => upd(i, { nights: Number(e.target.value.replace(/\D/g, "")) })} />}
+            <input className="input" inputMode="decimal" aria-label={k === "rooms" ? "Price per night" : "Price"} value={l.price || ""} placeholder="0" disabled={locked} onChange={(e) => upd(i, { price: Number(e.target.value.replace(/[^\d.]/g, "")) })} />
+            <span className="pr-tot">{usd2(lineTotal(l))}</span>
+            <button type="button" className="pr-x" aria-label="Remove line" disabled={locked} onClick={() => set({ [k]: list.filter((_, j) => j !== i) } as Partial<Proposal>)}>×</button>
           </div>
         ))}
-        <div className="muted" style={{ fontSize: 12, display: "grid", gridTemplateColumns: k === "rooms" ? "minmax(0,2fr) 70px 80px 100px 90px 28px" : "minmax(0,2fr) 70px 100px 90px 28px", gap: 6 }}><span /><span>{k === "rooms" ? "Rooms" : "Qty"}</span>{k === "rooms" && <span>Nights</span>}<span>{k === "rooms" ? "$ / night" : "$ each"}</span><span /></div>
-        {!locked && <button type="button" className="auth-link" style={{ alignSelf: "flex-start", fontSize: 14 }} onClick={() => set({ [k]: [...list, { label: k === "rooms" ? opts[0]?.label || "" : "", detail: k === "rooms" ? opts[0]?.detail || "" : "", qty: 1, nights: k === "rooms" ? (list[0]?.nights || 1) : undefined, price: k === "rooms" ? opts[0]?.price || 0 : 0 }] } as Partial<Proposal>)}>{addLabel}</button>}
+        {!locked && (
+          <div className="pr-add">
+            {k === "rooms" && opts.map((o) => <button key={o.label} type="button" className="pr-chip" onClick={() => add({ label: o.label, detail: o.detail, price: o.price })}>+ {o.label}{o.price ? <i>${o.price}</i> : null}</button>)}
+            <button type="button" className="pr-chip ghost" onClick={() => add({})}>{k === "rooms" ? (opts.length ? "+ Other room" : "+ Add a room") : "+ Add an item"}</button>
+          </div>
+        )}
       </div>
     );
   };
+  const writeIntro = async () => {
+    setBusy("ai"); setMsg(null);
+    try {
+      const r = await fetch("/api/inbox", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "aiIntro", idToken: await getToken(), guestName: p.guestName, guestText: lead?.snippet || "", kind: lead?.type || "stay", fallback: p.intro, hotel: { name: proper(profile.name), voice: profile.voice, loves: profile.loves, town: profile.town } }) });
+      const d = await r.json().catch(() => ({}));
+      if (d.text) set({ intro: d.text }); else setMsg({ t: d.error || "Couldn't write it this time.", bad: true });
+    } catch { setMsg({ t: "Couldn't write it this time.", bad: true }); }
+    setBusy("");
+  };
 
   const statusText: Record<string, string> = { draft: "Draft", sent: "Sent, not opened yet", viewed: "Opened by the guest", accepted: "Accepted ✓", declined: "Declined" };
+  const fmtD = (d?: string | null) => (d ? new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "—");
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 980 }}>
+    <div className="pr">
       <Link href="/inbox" className="muted" style={{ fontSize: 14 }}>← Back to inbox</Link>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12, flexWrap: "wrap" }}>
+      <div className="pr-head">
         <div>
           <span className="label">Proposal{lead ? ` · ${TYPE_LABEL[lead.type]} enquiry` : ""}</span>
-          <h1 style={{ fontSize: "clamp(32px,4vw,44px)", lineHeight: 1.05, marginTop: 6 }}>{p.guestName ? `For ${p.guestName}` : "New proposal"}</h1>
+          <h1>{p.guestName ? <>For <em className="ph-name">{p.guestName}</em></> : "New proposal"}</h1>
         </div>
         <span className="pill" style={{ background: p.status === "accepted" ? "var(--meadow)" : p.status === "declined" ? "#fbe9ec" : "#f0eee8" }}>{statusText[p.status || "draft"]}</span>
       </div>
 
-      <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
-        <div className="grid-2" style={{ gap: 12 }}>
-          <label className="field">Guest name<input className="input" value={p.guestName || ""} disabled={locked} onChange={(e) => set({ guestName: e.target.value })} /></label>
-          <label className="field">Guest email<input className="input" type="email" value={p.guestEmail || ""} disabled={locked} onChange={(e) => set({ guestEmail: e.target.value })} /></label>
+      <div className="pr-grid">
+        <div className="pr-main">
+          {lead?.snippet && <div className="pr-ask"><span className="rp-k">{lead.guestName} wrote</span><p>{lead.snippet}</p></div>}
+          <section className="card pr-card">
+            <div className="grid-2" style={{ gap: 12 }}>
+              <label className="field">Guest name<input className="input" value={p.guestName || ""} disabled={locked} onChange={(e) => set({ guestName: e.target.value })} /></label>
+              <label className="field">Guest email<input className="input" type="email" value={p.guestEmail || ""} disabled={locked} onChange={(e) => set({ guestEmail: e.target.value })} /></label>
+            </div>
+            <div className="pr-dates">
+              <label className="field">Check-in<input className="input" type="date" value={p.arrival || ""} disabled={locked} onChange={(e) => { const a = e.target.value || null; const n = nightsBetween(a, p.departure || null); set({ arrival: a, ...(n ? { rooms: (p.rooms || []).map((r) => ({ ...r, nights: n })) } : {}) }); }} /></label>
+              <label className="field">Check-out<input className="input" type="date" value={p.departure || ""} disabled={locked} onChange={(e) => { const d = e.target.value || null; const n = nightsBetween(p.arrival || null, d); set({ departure: d, ...(n ? { rooms: (p.rooms || []).map((r) => ({ ...r, nights: n })) } : {}) }); }} /></label>
+              <label className="field">Offer held until<input className="input" type="date" value={p.validUntil || ""} disabled={locked} onChange={(e) => set({ validUntil: e.target.value || null })} /></label>
+            </div>
+            {!p.arrival && lead && <p className="pr-warn">The guest hasn&apos;t given dates yet. Add them here once they reply, or send the proposal without dates.</p>}
+            <label className="field">Title<input className="input" value={p.title || ""} disabled={locked} onChange={(e) => set({ title: e.target.value })} /></label>
+            <label className="field"><span style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>Message{!locked && <button type="button" className="pr-ai" disabled={!!busy} onClick={writeIntro}>{busy === "ai" ? "Writing…" : "✨ Write with AI"}</button>}</span>
+              <div className={busy === "ai" ? "ai-writing" : undefined} style={{ position: "relative" }}><textarea className="input" rows={5} value={p.intro || ""} disabled={locked} onChange={(e) => set({ intro: e.target.value })} style={{ width: "100%", boxSizing: "border-box" }} />{busy === "ai" && <span className="ai-badge"><span className="bs-ring" />Writing your message…</span>}</div>
+            </label>
+          </section>
+
+          <section className="card pr-card">
+            {lines("rooms", "Rooms", "Pick the rooms you want to offer. Nothing is added for you.")}
+            {lines("extras", "Meals, events and extras", "Optional: dinners, transfers, meeting space…")}
+            {!opts.length && <p className="muted" style={{ fontSize: 13, margin: 0 }}>Save your room types and prices in <Link href="/settings#answers">Hotel profile → Answers for guest emails</Link> to add them here in one click.</p>}
+          </section>
+
+          <section className="card pr-card">
+            <label className="field">Terms <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Deposit, cancellation, taxes, what&apos;s included</span><textarea className="input" rows={5} value={p.terms || ""} disabled={locked} onChange={(e) => set({ terms: e.target.value })} /></label>
+          </section>
         </div>
-        <label className="field">Title<input className="input" value={p.title || ""} disabled={locked} onChange={(e) => set({ title: e.target.value })} /></label>
-        <div className="grid-4" style={{ gap: 12 }}>
-          <label className="field">Check-in<input className="input" type="date" value={p.arrival || ""} disabled={locked} onChange={(e) => { const a = e.target.value || null; const n = nightsBetween(a, p.departure || null); set({ arrival: a, ...(n ? { rooms: (p.rooms || []).map((r) => ({ ...r, nights: n })) } : {}) }); }} /></label>
-          <label className="field">Check-out<input className="input" type="date" value={p.departure || ""} disabled={locked} onChange={(e) => { const d = e.target.value || null; const n = nightsBetween(p.arrival || null, d); set({ departure: d, ...(n ? { rooms: (p.rooms || []).map((r) => ({ ...r, nights: n })) } : {}) }); }} /></label>
-          <label className="field">Held until<input className="input" type="date" value={p.validUntil || ""} disabled={locked} onChange={(e) => set({ validUntil: e.target.value || null })} /></label>
-        </div>
-        <label className="field">Message<textarea className="input" rows={4} value={p.intro || ""} disabled={locked} onChange={(e) => set({ intro: e.target.value })} /></label>
-      </section>
 
-      <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 20 }}>
-        {lines("rooms", "Rooms", "+ Add rooms")}
-        {lines("extras", "Events, meals and extras", "+ Add an item")}
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 16, alignItems: "baseline", borderTop: "2px solid var(--ink)", paddingTop: 12 }}><span>Total</span><b style={{ fontSize: 28, fontWeight: 500 }}>{usd2(total)}</b></div>
-        {!opts.length && <p className="muted" style={{ fontSize: 13 }}>Tip: add your room types and prices in <Link href="/settings#answers">Hotel profile → Answers for guest emails</Link> to pick them here.</p>}
-      </section>
-
-      <section className="card" style={{ padding: 24 }}>
-        <label className="field">Terms <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Deposit, cancellation, taxes, what&apos;s included</span><textarea className="input" rows={5} value={p.terms || ""} disabled={locked} onChange={(e) => set({ terms: e.target.value })} /></label>
-      </section>
-
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-        {!locked && <button className="btn btn-o" disabled={!!busy} onClick={doSave}>{busy === "save" ? "Saving…" : "Save draft"}</button>}
-        {p.id && <a className="btn btn-o" href={`/p/${p.id}`} target="_blank" rel="noopener noreferrer" onClick={(e) => { if (p.status === "draft") { e.preventDefault(); setMsg({ t: "Send it first; the guest page opens once it's sent. The preview below shows how it looks." }); } }}>Open guest page</a>}
-        {!locked && (!confirm
-          ? <button className="btn" disabled={!!busy || !p.guestEmail} onClick={() => setConfirm(true)}>{p.sentAt ? "Send again" : "Send to guest"}</button>
-          : <><button className="btn" disabled={!!busy} onClick={doSend}>{busy === "send" ? "Sending…" : `Send to ${p.guestEmail}`}</button><button className="btn btn-o" onClick={() => setConfirm(false)}>Cancel</button></>)}
+        <aside className="pr-side card">
+          <span className="rp-k">Summary</span>
+          <div className="pr-sum">
+            <div><span>Guest</span><b>{p.guestName || "—"}</b></div>
+            <div><span>Check-in</span><b>{fmtD(p.arrival)}</b></div>
+            <div><span>Check-out</span><b>{fmtD(p.departure)}</b></div>
+            <div><span>Rooms</span><b>{(p.rooms || []).reduce((t, r) => t + (r.qty || 0), 0) || "—"}</b></div>
+          </div>
+          <div className="pr-total"><span>Total</span><b>{usd2(total)}</b></div>
+          {!locked && (!confirm
+            ? <button className="btn" style={{ width: "100%" }} disabled={!!busy || !p.guestEmail || !(p.rooms || []).length} onClick={() => setConfirm(true)}>{p.sentAt ? "Send again" : "Send to guest"}</button>
+            : <><button className="btn" style={{ width: "100%" }} disabled={!!busy} onClick={doSend}>{busy === "send" ? "Sending…" : `Send to ${p.guestEmail}`}</button><button className="btn btn-o" style={{ width: "100%" }} onClick={() => setConfirm(false)}>Cancel</button></>)}
+          {!locked && !(p.rooms || []).length && <span className="muted" style={{ fontSize: 12.5, textAlign: "center" }}>Add at least one room to send.</span>}
+          {!locked && <button className="btn btn-o" style={{ width: "100%" }} disabled={!!busy} onClick={doSave}>{busy === "save" ? "Saving…" : "Save draft"}</button>}
+          {p.id && p.status !== "draft" && <a className="db-link" style={{ textAlign: "center" }} href={`/p/${p.id}`} target="_blank" rel="noopener noreferrer">Open guest page ↗</a>}
+          {msg && <p className={msg.bad ? "error" : "notice"} role="status" style={{ margin: 0 }}>{msg.t}{msg.link && !msg.bad && p.status !== "draft" ? <> <a href={msg.link} target="_blank" rel="noopener noreferrer" style={{ color: "inherit", fontWeight: 600 }}>Open guest page</a></> : null}</p>}
+          {p.respondedAt && <p className="notice" style={{ margin: 0 }}>{p.responseName || p.guestName} {p.status} on {new Date(p.respondedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}{p.responseNote ? `: “${p.responseNote}”` : ""}</p>}
+          <p className="muted" style={{ fontSize: 12, margin: 0 }}>The guest gets a private link from your address and can accept or decline there. You get an email straight away.</p>
+        </aside>
       </div>
-      {msg && <p className={msg.bad ? "error" : "notice"} role="status">{msg.t}{msg.link && !msg.bad && p.status !== "draft" ? <> <a href={msg.link} target="_blank" rel="noopener noreferrer" style={{ color: "inherit", fontWeight: 600 }}>Open guest page</a></> : null}</p>}
-      {p.respondedAt && <p className="notice">{p.responseName || p.guestName} {p.status} on {new Date(p.respondedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}{p.responseNote ? `: “${p.responseNote}”` : ""}</p>}
-      <p className="muted" style={{ fontSize: 12 }}>The guest gets a private link from your address. They can accept or decline on the page, and you get an email straight away. Accepting marks the enquiry Confirmed and adds them to your automatic guest emails.</p>
     </div>
   );
 }

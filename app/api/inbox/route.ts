@@ -5,7 +5,7 @@ import { msEnabled } from "@/lib/inbox/graph";
 import { gEnabled } from "@/lib/inbox/gmail";
 import { PlanError, planOf, takeQuota, upgradeMsg } from "@/lib/planServer";
 import { siteUrl } from "@/lib/blogCms";
-import { aiEnabled, aiReply } from "@/lib/inbox/aiServer";
+import { aiEnabled, aiProposalIntro, aiReply } from "@/lib/inbox/aiServer";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -44,6 +44,11 @@ export async function POST(req: Request) {
         if (!aiEnabled()) return NextResponse.json({ error: "AI replies aren't switched on yet." }, { status: 501 });
         const text = await aiReply(b.lead as never, String(b.guestText || "").slice(0, 4000), b.hotel as never, String(b.template || "").slice(0, 4000), "draft");
         return NextResponse.json(text ? { text } : { error: "The AI's version didn't pass our checks, so we kept your draft." });
+      }
+      case "aiIntro": {
+        if (!aiEnabled()) return NextResponse.json({ error: "AI isn't switched on yet." }, { status: 501 });
+        const text = await aiProposalIntro(String(b.guestName || ""), String(b.guestText || ""), (b.hotel || {}) as never, String(b.kind || "stay"), String(b.fallback || ""));
+        return NextResponse.json(text ? { text } : { error: "Couldn't write it this time. Try again." });
       }
       default: return NextResponse.json({ error: "Unknown action" }, { status: 400 });
     }

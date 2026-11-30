@@ -88,6 +88,19 @@ export default function InboxPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [metaReady, meta?.email]);
 
+  // Keep checking while the page is open: new enquiries appear on their own, no Refresh needed.
+  const scanRef = useRef(scan); scanRef.current = scan;
+  const busyRef = useRef(busy); busyRef.current = busy;
+  const lastRef = useRef(meta?.lastScanAt || 0); lastRef.current = meta?.lastScanAt || lastRef.current;
+  useEffect(() => {
+    if (!meta?.email || meta.imapHost === "forward") return;
+    const tick = () => { if (document.visibilityState === "visible" && !busyRef.current && Date.now() - lastRef.current > 100_000) scanRef.current(30, true); };
+    const t = setInterval(tick, 120_000);
+    const onFocus = () => { if (Date.now() - lastRef.current > 60_000) tick(); };
+    window.addEventListener("focus", onFocus); document.addEventListener("visibilitychange", onFocus);
+    return () => { clearInterval(t); window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onFocus); };
+  }, [meta?.email, meta?.imapHost]);
+
   const [stays, saveStays] = useStays(user?.uid);
   const [guests, saveGuests] = useGuests(user?.uid);
   const update = (id: string, patch: Partial<Lead>) => {
@@ -110,10 +123,10 @@ export default function InboxPage() {
   return (
     <div className="container" style={{ padding: "32px 24px 80px", display: "flex", flexDirection: "column", gap: 22 }}>
       <PageHeader kicker="Inbox" title="Guest enquiries"
-        status={<><b>{meta.email}</b> · {busy === "scan" ? "checking now…" : meta.lastScanAt ? `checked ${ago(meta.lastScanAt)} ago` : "not checked yet"}</>}
+        status={<><b>{meta.email}</b> · <span className="live-chk"><i className={busy === "scan" ? "on" : ""} />{busy === "scan" ? "checking for new emails…" : meta.lastScanAt ? `live · checked ${ago(meta.lastScanAt)} ago` : "not checked yet"}</span></>}
         actions={<>
           <button type="button" className="auth-link" style={{ fontSize: 13 }} disabled={!!busy} onClick={() => scan(90)} title="Look through the last 90 days">Look back 90 days</button>
-          <button type="button" className="btn" disabled={!!busy} onClick={() => scan(meta.lastScanDays && meta.lastScanDays <= 30 ? meta.lastScanDays : 30)}>{busy === "scan" ? "Checking…" : "Refresh"}</button>
+          <button type="button" className="btn" disabled={!!busy} onClick={() => scan(meta.lastScanDays && meta.lastScanDays <= 30 ? meta.lastScanDays : 30)}>{busy === "scan" ? "Checking…" : "Check now"}</button>
         </>} />
       {plan === "trial" && <Notice tone="info" action={{ href: "/billing", label: "See plans" }}>Trial: 5 enquiries open, 3 replies and 1 proposal.</Notice>}
       {plan === "expired" && <Notice tone="danger" action={{ href: "/billing", label: "Choose a plan" }}>Your trial has ended. New enquiries are still found.</Notice>}
@@ -244,6 +257,17 @@ function LeadCard({ l, open, onToggle, profile, api, onUpdate, can, box }: {
   );
 }
 
+/** Whether the server can write AI replies (GROQ_API_KEY is set). */
+let aiFlag: Promise<boolean> | null = null;
+function useAiOn() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    aiFlag ||= fetch("/api/inbox", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "providers" }) }).then((r) => r.json()).then((d) => !!d.ai).catch(() => false);
+    aiFlag.then(setOn);
+  }, []);
+  return on;
+}
+
 const properName = (n: string) => (n && n === n.toUpperCase() ? n.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : n);
 
 function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>; api: (a: string, e?: object) => Promise<unknown>; onUpdate: (p: Partial<Lead>) => void; can: Access; box: Box }) {
@@ -294,45 +318,65 @@ function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile
   };
 
   return (
-    <div style={{ borderTop: "1px solid #f0eee8", padding: 20 }} className="lead-grid">
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
-        <span className="muted" style={{ fontSize: 13 }}>{l.guestName} &lt;{l.guestEmail}&gt; wrote, {new Date(l.lastInAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
-        <p style={{ whiteSpace: "pre-wrap", background: "#faf9f5", borderRadius: 14, padding: 16, fontSize: 15, lineHeight: 1.5, maxHeight: 320, overflow: "auto" }}>{l.snippet || "(no text)"}</p>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <label className="muted" style={{ fontSize: 13 }}>Stage</label>
-          <select className="input" style={{ width: "auto", minHeight: 38 }} value={l.stage} onChange={(e) => onUpdate({ stage: e.target.value as Stage, stageByHand: true, stageAt: Date.now(), ...(e.target.value === "confirmed" || e.target.value === "lost" ? { state: "replied" } : {}) })}>
-            {STAGES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-          </select>
-          {l.stage === "lost" && <select className="input" style={{ width: "auto", minHeight: 38 }} value={l.lostReason || ""} onChange={(e) => onUpdate({ lostReason: e.target.value })} aria-label="Why was it lost?">
-            <option value="">Why was it lost?</option>
-            {LOST_REASONS.map((r) => <option key={r}>{r}</option>)}
-          </select>}
-          <label className="muted" style={{ fontSize: 13, marginLeft: 6 }}>Value $</label>
-          <input className="input" style={{ width: 96, minHeight: 38 }} inputMode="numeric" defaultValue={l.value ?? ""} onBlur={(e) => { const n = Number(e.target.value.replace(/\D/g, "")); if (n !== (l.value ?? 0)) onUpdate({ value: n || null, valueByHand: true }); }} />
-          {l.state !== "replied" && <button className="btn btn-o btn-sm" onClick={() => onUpdate({ state: "replied" })}>Mark as handled</button>}
-          <button className="btn btn-o btn-sm" onClick={() => onUpdate({ ignored: true })} title="Hide this and keep it hidden on future checks">Not a booking</button>
-          {l.type !== "cancellation" && (can.proposals > 0 || l.proposalId
-            ? <a className="btn btn-sm" href={`/inbox/proposal?lead=${encodeURIComponent(l.id)}`}>{l.proposalId ? "Open proposal" : "Create proposal"}</a>
-            : <a className="btn btn-o btn-sm" href="/billing" title="Proposals are part of Pro">Create proposal · Pro</a>)}
+    <div className="lead-grid rp">
+      <div className="rp-left">
+        <div className="rp-msg">
+          <div className="rp-from"><b>{l.guestName}</b><span className="muted">{new Date(l.lastInAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span></div>
+          <p>{l.snippet || "(no text)"}</p>
         </div>
-        <textarea className="input" placeholder="Notes for your team" defaultValue={l.notes || ""} onBlur={(e) => e.target.value !== (l.notes || "") && onUpdate({ notes: e.target.value })} style={{ minHeight: 70 }} />
+        {l.type !== "cancellation" && (
+          <div className="rp-asked">
+            <span className="rp-k">They asked for</span>
+            <div className="rp-chips">
+              {[["Rooms", l.rooms ? String(l.rooms) : ""], ["Nights", l.nights ? String(l.nights) : ""], ["Guests", l.guests ? String(l.guests) : ""], ["Dates", l.arrival ? `${new Date(l.arrival + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}${l.departure ? ` – ${new Date(l.departure + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}` : ""]].map(([k, val]) => (
+                <span key={k} className={val ? "rp-chip" : "rp-chip miss"}>{k}<b>{val || "Not given"}</b></span>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="rp-fields">
+          <label><span className="rp-k">Stage</span>
+            <select className="input" value={l.stage} onChange={(e) => onUpdate({ stage: e.target.value as Stage, stageByHand: true, stageAt: Date.now(), ...(e.target.value === "confirmed" || e.target.value === "lost" ? { state: "replied" } : {}) })}>
+              {STAGES.map((st) => <option key={st.id} value={st.id}>{st.label}</option>)}
+            </select>
+          </label>
+          <label><span className="rp-k">Value {l.valueByHand ? "" : "(estimate)"}</span>
+            <span className="rp-money"><i>$</i><input className="input" inputMode="numeric" defaultValue={l.value ?? ""} onBlur={(e) => { const n = Number(e.target.value.replace(/\D/g, "")); if (n !== (l.value ?? 0)) onUpdate({ value: n || null, valueByHand: true }); }} /></span>
+          </label>
+        </div>
+        {l.stage === "lost" && <select className="input" value={l.lostReason || ""} onChange={(e) => onUpdate({ lostReason: e.target.value })} aria-label="Why was it lost?">
+          <option value="">Why was it lost?</option>
+          {LOST_REASONS.map((r) => <option key={r}>{r}</option>)}
+        </select>}
+        {l.type !== "cancellation" && (can.proposals > 0 || l.proposalId
+          ? <a className="btn btn-o rp-prop" href={`/inbox/proposal?lead=${encodeURIComponent(l.id)}`}>{l.proposalId ? "Open proposal" : "Create a proposal →"}</a>
+          : <a className="btn btn-o rp-prop" href="/billing" title="Proposals are part of Pro">Create a proposal · Pro</a>)}
+        <div className="rp-links">
+          {l.state !== "replied" && <button type="button" onClick={() => onUpdate({ state: "replied" })}>✓ Mark as handled</button>}
+          <button type="button" onClick={() => onUpdate({ ignored: true })} title="Hide this and keep it hidden on future checks">Not a booking</button>
+        </div>
+        <textarea className="input rp-notes" placeholder="Notes for your team" defaultValue={l.notes || ""} onBlur={(e) => e.target.value !== (l.notes || "") && onUpdate({ notes: e.target.value })} />
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
-        <input className="input" value={subject} onChange={(e) => setSubject(e.target.value)} aria-label="Subject" />
-        <div className={busy === "cloud" ? "ai-writing" : undefined} style={{ position: "relative" }}><textarea ref={box} className="input" value={body} onChange={(e) => { edited.current = true; setBody(e.target.value); }} aria-label="Reply" style={{ lineHeight: 1.5, fontSize: 15, width: "100%", boxSizing: "border-box" }} />{busy === "cloud" && <span className="ai-badge"><span className="bs-ring" />Writing a personal reply…</span>}</div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      <div className="rp-compose">
+        <input className="rp-subject" value={subject} onChange={(e) => setSubject(e.target.value)} aria-label="Subject" />
+        <div className={busy === "cloud" ? "ai-writing" : undefined} style={{ position: "relative" }}>
+          <textarea ref={box} className="rp-body" value={body} onChange={(e) => { edited.current = true; setBody(e.target.value); }} aria-label="Reply" />
+          {busy === "cloud" && <span className="ai-badge"><span className="bs-ring" />Writing a personal reply…</span>}
+        </div>
+        <div className="rp-bar">
           {!confirm ? <button className="btn" disabled={!!busy} onClick={() => setConfirm(true)}>Send reply</button>
             : <><button className="btn" disabled={!!busy} onClick={send}>{busy === "send" ? "Sending…" : `Send to ${l.guestEmail}`}</button><button className="btn btn-o" onClick={() => setConfirm(false)}>Cancel</button></>}
-          <button className="btn btn-o" disabled={!!busy} onClick={() => { navigator.clipboard?.writeText(body); setNote({ t: "Copied. Paste it into your email." }); }}>Copy</button>
-          {l.state !== "follow-up" && <button className="btn btn-o" disabled={!!busy} onClick={() => { const nv = v + 1; setV(nv); setBody(make(nv).body); }}>Another version</button>}
-          {cloud && l.state !== "follow-up" && <button className="btn btn-o" disabled={!!busy} onClick={() => cloudWrite(false)}>{busy === "cloud" ? "Writing…" : "✨ Rewrite with AI"}</button>}
-          {!cloud && ai && <button className="btn btn-o" disabled={!!busy} onClick={polish} title="Runs a small AI model in this browser. Nothing is sent anywhere.">{busy === "ai" ? (prog && prog.pct < 100 ? `Loading AI ${prog.pct}%` : "Writing…") : "✨ Improve with on-device AI"}</button>}
+          <span className="rp-tools">
+            {cloud && l.state !== "follow-up" && <button type="button" disabled={!!busy} onClick={() => cloudWrite(false)}>{busy === "cloud" ? "Writing…" : "✨ Rewrite with AI"}</button>}
+            {!cloud && ai && <button type="button" disabled={!!busy} onClick={polish}>{busy === "ai" ? (prog && prog.pct < 100 ? `Loading AI ${prog.pct}%` : "Writing…") : "✨ Improve with AI"}</button>}
+            {l.state !== "follow-up" && <button type="button" disabled={!!busy} onClick={() => { const nv = v + 1; setV(nv); setBody(make(nv).body); edited.current = true; }}>Another version</button>}
+            <button type="button" disabled={!!busy} onClick={() => { navigator.clipboard?.writeText(body); setNote({ t: "Copied. Paste it into your email." }); }}>Copy</button>
+          </span>
         </div>
-        {busy === "ai" && prog && prog.pct < 100 && <p className="muted" style={{ fontSize: 13 }}>First time only: downloading a free AI model (about 1 GB) into this browser. After that it starts in seconds.</p>}
-        {!cloud && ai === false && <p className="muted" style={{ fontSize: 12 }}>On-device AI needs Chrome or Edge on a computer. The draft above works everywhere.</p>}
-        {note && <p className={note.bad ? "error" : "notice"} role="status">{note.t}</p>}
-        <p className="muted" style={{ fontSize: 12 }}>Sent from your own mailbox, in the guest&apos;s email thread. Check prices and availability before sending.</p>
+        {busy === "ai" && prog && prog.pct < 100 && <p className="muted" style={{ fontSize: 13, margin: 0 }}>First time only: downloading a free AI model into this browser.</p>}
+        {note && <p className={note.bad ? "error" : "rp-note"} role="status">{note.t}</p>}
+        <p className="muted" style={{ fontSize: 12, margin: 0 }}>Sent from your own mailbox, in the guest&apos;s thread. Check prices and availability before sending.</p>
       </div>
     </div>
   );
@@ -533,6 +577,7 @@ function Disconnect({ email, api }: { email: string; api: (a: string) => Promise
 }
 
 function Automations({ a, lastRun, profile, defaultTo, api, can }: { a: Automation; lastRun?: number; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>; defaultTo: string; api: (x: string, e?: object) => Promise<unknown>; can: Access }) {
+  const aiOn = useAiOn();
   const [v, setV] = useState<Automation>({ briefing: false, monthlyReport: false, briefingTo: defaultTo, briefingHour: 8, autoAck: false, ackMode: "ack", ackWithin: "as soon as possible", autoFollowUp: false, followUpDays: 3, ...a });
   const [state, setState] = useState<{ t: string; bad?: boolean } | null>(null);
   const [preview, setPreview] = useState<"" | "ack" | "follow">("");
@@ -569,9 +614,10 @@ function Automations({ a, lastRun, profile, defaultTo, api, can }: { a: Automati
       </div>
       {row(!!v.briefing, (b) => set({ briefing: b }), "Morning briefing", "An email each morning with the guests still waiting. Only on days someone is.", undefined, can.briefing)}
       {row(!!v.monthlyReport, (b) => set({ monthlyReport: b }), "Monthly results", "On the 1st: last month's enquiries, bookings, reply time and lost reasons.", undefined, can.monthly)}
-      {row(!!v.autoAck, (b) => set({ autoAck: b }), "Instant reply to new enquiries", "New guests get a reply from your address within the hour. It never promises a room. You still answer them yourself.",
+      {row(!!v.autoAck, (b) => set({ autoAck: b }), "Instant reply to new enquiries", aiOn ? "Each new guest gets a personal reply within the hour, written by AI from their own email. It never promises a room or a price, and you still answer them yourself." : "New guests get a reply from your address within the hour. It never promises a room. You still answer them yourself.",
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          {v.autoAck && <select className="input" value={v.ackMode} onChange={(e) => set({ ackMode: e.target.value as "ack" | "answer" })} style={{ width: "auto", minHeight: 40 }} aria-label="What to send">
+          {v.autoAck && aiOn && <span className="pill ai-pill">✨ Personal AI reply</span>}
+          {v.autoAck && !aiOn && <select className="input" value={v.ackMode} onChange={(e) => set({ ackMode: e.target.value as "ack" | "answer" })} style={{ width: "auto", minHeight: 40 }} aria-label="What to send">
             <option value="answer">Answer their questions from my saved answers</option>
             <option value="ack">Just say we received it</option>
           </select>}
@@ -579,8 +625,8 @@ function Automations({ a, lastRun, profile, defaultTo, api, can }: { a: Automati
           <button type="button" className="auth-link" style={{ fontSize: 13 }} onClick={() => setPreview(preview === "ack" ? "" : "ack")}>{preview === "ack" ? "Hide example" : "See an example"}</button>
         </div>, can.autoReplies)}
       {preview === "ack" && <pre style={{ whiteSpace: "pre-wrap", font: "14px/1.5 var(--sans)", background: "#faf9f5", borderRadius: 12, padding: 14, margin: "0 0 8px 60px" }}>{v.ackMode === "answer" ? autoAnswer(sample, { ...hotel, bookingUrl: profile.bookingUrl, kb: profile.kb }, v.ackWithin) : ackText(sample, hotel, v.ackWithin)}</pre>}
-      {v.autoAck && v.ackMode === "answer" && !profile.kb?.rooms && !profile.kb?.parking && !profile.kb?.checkIn && !profile.kb?.pets && <p className="notice" style={{ margin: "0 0 8px 60px" }}>Add your answers in <a href="/settings#answers" style={{ color: "inherit", fontWeight: 600 }}>Hotel profile → Answers for guest emails</a>. Until then, guests get the short &quot;we received it&quot; note.</p>}
-      {row(!!v.autoFollowUp, (b) => set({ autoFollowUp: b }), "Follow up quiet quotes", "One friendly nudge when a guest goes quiet after your quote. Once per guest, never after Confirmed or Lost.",
+      {v.autoAck && (aiOn || v.ackMode === "answer") && !profile.kb?.rooms && !profile.kb?.parking && !profile.kb?.checkIn && !profile.kb?.pets && <p className="notice" style={{ margin: "0 0 8px 60px" }}>Add your answers in <a href="/settings#answers" style={{ color: "inherit", fontWeight: 600 }}>Hotel profile → Answers for guest emails</a>. {aiOn ? " The more you add, the more the AI can answer." : " Until then, guests get the short \"we received it\" note."}</p>}
+      {row(!!v.autoFollowUp, (b) => set({ autoFollowUp: b }), "Follow up quiet quotes", aiOn ? "One friendly, personal nudge written by AI when a guest goes quiet after your quote. Once per guest, never after Confirmed or Lost." : "One friendly nudge when a guest goes quiet after your quote. Once per guest, never after Confirmed or Lost.",
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           {v.autoFollowUp && <><span className="muted" style={{ fontSize: 13 }}>After</span><select className="input" value={v.followUpDays} onChange={(e) => set({ followUpDays: Number(e.target.value) })} style={{ width: "auto", minHeight: 40 }}>{[2, 3, 4, 5, 7].map((d) => <option key={d} value={d}>{d} days</option>)}</select></>}
           <button type="button" className="auth-link" style={{ fontSize: 13 }} onClick={() => setPreview(preview === "follow" ? "" : "follow")}>{preview === "follow" ? "Hide example" : "See an example"}</button>
