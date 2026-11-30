@@ -1,32 +1,40 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
 import { useDemand } from "@/lib/useDemand";
+import { useHotelDoc } from "@/lib/db";
+import { useUiFlags } from "@/lib/ui";
 import { distShort } from "@/lib/stays";
 
-const GREEN = "#1e7a46";
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+type State = "done" | "now" | "wait" | "warn" | "skip" | "ask";
 
-function Step({ state, title, detail }: { state: "done" | "now" | "wait" | "warn"; title: string; detail?: React.ReactNode }) {
+function Step({ state, title, detail, children }: { state: State; title: React.ReactNode; detail?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <li className={`wl-step wl-${state}`}>
-      <span className="wl-dot" aria-hidden>{state === "done" ? "✓" : state === "warn" ? "!" : ""}</span>
-      <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-        <b>{title}</b>
+    <li className={`wl-step wl-${state} gs-row`}>
+      <span className="wl-dot" aria-hidden>{state === "done" ? "✓" : state === "warn" ? "!" : state === "skip" ? "–" : ""}</span>
+      <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0, flex: 1 }}>
+        <b>{state === "now" ? <span className="gs-shimmer">{title}</span> : title}</b>
         {detail && <span className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>{detail}</span>}
+        {children && <div className="wl-actions">{children}</div>}
       </div>
     </li>
   );
 }
 
-/** First screen after sign-up: shows the hotel page and event pages being made, then points to the next best step. */
+/** First screen after sign-up, one line after another: website read, page live, events found (in the background), then two optional steps. */
 export default function Welcome() {
+  const router = useRouter();
   const { user } = useAuth();
   const { profile } = useProfile(user?.uid);
+  const ui = useUiFlags(user?.uid);
+  const { value: inboxMeta } = useHotelDoc<{ email?: string }>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
   const [since] = useState(() => Date.now());
   const [now, setNow] = useState(since);
+  const [skipInbox, setSkipInbox] = useState(false);
   const { d } = useDemand(4000);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const secs = Math.round((now - since) / 1000);
@@ -36,14 +44,24 @@ export default function Welcome() {
   const reading = !d || d.building || (!d.published && !d.problems.length) || (secs < 6 && !d.published);
   const live = !!d?.published;
   const events = d?.events || [];
-  const looking = live && !events.length && secs < 240;
+  const looking = live && !events.length && secs < 300;
+  const ready = live || noSite || (d && !reading);
+  const inboxDone = !!inboxMeta?.email;
+  const inboxSettled = inboxDone || skipInbox || ui.flags.skipped?.includes("inbox");
+
+  // Leaving the welcome screen: Home shows no setup card after this.
+  const finish = async (skipEmail = false) => {
+    await ui.set({ gettingStartedHidden: true, welcomeDone: true, skipped: [...new Set([...(ui.flags.skipped || []), ...(skipInbox ? ["inbox"] : []), ...(skipEmail ? ["email"] : [])])] });
+    router.push("/dashboard");
+  };
+  const skipStep = (id: "inbox") => { setSkipInbox(true); ui.set({ skipped: [...new Set([...(ui.flags.skipped || []), id])] }); };
 
   return (
     <div style={{ maxWidth: 720, margin: "0 auto", width: "100%", display: "flex", flexDirection: "column", gap: 24, paddingTop: 8 }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <span className="label">Welcome{profile?.name ? `, ${profile.name}` : ""}</span>
         <h1 style={{ fontSize: "clamp(34px,4.4vw,50px)", lineHeight: 1.04 }}>{live && events.length ? "You're on the map." : "Setting up your hotel"}</h1>
-        <p className="muted" style={{ fontSize: 16 }}>{live && events.length ? "Travellers can now find you through your page and the events near you. Here's what's next." : "This takes about a minute. You can leave this page; it keeps going."}</p>
+        <p className="muted" style={{ fontSize: 16 }}>{live ? "Your page is live. While we finish finding events, two optional steps." : "This takes about a minute."}</p>
       </div>
 
       <ol className="wl-steps">
@@ -51,24 +69,29 @@ export default function Welcome() {
           <Step state="warn" title="Add your website" detail={<>We build your page from it. <Link href="/dashboard">Add it on your dashboard →</Link></>} />
         ) : <>
           <Step state={reading ? "now" : "done"} title={reading ? `Reading ${site || "your website"}…` : `Read ${site || "your website"}`} detail={!reading && d ? `${d.photos} photo${d.photos === 1 ? "" : "s"} and your description` : undefined} />
-          <Step state={live ? "done" : reading ? "wait" : "warn"} title={live ? "Your hotel page is live" : reading ? "Building your hotel page" : "Your page needs one more thing"}
-            detail={live ? <><Link href={`/stays/hotel/${d!.slug}`} target="_blank">boutiquehotelscmo.com/stays/hotel/{d!.slug} ↗</Link></> : !reading && d?.problems.length ? <>{d.problems.join(" ")} <Link href="/hotel-page">Finish on Hotel page →</Link></> : undefined} />
-          <Step state={events.length ? "done" : live ? "now" : "wait"} title={events.length ? `${d?.eventsCount || events.length} events near you, each with a page` : live ? "Finding concerts, games and shows near you…" : "Finding events near you"}
-            detail={events.length ? <>First up: <b style={{ fontWeight: 600 }}>{events[0].name}</b>, {day(events[0].date)} at {events[0].venue}{events[0].miles != null ? ` (${distShort(events[0].miles, events[0].country)})` : ""}.</> : live && !looking ? "Nothing big nearby right now. We check every day and add pages as events are announced." : undefined} />
+          {!reading && <Step state={live ? "done" : "warn"} title={live ? "Your hotel page is live" : "Your page needs one more thing"}
+            detail={live ? <Link href={`/stays/hotel/${d!.slug}`} target="_blank" className="wl-link">View your page ↗</Link> : d?.problems.length ? <>{d.problems.join(" ")} <Link href="/hotel-page">Finish on Hotel page →</Link></> : undefined} />}
+          {live && <Step state={events.length ? "done" : looking ? "now" : "skip"} title={events.length ? `${d?.eventsCount || events.length} events near you, each with a page` : looking ? "Finding concerts, games and shows near you…" : "No big events nearby right now"}
+            detail={events.length ? <>First up: <b style={{ fontWeight: 600 }}>{events[0].name}</b>, {day(events[0].date)} at {events[0].venue}{events[0].miles != null ? ` (${distShort(events[0].miles, events[0].country)})` : ""}.</>
+              : looking ? "This runs in the background. Carry on below; it keeps going." : "We check every day and add pages as events are announced."} />}
         </>}
+
+        {ready && (
+          <Step state={inboxDone ? "done" : inboxSettled ? "skip" : "ask"} title={<>Connect your inbox <span className="wl-opt">Optional</span></>}
+            detail={inboxDone ? "Connected. We'll list enquiries that never got a reply." : inboxSettled ? "Skipped. You can connect it any time from Inbox." : "See guest enquiries from the last 30 days that never got a reply, and what each could be worth."}>
+            {!inboxSettled && <><Link href="/inbox" className="btn btn-sm">Connect inbox</Link><button type="button" className="gs-skip" onClick={() => skipStep("inbox")}>Skip</button></>}
+          </Step>
+        )}
+
+        {ready && inboxSettled && (
+          <Step state="ask" title={<>Write your first email <span className="wl-opt">Optional</span></>} detail="A short, well-designed email to bring past guests back, in your hotel's voice.">
+            <Link href="/campaigns/new" className="btn btn-sm" onClick={() => ui.set({ gettingStartedHidden: true, welcomeDone: true })}>Write email</Link>
+            <button type="button" className="gs-skip" onClick={() => finish(true)}>Skip and go to my dashboard</button>
+          </Step>
+        )}
       </ol>
 
-      {(live || noSite || (d && !reading)) && (
-        <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 12 }}>
-          <span className="label" style={{ color: GREEN }}>Next, 1 minute</span>
-          <h2 style={{ fontSize: 24 }}>See the bookings waiting in your inbox</h2>
-          <p className="muted" style={{ fontSize: 15 }}>Connect your reservations email and we list the guest enquiries from the last 30 days that never got a reply, with what each could be worth.</p>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <Link href="/inbox" className="btn">Connect my inbox</Link>
-            <Link href="/dashboard" className="btn btn-o">Go to my dashboard</Link>
-          </div>
-        </section>
-      )}
+      {ready && <button type="button" className="auth-link" style={{ alignSelf: "center", fontSize: 14 }} onClick={() => finish(false)}>Go to my dashboard →</button>}
     </div>
   );
 }

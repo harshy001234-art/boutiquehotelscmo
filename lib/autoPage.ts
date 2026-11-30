@@ -193,6 +193,13 @@ export async function autoBuildPage(uid: string, websiteIn: string, opts: { forc
   try { s = await scrapeHotelSite(website, townHint); } catch (e) { console.error("autopage scrape", (e as Error).message); }
   const prof = { ...(((await adminDb()?.collection("hotels").doc(uid).get())?.data()?.profile || {}) as { name?: string; town?: string; rooms?: string; type?: string; loves?: string }), ...Object.fromEntries(Object.entries(opts.hints || {}).filter(([, v]) => v)) } as { name?: string; town?: string; rooms?: string; type?: string; loves?: string };
   if (prof.town && SAMPLE.test(prof.town)) prof.town = "";
+  // People sometimes type a whole address ("Hotel Beacon NYC 2130 Broadway New York"): turn it into the town.
+  if (prof.town && (/\d/.test(prof.town) || (prof.name && prof.town.toLowerCase().includes(prof.name.toLowerCase())) || prof.town.length > 40)) {
+    const hit = (await osm(prof.town)).find((x) => x.address);
+    const p = hit?.address ? toPlace(hit.address) : null;
+    prof.town = p ? [p.town, p.state || COUNTRIES.find(([c]) => c === p.country)?.[1]].filter(Boolean).join(", ") : "";
+    if (cur.town && !cur.published) { cur.town = ""; cur.state = ""; }
+  }
   if (cur.address && /^Your street address|Example Lane/i.test(cur.address)) cur.address = "";
   if (cur.name === "The Willow House" && prof.name) cur.name = prof.name;
   const name = cur.name || prof.name || "";
