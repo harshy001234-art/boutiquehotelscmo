@@ -228,7 +228,7 @@ export async function runEventRadar(force = false) {
   const state = d.collection("system").doc("eventRadar");
   const last = ((await state.get()).data() as { at?: number } | undefined)?.at || 0;
   const cur = ((await state.get()).data() || {}) as { running?: number };
-  if (cur.running && Date.now() - cur.running < 15 * 60_000) return { skipped: "already running" };
+  if (cur.running && Date.now() - cur.running < (force ? 4 : 15) * 60_000) return { skipped: "already running" };
   if (!force && Date.now() - last < 20 * 3600_000) return { skipped: "ran recently" };
   await state.set({ running: Date.now() }, { merge: true });
 

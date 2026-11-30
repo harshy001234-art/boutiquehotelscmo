@@ -22,9 +22,12 @@ export const cityLabel = (e: Pick<StayEvent, "city" | "state" | "country">) => `
 /** "Boston Celtics at New York Knicks" → home team "New York Knicks". */
 export function homeTeam(e: StayEvent) {
   if (e.segment !== "Sports") return null;
-  const m = e.name.match(/^(.+?)\s+(?:at|@)\s+(.+)$/i) || e.name.match(/^(.+?)\s+(?:vs\.?|v\.?)\s+(.+)$/i);
-  if (!m) return null;
-  const home = (/\s(?:at|@)\s/i.test(e.name) ? m[2] : m[1]).replace(/\s*[-–(].*$/, "").trim();
+  // "Away at Home" is reliable. "Home vs Away" only for plain two-team names, not tournaments or doubleheaders.
+  if (/[:,]|\b(classic|series|tournament|cup|showcase|invitational|bowl|championship|festival|tour)\b/i.test(e.name)) return null;
+  const at = e.name.match(/^(.+?)\s+(?:at|@)\s+(.+)$/i);
+  const vs = at ? null : e.name.match(/^(.+?)\s+(?:vs\.?|v\.?)\s+(.+)$/i);
+  if (!at && !vs) return null;
+  const home = (at ? at[2] : vs![1]).replace(/\s*[-–(].*$/, "").trim();
   return home.length > 3 && home.length < 50 ? home : null;
 }
 
