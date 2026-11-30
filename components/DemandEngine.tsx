@@ -7,6 +7,24 @@ import { distShort } from "@/lib/stays";
 type D = { building: boolean; problems: string[]; website: string; published: boolean; slug: string | null; bookingUrl: boolean; clicksMonth: number; eventsCount?: number; fromEvents: number; clicksTotal: number; events: { slug: string; name: string; date: string; venue: string; country?: string; miles: number | null }[] };
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
+const STEPS = ["Reading your website", "Picking your best photos", "Writing your description", "Finding your booking link", "Putting your page live"];
+/** While the page is built: each step appears in turn, works for a moment, then ticks off. The last one keeps working until the page is live. */
+function BuildSteps({ site }: { site: string }) {
+  const [n, setN] = useState(0);
+  useEffect(() => { const t = setInterval(() => setN((x) => Math.min(STEPS.length - 1, x + 1)), 6000); return () => clearInterval(t); }, []);
+  return (
+    <div className="demand-status bs">
+      <div className="bs-top"><span className="bs-ring" aria-hidden /><b>Building your page{site ? ` from ${site.replace(/^https?:\/\//, "").replace(/\/$/, "")}` : ""}</b><span className="muted" style={{ marginLeft: "auto", fontSize: 13 }}>About a minute</span></div>
+      <div className="bs-bar" aria-hidden><i style={{ width: `${((n + 1) / STEPS.length) * 100}%` }} /></div>
+      <ol className="bs-steps">
+        {STEPS.slice(0, n + 1).map((t, i) => (
+          <li key={t} className={i < n ? "done" : "now"}><span className="bs-ico" aria-hidden>{i < n ? "✓" : ""}</span>{t}{i === n ? <span className="bs-dots" aria-hidden /> : null}</li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 /** Dashboard card: what the Demand Engine did this month, with nothing for the hotel to do except publish its page once. */
 export function DemandEngine() {
   const { user, getToken } = useAuth();
@@ -49,9 +67,7 @@ export function DemandEngine() {
       </div>
       {d.building && on && <div className="demand-status" style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 14px", borderRadius: 14, background: "var(--surface-2)", fontSize: 14 }}><span className="demand-dot on" />Refreshing your page from your website…</div>}
       {!on && (d.building ? (
-        <div className="demand-status" style={{ display: "flex", gap: 12, alignItems: "center", padding: "12px 14px", borderRadius: 14, background: "var(--surface-2)" }}>
-          <span className="demand-dot on" /><span style={{ fontSize: 14 }}><b style={{ fontWeight: 600 }}>Building your page from your website…</b> <span className="muted">Photos, description and booking link. About a minute.</span></span>
-        </div>
+        <BuildSteps site={d.website || site} />
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {d.problems.length > 0 && d.website && <p className="muted" style={{ fontSize: 13.5, margin: 0 }}>Almost there. To go live: {d.problems.join(" ")} <Link href="/hotel-page">Finish on Hotel page →</Link></p>}

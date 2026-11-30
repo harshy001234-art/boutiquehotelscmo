@@ -860,3 +860,21 @@ html:not(.is-scrolling) .ev-hotel:hover{box-shadow:0 20px 40px -28px rgba(0,31,3
 .demand-hero .demand-status b { color: #fff; }
 .demand-hero .demand-status .muted { color: #b9cbc9 !important; }
 .demand-hero .demand-status::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(205,250,206,.12), transparent); transform: translateX(-100%); animation: shimmer 2.2s ease-in-out infinite; }
+/* Page build progress, step by step */
+.bs { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px !important; border-radius: 16px; background: var(--surface-2); }
+.bs-top { display: flex; align-items: center; gap: 10px; font-size: 14.5px; }
+.bs-top b { font-weight: 600; }
+.bs-ring { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(205,250,206,.25); border-top-color: var(--meadow); animation: gsSpin .8s linear infinite; flex: none; }
+.bs-bar { position: relative; height: 4px; border-radius: 99px; background: rgba(255,255,255,.12); overflow: hidden; }
+.bs-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: linear-gradient(90deg, var(--meadow), #9fe3a2); transition: width 1.2s cubic-bezier(.2,.8,.2,1); }
+.bs-bar i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.6), transparent); animation: shimmer 1.6s ease-in-out infinite; transform: translateX(-100%); }
+.bs-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.bs-steps li { display: flex; align-items: center; gap: 10px; animation: fadeUp .45s cubic-bezier(.2,.8,.2,1) both; }
+.bs-steps li.done { opacity: .7; }
+.bs-ico { width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; flex: none; }
+.bs-steps li.done .bs-ico { background: var(--meadow); color: var(--ink); animation: gsPop .35s ease both; }
+.bs-steps li.now .bs-ico { border: 2px solid rgba(205,250,206,.3); border-top-color: var(--meadow); animation: gsSpin .8s linear infinite; box-sizing: border-box; }
+.bs-dots::after { content: ""; animation: dots 1.2s steps(1) infinite; }
+.demand-hero .bs::after { display: none; }
+.card:not(.demand-hero) .bs-bar { background: rgba(0,31,31,.08); }
+.card:not(.demand-hero) .bs-ring, .card:not(.demand-hero) .bs-steps li.now .bs-ico { border-color: rgba(0,61,61,.15); border-top-color: var(--teal); }
