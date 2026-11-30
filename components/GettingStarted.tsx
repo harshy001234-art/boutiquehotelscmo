@@ -2,44 +2,63 @@
 import Link from "next/link";
 import type { Demand } from "@/lib/useDemand";
 
-export type Item = { id: string; done: boolean; title: string; why: string; href: string; cta: string };
+type Step = { id: string; done: boolean; title: string; short: string; why: string; meta: string; href: string; cta: string; external?: boolean };
 
-/** Five steps from sign-up to a fully working studio. Shows the next one first. */
-export function GettingStarted({ d, inbox, googleDone, emailed, onHide }: { d: Demand | null; inbox: boolean; googleDone: boolean; emailed: boolean; onHide: () => void }) {
+/** Four steps from sign-up to a working studio: a stepper, then one panel for the next step only. */
+export function GettingStarted({ d, inbox, emailed, skipped, onSkip, onHide }: {
+  d: Demand | null; inbox: boolean; emailed: boolean; skipped: string[]; onSkip: (id: string) => void; onHide: () => void;
+}) {
   if (!d) return null;
-  const items: Item[] = [
-    { id: "page", done: d.published, title: d.published ? "Your hotel page is live" : d.building ? "Building your hotel page…" : "Publish your hotel page", why: d.problems?.length && !d.building ? d.problems[0] : "Travellers find you through it and the event pages near you.", href: d.published ? `/stays/hotel/${d.slug}` : "/hotel-page", cta: d.published ? "View" : "Finish page" },
-    { id: "inbox", done: inbox, title: "Connect your inbox", why: "See guest enquiries that never got a reply, and what they're worth.", href: "/inbox", cta: "Connect" },
-    { id: "booking", done: d.bookingUrl, title: "Add your booking link", why: "So every traveller we send can book with you directly.", href: "/hotel-page", cta: "Add link" },
-    { id: "google", done: googleDone, title: "Get booked from Google", why: "Put your own rate next to the OTAs on Google, free per click.", href: "/google", cta: "Start" },
-    { id: "email", done: emailed, title: "Email your past guests", why: "Import your list and send the first email, ready in minutes.", href: "/guests", cta: "Import guests" },
+  const steps: Step[] = [
+    { id: "page", done: d.published, short: "Publish hotel page", title: d.building ? "Building your hotel page…" : "Publish your hotel page",
+      why: d.problems?.length && !d.building ? d.problems[0] : "Travellers find you through it and the event pages near you.", meta: "Built from your website", href: "/hotel-page", cta: "Finish my page" },
+    { id: "booking", done: d.bookingUrl, short: "Add booking link", title: "Add your booking link",
+      why: "So every traveller we send can book with you directly, with no OTA commission.", meta: "About 30 seconds", href: "/hotel-page#booking", cta: "Add booking link" },
+    { id: "inbox", done: inbox, short: "Connect inbox", title: "Connect your inbox",
+      why: "See guest enquiries that never got a reply, and what each could be worth at your rate.", meta: "About 1 minute · Gmail or Outlook", href: "/inbox", cta: "Connect inbox" },
+    { id: "email", done: emailed, short: "Email past guests", title: "Email your past guests",
+      why: "Bring past guests back with a short, well-designed email in your hotel's voice.", meta: "Ready in minutes", href: "/campaigns/new", cta: "Write my first email" },
   ];
-  const n = items.filter((i) => i.done).length;
-  if (n === items.length) return null;
-  const next = items.find((i) => !i.done)!;
+  const n = steps.filter((s) => s.done).length;
+  if (n === steps.length) return null;
+  const open = steps.filter((s) => !s.done);
+  // Next = first open step not skipped; when every open step was skipped, the one skipped longest ago.
+  const next = open.find((s) => !skipped.includes(s.id)) || [...open].sort((a, b) => skipped.indexOf(a.id) - skipped.indexOf(b.id))[0];
+  const idx = steps.indexOf(next);
+
   return (
-    <section className="card gs" aria-label="Getting started">
-      <div className="gs-head">
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span className="label">Getting started · {n} of {items.length}</span>
-          <h2 style={{ fontSize: 22 }}>{n <= 1 ? "Set up your studio" : n === items.length - 1 ? "One step left" : "Keep going"}</h2>
+    <section className="card gs2" aria-label="Getting started">
+      <div className="gs2-head">
+        <div>
+          <span className="label">Getting started · {n} of {steps.length}</span>
+          <h2 className="gs2-title">{n === 0 ? "Set up your studio" : n === steps.length - 1 ? "One step left" : "Nicely done. Keep going"}</h2>
         </div>
         <button type="button" className="auth-link" style={{ fontSize: 13 }} onClick={onHide}>Hide</button>
       </div>
-      <div className="gs-bar" aria-hidden><span style={{ width: `${Math.max(8, (n / items.length) * 100)}%` }} /></div>
-      <ol className="gs-list">
-        {items.map((i) => (
-          <li key={i.id} className={i.done ? "gs-done" : i === next ? "gs-next" : ""}>
-            <span className="gs-dot" aria-hidden>{i.done ? "✓" : ""}</span>
-            <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flex: 1 }}>
-              <b>{i.title}</b>
-              {!i.done && <span className="muted" style={{ fontSize: 13.5 }}>{i.why}</span>}
-            </div>
-            {!i.done ? <Link href={i.href} className={i === next ? "btn btn-sm" : "btn btn-o btn-sm"}>{i.cta}</Link>
-              : i.id === "page" ? <Link href={i.href} target="_blank" style={{ fontSize: 13 }}>View ↗</Link> : null}
+
+      <ol className="gs2-steps" aria-label="Steps">
+        {steps.map((s, i) => (
+          <li key={s.id} className={s.done ? "is-done" : s === next ? "is-next" : ""}>
+            <span className="gs2-dot" aria-hidden>{s.done ? "✓" : i + 1}</span>
+            <span className="gs2-label">{s.short}</span>
           </li>
         ))}
       </ol>
+
+      <div className="gs2-bar" aria-hidden>{steps.map((s) => <span key={s.id} className={s.done ? "is-done" : s === next ? "is-next" : ""} />)}</div>
+
+      <div className="gs2-panel">
+        <div className="gs2-copy">
+          <span className="gs2-kicker">Step {idx + 1} of {steps.length} · Next</span>
+          <b className="gs2-step">{next.title}</b>
+          <span className="gs2-why">{next.why}</span>
+          <span className="gs2-meta">{next.meta}</span>
+        </div>
+        <div className="gs2-cta">
+          <Link href={next.href} className="btn">{next.cta} →</Link>
+          {open.length > 1 && <button type="button" className="gs2-skip" onClick={() => onSkip(next.id)}>Skip for now</button>}
+        </div>
+      </div>
     </section>
   );
 }

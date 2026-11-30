@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/components/PageHeader";
 import Link from "next/link";
 import { Notice } from "@/components/Notice";
 import { useEffect, useRef, useState } from "react";
@@ -74,14 +75,10 @@ export default function HotelPageEditor() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 980 }}>
-      <section style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <span className="label">Your hotel page</span>
-          <h1 style={{ fontSize: "clamp(34px,4.2vw,48px)", lineHeight: 1 }}>Get found by travelers</h1>
-          <p className="muted" style={{ maxWidth: 640 }}>A free page for {l.name || "your hotel"} on boutiquehotelscmo.com/stays. Travelers book on your site or send an enquiry to your Inbox. Free, no booking fees.</p>
-        </div>
-        <span className="pill" style={{ background: live ? "var(--meadow)" : "#f0eee8", fontSize: 13 }}>{live ? "● Live" : "Not published"}</span>
-      </section>
+      <PageHeader kicker="Hotel page" title="Get found by travelers"
+        status={<>A free page for <b>{l.name || "your hotel"}</b> on boutiquehotelscmo.com/stays. Travelers book on your site or send an enquiry to your Inbox.</>}
+        actions={<><span className="pill" style={{ background: live ? "#e6f2ec" : "#f0eee8", color: live ? "#1e7a46" : "var(--slate)", fontSize: 13, fontWeight: 500 }}>{live ? "● Live" : "Not published"}</span>
+          {live && <a href={`/stays/hotel/${l.slug}`} target="_blank" rel="noopener noreferrer" className="btn">View page ↗</a>}</>} />
 
       {live && <Notice tone="success">Live at <a href={`/stays/hotel/${l.slug}`} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 500 }}>boutiquehotelscmo.com/stays/hotel/{l.slug}</a></Notice>}
 
@@ -104,7 +101,7 @@ export default function HotelPageEditor() {
         <label className="field">Description <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>In your own words: the rooms, the setting, what guests love. {(l.description || "").length}/200+</span>
           <textarea className="input" rows={7} value={l.description || ""} onChange={(e) => set({ description: e.target.value })} placeholder="Tell travelers what a stay with you is like." /></label>
         <div className="grid-2" style={{ gap: 12 }}>
-          <label className="field">Book direct link <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Your booking engine</span><input className="input" value={l.bookingUrl || ""} onChange={(e) => set({ bookingUrl: e.target.value })} placeholder="https://yourhotel.com/book" /></label>
+          <label className="field" id="booking" style={{ scrollMarginTop: 90 }}>Book direct link <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Your booking engine</span><input className="input" value={l.bookingUrl || ""} onChange={(e) => set({ bookingUrl: e.target.value })} placeholder="https://yourhotel.com/book" /></label>
           <label className="field">Rooms from ($ per night) <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Optional, your real lowest rate</span><input className="input" inputMode="numeric" value={l.priceFrom ?? ""} onChange={(e) => set({ priceFrom: Number(e.target.value.replace(/\D/g, "")) || null })} /></label>
         </div>
         <label className="field">Website<input className="input" value={l.website || ""} onChange={(e) => set({ website: e.target.value })} placeholder="https://yourhotel.com" /></label>

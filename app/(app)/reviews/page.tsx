@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
@@ -59,11 +60,7 @@ export default function ReviewsPage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
-      <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <span className="label">Reviews</span>
-        <h1 style={{ fontSize: "clamp(40px,4.6vw,56px)", lineHeight: 1 }}>Review replies</h1>
-        <span className="muted">Paste a review, get a reply signed by {profile.signer || "you"}, then post it on the review site.</span>
-      </section>
+      <PageHeader kicker="Reviews" title="Review replies" status={<>Paste a review, get a reply signed by {profile.signer || "you"}, then post it on the review site.</>} />
 
       <section className="grid-2" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1.1fr)", alignItems: "start" }}>
         <div className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>

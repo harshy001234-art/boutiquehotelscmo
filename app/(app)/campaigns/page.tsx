@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/components/PageHeader";
 import { CampaignTabs } from "@/components/CampaignTabs";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -46,17 +47,11 @@ export default function CampaignsPage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 26 }}>
-      <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-end", justifyContent: "space-between" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <span className="label">Campaigns</span>
-          <h1 style={{ fontSize: "clamp(36px,4.4vw,52px)", lineHeight: 1 }}>Your emails</h1>
-          <CampaignTabs />
-        </div>
-        <div style={{ display: "flex", gap: 10 }}>
-          {sent.length > 0 && <button type="button" className="btn btn-o" onClick={refresh} disabled={loading}>{loading ? "Updating…" : "Refresh stats"}</button>}
-          <Link href="/campaigns/new" className="btn">+ New email</Link>
-        </div>
-      </section>
+      <PageHeader kicker="Emails" title="Your emails" status="Holiday and offer emails to your guests, plus the ones that send themselves."
+        actions={<>{sent.length > 0 && <button type="button" className="btn btn-o" onClick={refresh} disabled={loading}>{loading ? "Updating…" : "Refresh stats"}</button>}
+          <Link href="/campaigns/new" className="btn">+ New email</Link></>}>
+        <CampaignTabs />
+      </PageHeader>
 
       <section className="grid-4">
         {[

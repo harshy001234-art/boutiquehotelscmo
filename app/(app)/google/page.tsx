@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/components/PageHeader";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
@@ -55,18 +56,13 @@ export default function GooglePage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 920 }}>
-      <header style={{ display: "flex", justifyContent: "space-between", gap: 20, flexWrap: "wrap", alignItems: "center" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 6, maxWidth: 600 }}>
-          <span className="label">Free traffic from Google</span>
-          <h1 style={{ fontSize: "clamp(34px,4vw,46px)", lineHeight: 1.05 }}>Get booked from Google</h1>
-          <p className="muted" style={{ fontSize: 15 }}>Travellers search your hotel on Google before they book. These steps put your own website and rate there, next to the OTAs, at no cost per click.</p>
-        </div>
-        <div aria-label={`${done} of ${total} done`} style={{ width: 112, height: 112, borderRadius: 99, display: "grid", placeItems: "center", background: `conic-gradient(${GREEN} ${pct * 3.6}deg, var(--surface-2) 0)` }}>
+      <PageHeader kicker="Google" title="Get booked from Google"
+        status="Travellers search your hotel on Google before they book. These steps put your own website and rate there, next to the OTAs, at no cost per click."
+        actions={<div aria-label={`${done} of ${total} done`} style={{ width: 112, height: 112, borderRadius: 99, display: "grid", placeItems: "center", background: `conic-gradient(${GREEN} ${pct * 3.6}deg, var(--surface-2) 0)` }}>
           <div style={{ width: 90, height: 90, borderRadius: 99, background: "#fff", display: "grid", placeItems: "center", textAlign: "center" }}>
             <span><b style={{ fontSize: 26, fontWeight: 600 }}>{done}</b><span className="muted">/{total}</span><br /><small className="muted">done</small></span>
           </div>
-        </div>
-      </header>
+        </div>} />
 
       <section className="card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 14 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>

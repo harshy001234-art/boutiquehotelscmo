@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { parseGuests, useGuests, type Guest } from "@/lib/store";
@@ -40,19 +41,11 @@ export default function GuestsPage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
-      <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-end", justifyContent: "space-between" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <span className="label">Audience</span>
-          <h1 style={{ fontSize: "clamp(40px,4.6vw,56px)", lineHeight: 1 }}>{plural(guests.length, "guest")}</h1>
-          <span className="muted">People who stayed with you or asked to hear from you.</span>
-        </div>
-        {guests.length > 0 && (
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <button type="button" className="btn btn-o" onClick={() => navigator.clipboard.writeText(guests.map((g) => g.email).join("\n")).then(() => setMsg("All emails copied."))}>Copy emails</button>
-            <button type="button" className="btn btn-o" onClick={exportCsv}>Download CSV</button>
-          </div>
-        )}
-      </section>
+      <PageHeader kicker="Guests" title={plural(guests.length, "guest")} status="People who stayed with you or asked to hear from you."
+        actions={guests.length > 0 ? <>
+          <button type="button" className="btn btn-o" onClick={() => navigator.clipboard.writeText(guests.map((g) => g.email).join("\n")).then(() => setMsg("All emails copied."))}>Copy emails</button>
+          <button type="button" className="btn btn-o" onClick={exportCsv}>Download CSV</button>
+        </> : undefined} />
 
       {limit !== null && guests.length > limit && (
         <p className="notice" role="status">Your {PLAN_INFO[billing!.plan as keyof typeof PLAN_INFO].name} plan sends to up to {limit.toLocaleString("en-US")} guests at a time. Send to one tag at a time, or <a href="/billing" style={{ color: "inherit", fontWeight: 600 }}>upgrade your plan</a>.</p>

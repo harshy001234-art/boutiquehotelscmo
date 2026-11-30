@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useHotelDoc } from "@/lib/db";
@@ -108,16 +109,12 @@ export default function InboxPage() {
   const list = tab === "todo" ? sorted.filter((l) => todo.includes(l)) : sorted;
   return (
     <div className="container" style={{ padding: "32px 24px 80px", display: "flex", flexDirection: "column", gap: 22 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
-        <div>
-          <h1 style={{ fontSize: 40, lineHeight: 1 }}>Inbox</h1>
-          <p className="muted" style={{ marginTop: 8 }}><b style={{ color: "var(--ink)", fontWeight: 500 }}>{meta.email}</b> · {busy === "scan" ? "checking now…" : meta.lastScanAt ? `checked ${ago(meta.lastScanAt)} ago` : "not checked yet"}</p>
-        </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <button type="button" className="btn btn-o btn-sm" disabled={!!busy} onClick={() => scan(meta.lastScanDays && meta.lastScanDays <= 30 ? meta.lastScanDays : 30)}>{busy === "scan" ? "Checking…" : "Refresh"}</button>
+      <PageHeader kicker="Inbox" title="Guest enquiries"
+        status={<><b>{meta.email}</b> · {busy === "scan" ? "checking now…" : meta.lastScanAt ? `checked ${ago(meta.lastScanAt)} ago` : "not checked yet"}</>}
+        actions={<>
           <button type="button" className="auth-link" style={{ fontSize: 13 }} disabled={!!busy} onClick={() => scan(90)} title="Look through the last 90 days">Look back 90 days</button>
-        </div>
-      </div>
+          <button type="button" className="btn" disabled={!!busy} onClick={() => scan(meta.lastScanDays && meta.lastScanDays <= 30 ? meta.lastScanDays : 30)}>{busy === "scan" ? "Checking…" : "Refresh"}</button>
+        </>} />
       {plan === "trial" && <Notice tone="info" action={{ href: "/billing", label: "See plans" }}>Trial: 5 enquiries open, 3 replies and 1 proposal.</Notice>}
       {plan === "expired" && <Notice tone="danger" action={{ href: "/billing", label: "Choose a plan" }}>Your trial has ended. New enquiries are still found.</Notice>}
       {busy === "scan" && !meta.lastScanAt && <p className="notice">Reading your recent emails. This can take up to a minute the first time.</p>}

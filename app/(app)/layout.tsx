@@ -10,15 +10,16 @@ import { useBilling } from "@/lib/useBilling";
 import { VerifyEmail } from "@/components/auth/VerifyEmail";
 
 const nav = [
-  ["/dashboard", "Dashboard"],
+  ["/dashboard", "Home"],
   ["/inbox", "Inbox"],
-  ["/campaigns", "Campaigns"],
-  ["/templates", "Designs"],
+  ["/campaigns", "Emails"],
   ["/guests", "Guests"],
   ["/reviews", "Reviews"],
   ["/hotel-page", "Hotel page"],
   ["/google", "Google"],
 ];
+/** Pages that live under a tab without being one (Designs is part of Emails). */
+const under: Record<string, string> = { "/templates": "/campaigns", "/welcome": "/dashboard", "/calendar": "/campaigns" };
 
 const mi = (d: string) => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden style={{ flex: "none", opacity: 0.75 }}><path d={d} /></svg>;
 
@@ -64,7 +65,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <Logo href="/" size={19} />
           <nav aria-label="App" className="app-nav" style={{ display: "flex", flexWrap: "nowrap", gap: 2, flex: 1, minWidth: 0, fontSize: 14, fontWeight: 500 }}>
             {nav.map(([href, label]) => {
-              const active = path === href || (href !== "/dashboard" && path?.startsWith(href.split("/").slice(0, 2).join("/")));
+              const base = "/" + (path || "").split("/")[1];
+              const active = path === href || under[base] === href || (href !== "/dashboard" && path?.startsWith(href.split("/").slice(0, 2).join("/")));
               return <Link key={href} href={href} className="app-tab" aria-current={active ? "page" : undefined} style={{ padding: "8px 12px", borderRadius: 10, whiteSpace: "nowrap", textDecoration: "none", color: active ? "var(--ink)" : "var(--slate)", background: active ? "#fff" : "transparent", boxShadow: active ? "0 0 0 1px var(--line)" : "none" }}>{label}</Link>;
             })}
           </nav>

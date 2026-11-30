@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useHotelDoc } from "@/lib/db";
@@ -49,12 +50,7 @@ export default function JourneyPage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-      <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <span className="label">Campaigns</span>
-        <h1 style={{ fontSize: "clamp(36px,4.4vw,52px)", lineHeight: 1 }}>Automatic guest emails</h1>
-        <CampaignTabs />
-        <p className="lead" style={{ maxWidth: 720, marginTop: 6 }}>A welcome before guests arrive, a thank-you with a review link after they leave, and an invitation to come back. Set them up once.</p>
-      </section>
+      <PageHeader kicker="Emails" title="Automatic guest emails" status="A welcome before guests arrive, a thank-you with a review link after they leave, and an invitation to come back. Set them up once."><CampaignTabs /></PageHeader>
 
       {plan === "trial" && <Notice tone="info" action={{ href: "/billing", label: "See plans" }}>Trial: up to 3 automatic emails go out.</Notice>}
       {(plan === "essential" || plan === "expired") && <Notice tone="info" action={{ href: "/billing", label: "Upgrade to Pro" }}>Automatic guest emails are part of Pro. You can set them up now.</Notice>}
