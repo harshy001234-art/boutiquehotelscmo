@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import "@fontsource-variable/inter";
-import { Logo, LogoMark } from "@/components/Logo";
+import { Logo, LogoMark, Wordmark } from "@/components/Logo";
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
 import { BillingBanner, PlanBadge } from "@/components/BillingPanel";
@@ -156,7 +156,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </button>
         <div className="sb-in">
           <div className="sb-top">
-            <a href="/" className="sb-logo" aria-label="boutiquehotelscmo home"><LogoMark size={28} /><span className="sb-fade sb-word">boutiquehotels<em>cmo</em></span></a>
+            <a href="/" className="sb-logo" aria-label="boutiquehotelscmo home"><LogoMark size={28} /><span className="sb-fade"><Wordmark size={17} /></span></a>
             <button type="button" className="sb-find sb-fade" onClick={() => setCmd(true)} aria-label={`Search (${mac ? "⌘" : "Ctrl"} K)`} title={`Search · ${mac ? "⌘" : "Ctrl"} K`}>
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
             </button>
@@ -190,7 +190,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 <div className="sb-plancard sb-fade">
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}><b>{billing?.plan === "expired" ? "Trial ended" : plan.name}</b>{planLine && billing?.plan !== "expired" && <span className={billing?.plan === "trial" ? "sb-left" : "muted"} style={{ fontSize: 12 }}>{planLine}</span>}</div>
                   <div className="sb-bar" title={`${guests.length.toLocaleString("en-US")} of ${plan.guests.toLocaleString("en-US")} guests`}><i style={{ width: `${Math.max(2, used * 100)}%` }} /></div>
-                  <Link href="/billing" className={billing?.plan === "pro" ? "btn btn-o btn-sm" : "btn btn-meadow btn-sm"} style={{ width: "100%" }}>{billing?.plan === "pro" ? "Manage plan" : "Upgrade plan"}</Link>
+                  <Link href="/billing" className={billing?.plan === "pro" ? "btn btn-o btn-sm" : "btn btn-teal btn-sm"} style={{ width: "100%" }}>{billing?.plan === "pro" ? "Manage plan" : "Upgrade plan"}</Link>
                 </div>
                 <Link href="/billing" className="sb-tile" data-tip={billing?.plan === "pro" ? "Manage plan" : "Upgrade plan"} aria-label={billing?.plan === "pro" ? "Manage plan" : `Upgrade plan${daysLeft != null ? `, ${daysLeft} days of trial left` : ""}`}>
                   {daysLeft != null ? <><b>{daysLeft}d</b><span>TRIAL</span></> : <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={I.billing} /></svg>}

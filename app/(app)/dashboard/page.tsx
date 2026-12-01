@@ -92,7 +92,7 @@ export default function Dashboard() {
         <SetupCard steps={steps} todos={todos} />
       </div>
 
-      <p className="ov-foot">Nothing is sent to guests until you press Send{demand?.builtAt ? ` · page updated ${fmtDate(new Date(demand.builtAt))}` : ""}</p>
+      <p className="ov-foot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg> Encrypted with HTTPS · Your guest data is never shared or sold · Nothing is sent to guests until you press Send{demand?.builtAt ? ` · page updated ${fmtDate(new Date(demand.builtAt))}` : ""}</p>
     </div>
   );
 }

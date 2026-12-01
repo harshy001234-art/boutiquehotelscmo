@@ -1331,3 +1331,10 @@ html:not(.is-scrolling) .ev-hotel:hover{box-shadow:0 20px 40px -28px rgba(0,31,3
 @media (max-width: 1100px) { .ov-row { grid-template-columns: minmax(0, 1fr); } .ov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } .ov-kpi:nth-child(3) { border-left: 0; } .ov-kpi:nth-child(n+3) { border-top: 1px solid var(--ov-hair); } }
 @media (max-width: 520px) { .ov-kpis { grid-template-columns: minmax(0, 1fr) !important; } .ov-kpi { border-left: 0; border-top: 1px solid var(--ov-hair); } .ov-kpi:first-child { border-top: 0; } .ov-title { font-size: 24px; } }
 @media (prefers-reduced-motion: reduce) { .ov-line, .ov-spark polyline { animation: none; stroke-dashoffset: 0; } .ov-area { animation: none; opacity: 1; } .ov-card, .ov-stack span, .ov-prog i { animation: none; } .ov-dot, .ov-tip { transition: none; } }
+/* Sidebar counts and upgrade in dark teal */
+.sb-badge, .sb-badge.hot { background: var(--teal); color: #fff; }
+.sb-link.has-dot::before, .sb-link.has-dot[data-hot]::before { background: var(--teal); }
+.btn-teal { --b-bg: var(--teal); --b-fg: #fff; --b-bd: var(--teal); --b-hover: #0a4f4f; --b-press: #002b2b; }
+.sb-tile { background: var(--teal); color: #fff; }
+.sb-tile:hover { background: #0a4f4f; }
+.ov-foot { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
