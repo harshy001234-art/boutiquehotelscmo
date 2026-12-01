@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { fmtDate, upcoming, type Occasion } from "@/lib/calendar";
 import { useProfile } from "@/lib/profile";
@@ -9,12 +10,13 @@ import { useHotelDoc } from "@/lib/db";
 import { PageHeader } from "@/components/PageHeader";
 import { DemandEngine } from "@/components/DemandEngine";
 import { useDemand, useNearEvents } from "@/lib/useDemand";
-import { ClicksChart, DemandTable, KpiStrip, MetricDrawer, SetupCard, Sources, type Metric, type Step } from "@/components/home/Overview";
+import { ClicksChart, ComingUp, DemandTable, KpiStrip, MetricDrawer, SetupCard, Sources, type Metric, type Step, type Upcoming } from "@/components/home/Overview";
 
 const dayMs = 86_400_000;
 const n = (v: number) => v.toLocaleString("en-US");
 
 export default function Dashboard() {
+  const router = useRouter();
   const { user } = useAuth();
   const { profile } = useProfile(user?.uid);
   const [guests] = useGuests(user?.uid);
@@ -25,6 +27,16 @@ export default function Dashboard() {
   const { d: demand } = useDemand();
   const near = useNearEvents();
   const [drawer, setDrawer] = useState<"clicks" | "events" | null>(null);
+  // "N" starts a new email from anywhere on the dashboard (not while typing).
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "n" || e.metaKey || e.ctrlKey || e.altKey || drawer) return;
+      const t = e.target as HTMLElement;
+      if (t?.closest?.("input,textarea,select,[contenteditable=true]")) return;
+      e.preventDefault(); router.push("/campaigns/new");
+    };
+    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
+  }, [router, drawer]);
   const waiting = leads.filter((l) => !l.ignored && (l.state === "needs-reply" || l.state === "follow-up"));
   const waitingValue = waiting.filter((l) => l.stage !== "confirmed" && l.stage !== "lost").reduce((t, l) => t + (l.value || 0), 0);
   const occ = useMemo(() => upcoming(new Date(), profile?.leadDays, profile?.customOccasions), [profile?.leadDays, profile?.customOccasions]);
@@ -45,6 +57,8 @@ export default function Dashboard() {
   const months = demand?.months || [];
   const cur = demand?.clicksMonth || 0, last = demand?.lastMonth || 0;
 
+  // Wait for every source before showing numbers, so nothing flashes "not connected" and then changes.
+  const loading = !demand || !inboxReady;
   const pct = (a: number, b: number) => (b ? `${a >= b ? "+" : "−"}${Math.abs(Math.round(((a - b) / b) * 100))}%` : null);
   const last6 = months.slice(-6);
   const metrics: Metric[] = [
@@ -72,23 +86,24 @@ export default function Dashboard() {
   if (toPost) todos.push({ title: `${toPost} review repl${toPost === 1 ? "y" : "ies"} to post`, sub: "Written and waiting", href: "/reviews" });
   if (drafts) todos.push({ title: `${drafts} draft${drafts === 1 ? "" : "s"} not sent`, sub: "Finish and send", href: "/campaigns" });
   if (!due[0] && next) todos.push({ title: `${next.name} is next`, sub: `Send by ${fmtDate(next.sendBy, { month: "long", day: "numeric" })}`, href: `/campaigns/new?occasion=${encodeURIComponent(next.name)}` });
+  const coming: Upcoming[] = occ.slice(0, 4).map((o) => ({ name: o.name, date: o.date, sendBy: o.sendBy, mine: !!o.customId, sent: !!doneFor(o) }));
   const chartMonths = months.length ? months : Array.from({ length: 12 }, (_, i) => ({ month: new Date(Date.UTC(today.getFullYear(), today.getMonth() - 11 + i, 1)).toISOString().slice(0, 7), clicks: 0, event: 0 }));
 
   return (
     <div className="ov">
       <header className="ov-top">
-        <div><p className="ov-date">{fmtDate(new Date(), { weekday: "long", month: "long", day: "numeric" })}</p><h1 className="ov-title">Overview</h1></div>
+        <div><p className="ov-date">{fmtDate(new Date(), { weekday: "long", month: "long", day: "numeric" })}</p><h1 className="ov-title">{first ? `${greet}, ${first}` : greet}</h1><p className="ov-lede">{loading ? "\u00a0" : waiting.length ? `${waiting.length} guest${waiting.length === 1 ? " is" : "s are"} waiting for a reply.` : due[0] ? `Your ${due[0].name} email is due.` : live ? "Here's how your hotel is doing." : "Finish setup to start getting direct bookings."}</p></div>
         <div className="ov-actions">
           <Link href="/inbox" className="ov-bell" aria-label={!inbox?.email ? "Inbox not connected" : waiting.length ? `${waiting.length} guest${waiting.length === 1 ? "" : "s"} waiting for a reply` : "Inbox, all answered"} data-tip={!inbox?.email ? "Connect your inbox" : waiting.length ? `${waiting.length} guest${waiting.length === 1 ? " is" : "s are"} waiting for a reply` : "All enquiries answered"}>
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m4 7 8 6 8-6" /></svg>
             {waiting.length > 0 && <span className="ov-bell-n">{waiting.length > 9 ? "9+" : waiting.length}</span>}
           </Link>
-          <Link href="/guests" className="btn btn-o btn-sm">Import guests</Link><Link href="/campaigns/new" className="btn btn-sm">New email</Link></div>
+          <Link href="/guests" className="btn btn-o btn-sm">Import guests</Link><Link href="/campaigns/new" className="btn btn-sm" aria-keyshortcuts="N" title="New email (N)">New email<kbd className="ov-kbd" aria-hidden>N</kbd></Link></div>
       </header>
 
       {demand && (!live || demand.building) && <DemandEngine />}
 
-      <KpiStrip items={metrics} />
+      <KpiStrip items={metrics} loading={loading} />
 
       <div className="ov-cols">
         <div className="ov-col">
@@ -96,7 +111,8 @@ export default function Dashboard() {
           <DemandTable events={near?.events || []} count={demand?.eventsCount || 0} ready={!!near} live={live} />
         </div>
         <div className="ov-col">
-          <SetupCard steps={steps} todos={todos} />
+          <SetupCard steps={steps} todos={todos} loading={loading} />
+          <ComingUp items={coming} />
           <Sources sources={demand?.sources || { event: 0, page: 0, other: 0 }} slug={demand?.slug || null} />
         </div>
       </div>

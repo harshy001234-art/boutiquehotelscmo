@@ -21,7 +21,12 @@ function Spark({ data }: { data: number[] }) {
   return <svg width="84" height="28" viewBox="0 0 84 28" aria-hidden className={flat ? "ov-spark flat" : "ov-spark"}><polyline points={pts} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
-export function KpiStrip({ items }: { items: Metric[] }) {
+export function KpiStrip({ items, loading = false }: { items: Metric[]; loading?: boolean }) {
+  if (loading) return (
+    <section className="ov-card ov-kpis" aria-label="Key numbers" aria-busy="true" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+      {items.map((k) => <div key={k.label} className="ov-kpi"><span className="ov-kpi-h"><span>{k.label}</span></span><span className="ov-sk" style={{ width: 64, height: 30 }} /><span className="ov-sk" style={{ width: "70%", height: 12 }} /></div>)}
+    </section>
+  );
   return (
     <section className="ov-card ov-kpis" aria-label="Key numbers" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
       {items.map((k) => {
@@ -29,9 +34,10 @@ export function KpiStrip({ items }: { items: Metric[] }) {
           <span className="ov-kpi-h"><span>{k.label}</span>{k.delta && <span className={k.up === false ? "ov-delta down" : "ov-delta"}>{k.delta}</span>}</span>
           <span className="ov-kpi-v"><span className={k.value == null ? "ov-num none" : "ov-num"}>{k.value == null ? "—" : n(k.value)}</span>{k.spark && <Spark data={k.spark} />}</span>
           <span className="ov-kpi-f">{k.foot}</span>
+          <svg className="ov-kpi-go" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M7 17 17 7M9 7h8v8" /></svg>
         </>;
         return k.open
-          ? <button key={k.label} type="button" className="ov-kpi" onClick={k.open} aria-haspopup="dialog">{body}</button>
+          ? <button key={k.label} type="button" className="ov-kpi" onClick={k.open} aria-haspopup="dialog" aria-label={`${k.label}: ${k.value == null ? "not available yet" : n(k.value)}. Open details`}>{body}</button>
           : <Link key={k.label} href={k.href} className="ov-kpi">{body}</Link>;
       })}
     </section>
@@ -72,7 +78,9 @@ export function ClicksChart({ months }: { months: Month[] }) {
         <div className="ov-seg" role="group" aria-label="Range">{([6, 12] as const).map((v) => <button key={v} type="button" aria-pressed={range === v} onClick={() => { setRange(v); setHover(null); }}>{v}m</button>)}</div>
       </div>
       <div className="ov-total"><span className="ov-num">{n(total)}</span><span className="ov-sub">{empty ? "No clicks yet. They show here as travellers find your page." : <>click{total === 1 ? "" : "s"} in {range} months{change != null && <> · <b className={change >= 0 ? "ov-up" : "ov-down"}>{change >= 0 ? "+" : ""}{change}%</b> vs previous {range}</>}</>}</span></div>
-      <div className="ov-plot" ref={box} onPointerMove={move} onPointerLeave={() => setHover(null)}>
+      <div className="ov-plot" ref={box} onPointerMove={move} onPointerLeave={() => setHover(null)} tabIndex={0} role="group" aria-label="Booking clicks chart. Use the left and right arrow keys to read each month."
+        onKeyDown={(e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); setHover(Math.max(0, Math.min(rows.length - 1, shown + (e.key === "ArrowLeft" ? -1 : 1)))); } else if (e.key === "Home") setHover(0); else if (e.key === "End") setHover(rows.length - 1); }}
+        onBlur={() => setHover(null)}>
         {[0, 1, 2, 3, 4].map((i) => <div key={i} className="ov-grid" style={{ top: `${(i / 4) * 100}%` }}><span>{n(top - (top / 4) * i)}</span></div>)}
         <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`Booking clicks by month: ${rows.map((r) => `${monthName(r.month)} ${r.clicks}`).join(", ")}`} key={range}>
           <defs><linearGradient id="ovfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#003d3d" stopOpacity=".14" /><stop offset="1" stopColor="#003d3d" stopOpacity="0" /></linearGradient></defs>
@@ -82,7 +90,7 @@ export function ClicksChart({ months }: { months: Month[] }) {
           {at && <line x1={at[0]} x2={at[0]} y1="0" y2={H} stroke="#0b1f1f" strokeOpacity=".16" vectorEffect="non-scaling-stroke" />}
         </svg>
         {at && <span className="ov-dot" style={{ left: `${(at[0] / W) * 100}%`, top: `${(at[1] / H) * 100}%` }} />}
-        {at && <div className="ov-tip" style={{ left: `clamp(70px, ${(at[0] / W) * 100}%, calc(100% - 70px))` }}><span>{monthName(rows[shown].month, true)}</span><b>{n(rows[shown].clicks)} click{rows[shown].clicks === 1 ? "" : "s"}{rows[shown].event ? ` · ${n(rows[shown].event)} from events` : ""}</b></div>}
+        {at && <div className="ov-tip" aria-live="polite" style={{ left: `clamp(70px, ${(at[0] / W) * 100}%, calc(100% - 70px))` }}><span>{monthName(rows[shown].month, true)}</span><b>{n(rows[shown].clicks)} click{rows[shown].clicks === 1 ? "" : "s"}{rows[shown].event ? ` · ${n(rows[shown].event)} from events` : ""}</b></div>}
       </div>
       <div className="ov-x">{rows.map((r, i) => <span key={r.month} className={i === shown ? "on" : undefined}>{monthName(r.month)}</span>)}</div>
       {prev && <div className="ov-legend"><span><i className="solid" />This period</span><span><i className="dash" />Previous {range} months</span></div>}
@@ -97,8 +105,8 @@ export function Sources({ sources, slug }: { sources: { event: number; page: num
   return (
     <section className="ov-card ov-pad ov-col">
       <h2 className="ov-h">Where clicks come from</h2>
-      <p className="ov-sub">This month</p>
-      <div className="ov-stack" aria-hidden>{tot ? rows.map(([l, v, c]) => v ? <span key={l} style={{ width: `${(v / tot) * 100}%`, background: c }} /> : null) : null}</div>
+      <p className="ov-sub">{tot ? <>This month · <span className="ov-num">{n(tot)}</span> click{tot === 1 ? "" : "s"}</> : "This month · no clicks yet"}</p>
+      <div className={tot ? "ov-stack" : "ov-stack empty"} aria-hidden>{tot ? rows.map(([l, v, c]) => v ? <span key={l} style={{ width: `${(v / tot) * 100}%`, background: c }} /> : null) : null}</div>
       <div>
         {rows.map(([l, v, c]) => (
           <div key={l} className="ov-src"><i style={{ background: c }} /><span>{l}</span><b className="ov-num">{n(v)}</b><em className="ov-num">{tot ? Math.round((v / tot) * 100) : 0}%</em></div>
@@ -117,19 +125,21 @@ export function DemandTable({ events, count, ready, live }: { events: NearEvent[
     <section className="ov-card ov-table">
       <div className="ov-head ov-pad" style={{ paddingBottom: 14 }}>
         <div><h2 className="ov-h">Demand nearby</h2><p className="ov-sub">{count ? <><span className="ov-num">{n(count)}</span> events near you in the next 90 days</> : live ? "Finding events near you. New ones show up within a day." : "Publish your hotel page to start tracking events."}</p></div>
-        <Link href="/events" className="ov-link ov-link-hit">Open calendar →</Link>
+        <Link href="/events" className="ov-link ov-link-hit">{count > rows.length ? `See all ${n(count)} →` : "Open calendar →"}</Link>
       </div>
-      {!ready ? <div className="ov-skel" /> : rows.length > 0 && (
-        <div style={{ overflowX: "auto" }}>
+      {!ready ? <div className="ov-rows-sk" aria-busy="true">{[0, 1, 2, 3].map((i) => <span key={i} className="ov-sk" style={{ height: 40 }} />)}</div> : rows.length === 0 ? (
+        <div className="ov-empty-row"><span>{live ? "No events found yet. We check every day and add new ones here." : "Events show here once your hotel page is live."}</span>{!live && <Link href="/hotel-page" className="ov-ghost">Publish hotel page</Link>}</div>
+      ) : (
+        <div className="ov-tscroll">
           <table>
-            <thead><tr><th>Date</th><th>Event</th><th>Venue</th><th style={{ textAlign: "right" }}>Distance</th><th /></tr></thead>
+            <thead><tr><th className="ov-hide-s">Date</th><th>Event</th><th className="ov-hide-s">Venue</th><th className="ov-hide-s" style={{ textAlign: "right" }}>Distance</th><th><span className="sr-only">Action</span></th></tr></thead>
             <tbody>
               {rows.map((e) => (
                 <tr key={e.slug}>
-                  <td className="ov-num ov-dim" style={{ whiteSpace: "nowrap" }}>{dayLabel(e.date)}{e.time ? ` · ${clock(e.time)}` : ""}</td>
-                  <td><a href={`/stays/events/${e.slug}?from=studio&back=/dashboard`} target="_blank" rel="noopener" className="ov-ev">{e.name}</a><span className="ov-tag">{kind(e.segment)}</span></td>
-                  <td className="ov-dim ov-venue" title={e.venue}>{e.venue}</td>
-                  <td className="ov-num ov-dim" style={{ textAlign: "right", whiteSpace: "nowrap" }}>{e.miles != null ? distShort(e.miles, e.country) : "—"}</td>
+                  <td className="ov-num ov-dim ov-hide-s" style={{ whiteSpace: "nowrap" }}>{dayLabel(e.date)}{e.time ? ` · ${clock(e.time)}` : ""}</td>
+                  <td className="ov-evc"><a href={`/stays/events/${e.slug}?from=studio&back=/dashboard`} target="_blank" rel="noopener" className="ov-ev" title={e.name} aria-label={`${e.name}, open the event page in a new tab`}>{e.name}</a><span className="ov-evm"><span className="ov-tag">{kind(e.segment)}</span><span className="ov-mob">{[dayLabel(e.date), e.miles != null ? distShort(e.miles, e.country) : ""].filter(Boolean).join(" · ")}</span></span></td>
+                  <td className="ov-dim ov-venue ov-hide-s" title={e.venue}>{e.venue}</td>
+                  <td className="ov-num ov-dim ov-hide-s" style={{ textAlign: "right", whiteSpace: "nowrap" }}>{e.miles != null ? distShort(e.miles, e.country) : "—"}</td>
                   <td style={{ textAlign: "right" }}><Link href={eventEmailHref(e)} className="ov-ghost ov-ghost-s" aria-label={`Draft an email about ${e.name}`}>Draft email</Link></td>
                 </tr>
               ))}
@@ -143,15 +153,16 @@ export function DemandTable({ events, count, ready, live }: { events: NearEvent[
 
 /* ---------- Setup / to-do ---------- */
 export type Step = { title: string; sub: string; href: string; done?: boolean; hot?: boolean };
-export function SetupCard({ steps, todos }: { steps: Step[]; todos: Step[] }) {
+export function SetupCard({ steps, todos, loading = false }: { steps: Step[]; todos: Step[]; loading?: boolean }) {
+  if (loading) return <section className="ov-card ov-pad" aria-busy="true"><span className="ov-sk" style={{ width: 90, height: 16 }} /><div className="ov-rows-sk" style={{ padding: "16px 0 0" }}>{[0, 1, 2, 3].map((i) => <span key={i} className="ov-sk" style={{ height: 38 }} />)}</div></section>;
   const done = steps.filter((s) => s.done).length;
   const setup = done < steps.length;
   const list = setup ? steps : todos;
   return (
     <section className="ov-card ov-pad">
       <div className="ov-head" style={{ alignItems: "baseline" }}><h2 className="ov-h">{setup ? "Setup" : "To do"}</h2>{setup ? <span className="ov-sub ov-num">{done} of {steps.length}</span> : todos.length ? <span className="ov-sub ov-num">{todos.length}</span> : null}</div>
-      {setup && <div className="ov-prog" aria-hidden><i style={{ width: `${(done / steps.length) * 100}%` }} /></div>}
-      {list.length === 0 ? <p className="ov-sub" style={{ marginTop: 12 }}>You're all caught up.</p> : (
+      {setup && <div className="ov-prog" role="progressbar" aria-label="Setup progress" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done}><i style={{ width: `${(done / steps.length) * 100}%` }} /></div>}
+      {list.length === 0 ? <div className="ov-clear"><span aria-hidden>✓</span><b>You're all caught up</b><span>New enquiries, due emails and reviews show here.</span></div> : (
         <div className="ov-steps">
           {list.map((s, i) => (
             <Link key={s.title} href={s.href} className={s.done ? "ov-step done" : setup && i === list.findIndex((x) => !x.done) ? "ov-step next" : "ov-step"}>
@@ -161,6 +172,32 @@ export function SetupCard({ steps, todos }: { steps: Step[]; todos: Step[] }) {
             </Link>
           ))}
         </div>
+      )}
+    </section>
+  );
+}
+
+/* ---------- Coming up: next holidays and own dates ---------- */
+export type Upcoming = { name: string; date: Date; sendBy: Date; mine?: boolean; sent?: boolean };
+export function ComingUp({ items }: { items: Upcoming[] }) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const days = (d: Date) => Math.round((+d - +today) / 864e5);
+  return (
+    <section className="ov-card ov-pad">
+      <div className="ov-head" style={{ alignItems: "baseline" }}><h2 className="ov-h">Coming up</h2><Link href="/calendar" className="ov-link ov-link-hit">All dates →</Link></div>
+      {items.length === 0 ? <p className="ov-sub" style={{ marginTop: 10 }}>No holidays in the next few months. <Link href="/calendar" className="ov-link">Add your own date</Link></p> : (
+        <ul className="ov-up">
+          {items.map((o) => {
+            const left = days(o.sendBy), late = left <= 0;
+            return (
+              <li key={o.name + +o.date}>
+                <span className="ov-up-d" aria-hidden><b className="ov-num">{o.date.getDate()}</b><small>{o.date.toLocaleDateString("en-US", { month: "short" })}</small></span>
+                <span className="ov-up-t"><b title={o.name}>{o.name}</b><span className={o.sent ? "ok" : late ? "late" : left <= 21 ? "soon" : undefined}>{o.sent ? "Email scheduled or sent" : late ? "Send now" : `Send in ${left} day${left === 1 ? "" : "s"}`}{o.mine ? " · your date" : ""}</span></span>
+                {!o.sent && <Link href={`/campaigns/new?occasion=${encodeURIComponent(o.name)}`} className="ov-ghost ov-ghost-s" aria-label={`Write an email for ${o.name}`}>Write</Link>}
+              </li>
+            );
+          })}
+        </ul>
       )}
     </section>
   );
