@@ -1,4 +1,5 @@
 "use client";
+import { isWaiting } from "@/lib/inbox/waiting";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -37,7 +38,7 @@ export default function Dashboard() {
     };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, [router, drawer]);
-  const waiting = leads.filter((l) => !l.ignored && (l.state === "needs-reply" || l.state === "follow-up"));
+  const waiting = leads.filter((l) => !l.ignored && isWaiting(l));
   const waitingValue = waiting.filter((l) => l.stage !== "confirmed" && l.stage !== "lost").reduce((t, l) => t + (l.value || 0), 0);
   const occ = useMemo(() => upcoming(new Date(), profile?.leadDays, profile?.customOccasions, profile?.hiddenOccasions), [profile?.leadDays, profile?.customOccasions, profile?.hiddenOccasions]);
   const today = new Date(); today.setHours(0, 0, 0, 0);

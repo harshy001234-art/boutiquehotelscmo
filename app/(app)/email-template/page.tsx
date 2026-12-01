@@ -1,4 +1,5 @@
 "use client";
+import { brandAccent, tooLight } from "@/lib/brand";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { realLoves } from "@/lib/loves";
@@ -16,12 +17,6 @@ import { getDefaultDesign } from "@/lib/store";
 const swatches: [string, string][] = [["#5b1a2b", "Burgundy"], ["#1f3b33", "Forest"], ["#23324f", "Navy"], ["#3b2f2a", "Espresso"], ["#6b4a2b", "Tan"], ["#2f4f6f", "Slate blue"]];
 const emailOk = (s?: string) => !s || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s.trim());
 const urlOk = (s?: string) => !s || /^https?:\/\/[^\s.]+\.[^\s]{2,}/i.test(s.trim());
-/** Light colours make white button text unreadable. */
-const tooLight = (hex: string) => {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex || ""); if (!m) return false;
-  const n = parseInt(m[1], 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
-  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.4;
-};
 
 /** The parts every email shares: who it's from, the footer, the hotel's own words and its colour. Previewed live in the design in use. */
 export default function EmailTemplatePage() {
@@ -110,7 +105,7 @@ export default function EmailTemplatePage() {
           </section>
 
           <section className="card et-card" aria-labelledby="et-col">
-            <div className="hp-h"><h2 id="et-col">Brand colour</h2><p>Buttons and accents, when you switch on &quot;Use my brand colour&quot; in an email.</p></div>
+            <div className="hp-h"><h2 id="et-col">Brand colour</h2><p>Buttons and headings in every email. The preview shows it.</p></div>
             <div className="et-sw" role="radiogroup" aria-labelledby="et-col">
               {swatches.map(([c, n]) => (
                 <button key={c} type="button" role="radio" aria-checked={p.color?.toLowerCase() === c} aria-label={n} title={n} className="et-dot" style={{ background: c }} onClick={() => setP({ ...p, color: c })}>
@@ -123,7 +118,7 @@ export default function EmailTemplatePage() {
                 <input type="color" className="sr-only" value={/^#[0-9a-f]{6}$/i.test(p.color || "") ? p.color : "#1f3b33"} onChange={set("color")} aria-label="Pick a custom colour" />
               </label>
             </div>
-            {tooLight(p.color) && <p className="hp-help bad" role="status">This colour is light, so white button text will be hard to read. Pick a deeper shade.</p>}
+            {tooLight(p.color) && <p className="hp-help" role="status">A light colour: button text turns dark so it stays readable.</p>}
           </section>
 
           <section className="card et-card" aria-labelledby="et-send">
@@ -147,7 +142,7 @@ export default function EmailTemplatePage() {
           </div>
           <div className="et-prev" data-lenis-prevent style={{ background: design.p.page }}>
             <div style={{ maxWidth: view === "mobile" ? 380 : 640, margin: "0 auto", transition: "max-width .35s cubic-bezier(.2,.8,.2,1)" }}>
-              <TemplateEmail t={design} c={sample.content} brand={p} photos={photos} fontId={def.fontId} uid="et" />
+              <TemplateEmail t={design} c={sample.content} brand={p} photos={photos} fontId={def.fontId} accent={brandAccent(undefined, p.color)} uid="et" />
             </div>
           </div>
         </aside>

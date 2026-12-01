@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { withAccent } from "@/lib/brand";
 import type { HotelBrand, LetterContent } from "@/components/EmailLetter";
 import { filterCss, type Photo } from "@/lib/photos";
 import { fontById, handFont, scriptFont, type FontPair, type Palette, type Template } from "@/lib/templates";
@@ -33,7 +34,7 @@ type Ctx = {
 };
 
 export function TemplateEmail({ t, c, brand, fontId, accent, photos, greeting = "Sarah", bookingUrl = "#", websiteUrl, uid = "t", mode = "preview", baked, collect }: Props) {
-  const p: Palette = accent ? { ...t.p, accent } : t.p;
+  const p: Palette = withAccent(t.p, accent);
   const f = fontById(fontId ?? t.font);
   const exp = mode === "export";
   const img = (idx: number, aspect: number, style: CSSProperties = {}) => {

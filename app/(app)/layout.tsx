@@ -1,4 +1,5 @@
 "use client";
+import { isWaiting } from "@/lib/inbox/waiting";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -102,7 +103,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   // Names typed in capitals read as shouting in the sidebar.
   const hotelName = profile.name === profile.name.toUpperCase() ? profile.name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : profile.name;
   const town = (demand?.town || profile.town || "").split(",")[0].trim();
-  const waiting = leads.filter((l) => !l.ignored && (l.state === "needs-reply" || l.state === "follow-up")).length;
+  const waiting = leads.filter((l) => !l.ignored && isWaiting(l)).length;
   const badge = (b?: Item["badge"]) => {
     if (b === "events" && demand?.eventsCount) return <span className="sb-badge">{demand.eventsCount}</span>;
     if (b === "inbox" && waiting) return <span className="sb-badge hot">{waiting}</span>;
@@ -125,6 +126,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const avatar = (s: number) => <span className="sb-av" style={{ width: s, height: s, background: profile.color || "var(--forest)", fontSize: s * 0.46 }}>{hotelInitial}</span>;
   const menuBox = (
     <div role="menu" className="card acct-menu sb-menu">
+      <div className="sb-menu-me">
       <div style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 12px 12px" }}>
         {avatar(38)}
         <span style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
@@ -133,14 +135,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </span>
       </div>
       <div style={{ height: 1, background: "#f0eee8", margin: "0 4px 6px" }} />
+      </div>
       <div className="sb-menu-more">
         {[groups[0].items[2], groups[0].items[3], groups[1].items[2], groups[1].items[4], ...groups[2].items].map((it) => <Link key={it.href} role="menuitem" href={it.href} onClick={() => setMenu(false)}><Ico d={it.icon} s={17} />{it.label}</Link>)}
         <div style={{ height: 1, background: "#f0eee8", margin: "6px 4px" }} />
       </div>
-      <Link role="menuitem" href="/settings" onClick={() => setMenu(false)}><Ico d={I.settings} s={17} />Hotel profile</Link>
-      <Link role="menuitem" href="/" onClick={() => setMenu(false)}><Ico d={I.site} s={17} />Go to website</Link>
-      <Link role="menuitem" href="/contact" onClick={() => setMenu(false)}><Ico d={I.help} s={17} />Help &amp; support</Link>
-      <div style={{ height: 1, background: "#f0eee8", margin: "6px 4px" }} />
       <button role="menuitem" type="button" onClick={logOut} style={{ color: "var(--oxblood)" }}><Ico d={I.out} s={17} />Log out</button>
     </div>
   );

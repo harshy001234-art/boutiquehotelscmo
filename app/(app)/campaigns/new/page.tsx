@@ -1,4 +1,5 @@
 "use client";
+import { brandAccent } from "@/lib/brand";
 import { useUnsaved } from "@/lib/useUnsaved";
 import { Button } from "@/components/ui/Button";
 import { useSearchParams } from "next/navigation";
@@ -102,11 +103,13 @@ function Composer() {
   const dirty = (edited || touched) && !!savedSig && savedSig !== sig;
   useEffect(() => { if (savedSig === "" && content) setSavedSig(sig); }, [savedSig, sig, content]);
   const guard = useUnsaved(dirty, async () => { try { await saveRef.current(); return true; } catch { return false; } });
+  const brandKey = brandAccent(design, profile?.color);
+  useEffect(() => { setBaked(null); }, [brandKey]); // re-draw illustrations when the brand colour changes
   if (!profile || !content) return null;
   const t = templateById(design.templateId);
   const shownSubjects = subjects;
   const letter = { ...content, subject: subjects[pick] ?? content.subject };
-  const accent = design.accent;
+  const accent = brandAccent(design, profile.color);
   const flash = (m: string) => { setNote(m); if (noteTimer.current) clearTimeout(noteTimer.current); noteTimer.current = setTimeout(() => setNote(""), m.length > 60 ? 8000 : 2600); };
   const editPhotos = (p: typeof photos) => { if (!setPhotos(p)) flash("This browser is out of space for more photos. Remove one and try again."); setBaked(null); };
 
@@ -229,7 +232,7 @@ function Composer() {
                     {fonts.map((f) => <option key={f.id} value={f.id}>{f.name}{f.id === t.font ? " (design default)" : ""}</option>)}
                   </select>
                   <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, cursor: "pointer" }}>
-                    <input type="checkbox" checked={!!accent} onChange={(e) => pickDesign({ ...design, accent: e.target.checked ? profile.color : undefined })} style={{ width: 18, height: 18, accentColor: "#001f1f" }} />
+                    <input type="checkbox" checked={design.accent !== "design"} onChange={(e) => pickDesign({ ...design, accent: e.target.checked ? undefined : "design" })} style={{ width: 18, height: 18, accentColor: "#001f1f" }} />
                     Use my brand colour <span style={{ width: 18, height: 18, borderRadius: "50%", background: profile.color }} />
                   </label>
                 </Group>

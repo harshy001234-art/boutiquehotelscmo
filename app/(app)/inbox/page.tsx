@@ -1,4 +1,5 @@
 "use client";
+import { acked, needsReply, isWaiting } from "@/lib/inbox/waiting";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -97,18 +98,19 @@ export default function InboxPage() {
   };
 
   // A guest who wrote last always needs attention, even a booked one asking a question.
-  const todo = useMemo(() => leads.filter((l) => l.state === "needs-reply" || l.state === "cancellation" || (l.state === "follow-up" && l.stage !== "confirmed" && l.stage !== "lost")), [leads]);
+  const todo = useMemo(() => leads.filter((l) => needsReply(l) || l.state === "cancellation" || (l.state === "follow-up" && l.stage !== "confirmed" && l.stage !== "lost")), [leads]);
   const sorted = useMemo(() => {
     const rank = { "needs-reply": 0, "follow-up": 1, cancellation: 2, replied: 3 } as const, pri = { high: 0, medium: 1, low: 2 } as const;
-    return [...leads].sort((a, b) => rank[a.state] - rank[b.state] || pri[a.priority] - pri[b.priority] || b.lastInAt - a.lastInAt);
+    const r = (l: Lead) => (acked(l) ? rank.replied : rank[l.state]);
+    return [...leads].sort((a, b) => r(a) - r(b) || pri[a.priority] - pri[b.priority] || b.lastInAt - a.lastInAt);
   }, [leads]);
   const stats = useMemo(() => {
     const open = (l: Lead) => l.stage !== "confirmed" && l.stage !== "lost";
     // Booked guests with a question still count as unanswered, but their money isn't "waiting": it's already booked.
-    const unanswered = leads.filter((l) => l.state === "needs-reply");
+    const unanswered = leads.filter(needsReply);
     const follow = leads.filter((l) => l.state === "follow-up" && open(l));
     const waiting = [...unanswered.filter(open), ...follow].reduce((s, l) => s + (l.value || 0), 0);
-    const high = leads.filter((l) => l.priority === "high" && open(l) && (l.state === "needs-reply" || l.state === "follow-up"));
+    const high = leads.filter((l) => l.priority === "high" && open(l) && isWaiting(l));
     const confirmed = leads.filter((l) => l.stage === "confirmed").reduce((s, l) => s + (l.value || 0), 0);
     return { unanswered: unanswered.length, follow: follow.length, waiting, high: high.length, confirmed };
   }, [leads]);
@@ -283,13 +285,13 @@ function LeadCard({ l, open, onToggle, profile, api, onUpdate, onQuick, can, box
   useEffect(() => { if (open) requestAnimationFrame(() => ref.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }, [open]);
   const status = l.awaitingBooking && l.stage !== "confirmed" && l.state !== "needs-reply" ? { t: "Accepted · waiting for booking and payment", c: "#6b4fb0" }
     : l.state === "needs-reply" && l.stage === "confirmed" ? { t: `Booked guest asked something ${ago(l.lastInAt)} ago`, c: "#2a8a7f" }
-    : l.state === "needs-reply" && l.ackSentAt ? null
+    : acked(l) ? null
     : l.state === "needs-reply" ? { t: `No reply for ${ago(l.lastInAt)}`, c: l.priority === "high" ? "#b4232f" : "#8a5a00" }
     : l.state === "follow-up" ? { t: `Quote sent ${ago(l.lastOutAt || l.lastInAt)} ago, no answer`, c: "#8a5a00" }
     : l.state === "cancellation" ? { t: "Cancellation request", c: "#b4232f" } : { t: "Replied", c: "var(--lichen)" };
   const facts = [l.rooms && `${l.rooms} room${l.rooms === 1 ? "" : "s"}`, l.nights && `${l.nights} night${l.nights === 1 ? "" : "s"}`, l.guests && `${l.guests} guests`,
     l.arrival && `${shortDate(l.arrival)}${l.departure ? ` – ${shortDate(l.departure)}` : ""}`].filter(Boolean) as string[];
-  const hot = l.priority === "high" && l.state !== "replied" && !(l.ackSentAt && l.state === "needs-reply");
+  const hot = l.priority === "high" && l.state !== "replied" && !acked(l);
   return (
     <article ref={ref} className={`card ib-card${hot ? " hot" : ""}${open ? " open" : ""}${l.intent === "not_guest" ? " ng" : ""}`}>
       <button type="button" onClick={onToggle} aria-expanded={open} className="ib-head">
@@ -297,7 +299,7 @@ function LeadCard({ l, open, onToggle, profile, api, onUpdate, onQuick, can, box
         <span className="ib-main">
           <span className="ib-top"><b>{l.guestName}</b><span className="ib-tag">{l.intent ? INTENT_LABEL[l.intent as Intent] || TYPE_LABEL[l.type] : TYPE_LABEL[l.type]}</span>{hot && <span className="ib-tag hot">High priority</span>}</span>
           <span className="ib-subj" title={l.subject}>{l.subject}</span>
-          <span className="ib-meta">{l.ackSentAt && l.state === "needs-reply" && <span className="ib-ack" title={`Sent ${ago(l.ackSentAt)} ago`}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 6 9 17l-5-5" /></svg>Instant reply sent</span>}
+          <span className="ib-meta">{acked(l) && <span className="ib-ack" title={`Sent ${ago(l.ackSentAt || 0)} ago`}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 6 9 17l-5-5" /></svg>Instant reply sent</span>}
             {status && <span style={{ color: status.c, fontWeight: 500 }}>{status.t}</span>}{facts.map((f, i) => <span key={f}>{i || status ? "· " : ""}{f}</span>)}{(l.missing || []).length > 0 && l.state !== "replied" && <span className="ib-miss">· Needs {(l.missing || []).map((m) => MISSING_LABEL[m]?.toLowerCase()).filter(Boolean).join(", ")}</span>}
             {l.followUpSentAt && <span className="ib-ok">· Follow-up sent</span>}</span>
         </span>

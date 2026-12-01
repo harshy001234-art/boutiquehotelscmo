@@ -1,4 +1,5 @@
 "use client";
+import { withAccent } from "./brand";
 import { createElement } from "react";
 import type { HotelBrand, LetterContent } from "@/components/EmailLetter";
 import { Scene, Vignette } from "@/components/email/Scenes";
@@ -35,10 +36,10 @@ export async function bakeSlots(o: Opts) {
     if (r.photo) {
       baked[s.key] = await bakePhoto({ ...r.photo, zoom: r.zoom, x: r.x, y: r.y }, s.aspect);
     } else if (r.vignette) {
-      const p = o.accent ? { ...o.t.p, accent: o.accent } : o.t.p;
+      const p = withAccent(o.t.p, o.accent);
       baked[s.key] = await bakeSvg(renderToStaticMarkup(createElement(Vignette, { id: r.vignette, p })), s.aspect, 800);
     } else {
-      const p = o.accent ? { ...o.t.p, accent: o.accent } : o.t.p;
+      const p = withAccent(o.t.p, o.accent);
       sceneSvg ??= await bakeSvg(renderToStaticMarkup(createElement(Scene, { id: o.t.scene, p, uid: "x" })), 3 / 2, 1500);
       baked[s.key] = await cropTo(sceneSvg, s.aspect, r.zoom, r.x, r.y);
     }
