@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Logo } from "@/components/Logo";
+import { Logo, LogoMark, Wordmark } from "@/components/Logo";
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
 import { BillingBanner, PlanBadge } from "@/components/BillingPanel";
@@ -11,10 +11,9 @@ import { VerifyEmail } from "@/components/auth/VerifyEmail";
 import { useDemand } from "@/lib/useDemand";
 import { useGuests, useLeads } from "@/lib/store";
 import { CommandMenu } from "@/components/CommandMenu";
-import { Chevron } from "@/components/ui/Button";
 
 const I = {
-  home: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
+  home: "M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z",
   events: "M4 6h16v15H4zM4 10h16M8 3v4M16 3v4M8 14h2M14 14h2M8 17.5h2",
   page: "M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
   inbox: "M3 13l3-8h12l3 8v6H3zM3 13h5l1 2h6l1-2h5",
@@ -32,9 +31,9 @@ const Ico = ({ d, s = 18 }: { d: string; s?: number }) => <svg width={s} height=
 
 type Item = { href: string; label: string; icon: string; badge?: "events" | "inbox" | "plan" };
 const groups: { title: string; items: Item[] }[] = [
-  { title: "Grow", items: [{ href: "/dashboard", label: "Home", icon: I.home }, { href: "/events", label: "Events", icon: I.events, badge: "events" }, { href: "/hotel-page", label: "Hotel page", icon: I.page }] },
+  { title: "", items: [{ href: "/dashboard", label: "Dashboard", icon: I.home }, { href: "/events", label: "Events", icon: I.events, badge: "events" }, { href: "/hotel-page", label: "Hotel page", icon: I.page }] },
   { title: "Guests", items: [{ href: "/inbox", label: "Inbox", icon: I.inbox, badge: "inbox" }, { href: "/campaigns", label: "Emails", icon: I.emails }, { href: "/guests", label: "Guests", icon: I.guests }, { href: "/reviews", label: "Reviews", icon: I.reviews }] },
-  { title: "Account", items: [{ href: "/billing", label: "Plan & billing", icon: I.billing, badge: "plan" }, { href: "/settings", label: "Settings", icon: I.settings }] },
+  { title: "Account", items: [{ href: "/billing", label: "Plan & billing", icon: I.billing }, { href: "/settings", label: "Settings", icon: I.settings }, { href: "/contact", label: "Help & support", icon: I.help }] },
 ];
 const tabs = [groups[0].items[0], groups[0].items[1], groups[1].items[0], groups[1].items[1], groups[1].items[2]];
 /** Pages that live under a tab without being one. */
@@ -48,6 +47,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [menu, setMenu] = useState(false);
   const [cmd, setCmd] = useState(false);
   const [mac, setMac] = useState(true);
+  // Collapsed rail or full sidebar, remembered per browser.
+  const [rail, setRail] = useState(false);
+  useEffect(() => { try { setRail(localStorage.getItem("sb-rail") === "1"); } catch {} }, []);
+  const toggleRail = () => setRail((r) => { try { localStorage.setItem("sb-rail", r ? "0" : "1"); } catch {} return !r; });
   useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)), []);
   const { billing } = useBilling();
   const { d: demand } = useDemand();
@@ -79,7 +82,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   useLayoutEffect(() => {
     const el = navRef.current?.querySelector<HTMLElement>('a[aria-current="page"]');
     setMark(el ? { top: el.offsetTop, h: el.offsetHeight } : null);
-  }, [path, ready, profile, demand?.eventsCount]);
+  }, [path, ready, profile, demand?.eventsCount, rail]);
 
   if (user && needsVerification) return <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}><VerifyEmail /></div>;
   if (loading || !user || !ready || !profile) {
@@ -100,13 +103,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const badge = (b?: Item["badge"]) => {
     if (b === "events" && demand?.eventsCount) return <span className="sb-badge">{demand.eventsCount}</span>;
     if (b === "inbox" && waiting) return <span className="sb-badge hot">{waiting}</span>;
-    if (b === "plan") return <span className="sb-plan"><PlanBadge billing={billing} /></span>;
     return null;
   };
   const live = !!demand?.published;
   const paid = billing?.plan === "essential" || billing?.plan === "pro";
   const plan = billing?.enabled ? (paid ? PLAN_INFO[billing.plan as "essential" | "pro"] : PLAN_INFO.trial) : null;
   const used = plan ? Math.min(1, guests.length / plan.guests) : 0;
+  const daysLeft = billing?.plan === "trial" && billing.trialEndsAt ? Math.max(0, Math.ceil((new Date(billing.trialEndsAt).getTime() - Date.now()) / 864e5)) : null;
   const planLine = !billing?.enabled ? "" : billing.plan === "expired" ? "Trial ended" : billing.plan === "trial" ? timeLeft(billing.trialEndsAt) : billing.subscription?.cancelAtPeriodEnd ? `Ends ${billing.subscription.renewsAt ? new Date(billing.subscription.renewsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "soon"}` : billing.subscription?.renewsAt ? `Renews ${new Date(billing.subscription.renewsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "Monthly";
 
   // The welcome screen is a focused room: no menu to wander off into while the page is being built.
@@ -140,57 +143,69 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="shell">
+    <div className={rail ? "shell is-rail" : "shell"}>
       <div className="shell-wide">
         {demo && <div style={{ background: "var(--butter)", color: "#6b4a0f", fontSize: 13, textAlign: "center", padding: "8px 16px" }}>Demo mode: add your Firebase keys to .env.local to turn on real accounts.</div>}
         <div className={billing?.plan === "trial" ? "mb-only" : undefined}><BillingBanner billing={billing} /></div>
       </div>
 
       <aside className="sb" aria-label="Studio">
-        <div className="sb-top"><Logo href="/" size={17} /></div>
-        <Link href="/hotel-page" className="sb-hotel">
-          {demand?.cover ? <span className="sb-photo" style={{ backgroundImage: `url(${demand.cover})` }} aria-hidden /> : <span className="sb-mono" aria-hidden>{hotelInitial}</span>}
-          <span style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-            <b>{hotelName}</b>
-            <span className={live ? "sb-live on" : "sb-live"}><i />{live ? `Live${town ? ` · ${town}` : ""}` : "Page not live yet"}</span>
-          </span>
-        </Link>
-        <button type="button" className="sb-search" onClick={() => setCmd(true)}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-          <span>Search or jump to…</span><kbd>{mac ? "⌘" : "Ctrl"} K</kbd>
+        <button type="button" className="sb-tog" onClick={toggleRail} aria-expanded={!rail} aria-label={rail ? "Expand sidebar" : "Collapse sidebar"} title={rail ? "Expand sidebar" : "Collapse sidebar"}>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 6l-6 6 6 6" /></svg>
         </button>
-        <nav ref={navRef} className="sb-nav" aria-label="App">
-          {mark && <span className="sb-mark" style={{ transform: `translateY(${mark.top}px)`, height: mark.h }} aria-hidden />}
-          {groups.map((g) => (
-            <div key={g.title} className="sb-group">
-              <span className="sb-title">{g.title}</span>
-              {g.items.map((it) => (
-                <Link key={it.href} href={it.href} className="sb-link" aria-current={isActive(it.href) ? "page" : undefined}>
-                  <Ico d={it.icon} /><span className="sb-label">{it.label}</span>{badge(it.badge)}
-                </Link>
-              ))}
-            </div>
-          ))}
-          <a href="/contact" className="sb-link"><Ico d={I.help} /><span className="sb-label">Help &amp; support</span></a>
-        </nav>
-        <div className="sb-foot">
-          {plan && (
-            <div className="sb-plancard">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}><b>{billing?.plan === "expired" ? "No plan" : plan.name}</b><span className="muted" style={{ fontSize: 12 }}>{planLine}</span></div>
-              <div className="sb-use"><span>Guests</span><span><b>{guests.length.toLocaleString("en-US")}</b> of {plan.guests.toLocaleString("en-US")}</span></div>
-              <div className="sb-bar"><i style={{ width: `${Math.max(2, used * 100)}%` }} /></div>
-              <Link href="/billing" className={billing?.plan === "pro" ? "btn btn-o btn-sm" : "btn btn-meadow btn-sm"} style={{ width: "100%" }}>{billing?.plan === "pro" ? "Manage plan" : "Upgrade plan"}</Link>
-            </div>
-          )}
-          <div className="sb-me" data-acct ref={acct}>
-            <button type="button" className="sb-mebtn" onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu}>
-              {avatar(32)}
-              <span style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", textAlign: "left" }}>
-                <b>{user.name || profile.name}</b><span className="muted">{user.email}</span>
-              </span>
-              <Chevron />
+        <div className="sb-in">
+          <div className="sb-top">
+            <a href="/" className="sb-logo" aria-label="boutiquehotelscmo home"><LogoMark size={28} /><span className="sb-fade"><Wordmark size={17} /></span></a>
+            <button type="button" className="sb-find sb-fade" onClick={() => setCmd(true)} aria-label={`Search (${mac ? "⌘" : "Ctrl"} K)`} title={`Search · ${mac ? "⌘" : "Ctrl"} K`}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
             </button>
-            {menu && <div className="sb-menu-up">{menuBox}</div>}
+          </div>
+          <Link href="/hotel-page" className="sb-hotel" data-tip={hotelName}>
+            {demand?.cover ? <span className="sb-photo" style={{ backgroundImage: `url(${demand.cover})` }} aria-hidden /> : <span className="sb-mono" aria-hidden>{hotelInitial}</span>}
+            <span className="sb-fade" style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+              <b>{hotelName}</b>
+              <span className={live ? "sb-live on" : "sb-live"}><i />{live ? `Live${town ? ` · ${town}` : ""}` : "Page not live yet"}</span>
+            </span>
+          </Link>
+          <nav ref={navRef} className="sb-nav" aria-label="App">
+            {mark && <span className="sb-mark" style={{ transform: `translateY(${mark.top}px)`, height: mark.h }} aria-hidden />}
+            {groups.map((g, gi) => (
+              <div key={gi} className="sb-group">
+                {g.title && <span className="sb-title"><span className="sb-fade">{g.title}</span></span>}
+                {g.items.map((it) => {
+                  const b = badge(it.badge);
+                  return (
+                    <Link key={it.href} href={it.href} className={b ? "sb-link has-dot" : "sb-link"} data-hot={it.badge === "inbox" ? "1" : undefined} data-tip={it.label} aria-current={isActive(it.href) ? "page" : undefined}>
+                      <Ico d={it.icon} s={19} /><span className="sb-label sb-fade">{it.label}</span>{b && <span className="sb-fade">{b}</span>}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
+          </nav>
+          <div className="sb-foot">
+            {plan && (
+              <>
+                <div className="sb-plancard sb-fade">
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}><b>{billing?.plan === "expired" ? "Trial ended" : plan.name}</b>{planLine && billing?.plan !== "expired" && <span className={billing?.plan === "trial" ? "sb-left" : "muted"} style={{ fontSize: 12 }}>{planLine}</span>}</div>
+                  <div className="sb-bar" title={`${guests.length.toLocaleString("en-US")} of ${plan.guests.toLocaleString("en-US")} guests`}><i style={{ width: `${Math.max(2, used * 100)}%` }} /></div>
+                  <Link href="/billing" className={billing?.plan === "pro" ? "btn btn-o btn-sm" : "btn btn-meadow btn-sm"} style={{ width: "100%" }}>{billing?.plan === "pro" ? "Manage plan" : "Upgrade plan"}</Link>
+                </div>
+                <Link href="/billing" className="sb-tile" data-tip={billing?.plan === "pro" ? "Manage plan" : "Upgrade plan"} aria-label={billing?.plan === "pro" ? "Manage plan" : `Upgrade plan${daysLeft != null ? `, ${daysLeft} days of trial left` : ""}`}>
+                  {daysLeft != null ? <><b>{daysLeft}d</b><span>TRIAL</span></> : <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={I.billing} /></svg>}
+                </Link>
+              </>
+            )}
+            <div className="sb-me" data-acct ref={acct}>
+              <button type="button" className="sb-mebtn" onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu} aria-label="Account menu">
+                {avatar(40)}
+                <span className="sb-fade" style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", textAlign: "left", gap: 1 }}>
+                  <b>{user.name || profile.name}</b><span className="muted">{user.email}</span>
+                </span>
+                <svg className="sb-fade" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+              </button>
+              {menu && <div className="sb-menu-up">{menuBox}</div>}
+            </div>
           </div>
         </div>
       </aside>
@@ -200,7 +215,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <button type="button" className="mb-search" onClick={() => setCmd(true)} aria-label="Search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg></button>
         <div data-acct style={{ position: "relative" }}>
           <button type="button" className="acct-btn" onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu}>
-            <PlanBadge billing={billing} />{avatar(32)}<Chevron />
+            <PlanBadge billing={billing} />{avatar(32)}
           </button>
           {menu && <div className="mb-menu">{menuBox}</div>}
         </div>
