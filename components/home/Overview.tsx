@@ -54,7 +54,7 @@ export function ClicksChart({ months }: { months: Month[] }) {
   const prevTotal = prevRows ? prevRows.reduce((a, r) => a + r.clicks, 0) : 0;
   const change = prevRows && prevTotal ? Math.round(((total - prevTotal) / prevTotal) * 100) : null;
   const top = niceTop(Math.max(...rows.map((r) => r.clicks), ...(prevRows || []).map((r) => r.clicks), 1));
-  const W = 600, H = 220;
+  const W = 600, H = 190;
   const pts = rows.map((r, i): [number, number] => [(i * W) / Math.max(1, rows.length - 1), H - (r.clicks / top) * H]);
   const line = smooth(pts);
   const prev = prevRows ? smooth(prevRows.map((r, i): [number, number] => [(i * W) / Math.max(1, prevRows.length - 1), H - (r.clicks / top) * H])) : "";
@@ -104,7 +104,7 @@ export function Sources({ sources, slug }: { sources: { event: number; page: num
           <div key={l} className="ov-src"><i style={{ background: c }} /><span>{l}</span><b className="ov-num">{n(v)}</b><em className="ov-num">{tot ? Math.round((v / tot) * 100) : 0}%</em></div>
         ))}
       </div>
-      {slug && <a href={`/stays/hotel/${slug}`} target="_blank" rel="noopener" className="ov-link" style={{ marginTop: "auto", paddingTop: 14 }}>View hotel page ↗</a>}
+      {slug && <a href={`/stays/hotel/${slug}`} target="_blank" rel="noopener" className="ov-link ov-link-hit" style={{ marginTop: 10 }}>View hotel page ↗</a>}
     </section>
   );
 }
@@ -117,7 +117,7 @@ export function DemandTable({ events, count, ready, live }: { events: NearEvent[
     <section className="ov-card ov-table">
       <div className="ov-head ov-pad" style={{ paddingBottom: 14 }}>
         <div><h2 className="ov-h">Demand nearby</h2><p className="ov-sub">{count ? <><span className="ov-num">{n(count)}</span> events near you in the next 90 days</> : live ? "Finding events near you. New ones show up within a day." : "Publish your hotel page to start tracking events."}</p></div>
-        <Link href="/events" className="ov-link">Open calendar →</Link>
+        <Link href="/events" className="ov-link ov-link-hit">Open calendar →</Link>
       </div>
       {!ready ? <div className="ov-skel" /> : rows.length > 0 && (
         <div style={{ overflowX: "auto" }}>
@@ -128,9 +128,9 @@ export function DemandTable({ events, count, ready, live }: { events: NearEvent[
                 <tr key={e.slug}>
                   <td className="ov-num ov-dim" style={{ whiteSpace: "nowrap" }}>{dayLabel(e.date)}{e.time ? ` · ${clock(e.time)}` : ""}</td>
                   <td><a href={`/stays/events/${e.slug}`} target="_blank" rel="noopener" className="ov-ev">{e.name}</a><span className="ov-tag">{kind(e.segment)}</span></td>
-                  <td className="ov-dim">{e.venue}</td>
+                  <td className="ov-dim ov-venue" title={e.venue}>{e.venue}</td>
                   <td className="ov-num ov-dim" style={{ textAlign: "right", whiteSpace: "nowrap" }}>{e.miles != null ? distShort(e.miles, e.country) : "—"}</td>
-                  <td style={{ textAlign: "right" }}><Link href={eventEmailHref(e)} className="ov-ghost">Draft email</Link></td>
+                  <td style={{ textAlign: "right" }}><Link href={eventEmailHref(e)} className="ov-ghost ov-ghost-s" aria-label={`Draft an email about ${e.name}`}>Draft email</Link></td>
                 </tr>
               ))}
             </tbody>
@@ -153,11 +153,11 @@ export function SetupCard({ steps, todos }: { steps: Step[]; todos: Step[] }) {
       {setup && <div className="ov-prog" aria-hidden><i style={{ width: `${(done / steps.length) * 100}%` }} /></div>}
       {list.length === 0 ? <p className="ov-sub" style={{ marginTop: 12 }}>You're all caught up.</p> : (
         <div className="ov-steps">
-          {list.map((s) => (
-            <Link key={s.title} href={s.href} className={s.done ? "ov-step done" : "ov-step"}>
+          {list.map((s, i) => (
+            <Link key={s.title} href={s.href} className={s.done ? "ov-step done" : setup && i === list.findIndex((x) => !x.done) ? "ov-step next" : "ov-step"}>
               <span className={s.done ? "ov-tick on" : s.hot ? "ov-tick hot" : "ov-tick"} aria-hidden>{s.done && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5 9-10" /></svg>}</span>
               <span className="ov-step-t"><b>{s.title}</b><span>{s.sub}</span></span>
-              {!s.done && <span className="ov-chev" aria-hidden>›</span>}
+              {!s.done && (setup && i === list.findIndex((x) => !x.done) ? <span className="ov-start">Start</span> : <span className="ov-chev" aria-hidden>›</span>)}
             </Link>
           ))}
         </div>

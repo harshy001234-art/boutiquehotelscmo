@@ -90,14 +90,15 @@ export default function Dashboard() {
 
       <KpiStrip items={metrics} />
 
-      <div className="ov-row">
-        {!demand ? <section className="ov-card"><div className="ov-skel" style={{ height: 320 }} /></section> : <ClicksChart months={chartMonths} />}
-        <Sources sources={demand?.sources || { event: 0, page: 0, other: 0 }} slug={demand?.slug || null} />
-      </div>
-
-      <div className="ov-row">
-        <DemandTable events={near?.events || []} count={demand?.eventsCount || 0} ready={!!near} live={live} />
-        <SetupCard steps={steps} todos={todos} />
+      <div className="ov-cols">
+        <div className="ov-col">
+          {!demand ? <section className="ov-card"><div className="ov-skel" style={{ height: 300 }} /></section> : <ClicksChart months={chartMonths} />}
+          <DemandTable events={near?.events || []} count={demand?.eventsCount || 0} ready={!!near} live={live} />
+        </div>
+        <div className="ov-col">
+          <SetupCard steps={steps} todos={todos} />
+          <Sources sources={demand?.sources || { event: 0, page: 0, other: 0 }} slug={demand?.slug || null} />
+        </div>
       </div>
 
       <MetricDrawer kind={drawer} onClose={() => setDrawer(null)} eventsCount={demand?.eventsCount || 0} />

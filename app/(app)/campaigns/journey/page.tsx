@@ -73,7 +73,7 @@ export default function JourneyPage() {
                 </button>
                 <div style={{ flex: "1 1 220px", minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
                   <b style={{ fontWeight: 600, fontSize: 15 }}>{info.title}</b>
-                  <span style={{ fontSize: 12.5, color: st.on ? "#1d6b3f" : "#6b7a7a" }}>{st.on ? `On · ${info.when(st.days)}` : "Off"}</span>
+                  <span style={{ fontSize: 12.5, color: st.on ? "#1d6b3f" : "#5a6969" }}>{st.on ? `On · ${info.when(st.days)}` : "Off"}</span>
                 </div>
                 <select className="input" value={st.days} onChange={(e) => setStep(id, { days: Number(e.target.value) })} style={{ width: "auto", minHeight: 38 }} aria-label={`When to send: ${info.title}`}>
                   {info.dayOptions.map((d) => <option key={d} value={d}>{info.when(d)}</option>)}
