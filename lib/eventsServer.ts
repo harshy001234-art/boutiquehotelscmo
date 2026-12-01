@@ -6,9 +6,10 @@
  * Events: ESPN public scoreboards (no key), plus SeatGeek / Ticketmaster when keys are set. Locations: OpenStreetMap Nominatim, cached.
  */
 import { createHash } from "crypto";
+import { safeRead } from "./staysServer";
 import { unstable_cache, revalidateTag } from "next/cache";
 import { adminDb } from "./firebaseAdmin";
-import { publishedListings } from "./staysServer";
+import { publishedListingsStrict } from "./staysServer";
 import tzlookup from "@photostructure/tz-lookup";
 import { COUNTRIES, countryName, isUS, parseCountry, slugify, type Listing } from "./stays";
 
@@ -236,7 +237,8 @@ export async function runEventRadar(force = false) {
   if (!force && Date.now() - last < 20 * 3600_000) return { skipped: "ran recently" };
   await state.set({ running: Date.now() }, { merge: true });
 
-  const listings = await publishedListings();
+  // Strict read: if the database is unavailable, stop here rather than treat it as "no hotels" and clear every event.
+  const listings = await publishedListingsStrict();
   const hotels: (Geo & { slug: string; city: string; state: string; country: string })[] = [];
   for (const l of listings) { const g = await geoFor(l).catch(() => null); if (g) hotels.push({ ...g, slug: l.slug, city: l.town, state: l.state, country: l.country || "US" }); }
   if (!hotels.length) { // nothing published: clear old event pages; no lock, so it runs again as soon as a hotel publishes
@@ -297,17 +299,19 @@ export async function runEventRadar(force = false) {
 }
 
 /* ---------- public reads ---------- */
-export const upcomingEvents = unstable_cache(async () => {
+const upcomingEventsCached = unstable_cache(async () => {
   const d = db(); if (!d) return [] as StayEvent[];
   const snap = await d.collection("events").where("at", ">=", Date.now() - 864e5).orderBy("at").limit(1000).get();
   return snap.docs.map((x) => x.data() as StayEvent);
 }, ["events-upcoming"], { revalidate: 1800, tags: [EVENTS_TAG] });
 
-export const eventBySlug = unstable_cache(async (slug: string) => {
+const eventBySlugCached = unstable_cache(async (slug: string) => {
   const d = db(); if (!d || !/^[a-z0-9-]{1,100}$/.test(slug)) return null;
   return ((await d.collection("events").doc(slug).get()).data() as StayEvent | undefined) || null;
 }, ["events-one"], { revalidate: 1800, tags: [EVENTS_TAG] });
 
+export const upcomingEvents = () => safeRead(() => upcomingEventsCached(), [] as StayEvent[]);
+export const eventBySlug = (slug: string) => safeRead(() => eventBySlugCached(slug), null as StayEvent | null);
 export const eventsForHotel = async (slug: string, n = 6) => (await upcomingEvents()).filter((e) => e.at > Date.now() && e.hotels.some((h) => h.slug === slug)).slice(0, n);
 
 /** Diagnostics: what each source finds around a point, without saving anything. */

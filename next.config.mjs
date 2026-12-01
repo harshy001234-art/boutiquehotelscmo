@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Hostinger build machines report 60+ CPUs; a few workers are enough and use far less memory.
+  experimental: { cpus: 4 },
   async headers() {
     return [
       {

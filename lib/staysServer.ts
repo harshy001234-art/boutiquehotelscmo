@@ -134,14 +134,14 @@ export async function removePhoto(uid: string, id: string) {
 
 /* ---------- Public reads (cached; saving revalidates the "stays" tag) ---------- */
 
-export const publishedListings = unstable_cache(async () => {
+const publishedListingsCached = unstable_cache(async () => {
   const d = adminDb();
   if (!d) return [] as Listing[];
   const snap = await d.collection("listings").where("published", "==", true).get();
   return snap.docs.map((x) => x.data() as Listing).sort((a, b) => (b.publishedAt || 0) - (a.publishedAt || 0));
 }, ["stays-published"], { revalidate: 300, tags: [STAYS_TAG] });
 
-export const listingBySlug = unstable_cache(async (slug: string) => {
+const listingBySlugCached = unstable_cache(async (slug: string) => {
   const d = adminDb();
   if (!d || !/^[a-z0-9-]{1,80}$/.test(slug)) return null;
   const s = await d.collection("listings").doc(slug).get();
@@ -226,3 +226,15 @@ export async function enquire(input: EnquiryInput, ip: string, site: string) {
   await brevoSend(email, `Your enquiry to ${l.name}`, `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a"><p>Hi ${esc(name.split(" ")[0])},</p><p>Your enquiry has been sent to <b>${esc(l.name)}</b> in ${esc(placeName(l))}. They'll reply to you directly at this address.</p>${lines ? `<p>${lines}</p>` : ""}<p style="background:#f7f6f2;padding:12px;border-radius:10px;white-space:pre-wrap">${esc(message)}</p><p style="font-size:13px;color:#5c7070">Sent from <a href="${site}/stays/hotel/${l.slug}">${esc(l.name)}'s page</a> on boutiquehotelscmo. We never charge a booking fee.</p></div>`, { name: l.name, replyTo: profile.replyEmail || to || undefined }).catch((e) => console.error("stays confirm", e));
   return { ok: true };
 }
+
+/** Never read the database while the site is being built (each build worker would read everything, which uses up the daily quota),
+ *  and never let a database hiccup take a page down: empty results instead, and they are not cached. */
+export const duringBuild = () => process.env.NEXT_PHASE === "phase-production-build";
+export async function safeRead<T>(fn: () => Promise<T>, empty: T): Promise<T> {
+  if (duringBuild()) return empty;
+  try { return await fn(); } catch (e) { console.error("db read", (e as Error).message); return empty; }
+}
+export const publishedListings = () => safeRead(() => publishedListingsCached(), [] as Listing[]);
+export const listingBySlug = (slug: string) => safeRead(() => listingBySlugCached(slug), null as Listing | null);
+/** For jobs that change data (the event radar): errors are thrown, never read as an empty list. */
+export const publishedListingsStrict = () => publishedListingsCached();

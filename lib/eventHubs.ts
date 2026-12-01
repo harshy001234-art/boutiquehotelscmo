@@ -6,6 +6,7 @@
  *  - "where to stay for <event> on <date>"          → /stays/events/{event} (already)
  * Pages only exist while there are real upcoming events and real hotels; no filler text.
  */
+import { safeRead } from "./staysServer";
 import { unstable_cache } from "next/cache";
 import { adminDb } from "./firebaseAdmin";
 import { EVENTS_TAG, miles, upcomingEvents, type StayEvent } from "./eventsServer";
@@ -31,7 +32,7 @@ export function homeTeam(e: StayEvent) {
   return home.length > 3 && home.length < 50 ? home : null;
 }
 
-export const eventHubs = unstable_cache(async () => {
+const eventHubsCached = unstable_cache(async () => {
   const now = Date.now();
   const all = (await upcomingEvents()).filter((e) => e.at > now);
   const venues = new Map<string, Venue>(), teams = new Map<string, Team>(), cities = new Map<string, City>();
@@ -53,7 +54,7 @@ export const eventHubs = unstable_cache(async () => {
 }, ["event-hubs"], { revalidate: 1800, tags: [EVENTS_TAG] });
 
 /** Published hotels with their saved coordinates. */
-export const hotelsWithGeo = unstable_cache(async () => {
+const hotelsWithGeoCached = unstable_cache(async () => {
   const d = adminDb(); if (!d) return [] as (Listing & { lat: number; lng: number })[];
   const ls = await publishedListings();
   if (!ls.length) return [];
@@ -67,3 +68,6 @@ export async function hotelsNear(lat: number, lng: number, maxMi = 20) {
 
 /** Walking / transit hint from straight-line distance (honest, rough). */
 export const reach = (mi: number) => (mi <= 0.6 ? `about ${Math.max(3, Math.round(mi * 20))} min on foot` : mi <= 1.5 ? `about ${Math.round(mi * 20)} min on foot, or a short taxi` : mi <= 6 ? "a short taxi or transit ride" : "a drive or train ride");
+
+export const hotelsWithGeo = () => safeRead(() => hotelsWithGeoCached(), [] as Awaited<ReturnType<typeof hotelsWithGeoCached>>);
+export const eventHubs = () => safeRead(() => eventHubsCached(), { venues: [], teams: [], cities: [] } as unknown as Awaited<ReturnType<typeof eventHubsCached>>);
