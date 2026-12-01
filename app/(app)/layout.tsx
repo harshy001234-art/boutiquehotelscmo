@@ -11,6 +11,7 @@ import { VerifyEmail } from "@/components/auth/VerifyEmail";
 import { useDemand } from "@/lib/useDemand";
 import { useGuests, useLeads } from "@/lib/store";
 import { CommandMenu } from "@/components/CommandMenu";
+import { Chevron } from "@/components/ui/Button";
 
 const I = {
   home: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
@@ -178,7 +179,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}><b>{billing?.plan === "expired" ? "No plan" : plan.name}</b><span className="muted" style={{ fontSize: 12 }}>{planLine}</span></div>
               <div className="sb-use"><span>Guests</span><span><b>{guests.length.toLocaleString("en-US")}</b> of {plan.guests.toLocaleString("en-US")}</span></div>
               <div className="sb-bar"><i style={{ width: `${Math.max(2, used * 100)}%` }} /></div>
-              <Link href="/billing" className={billing?.plan === "pro" ? "btn btn-o btn-sm" : "btn btn-meadow btn-sm"} style={{ width: "100%", minHeight: 34 }}>{billing?.plan === "pro" ? "Manage plan" : "Upgrade plan"}</Link>
+              <Link href="/billing" className={billing?.plan === "pro" ? "btn btn-o btn-sm" : "btn btn-meadow btn-sm"} style={{ width: "100%" }}>{billing?.plan === "pro" ? "Manage plan" : "Upgrade plan"}</Link>
             </div>
           )}
           <div className="sb-me" data-acct ref={acct}>
@@ -187,7 +188,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               <span style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", textAlign: "left" }}>
                 <b>{user.name || profile.name}</b><span className="muted">{user.email}</span>
               </span>
-              <Ico d={I.more} />
+              <Chevron />
             </button>
             {menu && <div className="sb-menu-up">{menuBox}</div>}
           </div>
@@ -199,7 +200,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <button type="button" className="mb-search" onClick={() => setCmd(true)} aria-label="Search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg></button>
         <div data-acct style={{ position: "relative" }}>
           <button type="button" className="acct-btn" onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu}>
-            <PlanBadge billing={billing} />{avatar(32)}
+            <PlanBadge billing={billing} />{avatar(32)}<Chevron />
           </button>
           {menu && <div className="mb-menu">{menuBox}</div>}
         </div>

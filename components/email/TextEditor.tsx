@@ -19,7 +19,7 @@ export function TextEditor({ c, onChange, onReset }: { c: LetterContent; onChang
           <textarea className="input" rows={4} style={{ ...small, minHeight: 0 }} value={p} onChange={(e) => set("paragraphs", c.paragraphs.map((x, j) => (j === i ? e.target.value : x)))} />
         </label>
       ))}
-      {c.paragraphs.length < 4 && <button type="button" className="btn btn-o btn-sm" style={{ minHeight: 36, alignSelf: "flex-start" }} onClick={() => set("paragraphs", [...c.paragraphs, "A new paragraph."])}>+ Add paragraph</button>}
+      {c.paragraphs.length < 4 && <button type="button" className="btn btn-o btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => set("paragraphs", [...c.paragraphs, "A new paragraph."])}>+ Add paragraph</button>}
       <div style={{ borderTop: "1px solid #f0eee8", paddingTop: 12, display: "flex", flexDirection: "column", gap: 12 }}>
         <span className="label">Offer box</span>
         <label className="field">Offer name<input className="input" style={small} value={c.offerTitle ?? ""} onChange={(e) => set("offerTitle", e.target.value)} /></label>
@@ -34,7 +34,7 @@ export function TextEditor({ c, onChange, onReset }: { c: LetterContent; onChang
         <label className="field">Button text<input className="input" style={small} value={c.cta} onChange={(e) => set("cta", e.target.value)} /></label>
         <label className="field">P.S. <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>leave empty to hide</span><input className="input" style={small} value={c.ps ?? ""} onChange={(e) => set("ps", e.target.value || undefined)} /></label>
       </div>
-      {onReset && <button type="button" className="btn btn-o btn-sm" style={{ minHeight: 36, alignSelf: "flex-start" }} onClick={onReset}>Reset to original text</button>}
+      {onReset && <button type="button" className="btn btn-o btn-sm" style={{ alignSelf: "flex-start" }} onClick={onReset}>Reset to original text</button>}
     </div>
   );
 }

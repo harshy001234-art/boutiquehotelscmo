@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/PageHeader";
 import Link from "next/link";
 import { Notice } from "@/components/Notice";
@@ -27,6 +28,7 @@ export default function HotelPageEditor() {
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
   const [uploading, setUploading] = useState<string>("");
+  const [upPct, setUpPct] = useState<number | null>(null);
   const file = useRef<HTMLInputElement>(null);
 
   const api = async (action: string, extra: object = {}) => {
@@ -54,18 +56,18 @@ export default function HotelPageEditor() {
     let photos = [...(l.photos || [])];
     for (const [i, f] of [...files].entries()) {
       if (photos.length >= 12) { setMsg({ t: "You can add up to 12 photos.", bad: true }); break; }
-      setUploading(`Adding photo ${i + 1} of ${files.length}…`);
+      setUploading(`Adding photo ${i + 1} of ${files.length}…`); setUpPct((i / files.length) * 100 + 4);
       try { const data = await shrink(f); const p = await api("photo", { data, alt: "" }); photos = [...photos, p]; setL((cur) => ({ ...cur!, photos })); }
       catch (e) { setMsg({ t: (e as Error).message, bad: true }); }
     }
-    setUploading(""); if (file.current) file.current.value = "";
+    setUpPct(100); setUploading(""); setTimeout(() => setUpPct(null), 400); if (file.current) file.current.value = "";
   };
   const removePhoto = async (id: string) => { try { const d = await api("removePhoto", { id }); setL({ ...l, photos: d.photos, published: d.published }); } catch (e) { setMsg({ t: (e as Error).message, bad: true }); } };
   const makeCover = (id: string) => { const ph = l.photos || []; const p = ph.find((x) => x.id === id)!; set({ photos: [p, ...ph.filter((x) => x.id !== id)] }); };
   const publish = async (on: boolean) => {
     setBusy("publish"); setMsg(null);
-    try { const s = await save(true); if (!s) return; await api("publish", { on }); setL({ ...s, published: on }); setMsg({ t: on ? "Your page is live." : "Your page is hidden from travelers." }); }
-    catch (e) { setMsg({ t: (e as Error).message, bad: true }); } finally { setBusy(""); }
+    try { const s = await save(true); if (!s) return false; await api("publish", { on }); setL({ ...s, published: on }); setMsg({ t: on ? "Your page is live." : "Your page is hidden from travelers." }); }
+    finally { setBusy(""); }
   };
 
   const problems = publishProblems(l);
@@ -148,7 +150,7 @@ export default function HotelPageEditor() {
       <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
           <h2 style={{ fontSize: 20 }}>Photos <span className="muted" style={{ fontSize: 14, fontWeight: 400 }}>{(l.photos || []).length}/12 · at least 3</span></h2>
-          <button className="btn btn-o btn-sm" disabled={!!uploading} onClick={() => file.current?.click()}>{uploading || "+ Add photos"}</button>
+          <Button variant="outline" size="sm" progress={upPct} progressLabel="Uploading" disabled={(l.photos || []).length >= 12} disabledReason="12 photos is the most. Remove one to add another." onClick={() => file.current?.click()}>+ Add photos</Button>
           <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => upload(e.target.files)} />
         </div>
         <p className="muted" style={{ fontSize: 13 }}>Use photos you own. The first one is your cover. We shrink them for fast loading.</p>
@@ -176,7 +178,7 @@ export default function HotelPageEditor() {
         <h2 style={{ fontSize: 20 }}>What kind of stay <span className="muted" style={{ fontSize: 14, fontWeight: 400 }}>Pick up to 5</span></h2>
         <div className="chips">{COLLECTIONS.map((c) => <button key={c.id} type="button" className="chip-btn" aria-pressed={(l.collections || []).includes(c.id)} onClick={() => toggle("collections", c.id, 5)}>{c.label}</button>)}</div>
         <h2 style={{ fontSize: 20, marginTop: 6 }}>Amenities</h2>
-        <div className="chips">{AMENITIES.map((a) => <button key={a} type="button" className="chip-btn" aria-pressed={(l.amenities || []).includes(a)} onClick={() => toggle("amenities", a, 20)} style={{ minHeight: 34, fontSize: 13 }}>{a}</button>)}</div>
+        <div className="chips">{AMENITIES.map((a) => <button key={a} type="button" className="chip-btn" aria-pressed={(l.amenities || []).includes(a)} onClick={() => toggle("amenities", a, 20)} style={{ fontSize: 13 }}>{a}</button>)}</div>
       </section>
 
       <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 10 }}>
@@ -189,10 +191,10 @@ export default function HotelPageEditor() {
       <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 12, position: "sticky", bottom: 12, zIndex: 5 }}>
         {!l.published && problems.length > 0 && <div style={{ fontSize: 14 }}><b style={{ fontWeight: 500 }}>Before you publish:</b><ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>{problems.map((p) => <li key={p} className="muted">{p}</li>)}</ul></div>}
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-          <button className="btn btn-o" disabled={!!busy} onClick={() => save()}>{busy === "save" ? "Saving…" : "Save"}</button>
+          <Button variant="outline" disabled={!!busy && busy !== "save"} onClick={async () => (await save()) ? true : false} loadingLabel="Saving…" successLabel="Saved">Save</Button>
           {l.published
-            ? <><a className="btn" href={`/stays/hotel/${l.slug}`} target="_blank" rel="noopener noreferrer">View your page</a><button className="auth-link" disabled={!!busy} onClick={() => publish(false)}>Hide page</button></>
-            : <button className="btn" disabled={!!busy || problems.length > 0} onClick={() => publish(true)}>{busy === "publish" ? "Publishing…" : "Publish my page"}</button>}
+            ? <><a className="btn" href={`/stays/hotel/${l.slug}`} target="_blank" rel="noopener noreferrer">View your page</a><Button variant="quiet" disabled={!!busy} confirm="Tap again to hide it" onClick={() => publish(false)} loadingLabel="Hiding…" successLabel="Hidden" errorText={(e) => `${(e as Error).message || "Couldn't hide it."} Try again.`}>Hide page</Button></>
+            : <Button disabled={(!!busy && busy !== "publish") || problems.length > 0} disabledReason={problems.length ? "Fix the items above first." : undefined} onClick={() => publish(true)} loadingLabel="Publishing…" successLabel="Live" errorText={(e) => `${(e as Error).message || "Couldn't publish."} Try again.`}>Publish my page</Button>}
           {msg && <span className={msg.bad ? "error" : "notice"} role="status">{msg.t}</span>}
         </div>
       </section>

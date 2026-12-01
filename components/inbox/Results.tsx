@@ -21,7 +21,7 @@ export function Results({ leads, rate }: { leads: Lead[]; rate: number }) {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <h2 style={{ fontSize: 22 }}>Results · {ps[which].label}</h2>
           <div className="chips">
-            {(["month", "last", "90"] as const).map((k) => <button key={k} className="chip-btn" aria-pressed={which === k} onClick={() => setWhich(k)} style={{ minHeight: 34, fontSize: 13 }}>{k === "month" ? "This month" : k === "last" ? "Last month" : "90 days"}</button>)}
+            {(["month", "last", "90"] as const).map((k) => <button key={k} className="chip-btn" aria-pressed={which === k} onClick={() => setWhich(k)} style={{ fontSize: 13 }}>{k === "month" ? "This month" : k === "last" ? "Last month" : "90 days"}</button>)}
           </div>
         </div>
         {r.enquiries === 0 ? (

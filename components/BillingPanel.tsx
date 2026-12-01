@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@/components/ui/Button";
 import { useEffect, useRef, useState } from "react";
 import { PLAN_INFO, timeLeft, useBilling, type ClientBilling } from "@/lib/useBilling";
 
@@ -56,7 +57,8 @@ export function BillingPanel() {
   if (!billing.enabled) return <p className="muted" style={{ fontSize: 14 }}>Billing isn&apos;t switched on yet. Every feature is open for now.</p>;
 
   const paid = billing.plan === "essential" || billing.plan === "pro";
-  const act = async (key: string, fn: () => Promise<string>) => { setBusy(key); setMsg(""); const e = await fn(); if (e) { setMsg(e); setBusy(""); } };
+  // On success the page leaves for checkout, so the spinner stays; on failure the button says why.
+  const act = async (key: string, fn: () => Promise<string>) => { setBusy(key); setMsg(""); const e = await fn(); if (e) { setBusy(""); throw new Error(e); } await new Promise(() => undefined); };
 
   const fmt = (d?: string | null) => d ? new Date(d).toLocaleDateString("en-US", { month: "long", day: "numeric" }) : "";
   const sub = billing.subscription;
@@ -86,7 +88,7 @@ export function BillingPanel() {
 
       {paid ? (
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => act("portal", portal)}>{busy === "portal" ? "Opening…" : "Manage billing"}</button>
+          <Button size="sm" disabled={!!busy && busy !== "portal"} onClick={() => act("portal", portal)} loadingLabel="Opening…" errorText={(e) => `${(e as Error).message} Try again, or email us.`}>Manage billing</Button>
           <a href="/contact" className="btn btn-o btn-sm">Change plan</a>
         </div>
       ) : (
@@ -101,7 +103,7 @@ export function BillingPanel() {
                 <span style={{ display: "flex", flexDirection: "column", gap: 8, margin: "4px 0 6px" }}>
                   {p.feat.map((f) => <span key={f} style={{ display: "flex", gap: 8, fontSize: 14, lineHeight: 1.35 }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2.4" aria-hidden style={{ flex: "none", marginTop: 1 }}><path d="M5 12l5 5 9-10" /></svg>{f}</span>)}
                 </span>
-                <button type="button" className={pro ? "btn btn-sm" : "btn btn-o btn-sm"} style={{ marginTop: "auto" }} disabled={!!busy} onClick={() => act(p.id, () => checkout(p.id))}>{busy === p.id ? "Opening checkout…" : `Choose ${PLAN_INFO[p.id].name}`}</button>
+                <Button size="sm" variant={pro ? "primary" : "outline"} style={{ marginTop: "auto" }} disabled={!!busy && busy !== p.id} disabledReason={busy && busy !== p.id ? "Opening the other plan's checkout…" : undefined} onClick={() => act(p.id, () => checkout(p.id))} loadingLabel="Opening checkout…" errorText={(e) => `${(e as Error).message} Try again in a moment.`}>{`Choose ${PLAN_INFO[p.id].name}`}</Button>
               </div>
             );
           })}

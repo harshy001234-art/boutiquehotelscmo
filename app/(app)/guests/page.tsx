@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
@@ -22,10 +23,11 @@ export default function GuestsPage() {
   const file = useRef<HTMLInputElement>(null);
 
   const preview = useMemo(() => (text.trim() ? parseGuests(text, guests, tag) : null), [text, guests, tag]);
-  const add = (raw: string) => {
+  const add = async (raw: string) => {
     const { added, dup, bad } = parseGuests(raw, guests, tag);
-    if (added.length) save([...guests, ...added]);
+    if (added.length && !(await save([...guests, ...added]))) throw new Error("Couldn't save. Check your connection and try again.");
     setMsg((added.length ? `${plural(added.length, "guest")} added` : "No new guests added") + (dup ? `, ${dup} already on your list` : "") + (bad ? `, ${plural(bad, "line")} without a valid email` : "") + ".");
+    return added.length > 0;
   };
   const counts = useMemo(() => Object.fromEntries(["All", ...tags].map((t) => [t, t === "All" ? guests.length : guests.filter((g) => g.tag === t).length])), [guests]);
   const list = guests
@@ -63,7 +65,7 @@ export default function GuestsPage() {
           )}
           <div className="field"><span>Tag them as</span><div className="chips">{tags.map((t) => <button key={t} type="button" className="chip-btn" aria-pressed={t === tag} onClick={() => setTag(t)}>{t}</button>)}</div></div>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: "auto" }}>
-            <button type="button" className="btn" onClick={() => { add(text); setText(""); }} disabled={!ready}>{ready ? `Add ${plural(ready, "guest")}` : "Add to list"}</button>
+            <Button onClick={async () => { const ok = await add(text); if (ok) setText(""); return ok; }} disabled={!ready} disabledReason="Paste at least one email above." loadingLabel="Adding…" successLabel="Added" errorText={(e) => (e as Error).message}>{ready ? `Add ${plural(ready, "guest")}` : "Add to list"}</Button>
             <button type="button" className="btn btn-o" onClick={() => file.current?.click()}>Upload CSV</button>
             <input ref={file} type="file" accept=".csv,.txt" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) f.text().then(add); e.target.value = ""; }} />
           </div>

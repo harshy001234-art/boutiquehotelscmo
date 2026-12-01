@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@/components/ui/Button";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { LetterContent } from "@/components/EmailLetter";
@@ -113,10 +114,10 @@ function Composer() {
     const id = prev?.brevoId ? crypto.randomUUID() : draftId ?? crypto.randomUUID();
     const rest = campaigns.filter((c) => c.id !== id);
     const now = new Date().toISOString();
-    saveCampaigns([...rest, { id, occasion, audience, subject: letter.subject, subjects, content: letter, design, savedAt: now,
-      ...(sent ? { status: sent.scheduled ? "scheduled" : "sent", sentAt: sent.at ?? now, brevoId: sent.campaignId, recipients: sent.count, via: sent.mode } : { status: "draft" as const }) }])
-      .then((ok) => { if (!sent) flash(ok ? "Draft saved" : "Couldn't save the draft. Check your connection and try again."); });
     setDraftId(id);
+    return saveCampaigns([...rest, { id, occasion, audience, subject: letter.subject, subjects, content: letter, design, savedAt: now,
+      ...(sent ? { status: sent.scheduled ? "scheduled" : "sent", sentAt: sent.at ?? now, brevoId: sent.campaignId, recipients: sent.count, via: sent.mode } : { status: "draft" as const }) }])
+      .then((ok) => { if (!sent && !ok) throw new Error("Couldn't save the draft. Check your connection and try again."); return ok; });
   };
   const sentBefore = draftId ? campaigns.find((c) => c.id === draftId && c.brevoId) : undefined;
   const addressOk = !!profile.address && !/your street|example/i.test(profile.address);
@@ -139,7 +140,7 @@ function Composer() {
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <button type="button" onClick={() => setTab("send")} className="pill" style={{ border: 0, cursor: "pointer", background: ready === checks.length ? "var(--meadow)" : "var(--warn-bg)", color: ready === checks.length ? "var(--forest)" : "var(--warn-fg)", padding: "8px 14px", fontSize: 13 }}>{ready === checks.length ? "✓ Ready to send" : `${ready}/${checks.length} ready`}</button>
-          <button type="button" className="btn btn-o" onClick={() => save()}>Save draft</button>
+          <Button variant="outline" onClick={() => save()} loadingLabel="Saving…" successLabel="Saved" errorText={(e) => (e as Error).message}>Save draft</Button>
           <button type="button" className="btn btn-o hide-sm" onClick={copyHtml} disabled={exporting}>{exporting ? "Preparing…" : "Copy HTML"}</button>
           <button type="button" className="btn" onClick={() => setSending(true)}>Send to guests</button>
         </div>
@@ -188,7 +189,7 @@ function Composer() {
                     <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start", minWidth: 0 }}>
                       <b style={{ fontWeight: 500, fontSize: 17 }}>{t.name}</b>
                       <span className="muted" style={{ fontSize: 13 }}>{t.mood}</span>
-                      <button type="button" className="btn btn-o btn-sm" onClick={() => setPicker(true)} style={{ minHeight: 36 }}>Browse 30 designs</button>
+                      <button type="button" className="btn btn-o btn-sm" onClick={() => setPicker(true)}>Browse 30 designs</button>
                     </div>
                   </div>
                 </Group>
@@ -253,7 +254,7 @@ function Composer() {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <span className="label">Preview · {t.name}</span>
             <div role="group" aria-label="Preview size" className="chips">
-              {(["desktop", "mobile"] as const).map((v) => <button key={v} type="button" className="chip-btn chip-dark" aria-pressed={view === v} onClick={() => setView(v)} style={{ minHeight: 34, fontSize: 13, textTransform: "capitalize" }}>{v}</button>)}
+              {(["desktop", "mobile"] as const).map((v) => <button key={v} type="button" className="chip-btn chip-dark" aria-pressed={view === v} onClick={() => setView(v)} style={{ fontSize: 13, textTransform: "capitalize" }}>{v}</button>)}
             </div>
           </div>
           <div className="inbox">

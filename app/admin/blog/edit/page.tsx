@@ -177,7 +177,7 @@ function Editor() {
           <div className="card" style={{ padding: 0, overflow: "hidden", display: "flex", flexDirection: "column" }}>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center", padding: "8px 10px", borderBottom: "1px solid #f0eee8", background: "#faf9f5" }}>
               <div className="chips" role="tablist" style={{ gap: 4, marginRight: 8 }}>
-                {(["write", "preview"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} className="chip-btn" aria-pressed={tab === t} style={{ minHeight: 32, fontSize: 13 }} onClick={() => setTab(t)}>{t === "write" ? "Write" : "Preview"}</button>)}
+                {(["write", "preview"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} className="chip-btn" aria-pressed={tab === t} style={{ fontSize: 13 }} onClick={() => setTab(t)}>{t === "write" ? "Write" : "Preview"}</button>)}
               </div>
               {tab === "write" && <>
                 {tools.map(([l, title, fn]) => <button key={title} type="button" className="md-tool" title={title} aria-label={title} onClick={fn} style={l === "B" ? { fontWeight: 700 } : l === "I" ? { fontStyle: "italic" } : undefined}>{l}</button>)}

@@ -48,16 +48,74 @@ button { font-family: inherit; }
 /* Hover lifts only when the page is still: cards gliding under a resting cursor must not flicker and repaint. */
 html:not(.is-scrolling) .lift:hover { transform: translateY(-3px); }
 
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 29px; border: 1.5px solid var(--ink); background: var(--ink); color: #fff; font-weight: 500; font-size: 16px; text-decoration: none; cursor: pointer; transition: background-color .2s ease, color .2s ease, transform .2s ease; }
-.btn:hover { background: var(--ink-2); }
-.btn:disabled { opacity: .4; cursor: not-allowed; }
-.btn:disabled:hover { background: var(--ink); }
-.btn-o:disabled:hover { background: transparent; color: var(--ink); }
-.btn-o { background: transparent; color: var(--ink); }
-.btn-o:hover { background: var(--ink); color: #fff; }
-.btn-sm { min-height: 38px; padding: 0 16px; font-size: 14px; }
-.btn-meadow { background: var(--meadow); color: var(--ink); border-color: var(--meadow); }
-.btn-meadow:hover { background: #b9f0bb; }
+/* ── Buttons: every button gets default, hover, focus, pressed and disabled ── */
+.btn { --b-bg: var(--ink); --b-fg: #fff; --b-bd: var(--ink); --b-hover: #0d3434; --b-press: #000f0f; --b-ring: var(--teal);
+  position: relative; isolation: isolate; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 22px; border-radius: 29px; border: 1.5px solid var(--b-bd); background: var(--b-bg); color: var(--b-fg);
+  font: 500 16px/1.2 var(--sans); text-decoration: none; white-space: nowrap; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 1px 0 rgba(255,255,255,.08) inset, 0 1px 2px rgba(0,31,31,.12);
+  transition: background-color .18s ease-out, color .18s ease-out, border-color .18s ease-out, box-shadow .2s ease-out, transform .18s ease-out, filter .18s ease-out; }
+.btn-o { --b-bg: transparent; --b-fg: var(--ink); --b-bd: var(--ink); --b-hover: rgba(0,31,31,.06); --b-press: rgba(0,31,31,.12); box-shadow: none; }
+.btn-meadow { --b-bg: var(--meadow); --b-fg: var(--ink); --b-bd: var(--meadow); --b-hover: #bdf5bf; --b-press: #a6e8a9; }
+.btn-danger { --b-bg: #9b1c2e; --b-fg: #fff; --b-bd: #9b1c2e; --b-hover: #ab2537; --b-press: #7d1524; --b-ring: #9b1c2e; }
+.btn-quiet { --b-bg: transparent; --b-fg: var(--slate); --b-bd: transparent; --b-hover: rgba(0,31,31,.05); --b-press: rgba(0,31,31,.1); box-shadow: none; }
+@media (hover: hover) {
+  .btn:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--b-hover); transform: translateY(-1px); box-shadow: 0 1px 0 rgba(255,255,255,.08) inset, 0 8px 18px -10px rgba(0,31,31,.55); }
+  .btn-o:hover:not(:disabled):not([aria-disabled="true"]), .btn-quiet:hover:not(:disabled):not([aria-disabled="true"]) { color: var(--ink); box-shadow: none; }
+}
+.btn:focus-visible { outline: 3px solid var(--b-ring); outline-offset: 3px; box-shadow: 0 0 0 6px rgba(0,61,61,.12); }
+.btn:active:not(:disabled):not([aria-disabled="true"]) { transform: scale(.96); background: var(--b-press); box-shadow: none; transition-duration: .08s; }
+.btn:disabled, .btn[aria-disabled="true"] { cursor: not-allowed; }
+.btn:disabled:not(.is-loading):not(.is-progress) { opacity: .45; box-shadow: none; filter: saturate(.6); }
+.btn-sm { min-height: 44px; padding: 0 18px; font-size: 14.5px; }
+.btn-block { width: 100%; }
+/* Inside: icon + label kept on one line; the fill sits behind them. */
+.b-in { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.b-label { display: inline-block; }
+.b-ico { flex: none; animation: gsPop .3s ease-out both; }
+.b-spin { width: 16px; height: 16px; flex: none; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; opacity: .9; animation: gsSpin .7s linear infinite; }
+/* Loading: still looks active, ignores clicks. */
+.btn.is-loading { cursor: progress; }
+.btn.is-loading .b-label { opacity: .9; }
+/* Success: green with a check on the button itself. */
+.btn.is-success { --b-bg: var(--forest); --b-bd: var(--forest); --b-fg: #fff; --b-hover: var(--forest); }
+.btn-o.is-success, .btn-meadow.is-success { --b-bg: var(--meadow); --b-bd: var(--meadow); --b-fg: var(--forest); --b-hover: var(--meadow); }
+/* Error and armed-confirm: red edge + words beside the button. */
+.btn.is-error { --b-bd: #9b1c2e; }
+.btn.is-armed { --b-bg: #9b1c2e; --b-bd: #9b1c2e; --b-fg: #fff; --b-hover: #ab2537; --b-press: #7d1524; animation: armed .3s ease-out; }
+@keyframes armed { 0%, 100% { transform: translateX(0); } 30% { transform: translateX(-3px); } 60% { transform: translateX(3px); } }
+/* Hold: a fill grows while pressed; letting go drains it. */
+.b-fill { position: absolute; inset: 0; z-index: 0; transform-origin: left; transform: scaleX(0); background: rgba(255,255,255,.22); pointer-events: none; }
+.btn-o .b-fill, .btn-meadow .b-fill { background: rgba(155,28,46,.16); }
+.btn.is-hold .b-fill { transition: transform .25s ease-out; }
+.btn.is-holding .b-fill { transform: scaleX(1); transition: transform var(--hold, 1500ms) linear; }
+/* Progress: real progress fills the button. */
+.btn.is-progress { cursor: progress; }
+.btn.is-progress .b-fill { transform: scaleX(calc(var(--p, 0%) / 100%)); transform: none; width: var(--p, 0%); right: auto; transition: width .3s ease-out; background: rgba(205,250,206,.35); }
+.btn-o.is-progress .b-fill, .btn-meadow.is-progress .b-fill { background: rgba(0,61,61,.14); }
+/* Messages next to a button: why it's disabled, what broke, what a second tap does. */
+.b-wrap { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.b-block { display: flex; flex-direction: column; align-items: stretch; }
+.b-msg { font-size: 13px; line-height: 1.35; color: var(--slate); }
+.b-msg.is-err { color: #9b1c2e; font-weight: 500; }
+.b-msg.is-warn { color: #8a5a00; }
+/* Toggle: both labels stacked so the width never changes. */
+.b-toggle { display: inline-grid; }
+.b-toggle .b-stack { grid-area: 1 / 1; display: grid; visibility: hidden; }
+.b-toggle .b-stack > span { grid-area: 1 / 1; }
+.b-toggle .b-cur { grid-area: 1 / 1; }
+/* Menu buttons: the chevron flips when open. */
+.b-chev { transition: transform .2s ease-out; flex: none; }
+[aria-expanded="true"] .b-chev { transform: rotate(180deg); }
+/* Every other clickable thing still gets a visible keyboard ring and a press. */
+:where(button, a, [role="tab"], [role="menuitem"], summary, input[type="checkbox"], input[type="radio"]):focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; border-radius: 10px; }
+:where(.chip-btn, .pr-chip, .db-seg button, .rp-tools button, .db-day, .cal-cell, .cal-nav, .gs-skip, .rp-links button, .sb-mebtn, .acct-btn, .mb-search):active { transform: scale(.96); }
+@media (prefers-reduced-motion: reduce) {
+  .btn, .btn:hover, .btn:active { transition: none !important; transform: none !important; }
+  .btn.is-armed { animation: none; }
+  .btn.is-holding .b-fill { transition-duration: 0s; transform: scaleX(1); }
+  .b-spin { animation-duration: 1.6s; }
+}
 
 .badge { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; background: var(--meadow); border: 1px solid var(--ink); border-radius: 22px; padding: 7px 8px 7px 12px; font-size: 13px; font-weight: 500; text-decoration: none; }
 .badge::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.75) 50%, transparent 70%); transform: translateX(-100%); animation: shimmer 2.5s ease-in-out infinite; will-change: transform; }
@@ -736,7 +794,7 @@ html:not(.is-scrolling) .ev-hotel:hover{box-shadow:0 20px 40px -28px rgba(0,31,3
 .db-tile b { font-size: 19px; font-weight: 500; margin-top: 3px; }
 .db-ev-n { font-weight: 500; font-size: 14.5px; color: var(--ink); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .db-ev-n:hover { text-decoration: underline; }
-.db-write { flex: none; min-height: 34px !important; padding: 0 12px !important; font-size: 13px !important; }
+.db-write { flex: none; padding: 0 14px !important; font-size: 13.5px !important; }
 .db-mail { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 0; border-top: 1px solid #f0eee8; text-decoration: none; color: var(--ink); animation: fadeUp .4s ease both; }
 .db-mail:first-of-type { border-top: 0; }
 .db-skel { height: 120px; border-radius: 14px; background: linear-gradient(90deg, #f3f1ec 25%, #faf9f6 50%, #f3f1ec 75%); background-size: 200% 100%; animation: skel 1.4s linear infinite; }
@@ -796,7 +854,7 @@ html:not(.is-scrolling) .ev-hotel:hover{box-shadow:0 20px 40px -28px rgba(0,31,3
 .cal-when { font-size: 12.5px; color: var(--forest); }
 .cal-when.late { color: var(--warn-fg); }
 .cal-act { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
-.cal-act .btn { min-height: 34px; padding: 0 14px; font-size: 13px; }
+.cal-act .btn { min-height: 44px; padding: 0 16px; font-size: 13.5px; }
 @media (max-width: 1100px) { .cal-wrap { grid-template-columns: 1fr; } .cal-day { position: static; max-height: none; } }
 @media (max-width: 640px) {
   .cal { padding: 14px 10px; }
@@ -1070,3 +1128,12 @@ html:not(.is-scrolling) .ev-hotel:hover{box-shadow:0 20px 40px -28px rgba(0,31,3
 .demand-hero .bs-steps li.now .bs-ico i { color: var(--meadow); }
 .bs-steps li.next .bs-ico { border: 1.5px solid currentColor !important; }
 .bs-steps li.next .bs-ico i { animation: none; }
+/* Button sizing: the invisible stack of every label sets the width; the visible label sits on top. */
+.btn:has(> .b-now) { display: inline-grid; grid-template-areas: "c"; place-items: center; }
+.btn > .b-sizer, .btn > .b-now { grid-area: c; }
+.b-sizer { display: grid; visibility: hidden; height: 0; overflow: hidden; }
+.b-sizer > .b-in { grid-area: 1 / 1; }
+.b-ico-slot { width: 16px; flex: none; }
+.btn-block:has(> .b-now) { display: grid; }
+.b-warn { font-size: 14px; }
+.btn > .b-fill { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: left center; }

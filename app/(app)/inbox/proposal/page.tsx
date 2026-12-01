@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Button } from "@/components/ui/Button";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth";
@@ -22,7 +23,6 @@ function Editor() {
   const [p, setP] = useState<Partial<Proposal> | null>(null);
   const [msg, setMsg] = useState<{ t: string; bad?: boolean; link?: string } | null>(null);
   const [busy, setBusy] = useState("");
-  const [confirm, setConfirm] = useState(false);
 
   const api = async (action: string, extra: object = {}) => {
     const r = await fetch("/api/proposal", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, idToken: await getToken(), ...extra }) });
@@ -65,12 +65,12 @@ function Editor() {
   const opts = roomOptions(profile.kb?.rooms);
 
   const save = async () => { const saved = (await api("save", { proposal: p })) as Proposal; setP(saved); return saved; };
-  const doSave = async () => { setBusy("save"); setMsg(null); try { const s = await save(); setMsg({ t: "Saved.", link: `/p/${s.id}` }); } catch (e) { setMsg({ t: (e as Error).message, bad: true }); } setBusy(""); };
+  // Both throw on failure, so each button says what broke right beside it.
+  const doSave = async () => { setBusy("save"); setMsg(null); try { await save(); } finally { setBusy(""); } };
   const doSend = async () => {
     setBusy("send"); setMsg(null);
-    try { const s = await save(); const r = await api("send", { id: s.id }); setP({ ...s, status: s.status === "viewed" ? "viewed" : "sent", sentAt: Date.now() }); setConfirm(false); setMsg({ t: `Sent to ${s.guestEmail}. You'll get an email when they answer.`, link: r.link }); }
-    catch (e) { setMsg({ t: (e as Error).message, bad: true }); }
-    setBusy("");
+    try { const s = await save(); const r = await api("send", { id: s.id }); setP({ ...s, status: s.status === "viewed" ? "viewed" : "sent", sentAt: Date.now() }); setMsg({ t: `Sent to ${s.guestEmail}. You'll get an email when they answer.`, link: r.link }); }
+    finally { setBusy(""); }
   };
 
   const stayNights = nightsBetween(p.arrival || null, p.departure || null) || lead?.nights || 1;
@@ -162,7 +162,7 @@ function Editor() {
         <aside className="pr-side card">
           {p.status === "accepted" && (p.bookedAt
             ? <div className="pr-state ok">✓ Booked and paid · Confirmed</div>
-            : p.hotel?.bookingUrl ? <div className="pr-state wait"><b>Accepted · waiting for booking</b><span>{p.bookClickedAt ? "The guest opened your booking page." : "The guest was sent to your booking page to pay."} When the reservation arrives, mark it here.</span><button className="btn btn-sm" disabled={!!busy} onClick={async () => { setBusy("booked"); try { const r = (await api("booked", { id: p.id })) as Proposal; setP(r); setMsg({ t: "Marked as booked. The enquiry is now Confirmed." }); } catch (e) { setMsg({ t: (e as Error).message, bad: true }); } setBusy(""); }}>{busy === "booked" ? "Saving…" : "✓ Booking received"}</button></div>
+            : p.hotel?.bookingUrl ? <div className="pr-state wait"><b>Accepted · waiting for booking</b><span>{p.bookClickedAt ? "The guest opened your booking page." : "The guest was sent to your booking page to pay."} When the reservation arrives, mark it here.</span><Button size="sm" disabled={!!busy && busy !== "booked"} onClick={async () => { setBusy("booked"); try { const r = (await api("booked", { id: p.id })) as Proposal; setP(r); setMsg({ t: "Marked as booked. The enquiry is now Confirmed." }); } finally { setBusy(""); } }} loadingLabel="Saving…" successLabel="Confirmed" errorText={(e) => `${(e as Error).message || "Couldn't save."} Try again.`}>Booking received</Button></div>
             : <div className="pr-state ok">✓ Accepted · Confirmed</div>)}
           <span className="rp-k">Summary</span>
           <div className="pr-sum">
@@ -172,11 +172,10 @@ function Editor() {
             <div><span>Rooms</span><b>{(p.rooms || []).reduce((t, r) => t + (r.qty || 0), 0) || "—"}</b></div>
           </div>
           <div className="pr-total"><span>Total</span><b>{usd2(total)}</b></div>
-          {!locked && (!confirm
-            ? <button className="btn" style={{ width: "100%" }} disabled={!!busy || !p.guestEmail || !(p.rooms || []).length} onClick={() => setConfirm(true)}>{p.sentAt ? "Send again" : "Send to guest"}</button>
-            : <><button className="btn" style={{ width: "100%" }} disabled={!!busy} onClick={doSend}>{busy === "send" ? "Sending…" : `Send to ${p.guestEmail}`}</button><button className="btn btn-o" style={{ width: "100%" }} onClick={() => setConfirm(false)}>Cancel</button></>)}
-          {!locked && !(p.rooms || []).length && <span className="muted" style={{ fontSize: 12.5, textAlign: "center" }}>Add at least one room to send.</span>}
-          {!locked && <button className="btn btn-o" style={{ width: "100%" }} disabled={!!busy} onClick={doSave}>{busy === "save" ? "Saving…" : "Save draft"}</button>}
+          {!locked && <Button block disabled={(!!busy && busy !== "send") || !p.guestEmail || !(p.rooms || []).length}
+            disabledReason={!p.guestEmail ? "Add the guest's email to send." : !(p.rooms || []).length ? "Add at least one room to send." : busy ? "Wait for the current step to finish." : undefined}
+            confirm="Tap again to send" onClick={doSend} loadingLabel="Sending…" successLabel="Sent" errorText={(e) => `${(e as Error).message || "Couldn't send."} Check the details and try again.`}>{p.sentAt ? "Send again" : "Send to guest"}</Button>}
+          {!locked && <Button block variant="outline" disabled={!!busy && busy !== "save"} disabledReason={busy && busy !== "save" ? "Wait for the current step to finish." : undefined} onClick={doSave} loadingLabel="Saving…" successLabel="Saved" errorText={(e) => `${(e as Error).message || "Couldn't save."} Try again.`}>Save draft</Button>}
           {p.id && p.status !== "draft" && <a className="db-link" style={{ textAlign: "center" }} href={`/p/${p.id}`} target="_blank" rel="noopener noreferrer">Open guest page ↗</a>}
           {msg && <p className={msg.bad ? "error" : "notice"} role="status" style={{ margin: 0 }}>{msg.t}{msg.link && !msg.bad && p.status !== "draft" ? <> <a href={msg.link} target="_blank" rel="noopener noreferrer" style={{ color: "inherit", fontWeight: 600 }}>Open guest page</a></> : null}</p>}
           {p.respondedAt && <p className="notice" style={{ margin: 0 }}>{p.responseName || p.guestName} {p.status} on {new Date(p.respondedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}{p.responseNote ? `: “${p.responseNote}”` : ""}</p>}

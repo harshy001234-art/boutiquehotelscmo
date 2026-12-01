@@ -90,7 +90,7 @@ export function TemplateStudio({ variant, brand, photos: extPhotos, onPhotos, in
             <span style={{ display: "flex", gap: 6 }} aria-hidden>{["#ff5f57", "#febc2e", "#28c840"].map((c) => <i key={c} style={{ width: 11, height: 11, borderRadius: "50%", background: c }} />)}</span>
             <span style={{ flex: 1, minWidth: 160, fontSize: 13, lineHeight: 1.35 }}><b style={{ fontWeight: 600 }}>{s.brand.name}</b> <span className="muted">· {s.content.subject}</span></span>
             <div className="chips" role="group" aria-label="Preview size">
-              {(["desktop", "mobile"] as const).map((v) => <button key={v} type="button" className="chip-btn chip-dark" aria-pressed={view === v} onClick={() => setView(v)} style={{ minHeight: 32, fontSize: 12, textTransform: "capitalize" }}>{v}</button>)}
+              {(["desktop", "mobile"] as const).map((v) => <button key={v} type="button" className="chip-btn chip-dark" aria-pressed={view === v} onClick={() => setView(v)} style={{ fontSize: 12, textTransform: "capitalize" }}>{v}</button>)}
             </div>
           </div>
           <div ref={previewTop} style={{ background: t.p.page }}>

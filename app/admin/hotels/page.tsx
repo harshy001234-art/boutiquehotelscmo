@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@/components/ui/Button";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 
@@ -30,15 +31,15 @@ export default function AdminHotels() {
     <main className="container" style={{ padding: "40px 24px 80px", display: "flex", flexDirection: "column", gap: 20 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
         <div><span className="label">Admin</span><h1 style={{ fontSize: 40 }}>Hotel pages</h1><span className="muted">{rows ? `${rows.length} pages · ${live} live` : "Loading…"}</span></div>
-        {live > 0 && <button className="btn" disabled={!!busy} onClick={async () => { if (!confirm(`Hide all ${live} live hotel pages?`)) return; setBusy("all"); await call({ action: "hideAll" }); setBusy(""); }}>{busy === "all" ? "Hiding…" : `Hide all ${live} live pages`}</button>}
+        {live > 0 && <Button variant="danger" hold={1600} holdLabel="Keep holding to hide all…" disabled={!!busy} onClick={async () => { setBusy("all"); await call({ action: "hideAll" }); setBusy(""); }} loadingLabel="Hiding…" successLabel="All hidden">{`Hold to hide all ${live}`}</Button>}
       </div>
       <section className="card" style={{ padding: 18, display: "flex", flexDirection: "column", gap: 10 }}>
         <b style={{ fontWeight: 500 }}>Our own database (MySQL)</b>
         <span className="muted" style={{ fontSize: 13.5 }}>Hotel pages, events and stats move here from Firestore, so they no longer count against Firestore&apos;s daily limit. Check the connection first, then copy once.</span>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button className="btn btn-o btn-sm" disabled={!!busy} onClick={() => dbCall("check")}>{busy === "check" ? "Checking…" : "Check connection"}</button>
-          <button className="btn btn-sm" disabled={!!busy} onClick={() => { if (confirm("Switch the site to our database now, starting empty? Hotel pages made before this will need to be built again.")) dbCall("fresh"); }}>{busy === "fresh" ? "Switching…" : "Switch now (start fresh)"}</button>
-          <button className="btn btn-o btn-sm" disabled={!!busy} onClick={() => { if (confirm("Copy hotel pages, events and stats into our database and switch the site to it?")) dbCall("migrate"); }}>{busy === "migrate" ? "Copying…" : "Copy data and switch"}</button>
+          <Button variant="outline" size="sm" disabled={!!busy && busy !== "check"} onClick={() => dbCall("check")} loadingLabel="Checking…">Check connection</Button>
+          <Button size="sm" variant="danger" hold={1600} holdLabel="Keep holding to switch…" disabled={!!busy} onClick={() => dbCall("fresh")} loadingLabel="Switching…">Hold to switch (start fresh)</Button>
+          <Button variant="outline" size="sm" disabled={!!busy} confirm="Tap again to copy and switch" onClick={() => dbCall("migrate")} loadingLabel="Copying…">Copy data and switch</Button>
         </div>
         {dbMsg && <p className={dbMsg.startsWith("✕") ? "error" : "notice"} style={{ margin: 0 }}>{dbMsg}</p>}
       </section>
@@ -50,7 +51,7 @@ export default function AdminHotels() {
             <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}><b style={{ fontWeight: 500 }}>{r.name}</b><span className="muted" style={{ fontSize: 13 }}>{r.place || "—"} · {r.slug}</span></span>
             {r.published ? <>
               <a href={`/stays/hotel/${r.slug}`} target="_blank" rel="noopener" style={{ fontSize: 13 }}>View ↗</a>
-              <button className="btn btn-o btn-sm" disabled={!!busy} onClick={async () => { setBusy(r.slug); await call({ action: "hide", slug: r.slug }); setBusy(""); }}>{busy === r.slug ? "Hiding…" : "Hide"}</button>
+              <Button variant="outline" size="sm" disabled={!!busy && busy !== r.slug} confirm="Tap again to hide" onClick={async () => { setBusy(r.slug); await call({ action: "hide", slug: r.slug }); setBusy(""); }} loadingLabel="Hiding…">Hide</Button>
             </> : <span className="muted" style={{ fontSize: 13 }}>Hidden</span>}
           </div>
         ))}

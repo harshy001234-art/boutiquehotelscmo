@@ -84,8 +84,8 @@ export function PhotoEditor({ photos, onChange, max = 4, hint }: Props) {
             {slider("Saturation", "saturate", 0, 1.6)}
             {slider("Warmth", "warmth", 0, 1)}
             <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
-              <button type="button" className="btn btn-o btn-sm" onClick={() => set({ ...presets[0].v, preset: "original", zoom: 1, x: 50, y: 50 })} style={{ minHeight: 36, padding: "0 14px" }}>Reset</button>
-              {i > 0 && <button type="button" className="btn btn-o btn-sm" onClick={() => { const n = [cur, ...photos.filter((p) => p !== cur)]; onChange(n); setSel(0); }} style={{ minHeight: 36, padding: "0 14px" }}>Make main</button>}
+              <button type="button" className="btn btn-o btn-sm" onClick={() => set({ ...presets[0].v, preset: "original", zoom: 1, x: 50, y: 50 })} style={{ padding: "0 14px" }}>Reset</button>
+              {i > 0 && <button type="button" className="btn btn-o btn-sm" onClick={() => { const n = [cur, ...photos.filter((p) => p !== cur)]; onChange(n); setSel(0); }} style={{ padding: "0 14px" }}>Make main</button>}
             </div>
           </div>
         </>

@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
@@ -57,8 +58,9 @@ export default function InboxPage() {
   const scan = async (days = meta?.lastScanDays || 30, quiet = false) => {
     setBusy("scan"); if (!quiet) setMsg(null);
     try { const d = await api("scan", { days, rate }); if (!quiet) setMsg({ t: `Checked ${d.scanned} emails from the last ${days} days: ${d.found} booking ${d.found === 1 ? "enquiry" : "enquiries"}.` }); }
-    catch (e) { setMsg({ t: (e as Error).message, bad: true }); }
+    catch (e) { setMsg({ t: (e as Error).message, bad: true }); setBusy(""); return false; }
     setBusy("");
+    return true;
   };
 
   // A guest who wrote last always needs attention, even a booked one asking a question.
@@ -126,7 +128,7 @@ export default function InboxPage() {
         status={<><b>{meta.email}</b> · <span className="live-chk"><i className={busy === "scan" ? "on" : ""} />{busy === "scan" ? "checking for new emails…" : meta.lastScanAt ? `live · checked ${ago(meta.lastScanAt)} ago` : "not checked yet"}</span></>}
         actions={<>
           <button type="button" className="auth-link" style={{ fontSize: 13 }} disabled={!!busy} onClick={() => scan(90)} title="Look through the last 90 days">Look back 90 days</button>
-          <button type="button" className="btn" disabled={!!busy} onClick={() => scan(meta.lastScanDays && meta.lastScanDays <= 30 ? meta.lastScanDays : 30)}>{busy === "scan" ? "Checking…" : "Check now"}</button>
+          <Button disabled={!!busy && busy !== "scan"} onClick={() => scan(meta.lastScanDays && meta.lastScanDays <= 30 ? meta.lastScanDays : 30)} loadingLabel="Checking…" successLabel="Up to date" cooldown={30} cooldownLabel={(t) => `Check again in ${t}`}>Check now</Button>
         </>} />
       {plan === "trial" && <Notice tone="info" action={{ href: "/billing", label: "See plans" }}>Trial: 5 enquiries open, 3 replies and 1 proposal.</Notice>}
       {plan === "expired" && <Notice tone="danger" action={{ href: "/billing", label: "Choose a plan" }}>Your trial has ended. New enquiries are still found.</Notice>}
@@ -269,6 +271,13 @@ function useAiOn() {
   return on;
 }
 
+/** Copy with the confirmation on the button itself. */
+function CopyBtn({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => { if (!done) return; const t = setTimeout(() => setDone(false), 1800); return () => clearTimeout(t); }, [done]);
+  return <button type="button" aria-live="polite" onClick={async () => { try { await navigator.clipboard?.writeText(text); setDone(true); } catch {} }} style={{ minWidth: 86 }}>{done ? "✓ Copied" : "Copy"}</button>;
+}
+
 const properName = (n: string) => (n && n === n.toUpperCase() ? n.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : n);
 
 function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>; api: (a: string, e?: object) => Promise<unknown>; onUpdate: (p: Partial<Lead>) => void; can: Access; box: Box }) {
@@ -281,7 +290,6 @@ function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile
   const [note, setNote] = useState<{ t: string; bad?: boolean } | null>(null);
   const [ai, setAi] = useState<boolean | null>(null);
   const [prog, setProg] = useState<{ pct: number; text: string } | null>(null);
-  const [confirm, setConfirm] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   const [cloud, setCloud] = useState(false);
   const edited = useRef(false);
@@ -311,11 +319,11 @@ function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile
     } catch (e) { setProg(null); setNote({ t: `On-device AI couldn't start: ${(e as Error).message.slice(0, 120)}`, bad: true }); }
     setBusy("");
   };
+  // Throws on failure so the button can show what broke right beside it.
   const send = async () => {
     setBusy("send"); setNote(null);
-    try { await api("send", { leadId: l.id, subject, body }); setConfirm(false); setNote({ t: `Sent to ${l.guestEmail} from your mailbox.` }); }
-    catch (e) { setNote({ t: (e as Error).message, bad: true }); }
-    setBusy("");
+    try { await api("send", { leadId: l.id, subject, body }); setNote({ t: `Sent to ${l.guestEmail} from your mailbox.` }); }
+    finally { setBusy(""); }
   };
 
   return (
@@ -366,13 +374,15 @@ function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile
           {busy === "cloud" && <span className="ai-badge"><span className="bs-ring" />Writing a personal reply…</span>}
         </div>
         <div className="rp-bar">
-          {!confirm ? <button className="btn" disabled={!!busy} onClick={() => setConfirm(true)}>Send reply</button>
-            : <><button className="btn" disabled={!!busy} onClick={send}>{busy === "send" ? "Sending…" : `Send to ${l.guestEmail}`}</button><button className="btn btn-o" onClick={() => setConfirm(false)}>Cancel</button></>}
+          <Button disabled={!!busy && busy !== "send" || !body.trim()} disabledReason={!body.trim() ? "Write a reply first." : busy && busy !== "send" ? "Wait for the AI to finish writing." : undefined}
+            confirm={`Tap again to send to ${l.guestName.split(" ")[0] || "the guest"}`} onClick={send} loadingLabel="Sending…" successLabel="Sent"
+            errorText={(e) => `${(e as Error).message || "Couldn't send."} Check your inbox connection, then try again.`}
+            icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 4l16 8-16 8 3-8zM7 12h13" /></svg>}>Send reply</Button>
           <span className="rp-tools">
             {cloud && l.state !== "follow-up" && <button type="button" disabled={!!busy} onClick={() => cloudWrite(false)}>{busy === "cloud" ? "Writing…" : "✨ Rewrite with AI"}</button>}
             {!cloud && ai && <button type="button" disabled={!!busy} onClick={polish}>{busy === "ai" ? (prog && prog.pct < 100 ? `Loading AI ${prog.pct}%` : "Writing…") : "✨ Improve with AI"}</button>}
             {l.state !== "follow-up" && <button type="button" disabled={!!busy} onClick={() => { const nv = v + 1; setV(nv); setBody(make(nv).body); edited.current = true; }}>Another version</button>}
-            <button type="button" disabled={!!busy} onClick={() => { navigator.clipboard?.writeText(body); setNote({ t: "Copied. Paste it into your email." }); }}>Copy</button>
+            <CopyBtn text={body} />
           </span>
         </div>
         {busy === "ai" && prog && prog.pct < 100 && <p className="muted" style={{ fontSize: 13, margin: 0 }}>First time only: downloading a free AI model into this browser.</p>}

@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/PageHeader";
 import { CampaignTabs } from "@/components/CampaignTabs";
 import Link from "next/link";
@@ -90,8 +91,8 @@ export default function CampaignsPage() {
                 ))}
               </div>
               <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-                <Link href={`/campaigns/new?draft=${c.id}`} className="btn btn-o btn-sm" style={{ minHeight: 36 }}>{st === "draft" ? "Edit" : "View"}</Link>
-                {st === "draft" && <button type="button" className="btn btn-o btn-sm" style={{ minHeight: 36 }} onClick={() => confirm("Delete this draft?") && save(campaigns.filter((x) => x.id !== c.id))}>Delete</button>}
+                <Link href={`/campaigns/new?draft=${c.id}`} className="btn btn-o btn-sm">{st === "draft" ? "Edit" : "View"}</Link>
+                {st === "draft" && <Button variant="outline" size="sm" confirm="Tap again to delete" onClick={() => save(campaigns.filter((x) => x.id !== c.id))} loadingLabel="Deleting…">Delete</Button>}
               </div>
             </div>
           );
