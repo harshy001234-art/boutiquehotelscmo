@@ -1,4 +1,5 @@
 "use client";
+import { realLoves } from "@/lib/loves";
 import { useEffect, useState } from "react";
 import { EmailLetter } from "@/components/EmailLetter";
 import { useAuth } from "@/lib/auth";
@@ -52,7 +53,7 @@ export default function EmailTemplatePage() {
   <label className="field">Hotel name<input className="input" value={p.name} onChange={set("name")} required /></label>
           <label className="field">Town, state<input className="input" value={p.town} onChange={set("town")} /></label>
         </div>
-        <label className="field">What guests love <span className="hp-opt">Used when we write your emails</span><textarea className="input" rows={2} value={p.loves} onChange={set("loves")} /></label>
+        <label className="field">What guests love <span className="hp-opt">Used when we write your emails</span><textarea className="input" rows={2} value={realLoves(p.loves)} onChange={set("loves")} placeholder="The rooftop bar, rooms facing the river, five minutes to the station" /></label>
         <div className="grid-2" style={{ gap: 12 }}>
           <label className="field">Signed by<input className="input" value={p.signer} onChange={set("signer")} /></label>
           <label className="field">Their role<input className="input" value={p.signerRole} onChange={set("signerRole")} /></label>

@@ -74,3 +74,4 @@ export function useProfile(uid: string | undefined) {
 
 /** A real, public https link (not empty, not a placeholder like example.com). */
 export const isRealUrl = (u?: string) => !!u && /^https:\/\/[^\s/]+\.[^\s/]+/i.test(u) && !/\/\/([^/]*\.)?example\.(com|org|net)\b|yourhotel|your-hotel/i.test(u);
+

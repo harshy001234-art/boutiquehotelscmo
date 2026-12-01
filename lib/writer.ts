@@ -1,3 +1,4 @@
+import { realLoves } from "@/lib/loves";
 import type { LetterContent } from "@/components/EmailLetter";
 
 /**
@@ -119,7 +120,7 @@ export const variantCount = (occasion: string, event?: boolean) => (event ? even
 export function writeEmail(b: Brief, variant = 0): { subjects: string[]; content: LetterContent } {
   const list = b.event ? eventCopy : lib[b.occasion] ?? custom;
   const e = list[variant % list.length];
-  const loves = b.hotel.loves.split(/[,;\n]/).map((s) => s.trim()).filter(Boolean);
+  const loves = realLoves(b.hotel.loves).split(/[,;\n]/).map((s) => s.trim()).filter(Boolean);
   const town = cap((b.hotel.town || "town").split(",")[0].trim());
   const love = (loves[(variant) % Math.max(loves.length, 1)] ?? "the view").replace(/^./, (c) => c.toLowerCase());
   const fill = (s: string) => s.replace(/\{occ\}/g, b.occasion.trim()).replace(/\{hotel\}/g, b.hotel.name || "our hotel").replace(/\{town\}/g, town).replace(/\{love\}/g, love).replace(/\{when\}/g, b.event?.when || "").replace(/\{venue\}/g, b.event?.venue || "the venue");

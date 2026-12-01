@@ -8,7 +8,7 @@ export function CampaignTabs() {
   const tabs = [["/campaigns", "Your emails"], ["/campaigns/journey", "Automatic guest emails"], ["/templates", "Designs"]];
   return (
     <nav aria-label="Campaigns" className="seg-tabs">
-      {tabs.map(([href, label]) => <Link key={href} href={href} className="chip-btn" aria-pressed={path === href} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>{label}</Link>)}
+      {tabs.map(([href, label]) => <Link key={href} href={href} className="chip-btn" aria-pressed={path === href} aria-current={path === href ? "page" : undefined} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>{label}</Link>)}
     </nav>
   );
 }

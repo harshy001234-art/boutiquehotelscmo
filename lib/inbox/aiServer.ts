@@ -1,3 +1,4 @@
+import { realLoves } from "@/lib/loves";
 /**
  * Personal replies written by a fast, free hosted model (Groq). Turned on by GROQ_API_KEY.
  * Groq's terms say prompts and outputs are not used for training. Without a key, the template
@@ -31,7 +32,9 @@ export async function aiReply(l: Lead, guestText: string, h: Hotel, template: st
   const sign = template.split("\n\n").pop() || "";
   const known = [l.rooms ? `rooms: ${l.rooms}` : "", l.nights ? `nights: ${l.nights}` : "", l.guests ? `guests: ${l.guests}` : "", l.arrival ? `arrival: ${l.arrival}` : "", l.departure ? `departure: ${l.departure}` : ""].filter(Boolean).join(", ") || "nothing specific yet";
   const kb = h.kb || {};
-  const share = (kb.sharePrices ?? !!kb.roomTypes?.length) && mode !== "follow";
+  // Prices only when the hotel saved some: otherwise the model fills the gap with "from … a night".
+  const share = (kb.sharePrices ?? !!kb.roomTypes?.length) && mode !== "follow" && roomsFor(kb, l.guests, l.rooms).some((r) => (r.price || 0) > 0);
+  const loves = realLoves(h.loves);
   const roomFacts = roomsFor(kb, l.guests, l.rooms).slice(0, 4).map((r) => `- ${r.name}${r.sleeps ? `, sleeps ${r.sleeps}` : ""}${share && r.price ? `, from ${fmtMoney(r.price, kb.currency)} a night` : ""}`).join("\n");
   const link = h.bookingUrl ? bookingLinkFor(h.bookingUrl, l) : "";
   const missing = (l.missing || []).map((m) => MISSING_LABEL[m]?.toLowerCase()).filter(Boolean);
@@ -49,7 +52,7 @@ export async function aiReply(l: Lead, guestText: string, h: Hotel, template: st
     "- Write it yourself from the guest's email. Do not use a fixed structure, bullet lists of every room, or stock phrases like 'Thank you for reaching out' or 'It would be a pleasure'. Answer what they asked first.",
     opt.attempt ? "- The hotel asked for a different version: change the wording and the order of points from the current draft below, keep every fact true." : "",
   ].filter(Boolean).join("\n");
-  const user = `Guest's email:\n"""\n${guestText.slice(0, 2500)}\n"""\n\nWhat they told us: ${known}.\nWhat they want: ${l.intent || l.type}.\n\nRooms (only use these):\n${roomFacts || "none saved"}\n\nHotel facts (only use these):\n${kbText(kb) || "none saved"}${h.loves ? `\nWhat guests love: ${h.loves}` : ""}\n\nGreeting line to start with:\n${template.split("\n")[0]}\n\nSignature to end with exactly:\n${sign}${opt.attempt && opt.current ? `\n\nCurrent draft (write a different one):\n"""\n${opt.current.slice(0, 2000)}\n"""` : ""}`;
+  const user = `Guest's email:\n"""\n${guestText.slice(0, 2500)}\n"""\n\nWhat they told us: ${known}.\nWhat they want: ${l.intent || l.type}.\n\nRooms (only use these):\n${roomFacts || "none saved"}\n\nHotel facts (only use these):\n${kbText(kb) || "none saved"}${loves ? `\nWhat guests love: ${loves}` : ""}\n\nGreeting line to start with:\n${template.split("\n")[0]}\n\nSignature to end with exactly:\n${sign}${opt.attempt && opt.current ? `\n\nCurrent draft (write a different one):\n"""\n${opt.current.slice(0, 2000)}\n"""` : ""}`;
   try {
     const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
@@ -85,7 +88,7 @@ export async function aiProposalIntro(guestName: string, guestText: string, hote
       method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
       body: JSON.stringify({ model: MODEL(), temperature: 0.7, max_completion_tokens: 600, reasoning_effort: "low", include_reasoning: false, messages: [
         { role: "system", content: `You write the opening message of a stay proposal for ${hotel.name.trim()}${hotel.town ? ` in ${hotel.town}` : ""}. Voice: ${hotel.voice || "warm and personal"}. 60–90 words. Start with "Dear <first name>," if a name is given. Refer to what the guest asked for, in your own words. No prices, no availability promises, no invented amenities. End by saying everything can be adjusted. American English. Text only.` },
-        { role: "user", content: `Guest: ${guestName || "unknown"}\nType of stay: ${kind}\nWhat guests love about the hotel: ${hotel.loves || "n/a"}\nGuest's email:\n"""\n${guestText.slice(0, 2000)}\n"""\n\nCurrent message (for tone):\n${fallback}` },
+        { role: "user", content: `Guest: ${guestName || "unknown"}\nType of stay: ${kind}\nWhat guests love about the hotel: ${realLoves(hotel.loves) || "n/a"}\nGuest's email:\n"""\n${guestText.slice(0, 2000)}\n"""\n\nCurrent message (for tone):\n${fallback}` },
       ] }),
       signal: AbortSignal.timeout(25_000),
     });
