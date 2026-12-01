@@ -81,15 +81,15 @@ export async function aiReply(l: Lead, guestText: string, h: Hotel, template: st
 }
 
 /** A short personal proposal message from the enquiry. No prices, no promises; the hotel edits before sending. */
-export async function aiProposalIntro(guestName: string, guestText: string, hotel: { name: string; voice?: string; loves?: string; town?: string }, kind: string, fallback: string): Promise<string | null> {
+export async function aiProposalIntro(guestName: string, guestText: string, hotel: { name: string; voice?: string; loves?: string; town?: string }, kind: string, fallback: string, offered = ""): Promise<string | null> {
   const key = process.env.GROQ_API_KEY;
   if (!key) return null;
   try {
     const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
       body: JSON.stringify({ model: MODEL(), temperature: 0.7, max_completion_tokens: 600, reasoning_effort: "low", include_reasoning: false, messages: [
-        { role: "system", content: `You write the opening message of a stay proposal for ${hotel.name.trim()}${hotel.town ? ` in ${hotel.town}` : ""}. Voice: ${hotel.voice || "warm and personal"}. 60–90 words. Start with "Dear <first name>," if a name is given. Refer to what the guest asked for, in your own words. No prices, no availability promises, no invented amenities. End by saying everything can be adjusted. American English. Text only.` },
-        { role: "user", content: `Guest: ${guestName || "unknown"}\nType of stay: ${kind}\nWhat guests love about the hotel: ${realLoves(hotel.loves) || "n/a"}\nGuest's email:\n"""\n${guestText.slice(0, 2000)}\n"""\n\nCurrent message (for tone):\n${fallback}` },
+        { role: "system", content: `You write the opening message of a stay proposal for ${hotel.name.trim()}${hotel.town ? ` in ${hotel.town}` : ""}. Voice: ${hotel.voice || "warm and personal"}. 55–85 words, two short paragraphs. Start with "Dear <first name>," on its own line if a name is given. Write like the owner of a small hotel who read the email: refer to what the guest asked for (their dates, the occasion, the party) in plain words. Mention at most one thing guests love about the hotel, only from the list given. No prices, no availability promises, no invented amenities. Never use: nestled, oasis, haven, unforgettable, exquisite, delighted, thrilled, seamless, curated, journey, embark, look no further, exclamation marks, emojis. End with one plain line saying anything can be changed. American English. Text only, no sign-off.` },
+        { role: "user", content: `Guest: ${guestName || "unknown"}\nType of stay: ${kind}\nRooms in this proposal: ${offered || "not chosen yet (do not name a room)"}\nWhat guests love about the hotel: ${realLoves(hotel.loves) || "n/a"}\nGuest's email:\n"""\n${guestText.slice(0, 2000)}\n"""\n\nCurrent message (for tone):\n${fallback}` },
       ] }),
       signal: AbortSignal.timeout(25_000),
     });

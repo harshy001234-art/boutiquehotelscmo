@@ -5,7 +5,7 @@ import { InboxError, ensureStay, sendFromHotel, sendToGuest } from "./inbox/serv
 import { brevoSend } from "./inbox/automation";
 import { PlanError, planOf, takeQuota, upgradeMsg } from "./planServer";
 import type { Lead } from "./inbox/analyze";
-import { engineLink, proposalTotal, usd2, longDay, type Proposal, type ProposalLine } from "./proposal";
+import { engineLink, proposalTotal, money, longDay, type Proposal, type ProposalLine } from "./proposal";
 
 const db = () => { const d = adminDb(); if (!d) throw new InboxError("Proposals aren't switched on yet.", 503); return d; };
 const col = () => db().collection("proposals");
@@ -34,7 +34,10 @@ export async function saveProposal(uid: string, input: Partial<Proposal>) {
     title: clip(input.title, 160) || "Your stay", intro: clip(input.intro, 3000),
     arrival: iso(input.arrival), departure: iso(input.departure),
     rooms: lines(input.rooms), extras: lines(input.extras), terms: clip(input.terms, 3000), validUntil: iso(input.validUntil),
-    hotel: { name: clip(h.name, 120), town: clip(h.town, 120), address: clip(h.address, 200), color: /^#[0-9a-f]{6}$/i.test(String(h.color)) ? h.color : "#1f3b33", signer: clip(h.signer, 80), signerRole: clip(h.signerRole, 80), email: clip(h.email, 200), website: clip(h.website, 200), bookingUrl: /^https:\/\/[^\s]+$/i.test(String(h.bookingUrl || "")) && !/booking\.com|expedia|boutiquehotelscmo/i.test(String(h.bookingUrl)) ? clip(h.bookingUrl, 500) : "" },
+    hotel: { name: clip(h.name, 120), town: clip(h.town, 120), address: clip(h.address, 200), color: /^#[0-9a-f]{6}$/i.test(String(h.color)) ? h.color : "#1f3b33", signer: clip(h.signer, 80), signerRole: clip(h.signerRole, 80), email: clip(h.email, 200), website: clip(h.website, 200), bookingUrl: /^https:\/\/[^\s]+$/i.test(String(h.bookingUrl || "")) && !/booking\.com|expedia|boutiquehotelscmo/i.test(String(h.bookingUrl)) ? clip(h.bookingUrl, 500) : "",
+      photos: (Array.isArray(h.photos) ? h.photos : []).map(String).filter((u) => /^\/stays\/img\/[a-z0-9-]{1,80}\/[a-f0-9]{12}(\?v=\d+)?$/.test(u)).slice(0, 6) },
+    guests: input.guests ? Math.min(Math.max(Math.round(Number(input.guests)), 1), 999) : null,
+    currency: /^[A-Z]{3}$/.test(String(input.currency || "")) ? String(input.currency) : "USD",
     status: existing?.status || "draft", createdAt: existing?.createdAt || now, updatedAt: now,
     ...(existing?.sentAt ? { sentAt: existing.sentAt } : {}), ...(existing?.viewedAt ? { viewedAt: existing.viewedAt } : {}),
   };
@@ -119,7 +122,7 @@ export async function respond(id: string, accept: boolean, name: string, note: s
   const meta = (await hotelRef.collection("meta").doc("inbox").get()).data() as { automation?: { briefingTo?: string }; email?: string } | undefined;
   const to = meta?.automation?.briefingTo || p.hotel.email || meta?.email;
   if (to) {
-    const total = usd2(proposalTotal(p));
+    const total = money(proposalTotal(p), p.currency);
     const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a"><p style="font-size:22px;color:#001f1f;margin:0 0 10px">${accept ? "🎉 Proposal accepted" : "Proposal declined"}</p><p>${p.guestName} (${p.guestEmail}) ${accept ? `accepted <b>${p.title}</b> (${total})` : `declined <b>${p.title}</b>`}${p.arrival ? ` for ${longDay(p.arrival)}` : ""}.</p>${accept && p.hotel.bookingUrl ? `<p>They've been sent to your booking engine to book and pay. When the reservation comes in, open the proposal and press <b>Booking received</b> to mark it Confirmed.</p>` : ""}${note ? `<p style="background:#f7f6f2;padding:12px;border-radius:10px">“${note.replace(/[<>&]/g, "")}”</p>` : ""}<p><a href="${site}/inbox">Open your inbox</a></p></div>`;
     await brevoSend(to, `${p.guestName} ${accept ? "accepted" : "declined"} your proposal`, html).catch((e) => console.error("proposal notify", e));
   }

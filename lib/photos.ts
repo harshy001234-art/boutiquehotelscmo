@@ -85,6 +85,6 @@ export async function bakeSvg(svg: string, aspect: number, width = 1200) {
 
 /** The hotel's photo library, stored in Firestore (one document per photo, kept under 1 MB). */
 export function usePhotos(uid?: string) {
-  const [photos, save] = useHotelCollection<Photo>(uid, "photos", { idOf: (p) => p.id, ordered: true, maxDocBytes: 950_000 });
-  return [photos, (v: Photo[]) => { save(v); return v.every((p) => p.src.length < 940_000); }] as const;
+  const [photos, save, meta] = useHotelCollection<Photo>(uid, "photos", { idOf: (p) => p.id, ordered: true, maxDocBytes: 950_000 });
+  return [photos, (v: Photo[]) => { save(v); return v.every((p) => p.src.length < 940_000); }, meta] as const;
 }

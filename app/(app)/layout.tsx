@@ -7,6 +7,7 @@ import "@fontsource-variable/inter";
 import { Logo, LogoMark, Wordmark } from "@/components/Logo";
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
+import { useSeedPhotos } from "@/lib/useSeedPhotos";
 import { BillingBanner, PlanBadge } from "@/components/BillingPanel";
 import { PLAN_INFO, timeLeft, useBilling } from "@/lib/useBilling";
 import { VerifyEmail } from "@/components/auth/VerifyEmail";
@@ -46,8 +47,9 @@ const under: Record<string, string> = { "/templates": "/campaigns", "/welcome": 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const path = usePathname() || "";
-  const { user, loading, signOut, demo, needsVerification } = useAuth();
+  const { user, loading, signOut, demo, needsVerification, getToken } = useAuth();
   const { profile, ready } = useProfile(user?.uid);
+  useSeedPhotos(user?.uid, getToken, path, !!needsVerification);
   const [menu, setMenu] = useState(false);
   const [cmd, setCmd] = useState(false);
   const [mac, setMac] = useState(true);

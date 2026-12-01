@@ -47,7 +47,7 @@ export async function POST(req: Request) {
       }
       case "aiIntro": {
         if (!aiEnabled()) return NextResponse.json({ error: "AI isn't switched on yet." }, { status: 501 });
-        const text = await aiProposalIntro(String(b.guestName || ""), String(b.guestText || ""), (b.hotel || {}) as never, String(b.kind || "stay"), String(b.fallback || ""));
+        const text = await aiProposalIntro(String(b.guestName || ""), String(b.guestText || ""), (b.hotel || {}) as never, String(b.kind || "stay"), String(b.fallback || ""), String(b.offered || "").slice(0, 300));
         return NextResponse.json(text ? { text } : { error: "Couldn't write it this time. Try again." });
       }
       default: return NextResponse.json({ error: "Unknown action" }, { status: 400 });

@@ -16,7 +16,13 @@ export type Proposal = {
   extras: ProposalLine[];
   terms: string;
   validUntil: string | null;
-  hotel: { name: string; town?: string; address?: string; color?: string; signer?: string; signerRole?: string; email?: string; website?: string; bookingUrl?: string };
+  /** Party size, when known. */
+  guests?: number | null;
+  /** ISO currency of every price, e.g. USD, EUR, INR. */
+  currency?: string;
+  hotel: { name: string; town?: string; address?: string; color?: string; signer?: string; signerRole?: string; email?: string; website?: string; bookingUrl?: string;
+    /** Photos from the hotel's own page (/stays/img/... paths), first one is the cover. */
+    photos?: string[] };
   status: ProposalStatus;
   createdAt: number;
   updatedAt: number;
@@ -36,6 +42,10 @@ export type Proposal = {
 export const lineTotal = (l: ProposalLine) => Math.max(0, l.qty || 0) * Math.max(0, l.price || 0) * (l.nights && l.nights > 0 ? l.nights : 1);
 export const proposalTotal = (p: Pick<Proposal, "rooms" | "extras">) => [...p.rooms, ...p.extras].reduce((t, l) => t + lineTotal(l), 0);
 export const usd2 = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+const SYMS: Record<string, string> = { USD: "$", EUR: "€", GBP: "£", INR: "₹", AUD: "A$", CAD: "C$", AED: "AED ", CHF: "CHF ", JPY: "¥", SGD: "S$", NZD: "NZ$", MXN: "MX$", ZAR: "R ", THB: "฿", IDR: "Rp " };
+/** Money in the proposal's own currency. */
+export const money = (n: number, cur?: string) => `${SYMS[(cur || "USD").toUpperCase()] ?? `${cur} `}${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+export const CURRENCY_NAME: Record<string, string> = { USD: "US dollars", EUR: "euros", GBP: "pounds sterling", INR: "Indian rupees", AUD: "Australian dollars", CAD: "Canadian dollars", AED: "UAE dirhams", CHF: "Swiss francs", JPY: "Japanese yen", SGD: "Singapore dollars", NZD: "New Zealand dollars", MXN: "Mexican pesos", ZAR: "South African rand", THB: "Thai baht", IDR: "Indonesian rupiah" };
 export const nightsBetween = (a: string | null, d: string | null) => (a && d ? Math.max(1, Math.round((new Date(d + "T12:00:00").getTime() - new Date(a + "T12:00:00").getTime()) / 864e5)) : 0);
 export const longDay = (iso: string | null) => (iso ? new Date(iso + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "long", day: "numeric", year: "numeric" }) : "");
 
