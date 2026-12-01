@@ -51,7 +51,7 @@ html:not(.is-scrolling) .lift:hover { transform: translateY(-3px); }
 /* ── Buttons: every button gets default, hover, focus, pressed and disabled ── */
 .btn { --b-bg: var(--ink); --b-fg: #fff; --b-bd: var(--ink); --b-hover: #0d3434; --b-press: #000f0f; --b-ring: var(--teal);
   position: relative; isolation: isolate; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 48px; padding: 0 22px; border-radius: 29px; border: 1.5px solid var(--b-bd); background: var(--b-bg); color: var(--b-fg);
+  min-height: 48px; padding: 0 22px; border-radius: 14px; border: 1.5px solid var(--b-bd); background: var(--b-bg); color: var(--b-fg);
   font: 500 16px/1.2 var(--sans); text-decoration: none; white-space: nowrap; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
   box-shadow: 0 1px 0 rgba(255,255,255,.08) inset, 0 1px 2px rgba(0,31,31,.12);
   transition: background-color .18s ease-out, color .18s ease-out, border-color .18s ease-out, box-shadow .2s ease-out, transform .18s ease-out, filter .18s ease-out; }
@@ -64,10 +64,15 @@ html:not(.is-scrolling) .lift:hover { transform: translateY(-3px); }
   .btn-o:hover:not(:disabled):not([aria-disabled="true"]), .btn-quiet:hover:not(:disabled):not([aria-disabled="true"]) { color: var(--ink); box-shadow: none; }
 }
 .btn:focus-visible { outline: 3px solid var(--b-ring); outline-offset: 3px; box-shadow: 0 0 0 6px rgba(0,61,61,.12); }
-.btn:active:not(:disabled):not([aria-disabled="true"]) { transform: scale(.96); background: var(--b-press); box-shadow: none; transition-duration: .08s; }
+.btn:active:not(:disabled):not([aria-disabled="true"]) { transform: translateY(1px) scale(.97); background: var(--b-press); box-shadow: inset 0 2px 6px rgba(0,0,0,.28), inset 0 0 0 1px rgba(0,0,0,.06); transition-duration: .08s; }
+.btn-o:active:not(:disabled):not([aria-disabled="true"]), .btn-quiet:active:not(:disabled):not([aria-disabled="true"]) { box-shadow: inset 0 2px 5px rgba(0,31,31,.14); }
+/* Pressed glow: a soft light blooms from the centre and fades out on release. */
+.btn::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit; background: radial-gradient(circle at 50% 60%, rgba(255,255,255,.28), transparent 65%); opacity: 0; transform: scale(.6); transition: opacity .35s ease-out, transform .35s ease-out; }
+.btn-o::after, .btn-meadow::after, .btn-quiet::after, .demand-hero .btn::after { background: radial-gradient(circle at 50% 60%, rgba(0,61,61,.16), transparent 65%); }
+.btn:active:not(:disabled):not([aria-disabled="true"])::after { opacity: 1; transform: scale(1.15); transition-duration: .12s; }
 .btn:disabled, .btn[aria-disabled="true"] { cursor: not-allowed; }
 .btn:disabled:not(.is-loading):not(.is-progress) { opacity: .45; box-shadow: none; filter: saturate(.6); }
-.btn-sm { min-height: 44px; padding: 0 18px; font-size: 14.5px; }
+.btn-sm { min-height: 44px; padding: 0 18px; font-size: 14.5px; border-radius: 12px; }
 .btn-block { width: 100%; }
 /* Inside: icon + label kept on one line; the fill sits behind them. */
 .b-in { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
@@ -134,7 +139,7 @@ textarea.input { padding: 12px 14px; min-height: 96px; resize: vertical; line-he
 .notice { background: #fff; border: 1px solid var(--line); color: var(--ink); border-radius: 12px; padding: 10px 14px; font-size: 13px; line-height: 1.4; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip-btn { min-height: 40px; padding: 0 14px; border-radius: 22px; border: 1.5px solid #d9d5ca; background: #fff; font: 500 14px var(--sans); color: var(--ink); cursor: pointer; transition: background-color .25s ease, border-color .25s ease; }
+.chip-btn { min-height: 40px; padding: 0 14px; border-radius: 11px; border: 1.5px solid #d9d5ca; background: #fff; font: 500 14px var(--sans); color: var(--ink); cursor: pointer; transition: background-color .25s ease, border-color .25s ease; }
 .chip-btn[aria-pressed="true"] { border-color: var(--ink); background: var(--meadow); }
 .chip-dark[aria-pressed="true"] { background: var(--ink); color: #fff; }
 
@@ -874,8 +879,7 @@ html:not(.is-scrolling) .ev-hotel:hover{box-shadow:0 20px 40px -28px rgba(0,31,3
 .demand-hero { background: radial-gradient(120% 140% at 100% 0%, #0c4a4a 0%, var(--ink) 55%) !important; color: #fff; box-shadow: 0 24px 50px -30px rgba(0,31,31,.7); position: relative; overflow: hidden; }
 .demand-hero::after { content: ""; position: absolute; right: -80px; top: -80px; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(205,250,206,.22), transparent 70%); animation: float 6s ease-in-out infinite; pointer-events: none; }
 .demand-hero .muted { color: #b9cbc9 !important; }
-.demand-hero .btn { background: var(--meadow); color: var(--ink); border-color: var(--meadow); }
-.demand-hero .btn:hover { background: #b9f0bb; }
+.demand-hero .btn { --b-bg: var(--meadow); --b-fg: var(--ink); --b-bd: var(--meadow); --b-hover: #e2fde3; --b-press: #a6e8a9; --b-ring: var(--meadow); }
 .demand-hero .input { background: rgba(255,255,255,.96); }
 .demand-hero a { color: var(--meadow); }
 .demand-hero .demand-dot { background: var(--meadow); }
@@ -962,7 +966,7 @@ html:not(.is-scrolling) .ev-hotel:hover{box-shadow:0 20px 40px -28px rgba(0,31,3
 .db-scan i:nth-child(3) { animation-delay: 1.4s; }
 .db-scan::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--teal); }
 @keyframes scan { 0% { transform: scale(.3); opacity: .9; } 100% { transform: scale(1.25); opacity: 0; } }
-.db-cta { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 99px; background: var(--surface-2); color: var(--ink); font-size: 12.5px; font-weight: 500; transition: background-color .25s ease, gap .25s ease; }
+.db-cta { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 9px; background: var(--surface-2); color: var(--ink); font-size: 12.5px; font-weight: 500; transition: background-color .25s ease, gap .25s ease; }
 .db-kpi:hover .db-cta { background: var(--meadow); gap: 9px; }
 /* Coloured KPI cards (the same pastel pairs as the landing page) */
 .t-mint { --bg: var(--mint); --fg: var(--teal); }
@@ -1137,3 +1141,8 @@ html:not(.is-scrolling) .ev-hotel:hover{box-shadow:0 20px 40px -28px rgba(0,31,3
 .btn-block:has(> .b-now) { display: grid; }
 .b-warn { font-size: 14px; }
 .btn > .b-fill { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: left center; }
+
+.db-kpi-hint { display: block; margin-top: 4px; font-size: 12.5px; line-height: 1.35; color: rgba(0,31,31,.6); }
+/* Empty chart: the current month stays a ghost too, just outlined, so it never looks like real travellers. */
+.db-bar.cur .db-fill.ghost { background: linear-gradient(180deg, rgba(0,61,61,.13), rgba(0,61,61,.05)); box-shadow: inset 0 0 0 1.5px rgba(0,61,61,.28); }
+@media (prefers-reduced-motion: reduce) { .btn::after { transition: none; } }

@@ -46,7 +46,7 @@ export function Spark({ data }: { data: number[] }) {
   );
 }
 
-export type Kpi = { label: string; value: number; suffix?: string; note: React.ReactNode; delta?: { text: string; up: boolean | null }; spark?: number[]; href: string;
+export type Kpi = { label: string; value: number; suffix?: string; note: React.ReactNode; delta?: { text: string; up: boolean | null }; spark?: number[]; href: string; hint?: string;
   /** No data yet: a calm line instead of a big 0, with the next step as a button (or a scanning animation while we look). */
   empty?: { text: string; cta?: string; loading?: boolean; good?: boolean } };
 const TONES = ["mint", "lime", "lav", "blush", "butter", "leaf"];
@@ -60,6 +60,7 @@ export function KpiCard({ k, i }: { k: Kpi; i: number }) {
           {k.empty.text}
         </span>
       ) : <span className="db-kpi-v"><CountUp value={k.value} suffix={k.suffix} /></span>}
+      {k.hint && <span className="db-kpi-hint">{k.hint}</span>}
       <span className="db-kpi-f">
         {k.empty?.cta ? <span className="db-cta">{k.empty.cta}<span aria-hidden>→</span></span> : k.spark && !k.empty ? <Spark data={k.spark} /> : <span className="db-kpi-n">{k.note}</span>}
       </span>

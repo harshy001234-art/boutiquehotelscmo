@@ -49,8 +49,8 @@ export default function Dashboard() {
   const finding = live && !demand?.eventsCount;
   const kpis: Kpi[] = [
     { label: "Events near you", value: demand?.eventsCount ?? 0, note: "", href: "/events", empty: finding ? { text: "Scanning…", loading: true } : undefined },
-    { label: "Travellers", value: cur, note: "", delta: last ? { text: `${cur >= last ? "↑" : "↓"} ${Math.abs(Math.round(((cur - last) / last) * 100))}%`, up: cur >= last } : undefined, spark: months.some((m) => m.clicks) ? months.slice(-6).map((m) => m.clicks) : undefined, href: "/events", empty: !cur && !last ? { text: "None yet" } : undefined },
-    { label: "From events", value: demand?.fromEvents || 0, note: "", spark: months.some((m) => m.event) ? months.slice(-6).map((m) => m.event) : undefined, href: "/events", empty: !demand?.fromEvents && !months.some((m) => m.event) ? { text: "None yet" } : undefined },
+    { label: "Travellers", value: cur, note: "", hint: "Clicked your booking link this month", delta: last ? { text: `${cur >= last ? "↑" : "↓"} ${Math.abs(Math.round(((cur - last) / last) * 100))}%`, up: cur >= last } : undefined, spark: months.some((m) => m.clicks) ? months.slice(-6).map((m) => m.clicks) : undefined, href: "/events", empty: !cur && !last ? { text: "None yet" } : undefined },
+    { label: "From events", value: demand?.fromEvents || 0, note: "", hint: "Booking clicks that came from events", spark: months.some((m) => m.event) ? months.slice(-6).map((m) => m.event) : undefined, href: "/events", empty: !demand?.fromEvents && !months.some((m) => m.event) ? { text: "None yet" } : undefined },
     { label: "Guests", value: guests.length, note: "", href: "/guests", empty: guests.length ? undefined : { text: "None yet", cta: "Import" } },
     { label: "Emails sent", value: emailsSent, note: "", href: emailsSent ? "/campaigns" : "/campaigns/new", empty: emailsSent ? undefined : { text: "None yet", cta: "Write one" } },
     { label: "Waiting reply", value: waiting.length, note: "", href: "/inbox", empty: !inbox?.email ? { text: "Not linked", cta: "Connect" } : !waiting.length ? { text: "All clear", good: true } : undefined },
