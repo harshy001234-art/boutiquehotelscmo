@@ -8,7 +8,7 @@ import { Logo, LogoMark, Wordmark } from "@/components/Logo";
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
 import { useSeedPhotos } from "@/lib/useSeedPhotos";
-import { BillingBanner, PlanBadge } from "@/components/BillingPanel";
+import { BillingBanner, PlanBadge, PlanChip } from "@/components/BillingPanel";
 import { PLAN_INFO, timeLeft, useBilling } from "@/lib/useBilling";
 import { VerifyEmail } from "@/components/auth/VerifyEmail";
 import { useDemand } from "@/lib/useDemand";
@@ -210,13 +210,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               </>
             )}
             <div className="sb-me" data-acct ref={acct}>
-              <button type="button" className="sb-mebtn" onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu} aria-label="Account menu">
-                {avatar(40)}
+              <div className={menu ? "sb-mebtn open" : "sb-mebtn"}>
+                {rail ? <button type="button" className="sb-av-btn" onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu} aria-label="Account menu">{avatar(40)}</button> : avatar(40)}
                 <span className="sb-fade" style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", textAlign: "left", gap: 1 }}>
                   <b>{user.name || profile.name}</b><span className="muted">{user.email}</span>
                 </span>
-                <svg className="sb-fade" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
-              </button>
+                <button type="button" className="sb-fade sb-dots" onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu} aria-label="Account menu">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+                </button>
+              </div>
               {menu && side && <div className="sb-menu-side" style={{ left: side.left, bottom: side.bottom }}>{menuBox}</div>}
             </div>
           </div>
@@ -234,7 +236,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="shell-main"><div className="dt-only"><BillingBanner billing={billing} /></div><div key={base} className="page-in">{children}</div></main>
+      <main className="shell-main"><div className="dt-only"><BillingBanner billing={billing} /></div><div className="plan-chip-at dt-only"><PlanChip billing={billing} /></div><div key={base} className="page-in">{children}</div></main>
       <CommandMenu open={cmd} setOpen={setCmd} />
 
       <nav className="mb-tabs" aria-label="App">
