@@ -1,52 +1,110 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { fmtDate, upcoming } from "@/lib/calendar";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { fmtDate, upcoming, type CustomOccasion } from "@/lib/calendar";
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
+import { PageHeader } from "@/components/PageHeader";
 import { CustomOccasions } from "@/components/CustomOccasions";
 
+type Filter = "all" | "soon" | "mine";
+
+/** Holidays and the hotel's own dates for the next 12 months, each with the day the email should go out. */
 export default function CalendarPage() {
+  const router = useRouter();
   const { user } = useAuth();
   const { profile, save } = useProfile(user?.uid);
   const occ = useMemo(() => upcoming(new Date(), profile?.leadDays, profile?.customOccasions), [profile?.leadDays, profile?.customOccasions]);
-  const [f, setF] = useState<"all" | "now">("all");
+  const [f, setF] = useState<Filter>("all");
+  const [saved, setSaved] = useState<"" | "saving" | "saved" | "error">("");
+  const [addKey, setAddKey] = useState(0);
+  const mineRef = useRef<HTMLElement>(null);
+
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const soon = new Date(today); soon.setDate(soon.getDate() + 21);
-  const list = f === "all" ? occ : occ.filter((o) => o.sendBy <= soon);
+  const counts = { all: occ.length, soon: occ.filter((o) => o.sendBy <= soon).length, mine: occ.filter((o) => o.customId).length };
+  const list = f === "all" ? occ : f === "soon" ? occ.filter((o) => o.sendBy <= soon) : occ.filter((o) => o.customId);
+  const months = useMemo(() => {
+    const m = new Map<string, typeof list>();
+    list.forEach((o) => { const k = fmtDate(o.date, { month: "long", year: "numeric" }); m.set(k, [...(m.get(k) || []), o]); });
+    return [...m.entries()];
+  }, [list]);
+
+  // Close goes back to Events: the page this one belongs to.
+  const close = () => { if (window.history.length > 1 && document.referrer.includes("/events")) router.back(); else router.push("/events"); };
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !(e.target as HTMLElement)?.closest?.("input,textarea,select")) close(); };
+    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const saveMine = async (next: CustomOccasion[]) => {
+    if (!profile) return;
+    setSaved("saving");
+    try { await save({ ...profile, customOccasions: next }); setSaved("saved"); setTimeout(() => setSaved((s) => (s === "saved" ? "" : s)), 2200); }
+    catch { setSaved("error"); }
+  };
+  const addDate = () => { setAddKey((n) => n + 1); mineRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
-      <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <span className="label">{fmtDate(occ[0]?.date ?? today, { month: "short", year: "numeric" })} – {fmtDate(occ[occ.length - 1]?.date ?? today, { month: "short", year: "numeric" })}</span>
-        <h1 style={{ fontSize: "clamp(40px,4.6vw,56px)", lineHeight: 1 }}>Holiday calendar</h1>
-        <span className="muted">Every US holiday and your own dates, each with the day to send.</span>
-      </section>
-      {profile && (
-        <section className="card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 10 }}>
-          <h2 style={{ fontSize: 20 }}>Your own dates</h2>
-          <p className="muted" style={{ fontSize: 14 }}>An anniversary, a local festival, a harvest weekend: anything worth an email.</p>
-          <CustomOccasions value={profile.customOccasions || []} onChange={(list) => save({ ...profile, customOccasions: list })} />
-        </section>
-      )}
-      <div className="chips">
-        <button type="button" className="chip-btn chip-dark" aria-pressed={f === "all"} onClick={() => setF("all")}>All {occ.length}</button>
-        <button type="button" className="chip-btn chip-dark" aria-pressed={f === "now"} onClick={() => setF("now")}>Needs action soon</button>
+    <div className="hd">
+      <div className="hd-top">
+        <Link href="/events" className="hd-crumb"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 6l-6 6 6 6" /></svg>Events</Link>
+        <button type="button" className="hd-x" onClick={close} aria-label="Close and go back to Events" title="Close (Esc)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
       </div>
-      <div className="grid-3">
-        {list.map((o, i) => {
-          const now = o.sendBy <= today, near = !now && o.sendBy <= soon;
-          const [bg, fg, label] = now ? ["var(--ink)", "#fff", "Send now"] : near ? ["var(--meadow)", "var(--forest)", `Send by ${fmtDate(o.sendBy)}`] : ["var(--lime)", "var(--olive)", `Send by ${fmtDate(o.sendBy)}`];
-          return (
-            <article key={o.name + i} className="card lift" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14, animation: `fadeUp .5s ease both ${Math.min(i, 8) * 0.05}s`, boxShadow: now ? "0 0 0 2px var(--ink)" : undefined }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
-                <span style={{ display: "flex", alignItems: "baseline", gap: 8 }}><span style={{ fontSize: 44, fontWeight: 500, lineHeight: 1, letterSpacing: "-0.03em" }}>{o.date.getDate()}</span><span className="label">{fmtDate(o.date, { month: "short" })}</span></span>
-                <span style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end" }}><span className="pill" style={{ background: bg, color: fg }}>{label}</span>{o.customId && <span className="pill" style={{ background: "var(--warn-bg)", color: "var(--warn-fg)", fontSize: 12 }}>Your date</span>}</span>
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}><span style={{ fontSize: 19, fontWeight: 500 }}>{o.name}</span><span className="muted" style={{ fontSize: 14 }}>{o.idea}</span></div>
-              <Link href={`/campaigns/new?occasion=${encodeURIComponent(o.name)}`} style={{ marginTop: "auto", paddingTop: 12, borderTop: "1px solid #f0eee8", display: "flex", justifyContent: "space-between", textDecoration: "none", fontWeight: 500, fontSize: 14 }}>Write email<span>→</span></Link>
-            </article>
-          );
-        })}
+
+      <PageHeader title="Holidays & your dates"
+        status={<><b>{counts.all}</b> dates in the next 12 months{counts.soon ? <> · <b>{counts.soon}</b> to send in the next 3 weeks</> : null}</>}
+        actions={<button type="button" className="btn btn-teal btn-sm" onClick={addDate}>Add your own date</button>} />
+
+      <div className="ev-filters" role="group" aria-label="Filter dates">
+        {([["all", "All"], ["soon", "Send soon"], ["mine", "Your dates"]] as const).map(([k, label]) => (
+          <button key={k} type="button" className="ev-filter" aria-pressed={f === k} onClick={() => setF(k)}>{k === "soon" && <i className="hol" aria-hidden />}{label}<em>{counts[k]}</em></button>
+        ))}
+      </div>
+
+      <div className="hd-cols">
+        <section className="hd-list" aria-label="Dates">
+          {months.length === 0 ? (
+            <div className="card hd-empty">
+              <b>{f === "mine" ? "No dates of your own yet" : "Nothing to send in the next 3 weeks"}</b>
+              <span>{f === "mine" ? "Add an anniversary, a local festival or a wine weekend. We'll remind you when to send." : "You're up to date. The next one shows here three weeks before its send day."}</span>
+              {f === "mine" && <button type="button" className="btn btn-teal btn-sm" onClick={addDate}>Add your own date</button>}
+            </div>
+          ) : months.map(([month, items]) => (
+            <div key={month} className="card hd-month">
+              <h2 className="hd-mh">{month}<span>{items.length}</span></h2>
+              <ul>
+                {items.map((o) => {
+                  const now = o.sendBy <= today, near = !now && o.sendBy <= soon;
+                  return (
+                    <li key={o.name + +o.date} className="hd-row">
+                      <span className="hd-date" aria-hidden><b>{o.date.getDate()}</b><small>{fmtDate(o.date, { weekday: "short" })}</small></span>
+                      <span className="hd-text">
+                        <span className="hd-name">{o.name}{o.customId && <span className="hd-mine">Your date</span>}</span>
+                        <span className="hd-idea">{fmtDate(o.date, { weekday: "long", month: "long", day: "numeric" })} · {o.idea}</span>
+                      </span>
+                      <span className={now ? "hd-when now" : near ? "hd-when near" : "hd-when"}>{now ? "Send now" : `Send by ${fmtDate(o.sendBy)}`}</span>
+                      <Link href={`/campaigns/new?occasion=${encodeURIComponent(o.name)}`} className={now || near ? "btn btn-sm btn-teal hd-go" : "ov-ghost hd-go"} aria-label={`Write an email for ${o.name}`}>Write email</Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </section>
+
+        <aside ref={mineRef} className="card hd-mine-card" aria-labelledby="hd-mine-h">
+          <div className="hd-mine-hd">
+            <h2 id="hd-mine-h" className="ov-h">Your own dates</h2>
+            <span className={`hd-save ${saved}`} role="status" aria-live="polite">{saved === "saving" ? "Saving…" : saved === "saved" ? "✓ Saved" : saved === "error" ? "Couldn't save. Try again." : ""}</span>
+          </div>
+          <p className="ov-sub">Anniversaries, local festivals, a harvest weekend. Each one is saved as soon as you add it.</p>
+          {profile ? <CustomOccasions key={addKey} startOpen={addKey > 0} value={profile.customOccasions || []} onChange={saveMine} /> : <div className="db-skel" />}
+          <p className="hd-note">Holidays follow the US calendar. Send-by days are set so guests have time to book.</p>
+        </aside>
       </div>
     </div>
   );

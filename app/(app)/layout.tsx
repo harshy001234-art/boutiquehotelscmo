@@ -16,6 +16,7 @@ import { CommandMenu } from "@/components/CommandMenu";
 const I = {
   home: "M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z",
   events: "M4 6h16v15H4zM4 10h16M8 3v4M16 3v4M8 14h2M14 14h2M8 17.5h2",
+  holidays: "M4 6h16v15H4zM4 10h16M8 3v4M16 3v4M12 12.6l1.1 2.2 2.4.35-1.75 1.7.4 2.4L12 18.1l-2.15 1.15.4-2.4-1.75-1.7 2.4-.35z",
   page: "M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
   inbox: "M3 13l3-8h12l3 8v6H3zM3 13h5l1 2h6l1-2h5",
   emails: "M4 4l16 8-16 8 3-8zM7 12h13",
@@ -33,13 +34,13 @@ const Ico = ({ d, s = 18 }: { d: string; s?: number }) => <svg width={s} height=
 
 type Item = { href: string; label: string; icon: string; badge?: "events" | "inbox" | "plan" };
 const groups: { title: string; items: Item[] }[] = [
-  { title: "", items: [{ href: "/dashboard", label: "Dashboard", icon: I.home }, { href: "/events", label: "Events", icon: I.events, badge: "events" }, { href: "/hotel-page", label: "Hotel page", icon: I.page }] },
+  { title: "", items: [{ href: "/dashboard", label: "Dashboard", icon: I.home }, { href: "/events", label: "Events", icon: I.events, badge: "events" }, { href: "/calendar", label: "Holidays & dates", icon: I.holidays }, { href: "/hotel-page", label: "Hotel page", icon: I.page }] },
   { title: "Guests", items: [{ href: "/inbox", label: "Inbox", icon: I.inbox, badge: "inbox" }, { href: "/campaigns", label: "Emails", icon: I.emails }, { href: "/email-template", label: "Email template", icon: I.template }, { href: "/guests", label: "Guests", icon: I.guests }, { href: "/reviews", label: "Reviews", icon: I.reviews }] },
   { title: "Account", items: [{ href: "/billing", label: "Plan & billing", icon: I.billing }, { href: "/settings", label: "Hotel setup", icon: I.settings }, { href: "/contact", label: "Help & support", icon: I.help }] },
 ];
 const tabs = [groups[0].items[0], groups[0].items[1], groups[1].items[0], groups[1].items[1], groups[1].items[3]];
 /** Pages that live under a tab without being one. */
-const under: Record<string, string> = { "/templates": "/campaigns", "/welcome": "/dashboard", "/calendar": "/events", "/google": "/hotel-page", "/journey": "/campaigns" };
+const under: Record<string, string> = { "/templates": "/campaigns", "/welcome": "/dashboard", "/google": "/hotel-page", "/journey": "/campaigns" };
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -133,7 +134,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </div>
       <div style={{ height: 1, background: "#f0eee8", margin: "0 4px 6px" }} />
       <div className="sb-menu-more">
-        {[groups[0].items[2], groups[1].items[2], groups[1].items[4], ...groups[2].items].map((it) => <Link key={it.href} role="menuitem" href={it.href} onClick={() => setMenu(false)}><Ico d={it.icon} s={17} />{it.label}</Link>)}
+        {[groups[0].items[2], groups[0].items[3], groups[1].items[2], groups[1].items[4], ...groups[2].items].map((it) => <Link key={it.href} role="menuitem" href={it.href} onClick={() => setMenu(false)}><Ico d={it.icon} s={17} />{it.label}</Link>)}
         <div style={{ height: 1, background: "#f0eee8", margin: "6px 4px" }} />
       </div>
       <Link role="menuitem" href="/settings" onClick={() => setMenu(false)}><Ico d={I.settings} s={17} />Hotel profile</Link>

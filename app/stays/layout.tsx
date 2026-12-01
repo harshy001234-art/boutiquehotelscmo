@@ -1,4 +1,5 @@
 import { StaysFooter, StaysHeader } from "@/components/stays/StaysChrome";
+import { StudioReturn } from "@/components/stays/StudioReturn";
 
 export default function StaysLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -6,6 +7,7 @@ export default function StaysLayout({ children }: { children: React.ReactNode })
       <StaysHeader />
       <main>{children}</main>
       <StaysFooter />
+      <StudioReturn />
     </div>
   );
 }

@@ -95,7 +95,7 @@ export default function HotelPageEditor() {
     <div className="hp">
       <PageHeader kicker="Hotel page" title={l.name || "Your hotel"}
         status={<span className="hp-status"><span className={live ? "hp-live on" : "hp-live"}><i />{live ? "Live" : "Not published"}</span>{live && <span className="hp-url">boutiquehotelscmo.com/stays/hotel/{l.slug}<button type="button" className="hp-copy" onClick={async () => { try { await navigator.clipboard.writeText(`https://boutiquehotelscmo.com/stays/hotel/${l.slug}`); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch {} }} aria-live="polite">{copied ? "Copied" : "Copy link"}</button></span>}</span>}
-        actions={live ? <a href={`/stays/hotel/${l.slug}`} target="_blank" rel="noopener noreferrer" className="btn btn-o btn-sm">View page ↗</a> : undefined} />
+        actions={live ? <a href={`/stays/hotel/${l.slug}?from=studio&back=/hotel-page`} target="_blank" rel="noopener noreferrer" className="btn btn-o btn-sm">View page ↗</a> : undefined} />
 
       <div className="hp-wrap">
       <div className="hp-main">
@@ -225,7 +225,7 @@ export default function HotelPageEditor() {
               ? (dirty || busy === "save"
                 ? <Button className="btn-teal" block disabled={!!busy && busy !== "save"} onClick={async () => (await save()) ? true : false} loadingLabel="Saving…" successLabel="Saved">Save changes</Button>
                 : <><span className="hp-allsaved"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12l5 5 9-10" /></svg>All changes saved</span>
-                  <a href={`/stays/hotel/${l.slug}`} target="_blank" rel="noopener noreferrer" className="btn btn-o btn-sm" style={{ width: "100%" }}>View page ↗</a></>)
+                  <a href={`/stays/hotel/${l.slug}?from=studio&back=/hotel-page`} target="_blank" rel="noopener noreferrer" className="btn btn-o btn-sm" style={{ width: "100%" }}>View page ↗</a></>)
               : <><Button className="btn-teal" block disabled={(!!busy && busy !== "publish") || problems.length > 0} disabledReason={problems.length ? "Finish the list above first." : undefined} onClick={() => publish(true)} loadingLabel="Publishing…" successLabel="Live" errorText={(e) => `${(e as Error).message || "Couldn't publish."} Try again.`}>Publish</Button>
                 <Button variant="outline" block disabled={!!busy && busy !== "save"} onClick={async () => (await save()) ? true : false} loadingLabel="Saving…" successLabel="Saved">Save draft</Button></>}
             {l.published && <Button variant="quiet" size="sm" block disabled={!!busy} confirm="Tap again to hide" onClick={() => publish(false)} loadingLabel="Hiding…" successLabel="Hidden" errorText={(e) => `${(e as Error).message || "Couldn't hide it."} Try again.`}>Hide page</Button>}

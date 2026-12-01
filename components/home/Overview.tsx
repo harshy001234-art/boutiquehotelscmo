@@ -104,7 +104,7 @@ export function Sources({ sources, slug }: { sources: { event: number; page: num
           <div key={l} className="ov-src"><i style={{ background: c }} /><span>{l}</span><b className="ov-num">{n(v)}</b><em className="ov-num">{tot ? Math.round((v / tot) * 100) : 0}%</em></div>
         ))}
       </div>
-      {slug && <a href={`/stays/hotel/${slug}`} target="_blank" rel="noopener" className="ov-link ov-link-hit" style={{ marginTop: 10 }}>View hotel page ↗</a>}
+      {slug && <a href={`/stays/hotel/${slug}?from=studio&back=/dashboard`} target="_blank" rel="noopener" className="ov-link ov-link-hit" style={{ marginTop: 10 }}>View hotel page ↗</a>}
     </section>
   );
 }
@@ -127,7 +127,7 @@ export function DemandTable({ events, count, ready, live }: { events: NearEvent[
               {rows.map((e) => (
                 <tr key={e.slug}>
                   <td className="ov-num ov-dim" style={{ whiteSpace: "nowrap" }}>{dayLabel(e.date)}{e.time ? ` · ${clock(e.time)}` : ""}</td>
-                  <td><a href={`/stays/events/${e.slug}`} target="_blank" rel="noopener" className="ov-ev">{e.name}</a><span className="ov-tag">{kind(e.segment)}</span></td>
+                  <td><a href={`/stays/events/${e.slug}?from=studio&back=/dashboard`} target="_blank" rel="noopener" className="ov-ev">{e.name}</a><span className="ov-tag">{kind(e.segment)}</span></td>
                   <td className="ov-dim ov-venue" title={e.venue}>{e.venue}</td>
                   <td className="ov-num ov-dim" style={{ textAlign: "right", whiteSpace: "nowrap" }}>{e.miles != null ? distShort(e.miles, e.country) : "—"}</td>
                   <td style={{ textAlign: "right" }}><Link href={eventEmailHref(e)} className="ov-ghost ov-ghost-s" aria-label={`Draft an email about ${e.name}`}>Draft email</Link></td>
@@ -241,7 +241,7 @@ export function MetricDrawer({ kind, onClose, eventsCount }: { kind: "clicks" | 
             ) : (
               <div className="ov-dl" style={{ marginTop: 16 }}>
                 {top.map((x, i) => (
-                  <a key={x.slug} href={`/stays/events/${x.slug}`} target="_blank" rel="noopener" className="ov-dr ov-rank">
+                  <a key={x.slug} href={`/stays/events/${x.slug}?from=studio&back=/dashboard`} target="_blank" rel="noopener" className="ov-dr ov-rank">
                     <span className="ov-num ov-dim" style={{ width: 18 }}>{i + 1}</span>
                     <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}><b>{x.name}</b><span className="ov-meter"><i style={{ width: `${(x.n / top[0].n) * 100}%` }} /></span></span>
                     <span className="ov-num" style={{ fontWeight: 600 }}>{n(x.n)}</span>

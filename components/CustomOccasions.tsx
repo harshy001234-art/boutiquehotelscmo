@@ -28,28 +28,28 @@ export function CustomOccasions({ value, onChange, startOpen = false }: { value:
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       {sorted.map((c) => (
-        <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", background: "#f6f4ee", borderRadius: 14, fontSize: 14 }}>
+        <div key={c.id} className="co-row">
           <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
             <b style={{ fontWeight: 500 }}>{c.name}</b>
-            <span className="muted" style={{ fontSize: 13 }}>{show(c)}{c.yearly ? " · every year" : ""} · send {c.lead} day{c.lead === 1 ? "" : "s"} before</span>
+            <span className="co-sub">{show(c)}{c.yearly ? " · every year" : ""} · send {c.lead} day{c.lead === 1 ? "" : "s"} before</span>
           </span>
-          <button type="button" onClick={() => { setEditId(c.id); setForm({ name: c.name, date: c.date, lead: c.lead, idea: c.idea || "", yearly: !!c.yearly }); setErr(""); }} style={{ border: 0, background: "none", textDecoration: "underline", cursor: "pointer", fontSize: 13, color: "var(--lichen)" }}>Edit</button>
-          <button type="button" onClick={() => onChange(value.filter((x) => x.id !== c.id))} style={{ border: 0, background: "none", textDecoration: "underline", cursor: "pointer", fontSize: 13, color: "var(--oxblood)" }}>Remove</button>
+          <button type="button" onClick={() => { setEditId(c.id); setForm({ name: c.name, date: c.date, lead: c.lead, idea: c.idea || "", yearly: !!c.yearly }); setErr(""); }} className="co-btn" aria-label={`Edit ${c.name}`}>Edit</button>
+          <button type="button" onClick={() => onChange(value.filter((x) => x.id !== c.id))} className="co-btn co-del" aria-label={`Remove ${c.name}`}>Remove</button>
         </div>
       ))}
 
       {form ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: 16, border: "1.5px solid #e4e0d6", borderRadius: 16, background: "#fff" }}>
+        <div className="co-form">
           <label className="field">Occasion name<input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Our 10th anniversary, Harvest festival, Wine weekend…" maxLength={60} /></label>
-          <div className="grid-2" style={{ gap: 12 }}>
+          <div className="co-two">
             <label className="field">Date<input className="input" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
             <label className="field">Send how many days before?<input className="input" type="number" min={0} max={120} value={form.lead} onChange={(e) => setForm({ ...form, lead: Number(e.target.value) })} /></label>
           </div>
           <label className="field">Note <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>optional, for your calendar</span><input className="input" value={form.idea} onChange={(e) => setForm({ ...form, idea: e.target.value })} placeholder="Live music in the courtyard, tasting menu" maxLength={80} /></label>
-          <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14 }}><input type="checkbox" checked={form.yearly} onChange={(e) => setForm({ ...form, yearly: e.target.checked })} />Every year on this date</label>
+          <label className="co-check"><input type="checkbox" checked={form.yearly} onChange={(e) => setForm({ ...form, yearly: e.target.checked })} />Every year on this date</label>
           {err && <p className="error" style={{ fontSize: 13 }}>{err}</p>}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button type="button" className="btn btn-sm" onClick={submit}>{editId ? "Save date" : "Add date"}</button>
+            <button type="button" className="btn btn-sm btn-teal" onClick={submit}>{editId ? "Save date" : "Add date"}</button>
             <button type="button" className="btn btn-o btn-sm" onClick={() => { setForm(null); setEditId(null); setErr(""); }}>Cancel</button>
           </div>
         </div>

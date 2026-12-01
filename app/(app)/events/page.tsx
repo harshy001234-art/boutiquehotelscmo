@@ -113,7 +113,7 @@ export default function EventsPage() {
                     <span className="cal-meta">{[clock(e.time), e.venue, e.miles != null ? distShort(e.miles, e.country) : ""].filter(Boolean).join(" · ")}</span>
                     <div className="cal-act">
                       <Link href={eventEmailHref(e)} className="btn btn-sm btn-teal" aria-label={`Write an email about ${e.name}`}>Write email</Link>
-                      <a href={`/stays/events/${e.slug}`} target="_blank" rel="noopener" className="ov-ghost" aria-label={`Open the event page for ${e.name} in a new tab`}>Event page ↗</a>
+                      <a href={`/stays/events/${e.slug}?from=studio&back=/events`} target="_blank" rel="noopener" className="ov-ghost" aria-label={`Open the event page for ${e.name} in a new tab`}>Event page ↗</a>
                     </div>
                   </div>
                 );
