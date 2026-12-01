@@ -1,5 +1,7 @@
 /** Stays on the server: listings in Firestore listings/{slug} (written only here), photos in listings/{slug}/photos/{id}. */
 import { pubDb } from "./sqlDb";
+import { roomList } from "./rooms";
+import type { HotelKB } from "./profile";
 import { randomBytes } from "crypto";
 import { unstable_cache } from "next/cache";
 import { adminAuth, adminDb } from "./firebaseAdmin";
@@ -21,17 +23,14 @@ const unwrap = (v: unknown): unknown => {
   return v;
 };
 
-type Profile = { name?: string; town?: string; address?: string; color?: string; bookingUrl?: string; website?: string; replyEmail?: string; avgRate?: number; kb?: { rooms?: string; sharePrices?: boolean; checkIn?: string; checkOut?: string; cancellation?: string; pets?: string; parking?: string; breakfast?: string } };
+type Profile = { name?: string; town?: string; address?: string; color?: string; bookingUrl?: string; website?: string; replyEmail?: string; avgRate?: number; kb?: HotelKB };
 async function profileOf(uid: string) { return (unwrap((await db().collection("hotels").doc(uid).get()).data()?.profile) || {}) as Profile; }
 
 /** Rooms and policies come from the hotel's saved answers, so there is one place to keep them true. */
 function fromProfile(p: Profile) {
-  const rooms = (p.kb?.rooms || "").split(/\n+/).map((l) => l.trim()).filter(Boolean).slice(0, 8).map((l) => {
-    const price = Number((l.match(/\$\s?([\d,]+)/) || [])[1]?.replace(/,/g, "") || 0) || null;
-    const label = l.split(/[,–—]/)[0].trim();
-    const detail = l.slice(label.length).replace(/^[\s,–—-]+/, "").replace(/(from\s+)?\$\s?[\d,.]+(\s*(\/|per)\s*night)?/i, "").replace(/[,\s]+$/, "").trim();
-    return { label, detail, price: p.kb?.sharePrices ? price : null };
-  });
+  const kb = (p.kb || {}) as HotelKB;
+  const share = kb.sharePrices ?? !!kb.roomTypes?.length;
+  const rooms = roomList(kb).slice(0, 10).map((r) => ({ label: r.name, detail: r.sleeps ? `Sleeps ${r.sleeps}` : "", price: share ? r.price ?? null : null }));
   const k = p.kb || {};
   return { rooms, policies: { checkIn: k.checkIn || "", checkOut: k.checkOut || "", cancellation: k.cancellation || "", pets: k.pets || "", parking: k.parking || "", breakfast: k.breakfast || "" } };
 }

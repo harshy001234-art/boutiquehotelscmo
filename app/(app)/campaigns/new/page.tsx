@@ -1,4 +1,5 @@
 "use client";
+import { useUnsaved } from "@/lib/useUnsaved";
 import { Button } from "@/components/ui/Button";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -42,6 +43,8 @@ function Composer() {
   const [content, setContent] = useState<LetterContent | null>(null);
   const [variant, setVariant] = useState(0);
   const [edited, setEdited] = useState(false);
+  const [savedSig, setSavedSig] = useState("new");
+  const saveRef = useRef<() => Promise<unknown>>(async () => undefined);
   const [design, setDesign] = useState<Design>({ templateId: "willow-letter" });
   const [picker, setPicker] = useState(false);
   const [sending, setSending] = useState(false);
@@ -63,7 +66,7 @@ function Composer() {
   useEffect(() => {
     const id = params.get("draft");
     const d = id && campaigns.find((c) => c.id === id);
-    if (d) { setOccasion(d.occasion); setAudience(d.audience); setSubjects(d.subjects); setContent(d.content); setPick(Math.max(0, d.subjects.indexOf(d.subject))); setEdited(true); if (d.design) setDesign(d.design); }
+    if (d) { setOccasion(d.occasion); setAudience(d.audience); setSubjects(d.subjects); setContent(d.content); setPick(Math.max(0, d.subjects.indexOf(d.subject))); setEdited(true); if (d.design) setDesign(d.design); setSavedSig(""); }
   }, [params, campaigns]);
   useEffect(() => {
     if (!profile || edited || params.get("draft")) return;
@@ -75,6 +78,10 @@ function Composer() {
     return () => { document.body.style.overflow = ""; };
   }, [picker]);
 
+  const sig = JSON.stringify({ occasion, audience, content, design, pick, subjects });
+  const dirty = edited && !!savedSig && savedSig !== sig;
+  useEffect(() => { if (savedSig === "" && content) setSavedSig(sig); }, [savedSig, sig, content]);
+  const guard = useUnsaved(dirty, async () => { try { await saveRef.current(); return true; } catch { return false; } });
   if (!profile || !content) return null;
   const t = templateById(design.templateId);
   const shownSubjects = subjects;
@@ -118,15 +125,16 @@ function Composer() {
     setDraftId(id);
     return saveCampaigns([...rest, { id, occasion, audience, subject: letter.subject, subjects, content: letter, design, savedAt: now,
       ...(sent ? { status: sent.scheduled ? "scheduled" : "sent", sentAt: sent.at ?? now, brevoId: sent.campaignId, recipients: sent.count, via: sent.mode } : { status: "draft" as const }) }])
-      .then((ok) => { if (!sent && !ok) throw new Error("Couldn't save the draft. Check your connection and try again."); return ok; });
+      .then((ok) => { if (!sent && !ok) throw new Error("Couldn't save the draft. Check your connection and try again."); setSavedSig(JSON.stringify({ occasion, audience, content, design, pick, subjects })); return ok; });
   };
+  saveRef.current = () => save();
   const sentBefore = draftId ? campaigns.find((c) => c.id === draftId && c.brevoId) : undefined;
   const addressOk = !!profile.address && !/your street|example/i.test(profile.address);
   const checks = [
     ["Unsubscribe link included", true, ""],
-    ["Mailing address in footer", addressOk, "/settings"],
+    ["Mailing address in footer", addressOk, "/email-template"],
     ["Subject under 50 characters", letter.subject.length <= 50, "text"],
-    ["Booking link set", isRealUrl(profile.bookingUrl), "/settings"],
+    ["Booking link set", isRealUrl(profile.bookingUrl), "/settings#booking"],
     ["Your own photo added", photos.length > 0, "design"],
   ] as const;
   const ready = checks.filter(([, ok]) => ok).length;
@@ -134,6 +142,7 @@ function Composer() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+      {guard}
       <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-end", justifyContent: "space-between" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
           <span className="cp-kick">{draftId ? "Draft" : "New email"} · {audience}</span>

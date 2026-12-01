@@ -586,9 +586,14 @@ function Automations({ a, lastRun, profile, defaultTo, api, can, email, onClose,
   const [v, setV] = useState<Automation>({ briefing: false, monthlyReport: false, briefingTo: defaultTo, briefingHour: 8, autoAck: false, ackMode: "ack", ackWithin: "as soon as possible", autoFollowUp: false, followUpDays: 3, ...a });
   const [preview, setPreview] = useState<"" | "ack" | "follow">("");
   const [sure, setSure] = useState(false);
+  const [ask, setAsk] = useState(false);
+  const base = useRef(JSON.stringify(v));
+  const dirty = JSON.stringify(v) !== base.current;
   const set = (p: Partial<Automation>) => setV((x) => ({ ...x, ...p }));
-  const save = async () => { await api("automation", { automation: { ...v, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } }); };
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, [onClose]);
+  const save = async () => { await api("automation", { automation: { ...v, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } }); base.current = JSON.stringify(v); setAsk(false); };
+  const tryClose = () => (dirty ? setAsk(true) : onClose());
+  const closeRef = useRef(tryClose); closeRef.current = tryClose;
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") closeRef.current(); }; document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, []);
   const sample: Lead = { id: "x", guestEmail: "", guestName: "Sarah Miles", type: "wedding", subject: "Wedding enquiry", firstAt: 0, lastInAt: 0, lastOutAt: null, state: "needs-reply", stage: "new", quoted: false, rooms: 15, nights: 2, guests: null, arrival: "2027-06-12", departure: "2027-06-14", datesText: "", budget: null, value: null, priority: "high", snippet: "Hi, we're planning our wedding for 15 rooms, June 12-14. Is there parking for guests, and can we bring our dog?", lastInMessageId: null, references: [], messages: 1, updatedAt: 0 };
   const hotel = { name: profile.name, signer: profile.signer, signerRole: profile.signerRole, voice: profile.voice };
   const row = (on: boolean, toggle: (b: boolean) => void, title: string, desc: string, extra?: React.ReactNode, allowed = true) => (
@@ -605,12 +610,13 @@ function Automations({ a, lastRun, profile, defaultTo, api, can, email, onClose,
     <select className="input au-sel" value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>{opts.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
   );
   return createPortal(
-    <div className="ov-drawer-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="ov-drawer-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) tryClose(); }}>
       <div className="ov-drawer au" role="dialog" aria-modal="true" aria-label="Automations">
         <div className="ov-drawer-h">
           <div><h2 className="ov-h" style={{ fontSize: 17 }}>Automations</h2><p className="ov-sub">{lastRun ? `Last ran ${new Date(lastRun).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : "Runs every hour once switched on"}</p></div>
-          <button type="button" className="cmd-x" onClick={onClose} aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+          <button type="button" className="cmd-x" onClick={tryClose} aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg></button>
         </div>
+        {ask && <div className="au-ask" role="alert"><span>You have unsaved changes.</span><button type="button" className="btn btn-sm" onClick={async () => { await save(); onClose(); }}>Save</button><button type="button" className="btn btn-o btn-sm" onClick={onClose}>Discard</button></div>}
 
         <h3 className="au-h">Replies to guests</h3>
         {row(!!v.autoAck, (b) => set({ autoAck: b }), "Instant reply", aiOn ? "New guests get a personal reply within the hour. It never promises a room or a price." : "New guests hear back within the hour. It never promises a room.",
@@ -634,7 +640,7 @@ function Automations({ a, lastRun, profile, defaultTo, api, can, email, onClose,
         {row(!!v.monthlyReport, (b) => set({ monthlyReport: b }), "Monthly results", "On the 1st: enquiries, bookings and reply time.", undefined, can.monthly)}
         {(v.briefing || v.monthlyReport) && <label className="field" style={{ marginTop: 4 }}>Send them to<input className="input" type="email" value={v.briefingTo || ""} onChange={(e) => set({ briefingTo: e.target.value })} placeholder="owner@yourhotel.com" /></label>}
 
-        <div className="au-save"><Button className="btn-teal" block onClick={save} loadingLabel="Saving…" successLabel="Saved" errorText={(e) => (e as Error).message}>Save</Button></div>
+        <div className="au-save">{dirty && <span className="sv-dirty"><i aria-hidden />Unsaved changes</span>}<Button className="btn-teal" block disabled={!dirty} onClick={save} loadingLabel="Saving…" successLabel="Saved" errorText={(e) => (e as Error).message}>{dirty ? "Save changes" : "Saved"}</Button></div>
 
         <h3 className="au-h">Mailbox</h3>
         <div className="au-mail">

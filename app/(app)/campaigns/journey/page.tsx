@@ -1,5 +1,6 @@
 "use client";
 import { PageHeader } from "@/components/PageHeader";
+import { useUnsaved } from "@/lib/useUnsaved";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useHotelDoc } from "@/lib/db";
@@ -27,7 +28,9 @@ export default function JourneyPage() {
   const [adding, setAdding] = useState(false);
   const { billing } = useBilling();
   const plan = billing?.enabled ? billing.plan : "pro";
-  useEffect(() => { if (ready) setJ(mergeJourney(saved)); }, [ready, saved]);
+  const [base, setBase] = useState("");
+  useEffect(() => { if (ready) { const m = mergeJourney(saved); setJ(m); setBase(JSON.stringify(m)); } }, [ready, saved]);
+  const dirty = !!base && JSON.stringify(j) !== base;
 
   const hotel = { name: profile?.name || "Your hotel", signer: profile?.signer, signerRole: profile?.signerRole, bookingUrl: profile?.bookingUrl };
   const sample: Stay = { id: "x", guestEmail: "", guestName: "Sarah Miles", arrival: new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10), departure: new Date(Date.now() + 12 * 864e5).toISOString().slice(0, 10), source: "manual", createdAt: 0 };
@@ -39,10 +42,13 @@ export default function JourneyPage() {
       const r = await fetch("/api/inbox", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "journey", idToken: await getToken(), journey: { ...j, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "Couldn't save.");
+      setBase(JSON.stringify(j));
       setMsg({ t: "Saved. Emails go out between 9 am and 8 pm, your time." });
-    } catch (e) { setMsg({ t: (e as Error).message, bad: true }); }
+    } catch (e) { setMsg({ t: (e as Error).message, bad: true }); setBusy(false); return false; }
     setBusy(false);
+    return true;
   };
+  const guard = useUnsaved(dirty, save);
 
   const upcoming = useMemo(() => [...stays].sort((a, b) => (a.arrival || "9").localeCompare(b.arrival || "9")), [stays]);
   const anyOn = j.welcome.on || j.thanks.on || j.comeback.on;
@@ -50,6 +56,7 @@ export default function JourneyPage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+      {guard}
       <PageHeader kicker="Emails" title="Automatic guest emails" status="Three emails that go out by themselves around every stay."><CampaignTabs /></PageHeader>
 
       {plan === "trial" && <Notice tone="info" action={{ href: "/billing", label: "See plans" }}>Trial: up to 3 automatic emails go out.</Notice>}
@@ -96,8 +103,8 @@ export default function JourneyPage() {
           );
         })}
         <div className="jr-bar">
-          <span className="jr-note">{msg ? <span className={msg.bad ? "jr-bad" : "jr-ok"} role="status">{msg.t}</span> : inbox?.email ? `Sent from ${inbox.email}` : `Replies go to ${profile.replyEmail || user?.email}`}</span>
-          <button className="btn btn-sm" onClick={save} disabled={busy}>{busy ? "Saving…" : "Save"}</button>
+          <span className="jr-note">{dirty ? <span className="sv-dirty"><i aria-hidden />Unsaved changes</span> : msg ? <span className={msg.bad ? "jr-bad" : "jr-ok"} role="status">{msg.t}</span> : inbox?.email ? `Sent from ${inbox.email}` : `Replies go to ${profile.replyEmail || user?.email}`}</span>
+          <button className="btn btn-sm" onClick={save} disabled={busy || !dirty}>{busy ? "Saving…" : dirty ? "Save changes" : "Saved"}</button>
         </div>
       </section>
 

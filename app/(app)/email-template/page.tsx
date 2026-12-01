@@ -8,6 +8,7 @@ import { defaultLeads } from "@/lib/calendar";
 import { CustomOccasions } from "@/components/CustomOccasions";
 import { BrevoConnect, useBrevo } from "@/components/BrevoSend";
 import { PageHeader } from "@/components/PageHeader";
+import { SaveBar, useUnsaved } from "@/lib/useUnsaved";
 import { TemplateEmail } from "@/components/email/TemplateEmail";
 import { templateById } from "@/lib/templates";
 import { sampleFor } from "@/lib/templateSamples";
@@ -30,13 +31,22 @@ export default function EmailTemplatePage() {
   const sample = sampleFor(design, p);
   useEffect(() => { if (profile) setP(profile); }, [profile]);
   const setKb = (patch: Partial<NonNullable<HotelProfile["kb"]>>) => setP((cur) => ({ ...cur, kb: { ...(cur.kb || {}), ...patch } }));
+  const dirty = !!profile && JSON.stringify(p) !== JSON.stringify(profile);
+  const [saving, setSaving] = useState(false);
+  const [saveErr, setSaveErr] = useState("");
+  const doSave = async () => {
+    setSaving(true); setSaveErr("");
+    try { await save(p); setSaved(true); return true; }
+    catch (e) { setSaveErr((e as Error).message); return false; } finally { setSaving(false); }
+  };
+  const guard = useUnsaved(dirty, doSave);
   const set = (k: keyof HotelProfile) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setP({ ...p, [k]: e.target.value });
 
   return (
     <div className="hs">
       <PageHeader kicker="Emails" title="Email template" status="Your design, colours and sender. Every email you send uses these." />
     <div className="grid-2 st-grid" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", alignItems: "start", gap: 20 }}>
-      <form onSubmit={(e) => { e.preventDefault(); save(p); setSaved(true); setTimeout(() => setSaved(false), 2000); }} className="card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 16 }}>
+      <form onSubmit={(e) => { e.preventDefault(); doSave(); }} className="card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 16 }}>
         <div className="hp-h"><h2>Sender</h2><p>Who your emails come from.</p></div>
         <div className="grid-2" style={{ gap: 12 }}>
   <label className="field">Hotel name<input className="input" value={p.name} onChange={set("name")} required /></label>
@@ -96,7 +106,8 @@ export default function EmailTemplatePage() {
         <div className="et-prev" data-lenis-prevent style={{ background: design.p.page }}><TemplateEmail t={design} c={sample.content} brand={p} photos={photos} fontId={fontId} uid="et" /></div>
       </div>
     </div>
-      <div className="jr-bar"><span className="jr-note">{saved ? <span className="jr-ok">Saved</span> : "Changes apply to new replies and emails."}</span><button type="button" className="btn btn-sm" onClick={() => { save(p); setSaved(true); setTimeout(() => setSaved(false), 2000); }}>Save</button></div>
+      <SaveBar dirty={dirty} saving={saving} saved={saved} error={saveErr} onSave={doSave} />
+      {guard}
     </div>
   );
 }

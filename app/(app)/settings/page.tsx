@@ -8,6 +8,7 @@ import { defaultLeads } from "@/lib/calendar";
 import { CustomOccasions } from "@/components/CustomOccasions";
 import { BrevoConnect, useBrevo } from "@/components/BrevoSend";
 import { PageHeader } from "@/components/PageHeader";
+import { SaveBar, useUnsaved } from "@/lib/useUnsaved";
 import { RoomsSetup } from "@/components/HotelSetup";
 
 const swatches = ["#5b1a2b", "#1f3b33", "#23324f", "#3b2f2a", "#6b4a2b", "#2f4f6f"];
@@ -20,6 +21,15 @@ export default function SettingsPage() {
   const [brevo, setBrevo] = useBrevo(user?.uid);
   useEffect(() => { if (profile) setP(profile); }, [profile]);
   const setKb = (patch: Partial<NonNullable<HotelProfile["kb"]>>) => setP((cur) => ({ ...cur, kb: { ...(cur.kb || {}), ...patch } }));
+  const dirty = !!profile && JSON.stringify(p) !== JSON.stringify(profile);
+  const [saving, setSaving] = useState(false);
+  const [saveErr, setSaveErr] = useState("");
+  const doSave = async () => {
+    setSaving(true); setSaveErr("");
+    try { await save(p); setSaved(true); return true; }
+    catch (e) { setSaveErr((e as Error).message); return false; } finally { setSaving(false); }
+  };
+  const guard = useUnsaved(dirty, doSave);
   const set = (k: keyof HotelProfile) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setP({ ...p, [k]: e.target.value });
 
   return (
@@ -51,7 +61,8 @@ export default function SettingsPage() {
           </div>
         </section>
       </div>
-      <div className="jr-bar"><span className="jr-note">{saved ? <span className="jr-ok">Saved</span> : "Changes apply to new replies and emails."}</span><button type="button" className="btn btn-sm" onClick={() => { save(p); setSaved(true); setTimeout(() => setSaved(false), 2000); }}>Save</button></div>
+      <SaveBar dirty={dirty} saving={saving} saved={saved} error={saveErr} onSave={doSave} />
+      {guard}
     </div>
   );
 }

@@ -1,6 +1,9 @@
 "use client";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/PageHeader";
+import { useUnsaved } from "@/lib/useUnsaved";
+import { useProfile } from "@/lib/profile";
+import { fmtMoney, roomList } from "@/lib/rooms";
 import Link from "next/link";
 import { Notice } from "@/components/Notice";
 import { useEffect, useRef, useState } from "react";
@@ -24,7 +27,10 @@ async function shrink(file: File): Promise<string> {
 
 export default function HotelPageEditor() {
   const { user, getToken } = useAuth();
-  const [l, setL] = useState<Partial<Listing> | null>(null);
+  const [l, setL0] = useState<Partial<Listing> | null>(null);
+  const [savedL, setSavedL] = useState("");
+  const setL: typeof setL0 = (v) => setL0(v);
+  const { profile } = useProfile(user?.uid);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
   const [uploading, setUploading] = useState<string>("");
@@ -37,7 +43,10 @@ export default function HotelPageEditor() {
     if (!r.ok) throw new Error(d.error || "Something went wrong.");
     return d;
   };
-  useEffect(() => { if (user) api("get").then((d) => setL(d.listing)).catch((e) => setMsg({ t: (e as Error).message, bad: true })); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [user]);
+  useEffect(() => { if (user) api("get").then((d) => { setL(d.listing); setSavedL(JSON.stringify(d.listing)); }).catch((e) => setMsg({ t: (e as Error).message, bad: true })); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [user]);
+  const dirty = !!l && !!savedL && JSON.stringify(l) !== savedL;
+  const guard = useUnsaved(dirty, async () => { const r = await saveRef.current(true); return !!r; });
+  const saveRef = useRef<(q?: boolean) => Promise<Listing | null>>(async () => null);
   if (!l) return <p className="muted" style={{ padding: 40 }}>{msg?.t || "Loading…"}</p>;
 
   const set = (p: Partial<Listing>) => setL({ ...l, ...p });
@@ -47,9 +56,10 @@ export default function HotelPageEditor() {
   };
   const save = async (quiet = false) => {
     setBusy("save"); if (!quiet) setMsg(null);
-    try { const d = await api("save", { listing: l }); setL(d.listing); if (!quiet) setMsg({ t: d.listing.published ? "Saved. Your page is updated." : "Saved." }); return d.listing as Listing; }
+    try { const d = await api("save", { listing: l }); setL(d.listing); setSavedL(JSON.stringify(d.listing)); if (!quiet) setMsg({ t: d.listing.published ? "Saved. Your page is updated." : "Saved." }); return d.listing as Listing; }
     catch (e) { setMsg({ t: (e as Error).message, bad: true }); return null; } finally { setBusy(""); }
   };
+  saveRef.current = save;
   const upload = async (files: FileList | null) => {
     if (!files?.length) return;
     if (!l.slug) { const s = await save(true); if (!s) return; }
@@ -57,16 +67,16 @@ export default function HotelPageEditor() {
     for (const [i, f] of [...files].entries()) {
       if (photos.length >= 12) { setMsg({ t: "You can add up to 12 photos.", bad: true }); break; }
       setUploading(`Adding photo ${i + 1} of ${files.length}…`); setUpPct((i / files.length) * 100 + 4);
-      try { const data = await shrink(f); const p = await api("photo", { data, alt: "" }); photos = [...photos, p]; setL((cur) => ({ ...cur!, photos })); }
+      try { const data = await shrink(f); const p = await api("photo", { data, alt: "" }); photos = [...photos, p]; setL((cur) => ({ ...cur!, photos })); const ph = photos; setSavedL((prev) => (prev ? JSON.stringify({ ...JSON.parse(prev), photos: ph }) : prev)); }
       catch (e) { setMsg({ t: (e as Error).message, bad: true }); }
     }
     setUpPct(100); setUploading(""); setTimeout(() => setUpPct(null), 400); if (file.current) file.current.value = "";
   };
-  const removePhoto = async (id: string) => { try { const d = await api("removePhoto", { id }); setL({ ...l, photos: d.photos, published: d.published }); } catch (e) { setMsg({ t: (e as Error).message, bad: true }); } };
+  const removePhoto = async (id: string) => { try { const d = await api("removePhoto", { id }); setL({ ...l, photos: d.photos, published: d.published }); setSavedL((prev) => (prev ? JSON.stringify({ ...JSON.parse(prev), photos: d.photos, published: d.published }) : prev)); } catch (e) { setMsg({ t: (e as Error).message, bad: true }); } };
   const makeCover = (id: string) => { const ph = l.photos || []; const p = ph.find((x) => x.id === id)!; set({ photos: [p, ...ph.filter((x) => x.id !== id)] }); };
   const publish = async (on: boolean) => {
     setBusy("publish"); setMsg(null);
-    try { const s = await save(true); if (!s) return false; await api("publish", { on }); setL({ ...s, published: on }); setMsg({ t: on ? "Your page is live." : "Your page is hidden from travelers." }); }
+    try { const s = await save(true); if (!s) return false; await api("publish", { on }); setL({ ...s, published: on }); setSavedL(JSON.stringify({ ...s, published: on })); setMsg({ t: on ? "Your page is live." : "Your page is hidden from travelers." }); }
     finally { setBusy(""); }
   };
 
@@ -134,6 +144,12 @@ export default function HotelPageEditor() {
         <div className="chips">{AMENITIES.map((a) => <button key={a} type="button" className="chip-btn" aria-pressed={(l.amenities || []).includes(a)} onClick={() => toggle("amenities", a, 20)}>{a}</button>)}</div>
       </section>
 
+      <section className="card hp-card">
+        <div className="hp-h hp-row"><div><h2>Rooms and policies</h2><p>From Hotel setup. Shown on your page and used in replies.</p></div><Link href="/settings#rooms" className="ov-link">Edit in Hotel setup →</Link></div>
+        {roomList(profile?.kb).length ? <div className="hp-rooms">{roomList(profile?.kb).map((r) => <div key={r.name}><b>{r.name}</b><span>{r.sleeps ? `Sleeps ${r.sleeps}` : ""}</span>{r.price ? <em>from {fmtMoney(r.price, profile?.kb?.currency)}</em> : null}</div>)}</div> : <p className="ov-sub" style={{ margin: 0 }}>No room types yet. <Link href="/settings#rooms" className="ov-link">Add them</Link></p>}
+        {[["Check-in", profile?.kb?.checkIn], ["Check-out", profile?.kb?.checkOut], ["Cancellation", profile?.kb?.cancellation]].some(([, v]) => v) && <div className="hp-pols">{[["Check-in", profile?.kb?.checkIn], ["Check-out", profile?.kb?.checkOut], ["Cancellation", profile?.kb?.cancellation]].filter(([, v]) => v).map(([k, v]) => <span key={k}><b>{k}</b>{v}</span>)}</div>}
+      </section>
+
       <details className="card hp-card hp-more">
         <summary><span><h2>More details</h2><p>Optional. Highlights, nearby places and FAQs help you rank on Google.{nOpt ? ` ${nOpt} added.` : ""}</p></span><span className="hp-chev" aria-hidden>›</span></summary>
         <div className="hp-more-in">
@@ -169,10 +185,6 @@ export default function HotelPageEditor() {
         </div>
       </details>
 
-      <section className="card hp-card">
-        <div className="hp-h hp-row"><div><h2>Rooms and policies</h2><p>Shared with your email replies.</p></div><Link href="/settings#answers" className="ov-link">Edit →</Link></div>
-        {(l.rooms || []).length ? <div className="hp-rooms">{(l.rooms || []).map((r) => <div key={r.label}><b>{r.label}</b><span>{r.detail}</span>{r.price ? <em>from ${r.price}</em> : null}</div>)}</div> : <p className="ov-sub" style={{ margin: 0 }}>No room types yet.</p>}
-      </section>
 
       </div>
       <aside className="hp-side">
@@ -195,10 +207,10 @@ export default function HotelPageEditor() {
             <li className={(l.faqs || []).length ? "ok" : ""}><i aria-hidden />FAQs <em>{(l.faqs || []).length}</em></li>
           </ul>
           {!l.published && problems.length > 0 && <p className="hp-todo">{problems.join(" ")}</p>}
-          {msg && <p className={msg.bad ? "hp-msg bad" : "hp-msg"} role="status">{msg.t}</p>}
+          {msg ? <p className={msg.bad ? "hp-msg bad" : "hp-msg"} role="status">{msg.t}</p> : dirty ? <p className="hp-msg hp-dirty" role="status"><i aria-hidden />Unsaved changes</p> : null}
           <div className="hp-acts">
             {l.published
-              ? <Button className="btn-teal" block disabled={!!busy && busy !== "save"} onClick={async () => (await save()) ? true : false} loadingLabel="Saving…" successLabel="Saved">Save changes</Button>
+              ? <Button className="btn-teal" block disabled={(!!busy && busy !== "save") || !dirty} onClick={async () => (await save()) ? true : false} loadingLabel="Saving…" successLabel="Saved">{dirty ? "Save changes" : "Saved"}</Button>
               : <><Button className="btn-teal" block disabled={(!!busy && busy !== "publish") || problems.length > 0} disabledReason={problems.length ? "Finish the list above first." : undefined} onClick={() => publish(true)} loadingLabel="Publishing…" successLabel="Live" errorText={(e) => `${(e as Error).message || "Couldn't publish."} Try again.`}>Publish</Button>
                 <Button variant="outline" block disabled={!!busy && busy !== "save"} onClick={async () => (await save()) ? true : false} loadingLabel="Saving…" successLabel="Saved">Save draft</Button></>}
             {l.published && <Button variant="quiet" size="sm" block disabled={!!busy} confirm="Tap again to hide" onClick={() => publish(false)} loadingLabel="Hiding…" successLabel="Hidden" errorText={(e) => `${(e as Error).message || "Couldn't hide it."} Try again.`}>Hide page</Button>}
@@ -216,6 +228,7 @@ export default function HotelPageEditor() {
               <Button className="btn-teal" size="sm" disabled={(!!busy && busy !== "publish") || problems.length > 0} disabledReason={problems.length ? "Fix the items on the left first." : undefined} onClick={() => publish(true)} loadingLabel="Publishing…" successLabel="Live" errorText={(e) => `${(e as Error).message || "Couldn't publish."} Try again.`}>Publish</Button></>}
         </span>
       </div>
+      {guard}
     </div>
   );
 }
