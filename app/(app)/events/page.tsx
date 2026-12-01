@@ -76,12 +76,12 @@ export default function EventsPage() {
               if (!c) return <span key={`x${i}`} className="cal-cell empty" />;
               const k = iso(c), ev = byDay.get(k) || [], hs = hByDay.get(k) || [], past = k < todayIso;
               return (
-                <button key={k} type="button" className={`cal-cell${k === todayIso ? " today" : ""}${pick === k ? " on" : ""}${past ? " past" : ""}${ev.length || hs.length ? " has" : ""}`} onClick={() => setPick(k)} style={{ animationDelay: `${(i % 7) * 0.015 + Math.floor(i / 7) * 0.03}s` }}>
+                <button key={k} type="button" className={`cal-cell${k === todayIso ? " today" : ""}${pick === k ? " on" : ""}${past ? " past" : ""}${ev.length || hs.length ? " has" : ""}`} onClick={() => setPick(k)} aria-pressed={pick === k} aria-label={`${dayLabel(k, { weekday: "long", month: "long", day: "numeric" })}: ${ev.length ? `${ev.length} event${ev.length === 1 ? "" : "s"}` : "no events"}${hs.length ? `, ${hs.map((h) => h.name).join(", ")}` : ""}`} style={{ animationDelay: `${(i % 7) * 0.015 + Math.floor(i / 7) * 0.03}s` }}>
                   <span className="cal-n">{c.getDate()}</span>
                   <span className="cal-chips">
                     {hs.slice(0, 1).map((h) => <span key={h.name} className="cal-chip hol">{h.name}</span>)}
-                    {ev.slice(0, hs.length ? 1 : 2).map((e) => <span key={e.slug} className={`cal-chip ${kindOf(e) === "Sports" ? "sp" : kindOf(e) === "Music" ? "mu" : "ar"}`}>{e.name}</span>)}
-                    {ev.length + hs.length > 2 && <span className="cal-more">+{ev.length + hs.length - 2} more</span>}
+                    {ev.length > 0 && <span className="cal-count"><b>{ev.length}</b> event{ev.length === 1 ? "" : "s"}</span>}
+                    {ev.length > 0 && <span className="cal-dots" aria-hidden>{(["Sports", "Music", "Arts & theatre"] as const).map((k) => { const n = ev.filter((e) => kindOf(e) === k).length; return n ? <i key={k} className={k === "Sports" ? "sp" : k === "Music" ? "mu" : "ar"} style={{ flex: n }} /> : null; })}</span>}
                   </span>
                   <span className="cal-dots" aria-hidden>{[...hs.slice(0, 1).map(() => "hol"), ...ev.slice(0, 3).map((e) => (kindOf(e) === "Sports" ? "sp" : kindOf(e) === "Music" ? "mu" : "ar"))].map((c2, j) => <i key={j} className={c2} />)}</span>
                 </button>
@@ -91,7 +91,7 @@ export default function EventsPage() {
           <div className="cal-key"><span><i className="sp" />Sports</span><span><i className="mu" />Music</span><span><i className="ar" />Arts &amp; theatre</span><span><i className="hol" />Holidays &amp; your dates</span></div>
         </section>
 
-        <aside key={pick} className="card cal-day">
+        <aside key={pick} className="card cal-day" data-lenis-prevent aria-live="polite">
           <div className="cal-dayhd"><h2 className="cal-dayh">{dayLabel(pick, { weekday: "long", month: "long", day: "numeric" })}</h2><span className="ov-sub" style={{ margin: 0 }}>{dayEv.length + dayH.length} on this day</span></div>
           {!near ? <div className="db-skel" /> : dayEv.length + dayH.length === 0 ? (
             <p className="ov-sub">Nothing on this day.</p>
@@ -108,12 +108,12 @@ export default function EventsPage() {
                 const by = sendBy(e.date), late = +by < Date.now();
                 return (
                   <div key={e.slug} className="cal-item" style={{ animationDelay: `${(dayH.length + i) * 0.05}s` }}>
-                    <span className="cal-top"><span className={`cal-tag ${kindOf(e) === "Sports" ? "sp" : kindOf(e) === "Music" ? "mu" : "ar"}`}><i />{kindOf(e)}</span><span className={late ? "cal-when late" : "cal-when"}>{late ? "Send now" : `Send by ${by.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`}</span></span>
+                    <span className="cal-top"><span className={`cal-tag ${kindOf(e) === "Sports" ? "sp" : kindOf(e) === "Music" ? "mu" : "ar"}`}><i />{kindOf(e)}</span><span className={late ? "cal-when late" : "cal-when"}>{late ? "Send this week" : `Send by ${by.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`}</span></span>
                     <b>{e.name}</b>
                     <span className="cal-meta">{[clock(e.time), e.venue, e.miles != null ? distShort(e.miles, e.country) : ""].filter(Boolean).join(" · ")}</span>
                     <div className="cal-act">
-                      <Link href={eventEmailHref(e)} className="btn btn-sm btn-teal">Write email</Link>
-                      <a href={`/stays/events/${e.slug}`} target="_blank" rel="noopener" className="ov-ghost">Event page ↗</a>
+                      <Link href={eventEmailHref(e)} className="btn btn-sm btn-teal" aria-label={`Write an email about ${e.name}`}>Write email</Link>
+                      <a href={`/stays/events/${e.slug}`} target="_blank" rel="noopener" className="ov-ghost" aria-label={`Open the event page for ${e.name} in a new tab`}>Event page ↗</a>
                     </div>
                   </div>
                 );
