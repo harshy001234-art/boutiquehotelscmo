@@ -115,7 +115,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     : disabled && disabledReason ? <span className="b-msg">{disabledReason}</span>
     : armed ? <span className="b-msg is-warn" role="status">This can&apos;t be undone.</span>
     : hold && !holding ? null : null;
-  return note ? <span className={block ? "b-wrap b-block" : "b-wrap"}>{btn}{note}</span> : btn;
+  // Buttons that can show a note keep one wrapper the whole time: swapping it in would remount the button and drop keyboard focus.
+  const mayNote = !!(confirm || errorText || disabledReason);
+  return note || mayNote ? <span className={block ? "b-wrap b-block" : "b-wrap"}>{btn}{note}</span> : btn;
 });
 
 /** Two-state toggle: both labels are laid out on top of each other, so the width never changes. */

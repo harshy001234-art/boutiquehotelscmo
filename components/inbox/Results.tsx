@@ -1,9 +1,11 @@
 "use client";
 import { useMemo, useState } from "react";
 import type { Lead } from "@/lib/inbox/analyze";
-import { fmtHours, pct, periods, results, usd } from "@/lib/inbox/results";
+import { fmtHours, pct, periods, results } from "@/lib/inbox/results";
+import { fmtMoney } from "@/lib/rooms";
 
-export function Results({ leads, rate }: { leads: Lead[]; rate: number }) {
+export function Results({ leads, cur }: { leads: Lead[]; cur: string }) {
+  const usd = (n: number) => fmtMoney(n, cur);
   const ps = useMemo(() => periods(), []);
   const [which, setWhich] = useState<"month" | "last" | "90">("month");
   const r = useMemo(() => results(leads, ps[which]), [leads, ps, which]);
@@ -19,13 +21,13 @@ export function Results({ leads, rate }: { leads: Lead[]; rate: number }) {
     <section style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 18 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <h2 style={{ fontSize: 22 }}>Results · {ps[which].label}</h2>
-          <div className="chips">
-            {(["month", "last", "90"] as const).map((k) => <button key={k} className="chip-btn" aria-pressed={which === k} onClick={() => setWhich(k)} style={{ fontSize: 13 }}>{k === "month" ? "This month" : k === "last" ? "Last month" : "90 days"}</button>)}
+          <h2 className="ov-h" style={{ fontSize: 17 }}>Results · {ps[which].label}</h2>
+          <div className="ev-filters" role="group" aria-label="Period">
+            {(["month", "last", "90"] as const).map((k) => <button key={k} type="button" className="ev-filter" aria-pressed={which === k} onClick={() => setWhich(k)}>{k === "month" ? "This month" : k === "last" ? "Last month" : "90 days"}</button>)}
           </div>
         </div>
         {r.enquiries === 0 ? (
-          <p className="muted">No enquiries in this period yet. Results fill in as enquiries arrive and you mark them Confirmed or Lost.</p>
+          <div className="ib-rempty"><span>No enquiries in this period yet. Results fill in as enquiries arrive and you mark them Confirmed or Lost.</span>{which !== "90" && <button type="button" className="ov-ghost" onClick={() => setWhich("90")}>See the last 90 days</button>}</div>
         ) : (<>
           <div className="grid-4" style={{ gap: 12 }}>
             {card(usd(r.bookedValue), "Booked from enquiries", `${r.confirmed} confirmed of ${r.enquiries}`, "var(--meadow)")}
@@ -64,7 +66,7 @@ export function Results({ leads, rate }: { leads: Lead[]; rate: number }) {
             </div>
           </div>
         </>)}
-        <p className="muted" style={{ fontSize: 12 }}>Booked value uses each enquiry&apos;s estimate{rate ? ` at your $${rate} average rate` : ""}, or the value you set on it. Mark enquiries Confirmed or Lost to keep these numbers true.</p>
+        <p className="muted" style={{ fontSize: 12 }}>Booked value comes from your room prices in Hotel setup × the nights and rooms each guest asked for. Mark enquiries Confirmed or Lost to keep these numbers true.</p>
       </div>
     </section>
   );

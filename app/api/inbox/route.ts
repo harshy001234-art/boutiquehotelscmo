@@ -42,8 +42,8 @@ export async function POST(req: Request) {
       }
       case "aiDraft": {
         if (!aiEnabled()) return NextResponse.json({ error: "AI replies aren't switched on yet." }, { status: 501 });
-        const text = await aiReply(b.lead as never, String(b.guestText || "").slice(0, 4000), b.hotel as never, String(b.template || "").slice(0, 4000), "draft");
-        return NextResponse.json(text ? { text } : { error: "The AI's version didn't pass our checks, so we kept your draft." });
+        const text = await aiReply(b.lead as never, String(b.guestText || "").slice(0, 4000), b.hotel as never, String(b.template || "").slice(0, 4000), "draft", undefined, { attempt: Math.max(0, Math.min(20, Number(b.attempt) || 0)), current: String(b.current || "").slice(0, 4000) });
+        return NextResponse.json(text ? { text } : { error: "Couldn't write a new version this time, so we kept your draft. Try again." });
       }
       case "aiIntro": {
         if (!aiEnabled()) return NextResponse.json({ error: "AI isn't switched on yet." }, { status: 501 });

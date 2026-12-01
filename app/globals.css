@@ -2240,3 +2240,33 @@ button.ov-kpi:first-child { border-left: 0; }
 
 /* Status lines in the hotel page side card take their own height (flex-basis was turning into 260px of height). */
 .hp-check .hp-msg, .hp-check .hp-todo { flex: none; }
+
+/* The page entrance must not leave a transform behind: a transformed parent traps every fixed toast, drawer and dialog inside the content area. */
+.page-in { animation-fill-mode: backwards; }
+
+/* ===== Inbox v3.1 (from live click-through) ===== */
+.rp-thread { margin-top: 10px; border-top: 1px solid #f0eee8; padding-top: 8px; }
+.rp-thread summary { display: flex; align-items: center; min-height: 32px; font-size: 12.5px; font-weight: 500; color: var(--teal); cursor: pointer; list-style: none; }
+.rp-thread summary::-webkit-details-marker { display: none; }
+.rp-thread summary::before { content: "›"; display: inline-block; margin-right: 6px; transition: transform .2s ease-out; }
+.rp-thread[open] summary::before { transform: rotate(90deg); }
+.rp-thread p { margin: 6px 0 0; font-size: 13.5px; line-height: 1.55; color: #3c4f4f; white-space: pre-wrap; max-height: 220px; overflow: auto; }
+.rp-chip.derived { background: #f4f3ef; color: #3c4f4f; box-shadow: inset 0 0 0 1px #e3dfd5; }
+.ib-rempty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; font-size: 13.5px; color: #5a6969; }
+.au .cmd-x { width: 40px; height: 40px; }
+.au-ex, .au-mail .ov-link, .au-sure .ov-link { display: inline-flex; align-items: center; min-height: 36px; padding: 0 8px; margin: 0 -8px; border-radius: 8px; }
+.au-ex:hover, .au-mail .ov-link:hover { background: #f4f3ef; text-decoration: none; }
+.au-save .hp-allsaved { justify-content: center; width: 100%; min-height: 44px; }
+.ib-kpis .ov-kpi-f { white-space: normal; }
+@media (max-width: 640px) {
+  .ib-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .ib-kpis .ov-kpi, .ib-kpis .ov-kpi:first-child { grid-column: auto; padding: 12px 14px; gap: 6px; border-left: 1px solid var(--ov-hair); border-top: 1px solid var(--ov-hair); }
+  .ib-kpis .ov-kpi:nth-child(odd) { border-left: 0; }
+  .ib-kpis .ov-kpi:nth-child(-n+2) { border-top: 0; }
+  .ib-kpis .ov-kpi-f, .ib-kpis .ib-go { display: none; }
+  .ib-kpis .ov-kpi-h { font-size: 12.5px; }
+  .ib-kpis .ov-num { font-size: 24px; }
+  .ib .ph-actions .btn, .ib .ib-icon, .ib .ev-filter { min-height: 44px; }
+  .ib .ib-icon { width: 44px; height: 44px; }
+  .rp-thread summary { min-height: 44px; }
+}

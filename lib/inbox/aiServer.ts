@@ -24,7 +24,7 @@ const kbText = (kb: HotelKB = {}) => Object.entries(kb).filter(([k, v]) => typeo
  * mode "draft": a reply the hotel reviews before sending.
  * mode "auto": sent automatically, so it must only acknowledge, answer from saved facts and promise a personal follow-up.
  */
-export async function aiReply(l: Lead, guestText: string, h: Hotel, template: string, mode: "draft" | "auto" | "follow", within = "as soon as possible"): Promise<string | null> {
+export async function aiReply(l: Lead, guestText: string, h: Hotel, template: string, mode: "draft" | "auto" | "follow", within = "as soon as possible", opt: { attempt?: number; current?: string } = {}): Promise<string | null> {
   const key = process.env.GROQ_API_KEY;
   if (!key) return null;
   h = { ...h, name: (h.name || "").trim() };
@@ -45,20 +45,25 @@ export async function aiReply(l: Lead, guestText: string, h: Hotel, template: st
     missing.length ? `- Ask for exactly these, in one short question: ${missing.join(", ")}.` : "- Do not ask for details the guest already gave.",
     mode === "auto" ? `- This is sent automatically: say the team will reply personally ${within}. Do not say you have checked anything.` : mode === "follow" ? "- This is a gentle follow-up on a quote the guest hasn't answered: one short, warm nudge, offer to adjust dates or rooms, no pressure." : "",
     link ? `- Include this booking link once, as the way to see live rates${l.arrival && l.departure ? " for their dates" : ""}: ${link}` : "- Do not include any links.",
-    "- Start with the greeting line from the template and end with the signature exactly as given. American English. Under 160 words. Email body only, no subject line.",
+    "- Start with the greeting line given and end with the signature exactly as given. American English. Under 160 words. Email body only, no subject line.",
+    "- Write it yourself from the guest's email. Do not use a fixed structure, bullet lists of every room, or stock phrases like 'Thank you for reaching out' or 'It would be a pleasure'. Answer what they asked first.",
+    opt.attempt ? "- The hotel asked for a different version: change the wording and the order of points from the current draft below, keep every fact true." : "",
   ].filter(Boolean).join("\n");
-  const user = `Guest's email:\n"""\n${guestText.slice(0, 2500)}\n"""\n\nWhat they told us: ${known}.\nWhat they want: ${l.intent || l.type}.\n\nRooms (only use these):\n${roomFacts || "none saved"}\n\nHotel facts (only use these):\n${kbText(kb) || "none saved"}${h.loves ? `\nWhat guests love: ${h.loves}` : ""}\n\nTemplate reply (for greeting, signature and tone):\n"""\n${template}\n"""\n\nSignature to end with exactly:\n${sign}`;
+  const user = `Guest's email:\n"""\n${guestText.slice(0, 2500)}\n"""\n\nWhat they told us: ${known}.\nWhat they want: ${l.intent || l.type}.\n\nRooms (only use these):\n${roomFacts || "none saved"}\n\nHotel facts (only use these):\n${kbText(kb) || "none saved"}${h.loves ? `\nWhat guests love: ${h.loves}` : ""}\n\nGreeting line to start with:\n${template.split("\n")[0]}\n\nSignature to end with exactly:\n${sign}${opt.attempt && opt.current ? `\n\nCurrent draft (write a different one):\n"""\n${opt.current.slice(0, 2000)}\n"""` : ""}`;
   try {
     const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-      body: JSON.stringify({ model: MODEL(), temperature: 0.6, max_completion_tokens: 900, reasoning_effort: "low", include_reasoning: false, messages: [{ role: "system", content: sys }, { role: "user", content: user }] }),
+      body: JSON.stringify({ model: MODEL(), temperature: opt.attempt ? 0.9 : 0.6, max_completion_tokens: 900, reasoning_effort: "low", include_reasoning: false, messages: [{ role: "system", content: sys }, { role: "user", content: user }] }),
       signal: AbortSignal.timeout(25_000),
     });
     if (!r.ok) { console.error("groq", r.status, (await r.text()).slice(0, 200)); return null; }
     const j = (await r.json()) as { choices?: { message?: { content?: string } }[] };
     let out = (j.choices?.[0]?.message?.content || "").trim().replace(/^"""|"""$/g, "").replace(/^subject:.*\n+/i, "").trim();
     if (out.length < 60) return null;
+    // A copy of the template or of the draft on screen is no new reply.
+    const flat = (x: string) => x.toLowerCase().replace(/\s+/g, " ").trim();
+    if (flat(out) === flat(template) || (opt.current && flat(out) === flat(opt.current))) return null;
     // Checks before anything reaches a guest.
     const allowed = new Set([...money(template), ...money(guestText), ...money(share ? roomFacts : ""), ...money(kbText(kb))]);
     if ([...money(out)].some((m) => !allowed.has(m))) return null;

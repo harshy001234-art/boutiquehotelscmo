@@ -29,8 +29,9 @@ const PROVIDERS = [
 
 const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 const ago = (t: number) => {
-  const h = (Date.now() - t) / 36e5;
-  if (h < 1) return "under an hour";
+  const m = (Date.now() - t) / 6e4, h = m / 60;
+  if (m < 1) return "less than a minute";
+  if (m < 60) return `${Math.round(m)} minute${Math.round(m) === 1 ? "" : "s"}`;
   if (h < 48) return `${Math.round(h)} hour${Math.round(h) === 1 ? "" : "s"}`;
   return `${Math.round(h / 24)} days`;
 };
@@ -88,7 +89,7 @@ export default function InboxPage() {
   const rate = profile?.avgRate || 0;
   const scan = async (days = meta?.lastScanDays || 30, quiet = false) => {
     setBusy("scan"); if (!quiet) setMsg(null);
-    try { const d = await api("scan", { days, rate }); if (!quiet) setMsg({ t: `Checked ${d.scanned} emails from the last ${days} days: ${d.found} booking ${d.found === 1 ? "enquiry" : "enquiries"}.` }); }
+    try { const d = await api("scan", { days, rate }); if (!quiet) setMsg({ t: `Checked ${d.scanned} emails from the last ${days} days. Your enquiries are up to date.` }); }
     catch (e) { setMsg({ t: (e as Error).message, bad: true }); setBusy(""); return false; }
     setBusy("");
     return true;
@@ -218,7 +219,7 @@ export default function InboxPage() {
           <label className="evx-search">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
             <span className="sr-only">Search enquiries</span>
-            <input ref={searchRef} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, email or subject" autoComplete="off" />
+            <input ref={searchRef} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search enquiries" autoComplete="off" />
             {q ? <button type="button" className="evx-clear" onClick={() => { setQ(""); searchRef.current?.focus(); }} aria-label="Clear search">×</button> : <kbd aria-hidden>/</kbd>}
           </label>
         )}
@@ -233,7 +234,7 @@ export default function InboxPage() {
           <span>Guest emails about rooms, dates, weddings and groups show up here on their own. Newsletters and booking-site notices are skipped.</span>
         </div>
       ) : tab === "results" ? (
-        <Results leads={leads} rate={rate} />
+        <Results leads={leads} cur={cur} />
       ) : tab === "pipeline" ? (
         <Pipeline leads={leads} cur={cur} onStage={(id, stage) => update(id, { stage, stageByHand: true, stageAt: Date.now(), ...(stage === "confirmed" || stage === "lost" ? { state: "replied" } : {}) })} onOpen={(id) => { setOpen(id); setTab("all"); }} />
       ) : (
@@ -247,7 +248,7 @@ export default function InboxPage() {
           }) : needle ? (
             <div className="card ib-empty"><b>No enquiries match “{q.trim()}”</b><span>Try a guest&apos;s name, their email or a word from the subject.</span><button type="button" className="btn btn-o btn-sm" onClick={() => setQ("")}>Clear search</button></div>
           ) : (
-            <div className="card ib-empty"><span className="ib-done" aria-hidden>✓</span><b>All caught up</b><span>No guest is waiting on you. New enquiries appear here on their own.</span>{leads.length > 0 && <button type="button" className="btn btn-o btn-sm" onClick={() => setTab("all")}>See all {leads.length} enquiries</button>}</div>
+            <div className="card ib-empty"><span className="ib-done" aria-hidden>✓</span><b>All caught up</b><span>No guest is waiting on you. New enquiries appear here on their own.</span>{leads.length > 0 && <button type="button" className="btn btn-o btn-sm" onClick={() => setTab("all")}>{leads.length === 1 ? "See your enquiry" : `See all ${leads.length} enquiries`}</button>}</div>
           )}
         </div>
       )}
@@ -319,11 +320,18 @@ function useAiOn() {
   return on;
 }
 
-/** Copy with the confirmation on the button itself. */
+/** Copy with the confirmation on the button itself; falls back when the clipboard API is blocked. */
 function CopyBtn({ text }: { text: string }) {
-  const [done, setDone] = useState(false);
-  useEffect(() => { if (!done) return; const t = setTimeout(() => setDone(false), 1800); return () => clearTimeout(t); }, [done]);
-  return <button type="button" aria-live="polite" onClick={async () => { try { await navigator.clipboard?.writeText(text); setDone(true); } catch {} }} style={{ minWidth: 86 }}>{done ? "✓ Copied" : "Copy"}</button>;
+  const [done, setDone] = useState<"" | "ok" | "fail">("");
+  useEffect(() => { if (!done) return; const t = setTimeout(() => setDone(""), 1800); return () => clearTimeout(t); }, [done]);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(text); setDone("ok"); return; } catch {}
+    try {
+      const ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); setDone(ok ? "ok" : "fail");
+    } catch { setDone("fail"); }
+  };
+  return <button type="button" aria-live="polite" onClick={copy} style={{ minWidth: 86 }}>{done === "ok" ? "✓ Copied" : done === "fail" ? "Couldn't copy" : "Copy"}</button>;
 }
 
 /** The guest's message with the words behind each detail highlighted. */
@@ -350,6 +358,10 @@ function Reply({ l, profile, api, onUpdate, onQuick, can, box: mbox }: { l: Lead
   const [subject, setSubject] = useState(() => saved0.current?.subject ?? make(0).subject);
   const [kept, setKept] = useState(!!saved0.current);
   const [notesSaved, setNotesSaved] = useState(false);
+  const notesRef = useRef(l.notes || "");
+  // The guest's earlier messages, when the latest one doesn't hold every detail we read.
+  const earlier = (() => { const t = (l.thread || "").trim(), sn = (l.snippet || "").trim(); if (!t || t.length <= sn.length + 20) return ""; const i = sn ? t.lastIndexOf(sn.slice(0, 40)) : -1; return (i > 0 ? t.slice(0, i) : t).trim(); })();
+  const hiddenQuotes = Object.values(l.quotes || {}).some((q) => q && !(l.snippet || "").toLowerCase().includes(String(q).toLowerCase()));
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState<{ t: string; bad?: boolean } | null>(null);
   const [ai, setAi] = useState<boolean | null>(null);
@@ -364,11 +376,12 @@ function Reply({ l, profile, api, onUpdate, onQuick, can, box: mbox }: { l: Lead
   }, [subject, body, l.id]);
   const discard = () => { try { localStorage.removeItem(draftKey(l.id)); } catch {} edited.current = false; setKept(false); const d = make(v); setBody(d.body); setSubject(d.subject); };
   useEffect(() => { aiSupported().then(setAi); }, []);
+  const attempt = useRef(0);
   const cloudWrite = async (auto = false) => {
     setBusy("cloud"); if (!auto) setNote(null);
     try {
-      const r = (await api("aiDraft", { lead: l, guestText: l.thread || l.snippet, template: make(v).body, hotel: { ...hotel, name: properName(hotel.name) } })) as { text?: string; error?: string };
-      if (r.text && !(auto && edited.current)) { setBody(r.text); setNote({ t: "Written from the guest's own email. Check it before sending." }); }
+      const r = (await api("aiDraft", { lead: l, guestText: l.thread || l.snippet, template: make(v).body, hotel: { ...hotel, name: properName(hotel.name) }, attempt: attempt.current++, current: auto ? "" : body })) as { text?: string; error?: string };
+      if (r.text && !(auto && edited.current)) { setBody(r.text); setNote({ t: auto ? "Written from the guest's own email. Check it before sending." : "New version written. Check it before sending." }); }
       else if (!auto && r.error) setNote({ t: r.error });
     } catch (e) { if (!auto) setNote({ t: (e as Error).message, bad: true }); }
     setBusy("");
@@ -402,14 +415,22 @@ function Reply({ l, profile, api, onUpdate, onQuick, can, box: mbox }: { l: Lead
         <div className="rp-msg">
           <div className="rp-from"><b>{l.guestName}</b><span className="muted">{new Date(l.lastInAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span></div>
           <p>{marked(l.snippet || "(no text)", Object.values(l.quotes || {}).filter(Boolean) as string[])}</p>
+          {earlier && (
+            <details className="rp-thread">
+              <summary>Earlier in this conversation{hiddenQuotes ? " · details we used are highlighted" : ""}</summary>
+              <p>{marked(earlier, Object.values(l.quotes || {}).filter(Boolean) as string[])}</p>
+            </details>
+          )}
         </div>
         {l.type !== "cancellation" && (
           <div className="rp-asked">
             <span className="rp-k">From their email</span>
             <div className="rp-chips">
-              {([["Rooms", l.rooms ? String(l.rooms) : "", "rooms"], ["Guests", l.guests ? String(l.guests) : "", "guests"], ["Nights", l.nights ? String(l.nights) : "", "nights"], ["Arrival", l.arrival ? shortDate(l.arrival) : "", "arrival"], ["Check-out", l.departure ? shortDate(l.departure) : "", "departure"]] as const).filter(([, v]) => v).map(([k, val, f]) => (
-                <span key={k} className="rp-chip" title={l.quotes?.[f] ? `"${l.quotes[f]}"` : undefined}>{k}<b>{val}</b></span>
-              ))}
+              {([["Rooms", l.rooms ? String(l.rooms) : "", "rooms"], ["Guests", l.guests ? String(l.guests) : "", "guests"], ["Nights", l.nights ? String(l.nights) : "", "nights"], ["Arrival", l.arrival ? shortDate(l.arrival) : "", "arrival"], ["Check-out", l.departure ? shortDate(l.departure) : "", "departure"]] as const).filter(([, v]) => v).map(([k, val, f]) => {
+                const q = l.quotes?.[f];
+                const why = q ? `They wrote: "${q}"` : f === "departure" && l.arrival && l.nights ? "Worked out from their arrival date and nights" : undefined;
+                return <span key={k} className={q ? "rp-chip" : "rp-chip derived"} title={why} aria-label={`${k}: ${val}${why ? `. ${why}` : ""}`}>{k}<b>{val}</b></span>;
+              })}
               {(l.missing || []).map((m) => <span key={m} className="rp-chip miss">{MISSING_LABEL[m]}<b>Ask</b></span>)}
               {!l.rooms && !l.guests && !l.nights && !l.arrival && !(l.missing || []).length && <span className="ib-dim" style={{ fontSize: 12.5 }}>No stay details in this email.</span>}
             </div>
@@ -434,7 +455,7 @@ function Reply({ l, profile, api, onUpdate, onQuick, can, box: mbox }: { l: Lead
           <button type="button" onClick={() => onQuick({ ignored: true }, `${l.guestName} hidden. It stays hidden on future checks.`)} title="Hide this and keep it hidden on future checks">Not a booking</button>
         </div>
         <label className="rp-notes-l"><span className="rp-k">Notes for your team{notesSaved && <span className="rp-saved" role="status"> · ✓ Saved</span>}</span>
-          <textarea className="input rp-notes" placeholder="Only your team sees this" defaultValue={l.notes || ""} onChange={() => setNotesSaved(false)} onBlur={(e) => { if (e.target.value !== (l.notes || "")) { onUpdate({ notes: e.target.value }); setNotesSaved(true); } }} /></label>
+          <textarea className="input rp-notes" placeholder="Only your team sees this" defaultValue={l.notes || ""} onChange={() => setNotesSaved(false)} onBlur={(e) => { if (e.target.value !== notesRef.current) { notesRef.current = e.target.value; onUpdate({ notes: e.target.value }); setNotesSaved(true); } }} /></label>
       </div>
 
       <div className="rp-compose">
@@ -721,7 +742,7 @@ function Automations({ a, lastRun, profile, defaultTo, api, can, email, onClose,
         {row(!!v.monthlyReport, (b) => set({ monthlyReport: b }), "Monthly results", "On the 1st: enquiries, bookings and reply time.", undefined, can.monthly)}
         {(v.briefing || v.monthlyReport) && <label className="field" style={{ marginTop: 4 }}>Send them to<input className="input" type="email" value={v.briefingTo || ""} onChange={(e) => set({ briefingTo: e.target.value })} placeholder="owner@yourhotel.com" /></label>}
 
-        <div className="au-save">{dirty && <span className="sv-dirty"><i aria-hidden />Unsaved changes</span>}<Button className="btn-teal" block disabled={!dirty} onClick={save} loadingLabel="Saving…" successLabel="Saved" errorText={(e) => (e as Error).message}>{dirty ? "Save changes" : "Saved"}</Button></div>
+        <div className="au-save">{dirty ? <><span className="sv-dirty"><i aria-hidden />Unsaved changes</span><Button className="btn-teal" block onClick={save} loadingLabel="Saving…" successLabel="Saved" errorText={(e) => (e as Error).message}>Save changes</Button></> : <span className="hp-allsaved"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12l5 5 9-10" /></svg>All changes saved</span>}</div>
 
         <h3 className="au-h">Mailbox</h3>
         <div className="au-mail">
