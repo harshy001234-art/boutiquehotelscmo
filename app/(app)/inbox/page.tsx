@@ -41,7 +41,10 @@ export default function InboxPage() {
   const { user, getToken } = useAuth();
   const { profile, save: saveProfile } = useProfile(user?.uid);
   const [allLeads, saveLeads] = useLeads(user?.uid);
-  const leads = useMemo(() => allLeads.filter((l) => !l.ignored), [allLeads]);
+  const visible = useMemo(() => allLeads.filter((l) => !l.ignored), [allLeads]);
+  // Emails the AI read as not from a guest (vendors, newsletters that slipped through) stay out of counts and lists.
+  const leads = useMemo(() => visible.filter((l) => l.intent !== "not_guest"), [visible]);
+  const notGuests = useMemo(() => visible.filter((l) => l.intent === "not_guest"), [visible]);
   const { billing } = useBilling();
   const plan = billing?.enabled ? billing.plan : "pro";
   const can = accessFor(plan);
@@ -51,6 +54,30 @@ export default function InboxPage() {
   const [tab, setTab] = useState<"todo" | "pipeline" | "all" | "results">("todo");
   const [open, setOpen] = useState<string | null>(null);
   const [autoOpen, setAutoOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [showNG, setShowNG] = useState(false);
+  const [toast, setToast] = useState<{ t: string; undo?: () => void } | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 6000); return () => clearTimeout(t); }, [toast]);
+  useEffect(() => { if (!msg || msg.bad) return; const t = setTimeout(() => setMsg(null), 8000); return () => clearTimeout(t); }, [msg]);
+  // Keyboard: / search, j and k move between enquiries, Enter opens, Esc closes.
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement;
+      if (t?.closest?.("input,textarea,select,[contenteditable=true]")) { if (e.key === "Escape" && t === searchRef.current) { setQ(""); t.blur(); } return; }
+      if (e.key === "/") { e.preventDefault(); searchRef.current?.focus(); return; }
+      if (e.key === "Escape" && open) { setOpen(null); return; }
+      if (e.key !== "j" && e.key !== "k") return;
+      const heads = [...(listRef.current?.querySelectorAll<HTMLButtonElement>(".ib-head") || [])];
+      if (!heads.length) return;
+      const i = heads.indexOf(document.activeElement as HTMLButtonElement);
+      const n = e.key === "j" ? Math.min(heads.length - 1, i + 1) : Math.max(0, i < 0 ? 0 : i - 1);
+      e.preventDefault(); heads[n].focus(); heads[n].scrollIntoView({ block: "nearest", behavior: "smooth" });
+    };
+    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
+  }, [open]);
 
   const api = async (action: string, extra: object = {}) => {
     const r = await fetch("/api/inbox", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, idToken: await getToken(), ...extra }) });
@@ -109,6 +136,7 @@ export default function InboxPage() {
 
   const [stays, saveStays] = useStays(user?.uid);
   const [guests, saveGuests] = useGuests(user?.uid);
+  const allLeadsRef = useRef(allLeads); allLeadsRef.current = allLeads;
   const update = (id: string, patch: Partial<Lead>) => {
     saveLeads(allLeads.map((l) => (l.id === id ? { ...l, ...patch } : l)));
     // A confirmed enquiry becomes a stay (for automatic guest emails) and a guest on the list.
@@ -121,11 +149,28 @@ export default function InboxPage() {
     }
   };
 
-  if (!profile || !metaReady) return <p className="muted" style={{ padding: 40 }}>Loading…</p>;
+  // Quick actions can be taken back for a few seconds.
+  const undoable = (l: Lead, patch: Partial<Lead>, text: string) => {
+    const before = { ...l };
+    update(l.id, patch);
+    if (patch.ignored || patch.state === "replied") setOpen(null);
+    setToast({ t: text, undo: () => saveLeads(allLeadsRef.current.map((x) => (x.id === before.id ? before : x))) });
+  };
+
+  if (!profile || !metaReady) return (
+    <div className="ib" aria-busy="true">
+      <div className="hp-skh"><span className="ov-sk" style={{ width: 60, height: 12 }} /><span className="ov-sk" style={{ width: 280, height: 36 }} /><span className="ov-sk" style={{ width: 320, height: 16 }} /></div>
+      <span className="ov-sk" style={{ height: 112, borderRadius: 16 }} />
+      {[0, 1, 2].map((i) => <span key={i} className="ov-sk" style={{ height: 84, borderRadius: 16 }} />)}
+    </div>
+  );
   if (!meta?.email || meta.imapHost === "forward") return <Connect api={api} profileRate={rate} onRate={(n) => saveProfile({ ...profile, avgRate: n })} onConnected={(days) => scan(days)} />;
 
   const box: Box = { email: meta.email, direct: true };
-  const list = tab === "todo" ? sorted.filter((l) => todo.includes(l)) : sorted;
+  const needle = q.trim().toLowerCase();
+  const hit = (l: Lead) => !needle || [l.guestName, l.guestEmail, l.subject, l.snippet].some((x) => (x || "").toLowerCase().includes(needle));
+  const base = tab === "todo" ? sorted.filter((l) => todo.includes(l)) : [...sorted, ...(showNG ? notGuests : [])];
+  const list = base.filter(hit);
   const cur = profile.kb?.currency || "USD";
   const priced = fromPrice(profile.kb) > 0;
   const autoOn = !!(meta.automation?.autoAck || meta.automation?.autoFollowUp || meta.automation?.briefing);
@@ -163,11 +208,24 @@ export default function InboxPage() {
       </section>
       {!priced && <Notice tone="info" action={{ href: "/settings#rooms", label: "Add rooms" }}>Add your rooms and prices so replies can suggest them.</Notice>}
 
-      <div className="ev-filters" role="tablist" aria-label="View">
-        {([["todo", "To reply", todo.length], ["pipeline", "Pipeline", null], ["all", "All", leads.length], ["results", "Results", null]] as const).map(([id, label, n]) => (
-          <button key={id} type="button" role="tab" className="ev-filter" aria-pressed={tab === id} aria-selected={tab === id} onClick={() => setTab(id)}>{label}{n != null && <em>{n}</em>}</button>
-        ))}
+      <div className="evx-bar">
+        <div className="ev-filters evx-kinds" role="tablist" aria-label="View">
+          {([["todo", "To reply", todo.length], ["pipeline", "Pipeline", null], ["all", "All", leads.length], ["results", "Results", null]] as const).map(([id, label, n]) => (
+            <button key={id} type="button" role="tab" className="ev-filter" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}{n != null && <em>{n}</em>}</button>
+          ))}
+        </div>
+        {(tab === "todo" || tab === "all") && leads.length > 0 && (
+          <label className="evx-search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+            <span className="sr-only">Search enquiries</span>
+            <input ref={searchRef} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, email or subject" autoComplete="off" />
+            {q ? <button type="button" className="evx-clear" onClick={() => { setQ(""); searchRef.current?.focus(); }} aria-label="Clear search">×</button> : <kbd aria-hidden>/</kbd>}
+          </label>
+        )}
       </div>
+      {tab === "all" && notGuests.length > 0 && (
+        <div className="ib-ng"><span><b>{notGuests.length}</b> email{notGuests.length === 1 ? "" : "s"} didn&apos;t look like {notGuests.length === 1 ? "it was" : "they were"} from a guest, so {notGuests.length === 1 ? "it's" : "they're"} not counted.</span><button type="button" className="ov-ghost" onClick={() => setShowNG((v) => !v)} aria-expanded={showNG}>{showNG ? "Hide" : "Review"}</button></div>
+      )}
 
       {!leads.length ? (
         <div className="card ib-empty">
@@ -177,41 +235,49 @@ export default function InboxPage() {
       ) : tab === "results" ? (
         <Results leads={leads} rate={rate} />
       ) : tab === "pipeline" ? (
-        <Pipeline leads={leads} onStage={(id, stage) => update(id, { stage, stageByHand: true, stageAt: Date.now(), ...(stage === "confirmed" || stage === "lost" ? { state: "replied" } : {}) })} onOpen={(id) => { setOpen(id); setTab("all"); }} />
+        <Pipeline leads={leads} cur={cur} onStage={(id, stage) => update(id, { stage, stageByHand: true, stageAt: Date.now(), ...(stage === "confirmed" || stage === "lost" ? { state: "replied" } : {}) })} onOpen={(id) => { setOpen(id); setTab("all"); }} />
       ) : (
-        <div className="ib-list">
+        <div className="ib-list" ref={listRef}>
           {list.length ? list.map((l) => {
             const locked = sorted.indexOf(l) >= can.inboxVisible;
-            return locked ? <LockedCard key={l.id} l={l} /> : (
+            return locked ? <LockedCard key={l.id} l={l} cur={cur} /> : (
               <LeadCard key={l.id} l={l} open={open === l.id} onToggle={() => setOpen(open === l.id ? null : l.id)} profile={profile} api={api} can={can} box={box}
-                onUpdate={(p) => update(l.id, p)} />
+                onUpdate={(p) => update(l.id, p)} onQuick={(p, t) => undoable(l, p, t)} />
             );
-          }) : <div className="card ib-empty"><b>All caught up</b><span>No guest is waiting on you.</span></div>}
+          }) : needle ? (
+            <div className="card ib-empty"><b>No enquiries match “{q.trim()}”</b><span>Try a guest&apos;s name, their email or a word from the subject.</span><button type="button" className="btn btn-o btn-sm" onClick={() => setQ("")}>Clear search</button></div>
+          ) : (
+            <div className="card ib-empty"><span className="ib-done" aria-hidden>✓</span><b>All caught up</b><span>No guest is waiting on you. New enquiries appear here on their own.</span>{leads.length > 0 && <button type="button" className="btn btn-o btn-sm" onClick={() => setTab("all")}>See all {leads.length} enquiries</button>}</div>
+          )}
         </div>
       )}
 
       {autoOpen && <Automations a={meta.automation || {}} lastRun={meta.lastAutoAt} profile={profile} defaultTo={profile.replyEmail || user?.email || ""} api={api} can={can}
         email={meta.email} onClose={() => setAutoOpen(false)} onLookBack={() => { setAutoOpen(false); scan(90); }} />}
+      {toast && <div className="hd-toast" role="status" aria-live="polite"><span>{toast.t}</span>{toast.undo && <button type="button" onClick={() => { toast.undo?.(); setToast(null); }}>Undo</button>}<button type="button" className="hd-toast-x" onClick={() => setToast(null)} aria-label="Dismiss">×</button></div>}
     </div>
   );
 }
 
-function LockedCard({ l }: { l: Lead }) {
+function LockedCard({ l, cur }: { l: Lead; cur: string }) {
   return (
     <a href="/billing" className="card" style={{ padding: "18px 20px", display: "flex", gap: 14, alignItems: "center", textDecoration: "none", borderLeft: "4px solid transparent" }}>
       <span style={{ width: 40, height: 40, borderRadius: "50%", background: "#f0eee8", flex: "none" }} />
       <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4, filter: "blur(5px)", userSelect: "none" }} aria-hidden="true">
         <b style={{ fontWeight: 500 }}>Guest enquiry</b><span className="muted" style={{ fontSize: 14 }}>{TYPE_LABEL[l.type]} · {l.rooms || 1} room · {l.nights || 2} nights</span>
       </span>
-      <span style={{ textAlign: "right" }}>{l.value ? <b style={{ fontWeight: 500, fontSize: 18 }}>${Math.round(l.value).toLocaleString("en-US")}</b> : null}<span className="pill" style={{ display: "block", marginTop: 4, background: "var(--lav)", color: "var(--iris)", fontSize: 12 }}>Upgrade to open</span></span>
+      <span style={{ textAlign: "right" }}>{l.value ? <b className="ov-num" style={{ fontWeight: 500, fontSize: 18 }}>{fmtMoney(l.value, cur)}</b> : null}<span className="pill" style={{ display: "block", marginTop: 4, background: "var(--lav)", color: "var(--iris)", fontSize: 12 }}>Upgrade to open</span></span>
     </a>
   );
 }
 
-function LeadCard({ l, open, onToggle, profile, api, onUpdate, can, box }: {
+function LeadCard({ l, open, onToggle, profile, api, onUpdate, onQuick, can, box }: {
   l: Lead; open: boolean; onToggle: () => void; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>;
-  api: (a: string, e?: object) => Promise<unknown>; onUpdate: (p: Partial<Lead>) => void; can: Access; box: Box;
+  api: (a: string, e?: object) => Promise<unknown>; onUpdate: (p: Partial<Lead>) => void; onQuick: (p: Partial<Lead>, text: string) => void; can: Access; box: Box;
 }) {
+  const ref = useRef<HTMLElement>(null);
+  // Bring an opened enquiry to the top so the reply is in view.
+  useEffect(() => { if (open) requestAnimationFrame(() => ref.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }, [open]);
   const status = l.awaitingBooking && l.stage !== "confirmed" && l.state !== "needs-reply" ? { t: "Accepted · waiting for booking and payment", c: "#6b4fb0" }
     : l.state === "needs-reply" && l.stage === "confirmed" ? { t: `Booked guest asked something ${ago(l.lastInAt)} ago`, c: "#2a8a7f" }
     : l.state === "needs-reply" ? { t: `No reply for ${ago(l.lastInAt)}`, c: l.priority === "high" ? "#b4232f" : "#8a5a00" }
@@ -221,12 +287,12 @@ function LeadCard({ l, open, onToggle, profile, api, onUpdate, can, box }: {
     l.arrival && `${shortDate(l.arrival)}${l.departure ? ` – ${shortDate(l.departure)}` : ""}`].filter(Boolean) as string[];
   const hot = l.priority === "high" && l.state !== "replied";
   return (
-    <article className={`card ib-card${hot ? " hot" : ""}${open ? " open" : ""}`}>
+    <article ref={ref} className={`card ib-card${hot ? " hot" : ""}${open ? " open" : ""}${l.intent === "not_guest" ? " ng" : ""}`}>
       <button type="button" onClick={onToggle} aria-expanded={open} className="ib-head">
         <span className="ib-av" aria-hidden>{l.guestName.charAt(0).toUpperCase()}</span>
         <span className="ib-main">
           <span className="ib-top"><b>{l.guestName}</b><span className="ib-tag">{l.intent ? INTENT_LABEL[l.intent as Intent] || TYPE_LABEL[l.type] : TYPE_LABEL[l.type]}</span>{hot && <span className="ib-tag hot">High priority</span>}</span>
-          <span className="ib-subj">{l.subject}</span>
+          <span className="ib-subj" title={l.subject}>{l.subject}</span>
           <span className="ib-meta"><span style={{ color: status.c, fontWeight: 500 }}>{status.t}</span>{facts.map((f) => <span key={f}>· {f}</span>)}{(l.missing || []).length > 0 && l.state !== "replied" && <span className="ib-miss">· Needs {(l.missing || []).map((m) => MISSING_LABEL[m]?.toLowerCase()).filter(Boolean).join(", ")}</span>}
             {l.ackSentAt && l.state === "needs-reply" && <span className="ib-ok">· Instant reply sent</span>}
             {l.followUpSentAt && <span className="ib-ok">· Follow-up sent</span>}</span>
@@ -237,7 +303,7 @@ function LeadCard({ l, open, onToggle, profile, api, onUpdate, can, box }: {
         </span>
         <span className="ib-chev" aria-hidden>›</span>
       </button>
-      {open && <Reply l={l} profile={profile} api={api} onUpdate={onUpdate} can={can} box={box} />}
+      {open && <Reply l={l} profile={profile} api={api} onUpdate={onUpdate} onQuick={onQuick} can={can} box={box} />}
     </article>
   );
 }
@@ -271,19 +337,32 @@ function marked(text: string, quotes: string[]) {
 
 const properName = (n: string) => (n && n === n.toUpperCase() ? n.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : n);
 
-function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>; api: (a: string, e?: object) => Promise<unknown>; onUpdate: (p: Partial<Lead>) => void; can: Access; box: Box }) {
+const draftKey = (id: string) => `ib-draft-${id}`;
+const readDraft = (id: string): { subject: string; body: string } | null => { try { const v = localStorage.getItem(draftKey(id)); return v ? JSON.parse(v) : null; } catch { return null; } };
+
+function Reply({ l, profile, api, onUpdate, onQuick, can, box: mbox }: { l: Lead; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>; api: (a: string, e?: object) => Promise<unknown>; onUpdate: (p: Partial<Lead>) => void; onQuick: (p: Partial<Lead>, text: string) => void; can: Access; box: Box }) {
   const hotel = { name: properName(profile.name), signer: profile.signer, signerRole: profile.signerRole, voice: profile.voice, bookingUrl: profile.bookingUrl, loves: profile.loves, kb: profile.kb };
   const make = (v: number) => (l.state === "follow-up" ? draftFollowUp(l, hotel) : draftReply(l, hotel, v));
   const [v, setV] = useState(0);
-  const [body, setBody] = useState(() => make(0).body);
-  const [subject, setSubject] = useState(() => make(0).subject);
+  // A reply you started is kept on this device until it's sent, even if you close the card.
+  const saved0 = useRef(typeof window !== "undefined" ? readDraft(l.id) : null);
+  const [body, setBody] = useState(() => saved0.current?.body ?? make(0).body);
+  const [subject, setSubject] = useState(() => saved0.current?.subject ?? make(0).subject);
+  const [kept, setKept] = useState(!!saved0.current);
+  const [notesSaved, setNotesSaved] = useState(false);
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState<{ t: string; bad?: boolean } | null>(null);
   const [ai, setAi] = useState<boolean | null>(null);
   const [prog, setProg] = useState<{ pct: number; text: string } | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const [cloud, setCloud] = useState(false);
-  const edited = useRef(false);
+  const edited = useRef(!!saved0.current);
+  useEffect(() => {
+    if (!edited.current) return;
+    const t = setTimeout(() => { try { localStorage.setItem(draftKey(l.id), JSON.stringify({ subject, body })); setKept(true); } catch {} }, 500);
+    return () => clearTimeout(t);
+  }, [subject, body, l.id]);
+  const discard = () => { try { localStorage.removeItem(draftKey(l.id)); } catch {} edited.current = false; setKept(false); const d = make(v); setBody(d.body); setSubject(d.subject); };
   useEffect(() => { aiSupported().then(setAi); }, []);
   const cloudWrite = async (auto = false) => {
     setBusy("cloud"); if (!auto) setNote(null);
@@ -313,7 +392,7 @@ function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile
   // Throws on failure so the button can show what broke right beside it.
   const send = async () => {
     setBusy("send"); setNote(null);
-    try { await api("send", { leadId: l.id, subject, body }); setNote({ t: `Sent to ${l.guestEmail} from your mailbox.` }); }
+    try { await api("send", { leadId: l.id, subject, body }); try { localStorage.removeItem(draftKey(l.id)); } catch {} setKept(false); setNote({ t: `Sent to ${l.guestEmail} from your mailbox.` }); }
     finally { setBusy(""); }
   };
 
@@ -351,14 +430,15 @@ function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile
           ? <a className="btn btn-o rp-prop" href={`/inbox/proposal?lead=${encodeURIComponent(l.id)}`}>{l.proposalId ? "Open proposal" : "Create a proposal →"}</a>
           : <a className="btn btn-o rp-prop" href="/billing" title="Proposals are part of Pro">Create a proposal · Pro</a>)}
         <div className="rp-links">
-          {l.state !== "replied" && <button type="button" onClick={() => onUpdate({ state: "replied" })}>Mark as handled</button>}
-          <button type="button" onClick={() => onUpdate({ ignored: true })} title="Hide this and keep it hidden on future checks">Not a booking</button>
+          {l.state !== "replied" && <button type="button" onClick={() => onQuick({ state: "replied" }, `${l.guestName} marked as handled`)}>Mark as handled</button>}
+          <button type="button" onClick={() => onQuick({ ignored: true }, `${l.guestName} hidden. It stays hidden on future checks.`)} title="Hide this and keep it hidden on future checks">Not a booking</button>
         </div>
-        <textarea className="input rp-notes" placeholder="Notes for your team" defaultValue={l.notes || ""} onBlur={(e) => e.target.value !== (l.notes || "") && onUpdate({ notes: e.target.value })} />
+        <label className="rp-notes-l"><span className="rp-k">Notes for your team{notesSaved && <span className="rp-saved" role="status"> · ✓ Saved</span>}</span>
+          <textarea className="input rp-notes" placeholder="Only your team sees this" defaultValue={l.notes || ""} onChange={() => setNotesSaved(false)} onBlur={(e) => { if (e.target.value !== (l.notes || "")) { onUpdate({ notes: e.target.value }); setNotesSaved(true); } }} /></label>
       </div>
 
       <div className="rp-compose">
-        <input className="rp-subject" value={subject} onChange={(e) => setSubject(e.target.value)} aria-label="Subject" />
+        <input className="rp-subject" value={subject} onChange={(e) => { edited.current = true; setSubject(e.target.value); }} aria-label="Subject" />
         <div className={busy === "cloud" ? "ai-writing" : undefined} style={{ position: "relative" }}>
           <textarea ref={box} className="rp-body" value={body} onChange={(e) => { edited.current = true; setBody(e.target.value); }} aria-label="Reply" />
           {busy === "cloud" && <span className="ai-badge"><span className="bs-ring" />Writing a personal reply…</span>}
@@ -377,13 +457,14 @@ function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile
         </div>
         {busy === "ai" && prog && prog.pct < 100 && <p className="muted" style={{ fontSize: 13, margin: 0 }}>First time only: downloading a free AI model into this browser.</p>}
         {note && <p className={note.bad ? "error" : "rp-note"} role="status">{note.t}</p>}
-        <p className="muted" style={{ fontSize: 12, margin: 0 }}>Sends from your mailbox, in the same thread. Check prices and dates first.</p>
+        <p className="rp-foot">{kept ? <><span>Draft kept on this device.</span><button type="button" onClick={discard}>Start over</button></> : <span>Sends from your mailbox, in the same thread. Check prices and dates first.</span>}</p>
       </div>
     </div>
   );
 }
 
-function Pipeline({ leads, onStage, onOpen }: { leads: Lead[]; onStage: (id: string, s: Stage) => void; onOpen: (id: string) => void }) {
+function Pipeline({ leads, cur, onStage, onOpen }: { leads: Lead[]; cur: string; onStage: (id: string, s: Stage) => void; onOpen: (id: string) => void }) {
+  const money = (n: number) => fmtMoney(n, cur);
   return (
     <div className="ib-pipe" data-lenis-prevent>
       {STAGES.map((s) => {
