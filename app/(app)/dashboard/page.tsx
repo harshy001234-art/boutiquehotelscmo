@@ -47,6 +47,8 @@ export default function Dashboard() {
   const pct = (a: number, b: number) => (b ? `${a >= b ? "+" : "−"}${Math.abs(Math.round(((a - b) / b) * 100))}%` : null);
   const last6 = months.slice(-6);
   const metrics: Metric[] = [
+    { label: "Events near you", value: live || demand?.eventsCount ? demand?.eventsCount || 0 : null, href: "/events",
+      foot: !live ? "Starts when your page is live" : demand?.eventsCount ? "Next 90 days" : "Scanning for events…" },
     { label: "Booking clicks", value: live ? cur : null, delta: last ? pct(cur, last) : null, up: cur >= last, spark: last6.length ? last6.map((m) => m.clicks) : undefined, href: "/events",
       foot: !live ? "Starts when your page is live" : last ? `vs ${n(last)} last month` : cur ? "This month" : "None yet this month" },
     { label: "From event pages", value: live ? demand?.fromEvents || 0 : null, spark: last6.length ? last6.map((m) => m.event) : undefined, href: "/events",
@@ -92,7 +94,7 @@ export default function Dashboard() {
         <SetupCard steps={steps} todos={todos} />
       </div>
 
-      <p className="ov-foot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg> Encrypted with HTTPS · Your guest data is never shared or sold · Nothing is sent to guests until you press Send{demand?.builtAt ? ` · page updated ${fmtDate(new Date(demand.builtAt))}` : ""}</p>
+      <p className="ov-foot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg> Encrypted</p>
     </div>
   );
 }

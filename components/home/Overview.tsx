@@ -36,7 +36,8 @@ export function KpiStrip({ items }: { items: Metric[] }) {
 /* ---------- Booking clicks chart ---------- */
 type Month = { month: string; clicks: number; event: number };
 const smooth = (p: [number, number][]) => p.reduce((d, [x, y], i) => { if (!i) return `M${x} ${y}`; const [px, py] = p[i - 1]; const cx = (px + x) / 2; return `${d} C${cx} ${py} ${cx} ${y} ${x} ${y}`; }, "");
-const niceTop = (v: number) => { if (v <= 4) return 4; const p = Math.pow(10, Math.floor(Math.log10(v))); const m = v / p; return (m <= 1.5 ? 1.5 : m <= 3 ? 3 : m <= 6 ? 6 : 10) * p; };
+/** A round axis top that splits into 4 even steps (4 → 1,2,3,4; 160 → 40,80,120,160). */
+const niceTop = (v: number) => { const raw = Math.max(v, 1) / 4; const p = Math.pow(10, Math.floor(Math.log10(raw))); const m = raw / p; const step = Math.max(1, (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p); return step * 4; };
 
 export function ClicksChart({ months }: { months: Month[] }) {
   const [range, setRange] = useState<6 | 12>(6);
@@ -67,7 +68,7 @@ export function ClicksChart({ months }: { months: Month[] }) {
       </div>
       <div className="ov-total"><span className="ov-num">{n(total)}</span><span className="ov-sub">{empty ? "No clicks yet. They show here as travellers find your page." : <>click{total === 1 ? "" : "s"} in {range} months{change != null && <> · <b className={change >= 0 ? "ov-up" : "ov-down"}>{change >= 0 ? "+" : ""}{change}%</b> vs previous {range}</>}</>}</span></div>
       <div className="ov-plot" ref={box} onPointerMove={move} onPointerLeave={() => setHover(null)}>
-        {[0, 1, 2, 3].map((i) => <div key={i} className="ov-grid" style={{ top: `${(i / 3) * 100}%` }}><span>{n(Math.round(top - (top / 3) * i))}</span></div>)}
+        {[0, 1, 2, 3, 4].map((i) => <div key={i} className="ov-grid" style={{ top: `${(i / 4) * 100}%` }}><span>{n(top - (top / 4) * i)}</span></div>)}
         <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`Booking clicks by month: ${rows.map((r) => `${monthName(r.month)} ${r.clicks}`).join(", ")}`} key={range}>
           <defs><linearGradient id="ovfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#003d3d" stopOpacity=".14" /><stop offset="1" stopColor="#003d3d" stopOpacity="0" /></linearGradient></defs>
           {!empty && <path className="ov-area" d={`${line} L${W} ${H} L0 ${H} Z`} fill="url(#ovfill)" />}

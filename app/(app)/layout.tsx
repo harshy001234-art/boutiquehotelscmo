@@ -165,7 +165,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             {demand?.cover ? <span className="sb-photo" style={{ backgroundImage: `url(${demand.cover})` }} aria-hidden /> : <span className="sb-mono" aria-hidden>{hotelInitial}</span>}
             <span className="sb-fade" style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
               <b>{hotelName}</b>
-              <span className={live ? "sb-live on" : "sb-live"}><i />{live ? `Live${town ? ` · ${town}` : ""}` : "Page not live yet"}</span>
+              <span className={live ? "sb-live on" : "sb-live"}><i /><span className="sb-live-t">{live ? `Live${town ? ` · ${town}` : ""}` : "Page not live yet"}</span></span>
             </span>
           </Link>
           <nav ref={navRef} className="sb-nav" aria-label="App">
