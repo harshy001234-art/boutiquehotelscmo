@@ -98,6 +98,15 @@ export async function POST(req: Request) {
         const pretty = (s: string) => s.replace(/-\d{4}-\d{2}-\d{2}.*$/, "").replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
         return NextResponse.json({ clicks: list.map((c) => ({ at: c.at || 0, from: c.from || "page", event: c.event || null, eventName: c.event ? names.get(c.event) || pretty(c.event) : null })) });
       }
+      case "syncBooking": {
+        // Hotel setup changed the booking link or website: keep the hotel page in step.
+        const me = await getOwn(uid);
+        if (!me.listing.slug || !me.listing.name || !me.listing.town) return NextResponse.json({ ok: true });
+        const bookingUrl = String(b.bookingUrl ?? me.listing.bookingUrl ?? ""), website = String(b.website ?? me.listing.website ?? "");
+        if (bookingUrl === (me.listing.bookingUrl || "") && website === (me.listing.website || "")) return NextResponse.json({ ok: true });
+        const r = await saveOwn(uid, { ...me.listing, bookingUrl, website } as never); refresh(r.listing.slug);
+        return NextResponse.json({ ok: true });
+      }
       case "save": { const r = await saveOwn(uid, (b.listing || {}) as never); refresh(r.listing.slug); return NextResponse.json(r); }
       case "photo": { const r = await addPhoto(uid, String(b.data || ""), String(b.alt || "")); refresh(); return NextResponse.json(r); }
       case "removePhoto": { const r = await removePhoto(uid, String(b.id || "")); refresh(); return NextResponse.json(r); }

@@ -14,7 +14,7 @@ import { RoomsSetup } from "@/components/HotelSetup";
 const swatches = ["#5b1a2b", "#1f3b33", "#23324f", "#3b2f2a", "#6b4a2b", "#2f4f6f"];
 
 export default function SettingsPage() {
-  const { user } = useAuth();
+  const { user, getToken } = useAuth();
   const { profile, save } = useProfile(user?.uid);
   const [p, setP] = useState<HotelProfile>(profile ?? defaultProfile);
   const [saved, setSaved] = useState(false);
@@ -26,7 +26,13 @@ export default function SettingsPage() {
   const [saveErr, setSaveErr] = useState("");
   const doSave = async () => {
     setSaving(true); setSaveErr("");
-    try { await save(p); setSaved(true); return true; }
+    try {
+      await save(p);
+      if (p.bookingUrl !== profile?.bookingUrl || p.website !== profile?.website) {
+        fetch("/api/stays", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "syncBooking", bookingUrl: p.bookingUrl, website: p.website, idToken: await getToken() }) }).catch(() => {});
+      }
+      setSaved(true); return true;
+    }
     catch (e) { setSaveErr((e as Error).message); return false; } finally { setSaving(false); }
   };
   const guard = useUnsaved(dirty, doSave);

@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/PageHeader";
 import { useUnsaved } from "@/lib/useUnsaved";
 import { useProfile } from "@/lib/profile";
-import { fmtMoney, roomList } from "@/lib/rooms";
+import { fmtMoney, fromPrice, roomList } from "@/lib/rooms";
 import Link from "next/link";
 import { Notice } from "@/components/Notice";
 import { useEffect, useRef, useState } from "react";
@@ -30,7 +30,9 @@ export default function HotelPageEditor() {
   const [l, setL0] = useState<Partial<Listing> | null>(null);
   const [savedL, setSavedL] = useState("");
   const setL: typeof setL0 = (v) => setL0(v);
-  const { profile } = useProfile(user?.uid);
+  const { profile, save: saveProfile } = useProfile(user?.uid);
+  const [drag, setDrag] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
   const [uploading, setUploading] = useState<string>("");
@@ -56,7 +58,10 @@ export default function HotelPageEditor() {
   };
   const save = async (quiet = false) => {
     setBusy("save"); if (!quiet) setMsg(null);
-    try { const d = await api("save", { listing: l }); setL(d.listing); setSavedL(JSON.stringify(d.listing)); if (!quiet) setMsg({ t: d.listing.published ? "Saved. Your page is updated." : "Saved." }); return d.listing as Listing; }
+    const setupPrice = fromPrice(profile?.kb);
+    const out = setupPrice ? { ...l, priceFrom: setupPrice } : l;
+    try { const d = await api("save", { listing: out }); setL(d.listing);
+      if (profile && ((out.bookingUrl || "") !== (profile.bookingUrl || "") || (out.website || "") !== (profile.website || ""))) saveProfile({ ...profile, bookingUrl: out.bookingUrl || "", website: out.website || "" }); setSavedL(JSON.stringify(d.listing)); if (!quiet) setMsg({ t: d.listing.published ? "Saved. Your page is updated." : "Saved." }); return d.listing as Listing; }
     catch (e) { setMsg({ t: (e as Error).message, bad: true }); return null; } finally { setBusy(""); }
   };
   saveRef.current = save;
@@ -89,7 +94,7 @@ export default function HotelPageEditor() {
   return (
     <div className="hp">
       <PageHeader kicker="Hotel page" title={l.name || "Your hotel"}
-        status={<span className="hp-status"><span className={live ? "hp-live on" : "hp-live"}><i />{live ? "Live" : "Not published"}</span>{live && <span className="hp-url">boutiquehotelscmo.com/stays/hotel/{l.slug}</span>}</span>}
+        status={<span className="hp-status"><span className={live ? "hp-live on" : "hp-live"}><i />{live ? "Live" : "Not published"}</span>{live && <span className="hp-url">boutiquehotelscmo.com/stays/hotel/{l.slug}<button type="button" className="hp-copy" onClick={async () => { try { await navigator.clipboard.writeText(`https://boutiquehotelscmo.com/stays/hotel/${l.slug}`); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch {} }} aria-live="polite">{copied ? "Copied" : "Copy link"}</button></span>}</span>}
         actions={live ? <a href={`/stays/hotel/${l.slug}`} target="_blank" rel="noopener noreferrer" className="btn btn-o btn-sm">View page ↗</a> : undefined} />
 
       <div className="hp-wrap">
@@ -105,7 +110,9 @@ export default function HotelPageEditor() {
             : <label className="field">Region <span className="hp-opt">Optional</span><input className="input" value={l.area || ""} onChange={(e) => set({ area: e.target.value })} placeholder="Tuscany" /></label>}
           <label className="field hp-wide" id="booking" style={{ scrollMarginTop: 90 }}>Booking link<input className="input" inputMode="url" value={l.bookingUrl || ""} onChange={(e) => set({ bookingUrl: e.target.value })} placeholder="https://yourhotel.com/book" /></label>
           <label className="field">Website<input className="input" inputMode="url" value={l.website || ""} onChange={(e) => set({ website: e.target.value })} placeholder="https://yourhotel.com" /></label>
-          <label className="field">Rooms from <span className="hp-opt">Optional · per night</span><span className="hp-money"><span aria-hidden>$</span><input className="input" inputMode="numeric" value={l.priceFrom ?? ""} onChange={(e) => set({ priceFrom: Number(e.target.value.replace(/\D/g, "")) || null })} placeholder="180" /></span></label>
+          {fromPrice(profile?.kb) > 0
+            ? <div className="field">Rooms from<span className="hp-derived"><b>{fmtMoney(fromPrice(profile?.kb), profile?.kb?.currency)}</b> a night<Link href="/settings#rooms" className="ov-link">From Hotel setup</Link></span></div>
+            : <label className="field">Rooms from <span className="hp-opt">Optional · per night</span><span className="hp-money"><span aria-hidden>$</span><input className="input" inputMode="numeric" value={l.priceFrom ?? ""} onChange={(e) => set({ priceFrom: Number(e.target.value.replace(/\D/g, "")) || null })} placeholder="180" /></span></label>}
           <label className="field hp-wide">Tagline<input className="input" maxLength={120} value={l.tagline || ""} onChange={(e) => set({ tagline: e.target.value })} placeholder="A 12-room lodge at the foot of Mount Mansfield" /></label>
           <label className="field hp-wide"><span className="hp-lab">Description<Strength words={words} /></span>
             <textarea className="input" rows={6} value={l.description || ""} onChange={(e) => set({ description: e.target.value })} placeholder="The rooms, the setting, what guests love. In your own words." /></label>
@@ -118,9 +125,12 @@ export default function HotelPageEditor() {
           <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => upload(e.target.files)} />
         </div>
         {(l.photos || []).length ? (
+          <>
+          {new Set((l.photos || []).map((p) => p.alt.trim().toLowerCase())).size < Math.min(3, (l.photos || []).length) && <p className="hp-warn">Most photos have the same description. Say what each shows, like &quot;Deluxe King with city view&quot;. It helps Google and screen readers.</p>}
           <div className="hp-photos">
             {(l.photos || []).map((p, i) => (
-              <figure key={p.id} className="hp-ph">
+              <figure key={p.id} className={drag === p.id ? "hp-ph dragging" : "hp-ph"} draggable onDragStart={() => setDrag(p.id)} onDragEnd={() => setDrag(null)}
+                onDragOver={(e) => { e.preventDefault(); if (!drag || drag === p.id) return; const ph = [...(l.photos || [])]; const from = ph.findIndex((x) => x.id === drag), to = ph.findIndex((x) => x.id === p.id); const [m] = ph.splice(from, 1); ph.splice(to, 0, m); set({ photos: ph }); }}>
                 <div className="hp-img">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={photoUrl(l.slug!, p)} alt={p.alt} />
@@ -130,10 +140,12 @@ export default function HotelPageEditor() {
                     <button type="button" onClick={() => removePhoto(p.id)} aria-label="Remove photo">Remove</button>
                   </span>
                 </div>
-                <input className="input hp-alt" value={p.alt} placeholder="Describe this photo" aria-label="Photo description" onChange={(e) => set({ photos: (l.photos || []).map((x) => (x.id === p.id ? { ...x, alt: e.target.value } : x)) })} />
+                <input className="input hp-alt" value={p.alt} placeholder="Describe this photo" aria-label={`Description for photo ${i + 1}`} onChange={(e) => set({ photos: (l.photos || []).map((x) => (x.id === p.id ? { ...x, alt: e.target.value } : x)) })} />
               </figure>
             ))}
           </div>
+          <p className="hp-tip">Drag photos to reorder. The first one is your cover.</p>
+          </>
         ) : <button type="button" className="hp-drop" onClick={() => file.current?.click()}><b>Add photos</b><span>Rooms, common areas, the view. At least 3.</span></button>}
       </section>
 
@@ -145,7 +157,7 @@ export default function HotelPageEditor() {
       </section>
 
       <section className="card hp-card">
-        <div className="hp-h hp-row"><div><h2>Rooms and policies</h2><p>From Hotel setup. Shown on your page and used in replies.</p></div><Link href="/settings#rooms" className="ov-link">Edit in Hotel setup →</Link></div>
+        <div className="hp-h hp-row"><div><h2>Rooms and policies</h2><p>From Hotel setup. Shown on your page and used in replies.</p></div><Link href="/settings#rooms" className="ov-link ov-link-hit">Edit in Hotel setup →</Link></div>
         {roomList(profile?.kb).length ? <div className="hp-rooms">{roomList(profile?.kb).map((r) => <div key={r.name}><b>{r.name}</b><span>{r.sleeps ? `Sleeps ${r.sleeps}` : ""}</span>{r.price ? <em>from {fmtMoney(r.price, profile?.kb?.currency)}</em> : null}</div>)}</div> : <p className="ov-sub" style={{ margin: 0 }}>No room types yet. <Link href="/settings#rooms" className="ov-link">Add them</Link></p>}
         {[["Check-in", profile?.kb?.checkIn], ["Check-out", profile?.kb?.checkOut], ["Cancellation", profile?.kb?.cancellation]].some(([, v]) => v) && <div className="hp-pols">{[["Check-in", profile?.kb?.checkIn], ["Check-out", profile?.kb?.checkOut], ["Cancellation", profile?.kb?.cancellation]].filter(([, v]) => v).map(([k, v]) => <span key={k}><b>{k}</b>{v}</span>)}</div>}
       </section>
@@ -210,7 +222,10 @@ export default function HotelPageEditor() {
           {msg ? <p className={msg.bad ? "hp-msg bad" : "hp-msg"} role="status">{msg.t}</p> : dirty ? <p className="hp-msg hp-dirty" role="status"><i aria-hidden />Unsaved changes</p> : null}
           <div className="hp-acts">
             {l.published
-              ? <Button className="btn-teal" block disabled={(!!busy && busy !== "save") || !dirty} onClick={async () => (await save()) ? true : false} loadingLabel="Saving…" successLabel="Saved">{dirty ? "Save changes" : "Saved"}</Button>
+              ? (dirty || busy === "save"
+                ? <Button className="btn-teal" block disabled={!!busy && busy !== "save"} onClick={async () => (await save()) ? true : false} loadingLabel="Saving…" successLabel="Saved">Save changes</Button>
+                : <><span className="hp-allsaved"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12l5 5 9-10" /></svg>All changes saved</span>
+                  <a href={`/stays/hotel/${l.slug}`} target="_blank" rel="noopener noreferrer" className="btn btn-o btn-sm" style={{ width: "100%" }}>View page ↗</a></>)
               : <><Button className="btn-teal" block disabled={(!!busy && busy !== "publish") || problems.length > 0} disabledReason={problems.length ? "Finish the list above first." : undefined} onClick={() => publish(true)} loadingLabel="Publishing…" successLabel="Live" errorText={(e) => `${(e as Error).message || "Couldn't publish."} Try again.`}>Publish</Button>
                 <Button variant="outline" block disabled={!!busy && busy !== "save"} onClick={async () => (await save()) ? true : false} loadingLabel="Saving…" successLabel="Saved">Save draft</Button></>}
             {l.published && <Button variant="quiet" size="sm" block disabled={!!busy} confirm="Tap again to hide" onClick={() => publish(false)} loadingLabel="Hiding…" successLabel="Hidden" errorText={(e) => `${(e as Error).message || "Couldn't hide it."} Try again.`}>Hide page</Button>}
@@ -234,7 +249,7 @@ export default function HotelPageEditor() {
 }
 
 function Strength({ words }: { words: number }) {
-  const level = words >= 700 ? { t: "Excellent", c: "#1d6b3f", w: 100 } : words >= 400 ? { t: "Good", c: "#2a8a7f", w: 70 } : words >= 200 ? { t: "Getting there", c: "#a0791a", w: 45 } : { t: "Too short", c: "#9b1c2e", w: 20 };
+  const level = words >= 700 ? { t: "Excellent", c: "#1d6b3f", w: 100 } : words >= 400 ? { t: "Good", c: "#2a8a7f", w: 70 } : words >= 200 ? { t: "Getting there", c: "#8a5a10", w: 45 } : { t: "Too short", c: "#9b1c2e", w: 20 };
   return (
     <span className="hp-str" title="Original words on your page. Aim for 700+.">
       <span className="hp-str-bar"><span style={{ width: `${level.w}%`, background: level.c }} /></span>
