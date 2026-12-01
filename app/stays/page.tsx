@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { publishedListings } from "@/lib/staysServer";
 import { upcomingEvents } from "@/lib/eventsServer";
-import { COLLECTIONS, countryName, countrySlug, money, photoUrl, placeName, stateName, stateSlug } from "@/lib/stays";
+import { COLLECTIONS, noCity, countryName, countrySlug, money, photoUrl, placeName, stateName, stateSlug } from "@/lib/stays";
 import { Browse } from "@/components/stays/Browse";
 import { fmtDay, fmtTime, segColor } from "@/components/stays/EventStays";
 import { jsonLdScript } from "@/lib/seo";
@@ -80,8 +80,8 @@ export default async function StaysHome({ searchParams }: { searchParams: Promis
                   <span className="sh-ev-d"><b>{Number(e.date.slice(8, 10))}</b>{new Date(`${e.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })}</span>
                   <span className="sh-ev-t">
                     <small>{fmtDay(e.date)}{e.time ? ` · ${fmtTime(e.time)}` : ""}</small>
-                    <b>{e.name}</b>
-                    <em>{e.venue} · stay at {h.name}, {e.hotels[0].miles} mi</em>
+                    <b>{noCity(e.name, e.city)}</b>
+                    <em>{noCity(e.venue, e.city)} · stay at {h.name}, {e.hotels[0].miles} mi</em>
                   </span>
                   <span className="sh-ev-go" aria-hidden>→</span>
                 </Link>

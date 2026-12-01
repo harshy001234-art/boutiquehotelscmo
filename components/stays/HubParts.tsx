@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { dist, distShort, money, photoUrl, placeName, type Listing } from "@/lib/stays";
+import { dist, distShort, money, photoUrl, placeName, type Listing, noCity } from "@/lib/stays";
 import { reach } from "@/lib/eventHubs";
 import type { StayEvent } from "@/lib/eventsServer";
 import { fmtDay, fmtTime, segColor } from "./EventStays";
@@ -40,7 +40,7 @@ export function EventList({ events, showVenue = true }: { events: StayEvent[]; s
     <div className="ev-list">{events.map((e) => (
       <Link key={e.slug} href={`/stays/events/${e.slug}`} className="ev-line" style={{ ["--ev" as string]: segColor(e.segment) }}>
         <span className="ev-when"><b>{fmtDay(e.date)}</b>{e.time && <small>{fmtTime(e.time)}</small>}</span>
-        <span className="ev-what"><b>{e.name}</b><small className="muted">{showVenue ? `${e.venue}, ${e.city}` : e.genre && e.genre.toLowerCase() !== e.segment.toLowerCase() ? `${e.segment} · ${e.genre}` : e.segment}</small></span>
+        <span className="ev-what"><b>{noCity(e.name, e.city)}</b><small className="muted">{showVenue ? `${noCity(e.venue, e.city)}, ${e.city}` : e.genre && e.genre.toLowerCase() !== e.segment.toLowerCase() ? `${e.segment} · ${e.genre}` : e.segment}</small></span>
         <span className="ev-n">Where to stay →</span>
       </Link>))}
     </div>

@@ -80,7 +80,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [side, setSide] = useState<{ left: number; bottom: number } | null>(null);
   useEffect(() => {
     if (!menu) { setSide(null); return; }
-    const place = () => { const r = acct.current?.getBoundingClientRect(); const sb = acct.current?.closest(".sb")?.getBoundingClientRect(); if (r && r.width) setSide({ left: Math.round((sb?.right ?? r.right) + 10), bottom: Math.round(window.innerHeight - r.bottom) }); };
+    const place = () => {
+      const row = acct.current; if (!row) return;
+      // On a short screen the account row can sit below the fold of a scrolling sidebar: bring it into view first.
+      if (row.getBoundingClientRect().bottom > window.innerHeight - 8) row.scrollIntoView({ block: "nearest" });
+      const r = row.getBoundingClientRect(); const sb = row.closest(".sb")?.getBoundingClientRect();
+      if (r.width) setSide({ left: Math.round((sb?.right ?? r.right) + 10), bottom: Math.max(12, Math.round(window.innerHeight - r.bottom)) });
+    };
     place();
     window.addEventListener("resize", place); window.addEventListener("scroll", place, true);
     return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };

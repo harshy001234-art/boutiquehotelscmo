@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { upcomingEvents } from "@/lib/eventsServer";
-import { countryName, stateName } from "@/lib/stays";
+import { countryName, stateName, noCity } from "@/lib/stays";
 import { fmtDay, fmtTime, segColor } from "@/components/stays/EventStays";
 import { eventHubs } from "@/lib/eventHubs";
 
@@ -47,7 +47,7 @@ export default async function EventsHub({ searchParams }: { searchParams: Promis
             <div className="ev-list">{evs.map((e) => (
               <Link key={e.slug} href={`/stays/events/${e.slug}`} className="ev-line" style={{ ["--ev" as string]: segColor(e.segment) }}>
                 <span className="ev-when"><b>{fmtDay(e.date)}</b>{e.time && <small>{fmtTime(e.time)}</small>}</span>
-                <span className="ev-what"><b>{e.name}</b><small className="muted">{e.venue}, {e.city}{e.country && e.country !== "US" ? `, ${countryName(e.country)}` : e.state ? `, ${e.state}` : ""}</small></span>
+                <span className="ev-what"><b>{noCity(e.name, e.city)}</b><small className="muted">{noCity(e.venue, e.city)}, {e.city}{e.country && e.country !== "US" ? `, ${countryName(e.country)}` : e.state ? `, ${e.state}` : ""}</small></span>
                 <span className="ev-n">{e.hotels.length} {e.hotels.length === 1 ? "hotel" : "hotels"} nearby →</span>
               </Link>))}</div>
           </div>

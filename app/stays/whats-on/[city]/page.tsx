@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { noCity } from "@/lib/stays";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eventHubs, hotelsNear, venueSlug } from "@/lib/eventHubs";
@@ -32,7 +33,7 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
         <nav aria-label="Breadcrumb" className="muted" style={{ fontSize: 13 }}><Link href="/stays">Stays</Link> / <Link href="/stays/events">Events</Link> / {c.name}</nav>
         <h1 style={{ ...serif, fontSize: "clamp(34px,4.8vw,58px)", lineHeight: 1.02 }}>What&apos;s on in {c.name}</h1>
         <p className="lead" style={{ maxWidth: 680 }}>{c.events.length} concerts, games and shows coming up in {c.label}, from {month(c.events[0].date)}. Pick an event to see the closest independent hotels.</p>
-        <div className="chips">{venues.map((e) => <Link key={e.venue} href={`/stays/near/${venueSlug(e)}`} className="pill" style={{ background: "#f0ece2", textDecoration: "none" }}>Hotels near {e.venue}</Link>)}</div>
+        <div className="chips">{venues.map((e) => <Link key={e.venue} href={`/stays/near/${venueSlug(e)}`} className="pill" style={{ background: "#f0ece2", textDecoration: "none" }}>Hotels near {noCity(e.venue, e.city)}</Link>)}</div>
       </section>
       {groups.map(([seg, title]) => { const ev = c.events.filter((e) => e.segment === seg); return ev.length ? (
         <section key={seg} className="container" style={{ padding: "0 24px 30px" }}>

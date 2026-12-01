@@ -116,7 +116,13 @@ export function parseCountry(text: string): string {
 }
 export const isUS = (l: { country?: string }) => !l.country || l.country === "US";
 /** "Stowe, Vermont" or "Jaipur, India". */
-export const placeName = (l: { town: string; state?: string; country?: string }) => `${l.town}, ${isUS(l) ? stateName(l.state || "") : countryName(l.country)}`;
+/** "New York, NY" in the US (never "New York, New York"), "Lisbon, Portugal" elsewhere. */
+export const placeName = (l: { town: string; state?: string; country?: string }) => {
+  const region = isUS(l) ? (l.state || "") : countryName(l.country);
+  if (!region) return l.town;
+  if (isUS(l)) return `${l.town}, ${l.state}`;
+  return l.town.trim().toLowerCase() === region.toLowerCase() ? l.town : `${l.town}, ${region}`;
+};
 export const regionName = (l: { state?: string; country?: string }) => (isUS(l) ? stateName(l.state || "") : countryName(l.country));
 export const regionHref = (l: { state?: string; country?: string }) => (isUS(l) ? `/stays/${stateSlug(l.state || "")}` : `/stays/in/${countrySlug(l.country!)}`);
 export const sameRegion = (a: { state?: string; country?: string }, b: { state?: string; country?: string }) => (isUS(a) && isUS(b) ? a.state === b.state : (a.country || "US") === (b.country || "US"));
@@ -125,3 +131,6 @@ export const sameRegion = (a: { state?: string; country?: string }, b: { state?:
 export const usesMiles = (cc?: string) => !cc || cc === "US" || cc === "GB" || cc === "LR" || cc === "MM";
 export const dist = (mi: number, cc?: string) => (usesMiles(cc) ? `${mi} ${mi === 1 ? "mile" : "miles"}` : `${Math.round(mi * 1.609 * 10) / 10} km`);
 export const distShort = (mi: number, cc?: string) => (usesMiles(cc) ? (mi < 1 ? `${mi} mi` : `${mi} mi`) : `${Math.round(mi * 1.609 * 10) / 10} km`);
+
+/** "Ambassador Theatre - New York" → "Ambassador Theatre": the city is said once, elsewhere on the page. */
+export const noCity = (t: string, city?: string) => (city ? t.replace(new RegExp(`\\s+[-–—]\\s+${city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"), "").trim() || t : t);

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eventBySlug, upcomingEvents } from "@/lib/eventsServer";
 import { publishedListings } from "@/lib/staysServer";
-import { countryName, dist, distShort, money, photoUrl, placeName, stateName, stateSlug } from "@/lib/stays";
+import { noCity, countryName, dist, distShort, money, photoUrl, placeName, stateName, stateSlug } from "@/lib/stays";
 import { fmtDay, fmtTime, segColor } from "@/components/stays/EventStays";
 import { jsonLdScript } from "@/lib/seo";
 import { citySlug, eventHubs, homeTeam, venueSlug } from "@/lib/eventHubs";
@@ -11,18 +11,6 @@ import { citySlug, eventHubs, homeTeam, venueSlug } from "@/lib/eventHubs";
 export const revalidate = 1800;
 const SITE = "https://boutiquehotelscmo.com";
 
-/** "Ambassador Theatre - New York" → "Ambassador Theatre": the city is said once, elsewhere. */
-const noCity = (t: string, city: string) => t.replace(new RegExp(`\\s+[-–—]\\s+${city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"), "").trim() || t;
-
-/** A short, honest pitch for staying close, in the language of the kind of night it is. */
-function pitch(segment: string, genre: string | undefined, venue: string, hotel: string) {
-  const g = `${segment} ${genre || ""}`.toLowerCase();
-  if (/sport|nba|nfl|nhl|mlb|soccer|football|hockey|baseball|basketball/.test(g)) return `Skip the post-game crush on the roads and trains. Stay at ${hotel}, watch every minute, and be back in your room while the crowds are still queuing to leave ${venue}.`;
-  if (/theat|broadway|musical|opera|ballet|dance/.test(g)) return `Make a proper night of it: an early dinner, the show at ${venue}, then a short trip back to ${hotel} instead of a late journey home.`;
-  if (/comedy/.test(g)) return `Laugh late, sleep close. ${hotel} is near ${venue}, so the night ends with a short trip back, not a long drive.`;
-  if (/music|concert|rock|pop|jazz|festival|hip|country|electronic/.test(g)) return `Stay for the encore. With a room at ${hotel}, you won't have to leave ${venue} early to catch the last train home.`;
-  return `Stay close to ${venue} at ${hotel}: arrive relaxed, enjoy the event, and be back in your room in minutes.`;
-}
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -71,7 +59,6 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
     ...(walkable.length ? [{ q: `Which hotels are within walking distance of ${venue}?`, a: `${walkable.map((h) => `${h.l.name} (${dist(h.miles, e.country)})`).join(", ")}. Walking times are estimates; allow extra time on the night of a big event.` }] : []),
     ...(cheapest ? [{ q: `How much is a hotel near ${venue}?`, a: `Rooms at ${cheapest.l.name} start from ${money(cheapest.l.priceFrom!)} a night. Rates for ${day} depend on availability, so check your exact dates with the hotel.` }] : []),
     { q: `Which night should I book for ${evName}?`, a: `For an evening event on ${day}, book the night of ${nights}, checking out the next morning, so you don't have to travel home after the show.` },
-    { q: `Can I book these hotels directly?`, a: `Yes. Each hotel's button takes you to its own booking page on your dates, so you book with the hotel itself and can contact the team directly with any questions.` },
   ];
   const ld = [{
     "@context": "https://schema.org", "@type": "ItemList", name: `Hotels near ${venue} for ${evName}`,
@@ -94,25 +81,16 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
       </div>
 
       <header className={nearest.l.photos[0] ? "container ex-hero has-pic" : "container ex-hero"}>
-        <div className="ex-date" aria-label={when}>
-          <span>{checkIn.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })}</span>
-          <b>{Number(e.date.slice(8, 10))}</b>
-          <span>{checkIn.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })}{e.time ? ` · ${fmtTime(e.time)}` : ""}</span>
-        </div>
         <div className="ex-head">
-          <span className="ex-tag">{e.genre && e.genre.toLowerCase() !== e.segment.toLowerCase() ? `${e.segment} · ${e.genre}` : e.segment}</span>
-          <h1>Hotels near {venue} for {evName}</h1>
-          {!past && <p className="ex-pitch">{pitch(e.segment, e.genre, venue, nearest.l.name)}</p>}
-          <p className="ex-meta">{venue}{e.venueAddress ? `, ${e.venueAddress}` : ""}, {place} · {when}</p>
+          <span className="ex-kick"><i style={{ background: c }} />{e.genre && e.genre.toLowerCase() !== e.segment.toLowerCase() ? e.genre : e.segment} · {fmtDay(e.date)}{e.time ? `, ${fmtTime(e.time)}` : ""}</span>
+          <h1>{evName}</h1>
+          <p className="ex-meta">{venue}{e.venueAddress ? `, ${e.venueAddress}` : ""}, {place}</p>
           {past ? <p className="notice">This event has passed. See what&apos;s coming up below.</p> : (
-            <div className="ex-answer">
-              <span>Closest stay</span>
-              <p><b>{nearest.l.name}</b> is {dist(nearest.miles, e.country)} from {venue}, {howFar(nearest.miles)}. {hotels.length > 1 ? `${hotels.length} independent hotels are within ${dist(Math.ceil(Math.max(...hotels.map((h) => h.miles), 1)), e.country)}. ` : ""}Book the night of {nights} directly with the hotel.</p>
-            </div>
+            <p className="ex-lead">{hotels.length === 1 ? "One independent hotel" : `${hotels.length} independent hotels`} near {venue}. The closest, <Link href={`/stays/hotel/${nearest.slug}`}>{nearest.l.name}</Link>, is {dist(nearest.miles, e.country)} away, {howFar(nearest.miles)}.</p>
           )}
           <div className="ex-ctas">
-            {!past && <a className="ex-btn" href={`/go/${nearest.slug}?from=event&e=${e.slug}&in=${inISO}&out=${outISO}`} target="_blank" rel="noopener nofollow">Book {nearest.l.name} <span aria-hidden>→</span></a>}
-            {e.ticketUrl && <a className="ex-btn ghost" href={e.ticketUrl} target="_blank" rel="noopener nofollow">{e.source === "espn" ? "Game details" : "Event tickets"} ↗</a>}
+            {!past && <a className="ex-btn" href={`/go/${nearest.slug}?from=event&e=${e.slug}&in=${inISO}&out=${outISO}`} target="_blank" rel="noopener nofollow">Book {nearest.l.name}</a>}
+            {e.ticketUrl && <a className="ex-btn ghost" href={e.ticketUrl} target="_blank" rel="noopener nofollow">{e.source === "espn" ? "Game details" : "Tickets"} ↗</a>}
           </div>
         </div>
         {nearest.l.photos[0] && (
@@ -125,7 +103,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
       </header>
 
       <section className="container ex-sec">
-        <div className="ex-sec-h"><h2>Where to stay near {venue}</h2><span>Nearest first · distances in a straight line</span></div>
+        <div className="ex-sec-h"><h2>Hotels near {venue}</h2><span>Nearest first</span></div>
         <div className="ex-hotels">
           {hotels.map((h, i) => {
             const cover = h.l.photos[0];
@@ -138,9 +116,9 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                 </Link>
                 <div className="ex-body">
                   <div className="ex-row"><Link href={`/stays/hotel/${h.slug}`} className="ex-name">{h.l.name}</Link>{h.l.priceFrom ? <span className="ex-from"><small>from</small> {money(h.l.priceFrom)}</span> : null}</div>
-                  <span className="ex-dist"><b>{distShort(h.miles, e.country)}</b> to {venue} · {howFar(h.miles)}</span>
+                  <span className="ex-dist">{distShort(h.miles, e.country)} · {howFar(h.miles)}</span>
                   {h.l.tagline && <p>{h.l.tagline}</p>}
-                  {(h.l.highlights || []).length > 0 && <ul className="ex-high">{(h.l.highlights || []).slice(0, 3).map((x) => <li key={x}>{x}</li>)}</ul>}
+                  {(h.l.highlights || []).length > 0 && <ul className="ex-high">{(h.l.highlights || []).slice(0, 2).map((x) => <li key={x}>{x}</li>)}</ul>}
                   <div className="ex-acts">
                     {!past && <a className="ex-btn sm" href={`/go/${h.slug}?from=event&e=${e.slug}&in=${inISO}&out=${outISO}`} target="_blank" rel="noopener nofollow">Book now</a>}
                     <Link className="ex-link" href={`/stays/hotel/${h.slug}`}>View hotel</Link>
@@ -152,17 +130,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         </div>
       </section>
 
-      {!past && <section className="container ex-sec ex-plan">
-        <h2>Planning your night</h2>
-        <div className="ex-cols">
-          <div><h3>When</h3><p>{evName} is on {when} at {venue}{e.venueAddress ? `, ${e.venueAddress}` : ""}. Check the time on your ticket, as start times can change.</p></div>
-          <div><h3>Which night to book</h3><p>Stay the night of {nights}. You can walk or ride back after the show and check out the next morning, instead of travelling home late.</p></div>
-          <div><h3>Getting there</h3><p>{walkable.length ? `${walkable.length === hotels.length ? "Every hotel here is" : `${walkable.length} of these hotels are`} within walking distance, under ${dist(1.5, e.country)}.` : `The nearest hotel is ${howFar(nearest.miles)}.`} Leave extra time on event nights, when streets and transit near the venue are busier.</p></div>
-        </div>
-      </section>}
-
       <section className="container ex-sec ex-faq">
-        <h2>Questions people ask</h2>
+        <h2>Good to know</h2>
         {faqs.map((f) => <details key={f.q} className="stay-faq"><summary>{f.q}</summary><p>{f.a}</p></details>)}
       </section>
 
@@ -184,7 +153,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         <h2>More events near these hotels</h2>
         <div className="ex-more">{more.map((x) => (
           <Link key={x.slug} href={`/stays/events/${x.slug}`} className="ex-ev" style={{ ["--ev" as string]: segColor(x.segment) }}>
-            <span>{fmtDay(x.date)}</span><b>{x.name}</b><small>{x.venue}</small>
+            <span>{fmtDay(x.date)}</span><b>{noCity(x.name, x.city)}</b><small>{noCity(x.venue, x.city)}</small>
           </Link>))}</div>
       </section>}
     </div>

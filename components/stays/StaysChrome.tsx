@@ -9,7 +9,7 @@ export function StaysHeader() {
       <div className="container" style={{ minHeight: 64, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
         <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <Logo size={18} href="/" />
-          <Link href="/stays" className="pill" style={{ background: "var(--ink)", color: "#fff", textDecoration: "none", fontSize: 12 }}>Stays</Link>
+          <Link href="/stays" className="pill hide-sm" style={{ background: "var(--ink)", color: "#fff", textDecoration: "none", fontSize: 12 }}>Stays</Link>
         </span>
         <nav aria-label="Stays" style={{ display: "flex", gap: 22, fontSize: 14, fontWeight: 500, alignItems: "center" }}>
           <Link href="/stays" style={{ textDecoration: "none" }} className="hide-sm">Explore</Link>
