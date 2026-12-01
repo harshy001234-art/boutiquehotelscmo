@@ -51,6 +51,8 @@ export type HotelProfile = HotelBrand & {
   design?: { templateId: string; fontId?: string };
   /** The hotel's own dates (anniversary, local festival…). */
   customOccasions?: CustomOccasion[];
+  /** Built-in holidays the hotel doesn't market (hidden from calendar and dashboard). */
+  hiddenOccasions?: string[];
 };
 
 export const defaultProfile: HotelProfile = {

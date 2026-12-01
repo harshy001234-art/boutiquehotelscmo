@@ -60,7 +60,7 @@ export default function EventsPage() {
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, []);
 
-  const holidays: Holiday[] = useMemo(() => upcoming(new Date(), profile?.leadDays, profile?.customOccasions).map((o) => ({ name: o.name, date: iso(o.date) })), [profile?.leadDays, profile?.customOccasions]);
+  const holidays: Holiday[] = useMemo(() => upcoming(new Date(), profile?.leadDays, profile?.customOccasions, profile?.hiddenOccasions).map((o) => ({ name: o.name, date: iso(o.date) })), [profile?.leadDays, profile?.customOccasions, profile?.hiddenOccasions]);
   const needle = q.trim().toLowerCase();
   const match = useCallback((s: string) => !needle || s.toLowerCase().includes(needle), [needle]);
   const events = useMemo(() => (near?.events || []).filter((e) => (kind === "All" || (kind !== "Holidays" && kindOf(e) === kind)) && (match(e.name) || match(e.venue))), [near, kind, match]);

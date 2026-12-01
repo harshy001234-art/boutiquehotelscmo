@@ -39,7 +39,7 @@ export default function Dashboard() {
   }, [router, drawer]);
   const waiting = leads.filter((l) => !l.ignored && (l.state === "needs-reply" || l.state === "follow-up"));
   const waitingValue = waiting.filter((l) => l.stage !== "confirmed" && l.stage !== "lost").reduce((t, l) => t + (l.value || 0), 0);
-  const occ = useMemo(() => upcoming(new Date(), profile?.leadDays, profile?.customOccasions), [profile?.leadDays, profile?.customOccasions]);
+  const occ = useMemo(() => upcoming(new Date(), profile?.leadDays, profile?.customOccasions, profile?.hiddenOccasions), [profile?.leadDays, profile?.customOccasions, profile?.hiddenOccasions]);
   const today = new Date(); today.setHours(0, 0, 0, 0);
 
   const sentList = campaigns.filter((c) => c.status === "sent" || c.status === "scheduled");

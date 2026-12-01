@@ -30,7 +30,7 @@ export const defaultLeads = (): { name: string; lead: number }[] => events(2026)
 
 /** US marketing occasions in the next 12 months, with the date the email should go out.
  *  `leads` lets a hotel change how many days before each occasion to send. */
-export function upcoming(from = new Date(), leads?: Record<string, number>, mine: CustomOccasion[] = []): Occasion[] {
+export function upcoming(from = new Date(), leads?: Record<string, number>, mine: CustomOccasion[] = [], hidden: string[] = []): Occasion[] {
   const today = new Date(from); today.setHours(0, 0, 0, 0);
   const end = new Date(today); end.setFullYear(end.getFullYear() + 1);
   const own = mine.flatMap((c) => {
@@ -40,7 +40,7 @@ export function upcoming(from = new Date(), leads?: Record<string, number>, mine
     return years.map((yr) => ({ name: c.name, date: new Date(yr, m - 1, d), lead: c.lead, idea: c.idea || "Your own date", customId: c.id }));
   });
   return [...events(today.getFullYear()).map(([name, date, lead, idea]) => ({ name, date, lead, idea })), ...events(today.getFullYear() + 1).map(([name, date, lead, idea]) => ({ name, date, lead, idea })), ...own]
-    .filter((o) => o.date >= today && o.date < end)
+    .filter((o) => o.date >= today && o.date < end && ("customId" in o || !hidden.includes(o.name)))
     .sort((a, b) => +a.date - +b.date)
     .map(({ name, date, lead: dflt, idea, customId }: { name: string; date: Date; lead: number; idea: string; customId?: string }) => { const l = customId ? undefined : leads?.[name]; const lead = typeof l === "number" && l >= 0 ? l : dflt; const sendBy = new Date(date); sendBy.setDate(sendBy.getDate() - lead); return { name, date, lead, idea, sendBy, customId }; });
 }
