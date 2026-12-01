@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Logo, LogoMark, Wordmark } from "@/components/Logo";
+import "@fontsource-variable/inter";
+import { Logo, LogoMark } from "@/components/Logo";
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
 import { BillingBanner, PlanBadge } from "@/components/BillingPanel";
@@ -155,7 +156,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </button>
         <div className="sb-in">
           <div className="sb-top">
-            <a href="/" className="sb-logo" aria-label="boutiquehotelscmo home"><LogoMark size={28} /><span className="sb-fade"><Wordmark size={17} /></span></a>
+            <a href="/" className="sb-logo" aria-label="boutiquehotelscmo home"><LogoMark size={28} /><span className="sb-fade sb-word">boutiquehotels<em>cmo</em></span></a>
             <button type="button" className="sb-find sb-fade" onClick={() => setCmd(true)} aria-label={`Search (${mac ? "⌘" : "Ctrl"} K)`} title={`Search · ${mac ? "⌘" : "Ctrl"} K`}>
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
             </button>

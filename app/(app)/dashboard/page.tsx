@@ -6,14 +6,13 @@ import { fmtDate, upcoming, type Occasion } from "@/lib/calendar";
 import { useProfile } from "@/lib/profile";
 import { useCampaigns, useGuests, useLeads, useReviews, type Campaign } from "@/lib/store";
 import { useHotelDoc } from "@/lib/db";
-import { useUiFlags } from "@/lib/ui";
 import { PageHeader } from "@/components/PageHeader";
 import { DemandEngine } from "@/components/DemandEngine";
-import { GettingStarted } from "@/components/GettingStarted";
 import { useDemand, useNearEvents } from "@/lib/useDemand";
-import { AttentionCard, KpiCard, SourcesCard, TravellersChart, UpcomingCard, type Kpi, type Todo } from "@/components/home/HomeBits";
+import { ClicksChart, DemandTable, KpiStrip, SetupCard, Sources, type Metric, type Step } from "@/components/home/Overview";
 
 const dayMs = 86_400_000;
+const n = (v: number) => v.toLocaleString("en-US");
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -23,7 +22,6 @@ export default function Dashboard() {
   const [reviews] = useReviews(user?.uid);
   const [leads] = useLeads(user?.uid);
   const { value: inbox, ready: inboxReady } = useHotelDoc<{ email?: string }>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
-  const ui = useUiFlags(user?.uid);
   const { d: demand } = useDemand();
   const near = useNearEvents();
   const waiting = leads.filter((l) => !l.ignored && (l.state === "needs-reply" || l.state === "follow-up"));
@@ -46,77 +44,55 @@ export default function Dashboard() {
   const months = demand?.months || [];
   const cur = demand?.clicksMonth || 0, last = demand?.lastMonth || 0;
 
-  const finding = live && !demand?.eventsCount;
-  const kpis: Kpi[] = [
-    { label: "Events near you", value: demand?.eventsCount ?? 0, note: "", href: "/events", empty: finding ? { text: "Scanning…", loading: true } : undefined },
-    { label: "Travellers", value: cur, note: "", hint: "Clicked your booking link this month", delta: last ? { text: `${cur >= last ? "↑" : "↓"} ${Math.abs(Math.round(((cur - last) / last) * 100))}%`, up: cur >= last } : undefined, spark: months.some((m) => m.clicks) ? months.slice(-6).map((m) => m.clicks) : undefined, href: "/events", empty: !cur && !last ? { text: "None yet" } : undefined },
-    { label: "From events", value: demand?.fromEvents || 0, note: "", hint: "Booking clicks that came from events", spark: months.some((m) => m.event) ? months.slice(-6).map((m) => m.event) : undefined, href: "/events", empty: !demand?.fromEvents && !months.some((m) => m.event) ? { text: "None yet" } : undefined },
-    { label: "Guests", value: guests.length, note: "", href: "/guests", empty: guests.length ? undefined : { text: "None yet", cta: "Import" } },
-    { label: "Emails sent", value: emailsSent, note: "", href: emailsSent ? "/campaigns" : "/campaigns/new", empty: emailsSent ? undefined : { text: "None yet", cta: "Write one" } },
-    { label: "Waiting reply", value: waiting.length, note: "", href: "/inbox", empty: !inbox?.email ? { text: "Not linked", cta: "Connect" } : !waiting.length ? { text: "All clear", good: true } : undefined },
+  const pct = (a: number, b: number) => (b ? `${a >= b ? "+" : "−"}${Math.abs(Math.round(((a - b) / b) * 100))}%` : null);
+  const last6 = months.slice(-6);
+  const metrics: Metric[] = [
+    { label: "Booking clicks", value: live ? cur : null, delta: last ? pct(cur, last) : null, up: cur >= last, spark: last6.length ? last6.map((m) => m.clicks) : undefined, href: "/events",
+      foot: !live ? "Starts when your page is live" : last ? `vs ${n(last)} last month` : cur ? "This month" : "None yet this month" },
+    { label: "From event pages", value: live ? demand?.fromEvents || 0 : null, spark: last6.length ? last6.map((m) => m.event) : undefined, href: "/events",
+      foot: !live ? "Starts when your page is live" : cur ? `${Math.round(((demand?.fromEvents || 0) / cur) * 100)}% of this month's clicks` : `${n(demand?.eventsCount || 0)} events tracked` },
+    { label: "Guests on file", value: guests.length || null, href: "/guests", foot: guests.length ? "Ready for your next email" : <>No list yet. <span className="ov-link">Import</span></> },
+    { label: "Unanswered enquiries", value: inbox?.email ? waiting.length : null, href: "/inbox",
+      foot: !inbox?.email ? <>Inbox not connected. <span className="ov-link">Connect</span></> : waiting.length ? (waitingValue ? `About $${n(Math.round(waitingValue))} waiting` : "Drafts ready to check") : "All answered" },
   ];
-
-
-
-  const shownKpis = live ? kpis : kpis.slice(3);
-  const hasTraffic = !!cur || months.some((m) => m.clicks);
-  const todos: Todo[] = [];
-  if (waiting.length) todos.push({ title: `${waiting.length} guest${waiting.length === 1 ? " is" : "s are"} waiting for a reply`, sub: waitingValue ? `About $${Math.round(waitingValue).toLocaleString("en-US")} in enquiries · drafts ready` : "Drafts are ready to check", href: "/inbox", tone: "hot" });
-  if (due[0]) todos.push({ title: `Your ${due[0].name} email is due`, sub: `${due[0].name} is ${fmtDate(due[0].date, { month: "long", day: "numeric" })}. Send it this week.`, href: `/campaigns/new?occasion=${encodeURIComponent(due[0].name)}`, tone: "hot" });
-  if (demand && live && !demand.bookingUrl) todos.push({ title: "Add your booking link", sub: "So travellers can book you directly", href: "/hotel-page#booking", tone: "warn" });
-  if (inboxReady && !inbox?.email) todos.push({ title: "Connect your inbox", sub: "We draft replies to every enquiry", href: "/inbox", tone: "warn" });
-  if (!guests.length) todos.push({ title: "Import your past guests", sub: "Your list for every email", href: "/guests", tone: "warn" });
-  if (toPost) todos.push({ title: `${toPost} review repl${toPost === 1 ? "y" : "ies"} to post`, sub: "Written and waiting", href: "/reviews", tone: "calm" });
-  if (drafts) todos.push({ title: `${drafts} draft${drafts === 1 ? "" : "s"} not sent yet`, sub: "Finish and send", href: "/campaigns", tone: "calm" });
-
-  const statusPill = (c: Campaign) => c.status === "sent" ? ["Sent", "var(--meadow)", "var(--forest)", c.sentAt] : c.status === "scheduled" ? ["Scheduled", "var(--lav)", "var(--iris)", c.sentAt] : ["Draft", "#f3f1ea", "var(--slate)", c.savedAt];
-  const recent = campaigns.slice().sort((a, b) => +new Date(b.sentAt ?? b.savedAt) - +new Date(a.sentAt ?? a.savedAt)).slice(0, 5);
-  const emailsCard = (
-<section className="card db-card">
-          <div className="db-head"><div><h2 className="db-h">Your emails</h2></div><Link href="/campaigns" className="db-link">All emails →</Link></div>
-          {campaigns.length === 0 ? (
-            <div className="db-calm" style={{ alignItems: "flex-start" }}>
-              <span className="db-check" aria-hidden style={{ background: "var(--lav)", color: "var(--iris)" }}>✎</span>
-              <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}><span className="muted" style={{ fontSize: 14 }}>We write the first draft for you.</span><Link href="/campaigns/new" className="btn btn-sm">Write your first email</Link></div>
-            </div>
-          ) : recent.map((c, i) => {
-            const [label, bg, fg, at] = statusPill(c);
-            return (
-              <Link key={c.id} href={c.status === "sent" || c.status === "scheduled" ? "/campaigns" : `/campaigns/new?draft=${c.id}`} className="db-mail" style={{ animationDelay: `${i * 0.05}s` }}>
-                <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}><span style={{ fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.subject}</span><span className="muted" style={{ fontSize: 13 }}>{c.occasion} · {c.status === "sent" || c.status === "scheduled" ? `${(c.recipients ?? 0).toLocaleString("en-US")} guest${c.recipients === 1 ? "" : "s"}` : c.audience}</span></span>
-                <span className="pill" style={{ flex: "none", background: bg, color: fg, fontSize: 12 }}>{label}{at ? ` · ${fmtDate(new Date(at))}` : ""}</span>
-              </Link>
-            );
-          })}
-        </section>
-  );
-  const showSteps = ui.ready && !ui.flags.gettingStartedHidden && !!demand;
+  const holiday = due[0] || next;
+  const steps: Step[] = [
+    { title: "Hotel page published", sub: live ? "Live and open to search engines" : "Build it from your website", href: "/hotel-page", done: live },
+    { title: "Booking link added", sub: demand?.bookingUrl ? "Clicks go straight to your booking engine" : "So travellers can book you directly", href: "/hotel-page#booking", done: !!demand?.bookingUrl },
+    { title: "Connect your inbox", sub: "Find enquiries that never got a reply", href: "/inbox", done: !!inbox?.email },
+    { title: "Import past guests", sub: "CSV from your PMS or booking engine", href: "/guests", done: guests.length > 0 },
+    { title: "Send your first email", sub: drafts ? `${drafts} draft${drafts === 1 ? "" : "s"} ready to finish` : holiday ? `${holiday.name} is coming up` : "Pick an occasion and we draft it", href: drafts ? "/campaigns" : holiday ? `/campaigns/new?occasion=${encodeURIComponent(holiday.name)}` : "/campaigns/new", done: emailsSent > 0 },
+  ];
+  const todos: Step[] = [];
+  if (waiting.length) todos.push({ title: `${waiting.length} enquir${waiting.length === 1 ? "y" : "ies"} waiting`, sub: waitingValue ? `About $${n(Math.round(waitingValue))} · replies drafted` : "Replies drafted", href: "/inbox", hot: true });
+  if (due[0]) todos.push({ title: `${due[0].name} email is due`, sub: `Send by ${fmtDate(due[0].sendBy, { month: "long", day: "numeric" })}`, href: `/campaigns/new?occasion=${encodeURIComponent(due[0].name)}`, hot: true });
+  if (toPost) todos.push({ title: `${toPost} review repl${toPost === 1 ? "y" : "ies"} to post`, sub: "Written and waiting", href: "/reviews" });
+  if (drafts) todos.push({ title: `${drafts} draft${drafts === 1 ? "" : "s"} not sent`, sub: "Finish and send", href: "/campaigns" });
+  if (!due[0] && next) todos.push({ title: `${next.name} is next`, sub: `Send by ${fmtDate(next.sendBy, { month: "long", day: "numeric" })}`, href: `/campaigns/new?occasion=${encodeURIComponent(next.name)}` });
+  const chartMonths = months.length ? months : Array.from({ length: 12 }, (_, i) => ({ month: new Date(Date.UTC(today.getFullYear(), today.getMonth() - 11 + i, 1)).toISOString().slice(0, 7), clicks: 0, event: 0 }));
 
   return (
-    <div className="db">
-      <PageHeader kicker={`${fmtDate(new Date(), { weekday: "long", month: "long", day: "numeric" })} · ${profile?.name || ""}`} title={<>{greet}{first ? <>, <em className="ph-name">{first}</em></> : ""}</>}
-        status={waiting.length ? <><b>{waiting.length} guest{waiting.length === 1 ? "" : "s"}</b> waiting for a reply{waitingValue ? <>, about <b>${Math.round(waitingValue).toLocaleString("en-US")}</b></> : ""}.</> : live ? (demand?.eventsCount ? <><b>{demand.eventsCount} events</b> near you are sending travellers your way.</> : "Your page is live. Finding events near you…") : "Here's what needs you today."}
-        actions={<><Link href="/guests" className="btn btn-o">Import guests</Link><Link href="/campaigns/new" className="btn btn-meadow">+ New email</Link></>} />
-
-      {showSteps && <GettingStarted d={demand} inbox={!!inbox?.email} emailed={sentList.some((c) => c.status === "sent")} skipped={ui.flags.skipped || []}
-        onSkip={(id) => ui.set({ skipped: [...(ui.flags.skipped || []).filter((x) => x !== id), id] })} onHide={() => ui.set({ gettingStartedHidden: true })} />}
+    <div className="ov">
+      <header className="ov-top">
+        <div><p className="ov-date">{fmtDate(new Date(), { weekday: "long", month: "long", day: "numeric" })}</p><h1 className="ov-title">Overview</h1></div>
+        <div className="ov-actions"><Link href="/guests" className="btn btn-o btn-sm">Import guests</Link><Link href="/campaigns/new" className="btn btn-sm">New email</Link></div>
+      </header>
 
       {demand && (!live || demand.building) && <DemandEngine />}
 
-      <div className={live ? "db-top" : "db-top solo"}>
-        <div className="db-kpis">{shownKpis.map((k, i) => <KpiCard key={k.label} k={k} i={i} />)}</div>
-        {!demand ? <section className="card db-chart"><div className="db-skel" style={{ height: "100%" }} /></section> : live && <TravellersChart months={months.length ? months : Array.from({ length: 12 }, (_, i) => ({ month: new Date(Date.UTC(today.getFullYear(), today.getMonth() - 11 + i, 1)).toISOString().slice(0, 7), clicks: 0, event: 0 }))} live={live} />}
+      <KpiStrip items={metrics} />
+
+      <div className="ov-row">
+        {!demand ? <section className="ov-card"><div className="ov-skel" style={{ height: 320 }} /></section> : <ClicksChart months={chartMonths} />}
+        <Sources sources={demand?.sources || { event: 0, page: 0, other: 0 }} slug={demand?.slug || null} />
       </div>
 
-      {live && hasTraffic ? <>
-        <div className="db-row"><SourcesCard sources={demand?.sources || { event: 0, page: 0, other: 0 }} total={cur} slug={demand?.slug || null} /><AttentionCard items={todos} calm={next ? <>Next up: {next.name}, send by {fmtDate(next.sendBy, { month: "long", day: "numeric" })}. <Link href={`/campaigns/new?occasion=${encodeURIComponent(next.name)}`}>Write it early →</Link></> : "Nothing is due right now."} /></div>
-        <div className="db-row db-row-wide"><UpcomingCard events={near?.events || []} ready={!!near} live={live} />{emailsCard}</div>
-      </> : <>
-        <div className="db-row"><AttentionCard items={todos} calm={next ? <>Next up: {next.name}, send by {fmtDate(next.sendBy, { month: "long", day: "numeric" })}. <Link href={`/campaigns/new?occasion=${encodeURIComponent(next.name)}`}>Write it early →</Link></> : "Nothing is due right now."} />{emailsCard}</div>
-        {live && <UpcomingCard events={near?.events || []} ready={!!near} live={live} />}
-      </>}
+      <div className="ov-row">
+        <DemandTable events={near?.events || []} count={demand?.eventsCount || 0} ready={!!near} live={live} />
+        <SetupCard steps={steps} todos={todos} />
+      </div>
 
-      <p className="db-trust"><span aria-hidden>🔒</span> Encrypted · nothing is sent to guests until you press Send{demand?.builtAt ? ` · page updated ${fmtDate(new Date(demand.builtAt))}` : ""}</p>
+      <p className="ov-foot">Nothing is sent to guests until you press Send{demand?.builtAt ? ` · page updated ${fmtDate(new Date(demand.builtAt))}` : ""}</p>
     </div>
   );
 }
