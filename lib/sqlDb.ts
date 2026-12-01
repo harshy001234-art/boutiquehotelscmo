@@ -8,7 +8,6 @@
 import "server-only";
 import mysql, { type Pool, type PoolConnection } from "mysql2/promise";
 import { FieldValue } from "firebase-admin/firestore";
-import { adminDb } from "./firebaseAdmin";
 
 type Data = Record<string, unknown>;
 
@@ -82,7 +81,20 @@ class QuerySnap {
 
 type Write = { kind: "set"; ref: DocRef; data: Data; merge: boolean } | { kind: "del"; ref: DocRef };
 
-async function applyWrites(writes: Write[]) {
+/** Two writers locking the same new row can deadlock; MySQL rolls one back, and we simply run it again. */
+async function retry<T>(fn: () => Promise<T>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try { return await fn(); }
+    catch (e) {
+      const code = (e as { code?: string }).code;
+      if (i >= 6 || (code !== "ER_LOCK_DEADLOCK" && code !== "ER_LOCK_WAIT_TIMEOUT")) throw e;
+      await new Promise((r) => setTimeout(r, 20 + Math.random() * 60 * (i + 1)));
+    }
+  }
+}
+
+async function applyWrites(writes: Write[]) { return retry(() => applyOnce(writes)); }
+async function applyOnce(writes: Write[]) {
   const p = await schema();
   const c: PoolConnection = await p.getConnection();
   try {
@@ -150,8 +162,39 @@ class Batch {
   async commit() { if (this.w.length) await applyWrites(this.w); this.w = []; }
 }
 
+const refAt = (path: string) => { const at = path.lastIndexOf("/"); return new DocRef(path.slice(0, at), path.slice(at + 1)); };
+
+/** Read-then-write in one locked step (rows read here stay locked until the end). */
+type Tx = { get: (r: DocRef) => Promise<Snap>; set: (r: DocRef, d: Data, o?: { merge?: boolean }) => void; update: (r: DocRef, d: Data) => void; delete: (r: DocRef) => void };
+function runTransaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> { return retry(() => txOnce(fn)); }
+async function txOnce<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+  const p = await schema();
+  const c = await p.getConnection();
+  const writes: Write[] = [];
+  try {
+    await c.beginTransaction();
+    const out = await fn({
+      get: async (r) => { const [rows] = await c.query("SELECT data FROM docs WHERE path = ? FOR UPDATE", [r.path]); const x = (rows as { data: string }[])[0]; return new Snap(r, x ? (JSON.parse(x.data) as Data) : null); },
+      set: (r, d, o) => { writes.push({ kind: "set", ref: r, data: d, merge: !!o?.merge }); },
+      update: (r, d) => { writes.push({ kind: "set", ref: r, data: d, merge: true }); },
+      delete: (r) => { writes.push({ kind: "del", ref: r }); },
+    });
+    for (const w of writes) {
+      if (w.kind === "del") { await c.query("DELETE FROM docs WHERE path = ?", [w.ref.path]); continue; }
+      let data = w.data;
+      if (w.merge) { const [rows] = await c.query("SELECT data FROM docs WHERE path = ?", [w.ref.path]); const old = (rows as { data: string }[])[0]; data = merge(old ? (JSON.parse(old.data) as Data) : {}, w.data); } else data = plain(data);
+      await c.query("INSERT INTO docs (path, parent, id, data, updated_at) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE data = VALUES(data), updated_at = VALUES(updated_at)", [w.ref.path, w.ref.parent, w.ref.id, JSON.stringify(data), Date.now()]);
+    }
+    await c.commit();
+    return out;
+  } catch (e) { await c.rollback().catch(() => undefined); throw e; }
+  finally { c.release(); }
+}
+
 export const sqlDb = {
   collection: (name: string) => new CollRef(name),
+  doc: (path: string) => refAt(path),
+  runTransaction,
   batch: () => new Batch(),
   async getAll(...refs: DocRef[]) {
     if (!refs.length) return [] as Snap[];
@@ -163,26 +206,16 @@ export const sqlDb = {
 };
 
 /* ---------- which store is live ---------- */
-let switched: { at: number; on: boolean } | null = null;
-/** True once the one-time copy from Firestore has finished (a flag row in MySQL). Re-checked every minute. */
-export async function sqlLive() {
-  if (!sqlConfigured()) return false;
-  if (switched && Date.now() - switched.at < 60_000) return switched.on;
-  try { const s = await sqlDb.collection("system").doc("migration").get(); switched = { at: Date.now(), on: !!s.get("doneAt") }; }
-  catch (e) { console.error("sql check", (e as Error).message); switched = { at: Date.now(), on: false }; }
-  return switched.on;
-}
+/** Our database is in use whenever it is configured. */
+export async function sqlLive() { return sqlConfigured(); }
 
-/**
- * The store for hotel pages, events, clicks and stats: MySQL once migrated, Firestore until then.
- * Typed as Firestore so callers stay unchanged.
- */
-export async function pubDb(): Promise<ReturnType<typeof adminDb>> {
-  if (await sqlLive()) return sqlDb as unknown as ReturnType<typeof adminDb>;
+/** The store for hotel data: MySQL when configured, otherwise Firestore. */
+export async function pubDb() {
+  const { adminDb } = await import("./firebaseAdmin");
   return adminDb();
 }
 
 /** +n on a counter, for whichever store is live. */
 export async function incr(n = 1) {
-  return (await sqlLive()) ? ({ [INC]: n } as unknown as FieldValue) : FieldValue.increment(n);
+  return sqlConfigured() ? ({ [INC]: n } as unknown as FieldValue) : FieldValue.increment(n);
 }

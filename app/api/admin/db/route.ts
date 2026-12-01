@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
-import { adminAuth, adminDb } from "@/lib/firebaseAdmin";
+import { adminAuth, firestoreDb } from "@/lib/firebaseAdmin";
 import { isAdminEmail } from "@/lib/blogCms";
 import { sqlCheck, sqlConfigured, sqlDb, sqlLive } from "@/lib/sqlDb";
 import { STAYS_TAG } from "@/lib/staysServer";
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, copied: 0 });
     }
     if (b.action === "migrate") {
-      const fs = adminDb();
+      const fs = firestoreDb();
       if (!fs) return NextResponse.json({ error: "Firestore isn't configured." }, { status: 500 });
       await sqlCheck();
       const out: Doc[] = [];

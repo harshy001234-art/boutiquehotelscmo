@@ -1,7 +1,15 @@
 "use client";
 import { useEffect, useState } from "react";
-import { collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, setDoc } from "firebase/firestore";
-import { getDb } from "./db";
+import { collection, deleteDoc, doc, getDoc, getDocs, getFirestore, onSnapshot, setDoc, type Firestore } from "firebase/firestore";
+import { firebaseEnabled, getFirebaseApp } from "./firebase";
+
+/** The blog still lives in Firestore (public pages read it through Firestore's REST API). */
+let fsdb: Firestore | null = null;
+function getDb(): Firestore | null {
+  if (!firebaseEnabled || typeof window === "undefined") return null;
+  fsdb ||= getFirestore(getFirebaseApp()!);
+  return fsdb;
+}
 import { compressImage } from "./photos";
 import type { BlogPost } from "./blogCms";
 

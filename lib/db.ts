@@ -1,53 +1,62 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  collection, doc, getFirestore, initializeFirestore, onSnapshot, persistentLocalCache, persistentMultipleTabManager,
-  deleteDoc, setDoc, writeBatch, type Firestore,
-} from "firebase/firestore";
-import { firebaseEnabled, getFirebaseApp } from "./firebase";
+import { firebaseEnabled, getFirebaseAuth } from "./firebase";
 
 /*
- * Data lives in Firestore under hotels/{uid}:
+ * Each hotel's data lives under hotels/{uid} in our database:
  *   hotels/{uid}                 { profile, updatedAt }
  *   hotels/{uid}/guests/{email}  Guest
  *   hotels/{uid}/campaigns/{id}  Campaign
  *   hotels/{uid}/photos/{id}     Photo (+ order)
  *   hotels/{uid}/private/brevo   own Brevo connection (optional)
- * Security rules allow each signed-in hotel to touch only its own hotels/{uid} tree.
+ * The browser never talks to the database directly: every read and write goes through /api/data,
+ * which checks the login and only allows the hotel's own tree. Changes from elsewhere (the server,
+ * another tab) show up within half a minute, and at once when the tab comes back into view.
  * In demo mode (no accounts) the same hooks fall back to this browser's localStorage.
  */
 
-let db: Firestore | null = null;
-export function getDb(): Firestore | null {
-  if (!firebaseEnabled || typeof window === "undefined") return null;
-  if (!db) {
-    const app = getFirebaseApp()!;
-    try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
-    catch { db = getFirestore(app); }
-  }
-  return db;
-}
-
-/** Firestore rejects undefined values and arrays inside arrays: drop the first, wrap the second. */
-const encode = (v: unknown, inArray = false): unknown => {
-  if (Array.isArray(v)) { const a = v.map((x) => encode(x, true)); return inArray ? { __a: a } : a; }
-  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, encode(x)]));
-  return v;
-};
-const decode = (v: unknown): unknown => {
-  if (Array.isArray(v)) return v.map(decode);
-  if (v && typeof v === "object") { const o = v as Record<string, unknown>; if (Array.isArray(o.__a) && Object.keys(o).length === 1) return (o.__a as unknown[]).map(decode); return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, decode(x)])); }
-  return v;
-};
-const clean = <T,>(v: T): T => encode(JSON.parse(JSON.stringify(v))) as T;
 const localKey = (name: string, uid: string) => `bhcmo-${name}-${uid}`;
 const readLocal = <T,>(k: string): T | null => { try { const r = localStorage.getItem(k); return r ? (JSON.parse(r) as T) : null; } catch { return null; } };
+const clean = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+async function call<T>(body: object): Promise<T> {
+  const idToken = await getFirebaseAuth()?.currentUser?.getIdToken().catch(() => null);
+  const r = await fetch("/api/data", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idToken, ...body }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((j as { error?: string }).error || "Couldn't reach the database.");
+  return j as T;
+}
+
+/* One shared copy per path: every hook on the same path shares one request and hears every change. */
+type Entry = { value: unknown; at: number; subs: Set<(v: unknown) => void>; inflight?: Promise<unknown> };
+const cache = new Map<string, Entry>();
+const entry = (key: string) => { let e = cache.get(key); if (!e) { e = { value: undefined, at: 0, subs: new Set() }; cache.set(key, e); } return e; };
+const publish = (key: string, v: unknown) => { const e = entry(key); e.value = v; e.at = Date.now(); e.subs.forEach((f) => f(v)); };
+async function load(key: string, kind: "get" | "list", path: string, maxAge: number) {
+  const e = entry(key);
+  if (e.value !== undefined && Date.now() - e.at < maxAge) return e.value;
+  e.inflight ||= call<{ data?: unknown; docs?: { id: string; data: unknown }[] }>({ op: kind, path })
+    .then((r) => { const v = kind === "get" ? r.data ?? null : r.docs || []; publish(key, v); return v; })
+    .finally(() => { e.inflight = undefined; });
+  return e.inflight;
+}
+/** Refresh while visible: every 30 seconds, and straight away when the tab comes back. */
+function useLive(refresh: (force: boolean) => void, on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    const tick = () => { if (document.visibilityState === "visible") refresh(true); };
+    const t = setInterval(tick, 30_000);
+    const back = () => { if (document.visibilityState === "visible") refresh(false); };
+    window.addEventListener("focus", back); document.addEventListener("visibilitychange", back);
+    return () => { clearInterval(t); window.removeEventListener("focus", back); document.removeEventListener("visibilitychange", back); };
+  }, [refresh, on]);
+}
 
 type CollOpts<T> = { idOf: (t: T) => string; ordered?: boolean; maxDocBytes?: number };
 
 /**
  * A per-hotel collection as an array: [items, save(nextItems), state].
- * save() diffs against the current items and writes only what changed, in batches.
+ * save() diffs against the current items and writes only what changed.
  */
 export function useHotelCollection<T extends object>(uid: string | undefined, name: string, opts: CollOpts<T>) {
   const [items, setItems] = useState<T[]>([]);
@@ -57,103 +66,108 @@ export function useHotelCollection<T extends object>(uid: string | undefined, na
   const optsRef = useRef(opts);
   optsRef.current = opts;
   const safeId = (t: T) => optsRef.current.idOf(t).replace(/\//g, "_").slice(0, 700);
+  const path = uid ? `hotels/${uid}/${name}` : "";
+  const key = `list:${path}`;
+
+  const show = useCallback((docs: unknown) => {
+    let list = ((docs as { id: string; data: T & { _order?: number } }[]) || []).map((d) => d.data);
+    if (optsRef.current.ordered) list = list.sort((a, b) => (a._order ?? 0) - (b._order ?? 0));
+    const out = list.map(({ _order, ...rest }) => rest as unknown as T); // eslint-disable-line @typescript-eslint/no-unused-vars
+    current.current = out; setItems(out); setReady(true);
+  }, []);
+
+  const refresh = useCallback((force: boolean) => {
+    if (!path) return;
+    load(key, "list", path, force ? 0 : 10_000).then((v) => { setError(""); show(v); }).catch((e) => { setError((e as Error).message); setReady(true); });
+  }, [key, path, show]);
 
   useEffect(() => {
     if (!uid) return;
-    const fs = getDb();
-    if (!fs) {
+    if (!firebaseEnabled) {
       const v = readLocal<T[]>(localKey(name, uid)) ?? [];
       current.current = v; setItems(v); setReady(true);
       return;
     }
-    let migrated = false;
-    return onSnapshot(collection(fs, "hotels", uid, name), (snap) => {
-      let list = snap.docs.map((d) => decode(d.data()) as T & { _order?: number });
-      if (optsRef.current.ordered) list = list.sort((a, b) => (a._order ?? 0) - (b._order ?? 0));
-      const out = list.map(({ _order, ...rest }) => rest as unknown as T); // eslint-disable-line @typescript-eslint/no-unused-vars
-      // One-time move of anything saved in this browser before the database existed.
-      if (!migrated && snap.empty && !snap.metadata.fromCache) {
-        migrated = true;
-        const old = readLocal<T[]>(localKey(name, uid));
-        if (old?.length) { save(old).then(() => { try { localStorage.removeItem(localKey(name, uid)); } catch {} }); }
-      }
-      current.current = out; setItems(out); setReady(true);
-    }, (e) => { setError(e.message); setReady(true); });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [uid, name]);
+    const e = entry(key);
+    e.subs.add(show);
+    if (e.value !== undefined) show(e.value);
+    refresh(false);
+    return () => { e.subs.delete(show); };
+  }, [uid, name, key, show, refresh]);
+  useLive(refresh, !!uid && firebaseEnabled);
 
   const save = useCallback(async (next: T[]) => {
     if (!uid) return false;
     const prev = current.current;
     current.current = next; setItems(next);
-    const fs = getDb();
-    if (!fs) { try { localStorage.setItem(localKey(name, uid), JSON.stringify(next)); return true; } catch { return false; } }
+    if (!firebaseEnabled) { try { localStorage.setItem(localKey(name, uid), JSON.stringify(next)); return true; } catch { return false; } }
     const before = new Map(prev.map((t) => [safeId(t), JSON.stringify(t)]));
     const after = new Map(next.map((t, i) => [safeId(t), { t, i }]));
-    const ops: ((b: ReturnType<typeof writeBatch>) => void)[] = [];
+    const writes: { path: string; data?: object; del?: boolean }[] = [];
     for (const [id, { t, i }] of after) {
       const data = clean(optsRef.current.ordered ? { ...t, _order: i } : t);
       const changed = before.get(id) !== JSON.stringify(t) || (optsRef.current.ordered && prev.findIndex((p) => safeId(p) === id) !== i);
       if (!changed) continue;
       if (optsRef.current.maxDocBytes && JSON.stringify(data).length > optsRef.current.maxDocBytes) { setError("That item is too large to save."); return false; }
-      ops.push((b) => b.set(doc(fs, "hotels", uid, name, id), data));
+      writes.push({ path: `${path}/${id}`, data });
     }
-    for (const id of before.keys()) if (!after.has(id)) ops.push((b) => b.delete(doc(fs, "hotels", uid, name, id)));
+    for (const id of before.keys()) if (!after.has(id)) writes.push({ path: `${path}/${id}`, del: true });
     try {
-      for (let i = 0; i < ops.length; i += 400) {
-        const b = writeBatch(fs);
-        ops.slice(i, i + 400).forEach((op) => op(b));
-        await b.commit();
-      }
+      for (let i = 0; i < writes.length; i += 400) await call({ op: "write", writes: writes.slice(i, i + 400) });
+      // Every other hook on this list sees the change at once.
+      publish(key, next.map((t, i) => ({ id: safeId(t), data: optsRef.current.ordered ? { ...t, _order: i } : t })));
       setError(""); return true;
     } catch (e) {
       setError((e as Error).message); current.current = prev; setItems(prev); return false;
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [uid, name]);
+  }, [uid, name, path, key]);
 
   return [items, save, { ready, error }] as const;
 }
 
 /** A single per-hotel document (or a field of the hotel document). */
-export function useHotelDoc<T extends object>(uid: string | undefined, path: { sub?: [string, string]; field?: string; localName: string }) {
+export function useHotelDoc<T extends object>(uid: string | undefined, where: { sub?: [string, string]; field?: string; localName: string }) {
   const [value, setValue] = useState<T | null>(null);
   const [ready, setReady] = useState(false);
-  const pathRef = useRef(path);
-  pathRef.current = path;
+  const whereRef = useRef(where);
+  whereRef.current = where;
+  const path = uid ? (where.sub ? `hotels/${uid}/${where.sub.join("/")}` : `hotels/${uid}`) : "";
+  const key = `get:${path}`;
+
+  const show = useCallback((data: unknown) => {
+    const d = data as Record<string, unknown> | null;
+    const f = whereRef.current.field;
+    setValue(((f ? d?.[f] : d) as T | undefined) ?? null); setReady(true);
+  }, []);
+  const refresh = useCallback((force: boolean) => {
+    if (!path) return;
+    load(key, "get", path, force ? 0 : 10_000).then(show).catch(() => setReady(true));
+  }, [key, path, show]);
 
   useEffect(() => {
     if (!uid) return;
     setReady(false);
-    const fs = getDb();
-    const p = pathRef.current;
-    if (!fs) { setValue(readLocal<T>(localKey(p.localName, uid))); setReady(true); return; }
-    const ref = p.sub ? doc(fs, "hotels", uid, ...p.sub) : doc(fs, "hotels", uid);
-    let migrated = false;
-    return onSnapshot(ref, (snap) => {
-      const data = decode(snap.data()) as Record<string, unknown> | undefined;
-      const v = (p.field ? data?.[p.field] : data) as T | undefined;
-      if (!v && !migrated && !snap.metadata.fromCache) {
-        migrated = true;
-        const old = readLocal<T>(localKey(p.localName, uid));
-        if (old) { save(old).then(() => { try { localStorage.removeItem(localKey(p.localName, uid)); } catch {} }); }
-      }
-      setValue(v ?? null); setReady(true);
-    }, () => setReady(true));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [uid, path.localName]);
+    if (!firebaseEnabled) { setValue(readLocal<T>(localKey(whereRef.current.localName, uid))); setReady(true); return; }
+    const e = entry(key);
+    e.subs.add(show);
+    if (e.value !== undefined) show(e.value);
+    refresh(false);
+    return () => { e.subs.delete(show); };
+  }, [uid, key, show, refresh]);
+  useLive(refresh, !!uid && firebaseEnabled);
 
   const save = useCallback(async (v: T | null) => {
     if (!uid) return;
     setValue(v);
-    const fs = getDb();
-    const p = pathRef.current;
-    if (!fs) { try { if (v) localStorage.setItem(localKey(p.localName, uid), JSON.stringify(v)); else localStorage.removeItem(localKey(p.localName, uid)); } catch {} return; }
-    const ref = p.sub ? doc(fs, "hotels", uid, ...p.sub) : doc(fs, "hotels", uid);
-    if (!v && !p.field) { await deleteDoc(ref); return; }
-    const body = p.field ? { [p.field]: v ? clean(v) : null, updatedAt: new Date().toISOString() } : v ? clean(v) : {};
-    await setDoc(ref, body, { merge: !!p.field });
-  }, [uid]);
+    const w = whereRef.current;
+    if (!firebaseEnabled) { try { if (v) localStorage.setItem(localKey(w.localName, uid), JSON.stringify(v)); else localStorage.removeItem(localKey(w.localName, uid)); } catch {} return; }
+    if (!v && !w.field) { await call({ op: "write", writes: [{ path, del: true }] }); publish(key, null); return; }
+    const body = w.field ? { [w.field]: v ? clean(v) : null, updatedAt: new Date().toISOString() } : v ? clean(v) : {};
+    await call({ op: "write", writes: [{ path, data: body, merge: !!w.field }] });
+    const prev = (entry(key).value as Record<string, unknown> | null) || {};
+    publish(key, w.field ? { ...prev, ...body } : body);
+  }, [uid, path, key]);
 
   return { value, ready, save };
 }
