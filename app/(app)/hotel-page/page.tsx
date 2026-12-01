@@ -82,6 +82,8 @@ export default function HotelPageEditor() {
         status={<span className="hp-status"><span className={live ? "hp-live on" : "hp-live"}><i />{live ? "Live" : "Not published"}</span>{live && <span className="hp-url">boutiquehotelscmo.com/stays/hotel/{l.slug}</span>}</span>}
         actions={live ? <a href={`/stays/hotel/${l.slug}`} target="_blank" rel="noopener noreferrer" className="btn btn-o btn-sm">View page ↗</a> : undefined} />
 
+      <div className="hp-wrap">
+      <div className="hp-main">
       <section className="card hp-card">
         <div className="hp-h"><h2>Basics</h2><p>What travellers see first.</p></div>
         <div className="hp-grid">
@@ -172,7 +174,39 @@ export default function HotelPageEditor() {
         {(l.rooms || []).length ? <div className="hp-rooms">{(l.rooms || []).map((r) => <div key={r.label}><b>{r.label}</b><span>{r.detail}</span>{r.price ? <em>from ${r.price}</em> : null}</div>)}</div> : <p className="ov-sub" style={{ margin: 0 }}>No room types yet.</p>}
       </section>
 
-      <div className="hp-bar">
+      </div>
+      <aside className="hp-side">
+        <div className="card hp-prev">
+          <div className="hp-prev-img">{(l.photos || [])[0] && l.slug ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={photoUrl(l.slug, (l.photos || [])[0])} alt="" /> : <span>No cover photo yet</span>}</div>
+          <div className="hp-prev-b">
+            <b>{l.name || "Your hotel"}</b>
+            <span>{[l.town, (l.country || "US") === "US" ? l.state : COUNTRIES.find(([c]) => c === l.country)?.[1]].filter(Boolean).join(", ")}</span>
+            {l.tagline && <p>{l.tagline}</p>}
+            <span className="hp-prev-f">{l.priceFrom ? <em>From ${l.priceFrom}</em> : <em />}<span className="hp-prev-btn">{l.bookingUrl ? "Book direct" : "Ask about dates"}</span></span>
+          </div>
+        </div>
+        <div className="card hp-check">
+          <h2>{live ? "Your page" : "Before you publish"}</h2>
+          <ul>
+            <li className={(l.photos || []).length >= 3 ? "ok" : ""}><i aria-hidden />3+ photos <em>{(l.photos || []).length}</em></li>
+            <li className={words >= 200 ? "ok" : ""}><i aria-hidden />200+ words <em>{words}</em></li>
+            <li className={l.bookingUrl ? "ok" : ""}><i aria-hidden />Booking link</li>
+            <li className={(l.amenities || []).length >= 3 ? "ok" : ""}><i aria-hidden />Amenities <em>{(l.amenities || []).length}</em></li>
+            <li className={(l.faqs || []).length ? "ok" : ""}><i aria-hidden />FAQs <em>{(l.faqs || []).length}</em></li>
+          </ul>
+          {!l.published && problems.length > 0 && <p className="hp-todo">{problems.join(" ")}</p>}
+          {msg && <p className={msg.bad ? "hp-msg bad" : "hp-msg"} role="status">{msg.t}</p>}
+          <div className="hp-acts">
+            {l.published
+              ? <Button className="btn-teal" block disabled={!!busy && busy !== "save"} onClick={async () => (await save()) ? true : false} loadingLabel="Saving…" successLabel="Saved">Save changes</Button>
+              : <><Button className="btn-teal" block disabled={(!!busy && busy !== "publish") || problems.length > 0} disabledReason={problems.length ? "Finish the list above first." : undefined} onClick={() => publish(true)} loadingLabel="Publishing…" successLabel="Live" errorText={(e) => `${(e as Error).message || "Couldn't publish."} Try again.`}>Publish</Button>
+                <Button variant="outline" block disabled={!!busy && busy !== "save"} onClick={async () => (await save()) ? true : false} loadingLabel="Saving…" successLabel="Saved">Save draft</Button></>}
+            {l.published && <Button variant="quiet" size="sm" block disabled={!!busy} confirm="Tap again to hide" onClick={() => publish(false)} loadingLabel="Hiding…" successLabel="Hidden" errorText={(e) => `${(e as Error).message || "Couldn't hide it."} Try again.`}>Hide page</Button>}
+          </div>
+        </div>
+      </aside>
+      </div>
+      <div className="hp-bar hp-bar-m">
         {!l.published && problems.length > 0 ? <span className="hp-todo"><b>To publish:</b> {problems.join(" ")}</span> : msg ? <span className={msg.bad ? "hp-msg bad" : "hp-msg"} role="status">{msg.t}</span> : <span className="hp-msg">{live ? "Changes go live when you save." : "Ready to publish."}</span>}
         <span className="hp-btns">
           {l.published && <Button variant="quiet" size="sm" disabled={!!busy} confirm="Tap again to hide" onClick={() => publish(false)} loadingLabel="Hiding…" successLabel="Hidden" errorText={(e) => `${(e as Error).message || "Couldn't hide it."} Try again.`}>Hide page</Button>}

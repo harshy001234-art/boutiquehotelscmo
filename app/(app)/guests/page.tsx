@@ -84,7 +84,7 @@ export default function GuestsPage() {
               return (
                 <button key={t} type="button" onClick={() => setFilter(t)} style={{ border: 0, background: "none", padding: 0, textAlign: "left", cursor: "pointer", display: "flex", flexDirection: "column", gap: 5, font: "inherit", color: "inherit" }}>
                   <span style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}><span>{t}</span><b style={{ fontWeight: 500 }}>{n}</b></span>
-                  <span style={{ height: 6, borderRadius: 3, background: "#f0eee8", overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: `${w}%`, background: "var(--forest)", borderRadius: 3, transition: "width .4s ease" }} /></span>
+                  <span style={{ height: 6, borderRadius: 3, background: "#f0eee8", overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: `${w}%`, background: "var(--teal)", borderRadius: 3, transition: "width .4s ease" }} /></span>
                 </button>
               );
             })}

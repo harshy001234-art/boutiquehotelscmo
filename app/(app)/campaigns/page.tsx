@@ -49,8 +49,8 @@ export default function CampaignsPage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 26 }}>
       <PageHeader kicker="Emails" title="Your emails" status="Holiday and offer emails to your guests, plus the ones that send themselves."
-        actions={<>{sent.length > 0 && <button type="button" className="btn btn-o" onClick={refresh} disabled={loading}>{loading ? "Updating…" : "Refresh stats"}</button>}
-          <Link href="/campaigns/new" className="btn">+ New email</Link></>}>
+        actions={<>{sent.length > 0 && <button type="button" className="btn btn-o btn-sm" onClick={refresh} disabled={loading}>{loading ? "Updating…" : "Refresh stats"}</button>}
+          <Link href="/campaigns/new" className="btn btn-sm">New email</Link></>}>
         <CampaignTabs />
       </PageHeader>
 
@@ -82,7 +82,7 @@ export default function CampaignsPage() {
             <div key={c.id} className="campaign-row">
               <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
                 <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}><span className="pill" style={{ background: pill[1], color: pill[2], fontSize: 12 }}>{pill[0]}</span><span className="muted" style={{ fontSize: 13 }}>{st === "draft" ? `Edited ${when(c.savedAt)}` : `${st === "scheduled" ? "Goes out" : "Sent"} ${when(c.sentAt)} · ${(c.recipients ?? 0).toLocaleString("en-US")} guests`}</span></span>
-                <b style={{ fontWeight: 500, fontSize: 17, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.subject}</b>
+                <b style={{ fontWeight: 600, fontSize: 15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.subject}</b>
                 <span className="muted" style={{ fontSize: 13 }}>{c.occasion} · {c.audience}</span>
               </div>
               <div className="campaign-stats">
@@ -92,7 +92,7 @@ export default function CampaignsPage() {
               </div>
               <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
                 <Link href={`/campaigns/new?draft=${c.id}`} className="btn btn-o btn-sm">{st === "draft" ? "Edit" : "View"}</Link>
-                {st === "draft" && <Button variant="outline" size="sm" confirm="Tap again to delete" onClick={() => save(campaigns.filter((x) => x.id !== c.id))} loadingLabel="Deleting…">Delete</Button>}
+                {st === "draft" && <Button variant="quiet" size="sm" confirm="Delete?" onClick={() => save(campaigns.filter((x) => x.id !== c.id))} loadingLabel="…">Delete</Button>}
               </div>
             </div>
           );
