@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useAuth } from "@/lib/auth";
 import type { NearEvent } from "@/lib/useDemand";
 import { eventEmailHref } from "@/lib/useDemand";
 import { distShort } from "@/lib/stays";
@@ -10,7 +12,7 @@ const n = (v: number) => v.toLocaleString("en-US");
 const monthName = (m: string, long = false) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("en-US", { month: long ? "long" : "short", timeZone: "UTC" });
 
 /* ---------- KPI strip ---------- */
-export type Metric = { label: string; value: number | null; delta?: string | null; up?: boolean; foot: React.ReactNode; spark?: number[]; href: string };
+export type Metric = { label: string; value: number | null; delta?: string | null; up?: boolean; foot: React.ReactNode; spark?: number[]; href: string; open?: () => void };
 
 function Spark({ data }: { data: number[] }) {
   const max = Math.max(...data, 1);
@@ -22,13 +24,16 @@ function Spark({ data }: { data: number[] }) {
 export function KpiStrip({ items }: { items: Metric[] }) {
   return (
     <section className="ov-card ov-kpis" aria-label="Key numbers" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-      {items.map((k) => (
-        <Link key={k.label} href={k.href} className="ov-kpi">
+      {items.map((k) => {
+        const body = <>
           <span className="ov-kpi-h"><span>{k.label}</span>{k.delta && <span className={k.up === false ? "ov-delta down" : "ov-delta"}>{k.delta}</span>}</span>
           <span className="ov-kpi-v"><span className={k.value == null ? "ov-num none" : "ov-num"}>{k.value == null ? "—" : n(k.value)}</span>{k.spark && <Spark data={k.spark} />}</span>
           <span className="ov-kpi-f">{k.foot}</span>
-        </Link>
-      ))}
+        </>;
+        return k.open
+          ? <button key={k.label} type="button" className="ov-kpi" onClick={k.open} aria-haspopup="dialog">{body}</button>
+          : <Link key={k.label} href={k.href} className="ov-kpi">{body}</Link>;
+      })}
     </section>
   );
 }
@@ -158,5 +163,96 @@ export function SetupCard({ steps, todos }: { steps: Step[]; todos: Step[] }) {
         </div>
       )}
     </section>
+  );
+}
+
+/* ---------- Detail drawer for a metric ---------- */
+type Click = { at: number; from: string; event: string | null; eventName: string | null };
+const SRC: Record<string, string> = { event: "Event page", page: "Hotel page" };
+function useClicks(open: boolean) {
+  const { getToken } = useAuth();
+  const [v, setV] = useState<Click[] | null>(null);
+  useEffect(() => {
+    if (!open || v) return;
+    let live = true;
+    (async () => {
+      const r = await fetch("/api/stays", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "clicks", idToken: await getToken() }) }).catch(() => null);
+      const j = r?.ok ? ((await r.json()) as { clicks: Click[] }) : { clicks: [] };
+      if (live) setV(j.clicks);
+    })();
+    return () => { live = false; };
+  }, [open, v, getToken]);
+  return v;
+}
+const when = (t: number) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+export function MetricDrawer({ kind, onClose, eventsCount }: { kind: "clicks" | "events" | null; onClose: () => void; eventsCount: number }) {
+  const clicks = useClicks(!!kind);
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!kind) return;
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", k);
+    panel.current?.focus();
+    return () => document.removeEventListener("keydown", k);
+  }, [kind, onClose]);
+  const days = useMemo(() => {
+    const out = Array.from({ length: 30 }, (_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 29 + i); return { t: +d, n: 0 }; });
+    (clicks || []).forEach((c) => { const i = out.findIndex((d, j) => c.at >= d.t && (j === 29 || c.at < out[j + 1].t)); if (i >= 0) out[i].n++; });
+    return out;
+  }, [clicks]);
+  const top = useMemo(() => {
+    const m = new Map<string, { name: string; n: number; last: number }>();
+    (clicks || []).filter((c) => c.from === "event" && c.event).forEach((c) => { const x = m.get(c.event!) || { name: c.eventName || c.event!, n: 0, last: 0 }; x.n++; x.last = Math.max(x.last, c.at); m.set(c.event!, x); });
+    return [...m.entries()].map(([slug, x]) => ({ slug, ...x })).sort((a, b) => b.n - a.n);
+  }, [clicks]);
+  if (!kind || typeof document === "undefined") return null;
+  const max = Math.max(...days.map((d) => d.n), 1);
+  const total30 = days.reduce((a, d) => a + d.n, 0);
+  const evTotal = top.reduce((a, x) => a + x.n, 0);
+  return createPortal(
+    <div className="ov-drawer-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="ov-drawer" role="dialog" aria-modal="true" aria-label={kind === "clicks" ? "Booking clicks" : "Clicks from event pages"} tabIndex={-1} ref={panel}>
+        <div className="ov-drawer-h">
+          <div><h2 className="ov-h" style={{ fontSize: 17 }}>{kind === "clicks" ? "Booking clicks" : "Clicks from event pages"}</h2><p className="ov-sub">{kind === "clicks" ? "Every traveller we sent to your booking engine" : "Which events brought travellers to you"}</p></div>
+          <button type="button" className="cmd-x" onClick={onClose} aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+        </div>
+        {!clicks ? <div className="ov-skel" style={{ margin: "8px 0", height: 260 }} /> : kind === "clicks" ? (
+          <>
+            <div className="ov-total" style={{ marginTop: 4 }}><span className="ov-num">{n(total30)}</span><span className="ov-sub">in the last 30 days</span></div>
+            <div className="ov-days" aria-label={`Clicks per day, last 30 days`} role="img">
+              {days.map((d) => <span key={d.t} title={`${new Date(d.t).toLocaleDateString("en-US", { month: "short", day: "numeric" })}: ${d.n}`}><i style={{ height: `${d.n ? Math.max(8, (d.n / max) * 100) : 3}%` }} className={d.n ? "on" : undefined} /></span>)}
+            </div>
+            <div className="ov-days-x"><span>{new Date(days[0].t).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span><span>Today</span></div>
+            <h3 className="ov-dh">Recent clicks</h3>
+            {clicks.length === 0 ? <p className="ov-sub">No clicks yet. Each one appears here with where it came from.</p> : (
+              <div className="ov-dl">
+                {clicks.slice(0, 40).map((c, i) => (
+                  <div key={i} className="ov-dr"><span className={`ov-src-dot s-${c.from}`} aria-hidden /><span style={{ flex: 1, minWidth: 0 }}><b>{SRC[c.from] || "Blog & search"}</b>{c.eventName && <span className="ov-dim"> · {c.eventName}</span>}</span><span className="ov-num ov-dim" style={{ whiteSpace: "nowrap" }}>{when(c.at)}</span></div>
+                ))}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="ov-total" style={{ marginTop: 4 }}><span className="ov-num">{n(evTotal)}</span><span className="ov-sub">clicks from {n(top.length)} event{top.length === 1 ? "" : "s"} · last 90 days</span></div>
+            {top.length === 0 ? (
+              <div className="ov-empty"><p className="ov-sub" style={{ margin: 0 }}>No event clicks yet. We publish a page for each of the {n(eventsCount)} events near you; travellers who find one show up here.</p><Link href="/events" className="ov-link">See the events →</Link></div>
+            ) : (
+              <div className="ov-dl" style={{ marginTop: 16 }}>
+                {top.map((x, i) => (
+                  <a key={x.slug} href={`/stays/events/${x.slug}`} target="_blank" rel="noopener" className="ov-dr ov-rank">
+                    <span className="ov-num ov-dim" style={{ width: 18 }}>{i + 1}</span>
+                    <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}><b>{x.name}</b><span className="ov-meter"><i style={{ width: `${(x.n / top[0].n) * 100}%` }} /></span></span>
+                    <span className="ov-num" style={{ fontWeight: 600 }}>{n(x.n)}</span>
+                  </a>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>,
+    document.body,
   );
 }

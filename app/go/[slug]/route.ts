@@ -19,8 +19,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const d = await pubDb();
   if (d && !/bot|crawl|spider|preview|fetch|monitor|curl|wget/i.test(ua)) {
     const month = new Date().toISOString().slice(0, 7);
+    const at = Date.now();
     await Promise.all([
-      d.collection("clicks").add({ slug, uid: l.uid, from, event: ev || null, at: Date.now() }),
+      d.collection("clicks").add({ slug, uid: l.uid, from, event: ev || null, at }),
+      // The hotel's own copy, so its dashboard can list recent clicks without scanning everyone's.
+      d.collection("hotels").doc(l.uid).collection("clicks").add({ from, event: ev || null, at }),
       d.collection("hotels").doc(l.uid).collection("stats").doc("demand").set(
         { clicks: await incr(), months: { [month]: { clicks: await incr(), [from]: await incr() } }, lastClickAt: Date.now() }, { merge: true }),
     ]).catch((e) => console.error("go", (e as Error).message));

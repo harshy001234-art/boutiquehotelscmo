@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { fmtDate, upcoming, type Occasion } from "@/lib/calendar";
 import { useProfile } from "@/lib/profile";
@@ -9,7 +9,7 @@ import { useHotelDoc } from "@/lib/db";
 import { PageHeader } from "@/components/PageHeader";
 import { DemandEngine } from "@/components/DemandEngine";
 import { useDemand, useNearEvents } from "@/lib/useDemand";
-import { ClicksChart, DemandTable, KpiStrip, SetupCard, Sources, type Metric, type Step } from "@/components/home/Overview";
+import { ClicksChart, DemandTable, KpiStrip, MetricDrawer, SetupCard, Sources, type Metric, type Step } from "@/components/home/Overview";
 
 const dayMs = 86_400_000;
 const n = (v: number) => v.toLocaleString("en-US");
@@ -24,6 +24,7 @@ export default function Dashboard() {
   const { value: inbox, ready: inboxReady } = useHotelDoc<{ email?: string }>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
   const { d: demand } = useDemand();
   const near = useNearEvents();
+  const [drawer, setDrawer] = useState<"clicks" | "events" | null>(null);
   const waiting = leads.filter((l) => !l.ignored && (l.state === "needs-reply" || l.state === "follow-up"));
   const waitingValue = waiting.filter((l) => l.stage !== "confirmed" && l.stage !== "lost").reduce((t, l) => t + (l.value || 0), 0);
   const occ = useMemo(() => upcoming(new Date(), profile?.leadDays, profile?.customOccasions), [profile?.leadDays, profile?.customOccasions]);
@@ -49,9 +50,9 @@ export default function Dashboard() {
   const metrics: Metric[] = [
     { label: "Events near you", value: live || demand?.eventsCount ? demand?.eventsCount || 0 : null, href: "/events",
       foot: !live ? "Starts when your page is live" : demand?.eventsCount ? "Next 90 days" : "Scanning for events…" },
-    { label: "Booking clicks", value: live ? cur : null, delta: last ? pct(cur, last) : null, up: cur >= last, spark: last6.length ? last6.map((m) => m.clicks) : undefined, href: "/events",
+    { label: "Booking clicks", value: live ? cur : null, delta: last ? pct(cur, last) : null, up: cur >= last, spark: last6.length ? last6.map((m) => m.clicks) : undefined, href: "/events", open: live ? () => setDrawer("clicks") : undefined,
       foot: !live ? "Starts when your page is live" : last ? `vs ${n(last)} last month` : cur ? "This month" : "None yet this month" },
-    { label: "From event pages", value: live ? demand?.fromEvents || 0 : null, spark: last6.length ? last6.map((m) => m.event) : undefined, href: "/events",
+    { label: "From event pages", value: live ? demand?.fromEvents || 0 : null, spark: last6.length ? last6.map((m) => m.event) : undefined, href: "/events", open: live ? () => setDrawer("events") : undefined,
       foot: !live ? "Starts when your page is live" : cur ? `${Math.round(((demand?.fromEvents || 0) / cur) * 100)}% of this month's clicks` : `${n(demand?.eventsCount || 0)} events tracked` },
     { label: "Guests on file", value: guests.length || null, href: "/guests", foot: guests.length ? "Ready for your next email" : <>No list yet. <span className="ov-link">Import</span></> },
     { label: "Unanswered enquiries", value: inbox?.email ? waiting.length : null, href: "/inbox",
@@ -99,6 +100,7 @@ export default function Dashboard() {
         <SetupCard steps={steps} todos={todos} />
       </div>
 
+      <MetricDrawer kind={drawer} onClose={() => setDrawer(null)} eventsCount={demand?.eventsCount || 0} />
       <p className="ov-foot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg> Encrypted · Your guest data is safe with us</p>
     </div>
   );

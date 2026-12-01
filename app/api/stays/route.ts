@@ -72,6 +72,21 @@ export async function POST(req: Request) {
         const all = slug ? await eventsForHotel(slug, 1000) : [];
         return NextResponse.json({ town: own.listing.town || "", events: all.map((e) => ({ slug: e.slug, name: e.name, date: e.date, time: e.time || null, venue: e.venue, city: e.city, country: e.country || "US", segment: e.segment, miles: e.hotels.find((h) => h.slug === slug)?.miles ?? null })) });
       }
+      case "clicks": {
+        // Recent booking clicks (90 days) with the event each came from, for the dashboard's detail panels.
+        const db = await pubDb();
+        const since = Date.now() - 90 * 86_400_000;
+        type C = { from?: string; event?: string | null; at?: number };
+        const own = ((await db?.collection("hotels").doc(uid).collection("clicks").get())?.docs || []).map((x) => x.data() as C);
+        const legacy = ((await db?.collection("clicks").where("uid", "==", uid).where("at", ">=", since).get())?.docs || []).map((x) => x.data() as C);
+        const seen = new Set<string>();
+        const list = [...own, ...legacy].filter((c) => { const k = `${c.at}|${c.event || ""}`; if (seen.has(k)) return false; seen.add(k); return true; }).filter((c) => (c.at || 0) >= since).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 500);
+        const me = await getOwn(uid);
+        const evs = me.listing.published && me.listing.slug ? await eventsForHotel(me.listing.slug, 1000) : [];
+        const names = new Map(evs.map((e) => [e.slug, e.name]));
+        const pretty = (s: string) => s.replace(/-\d{4}-\d{2}-\d{2}.*$/, "").replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+        return NextResponse.json({ clicks: list.map((c) => ({ at: c.at || 0, from: c.from || "page", event: c.event || null, eventName: c.event ? names.get(c.event) || pretty(c.event) : null })) });
+      }
       case "save": { const r = await saveOwn(uid, (b.listing || {}) as never); refresh(r.listing.slug); return NextResponse.json(r); }
       case "photo": { const r = await addPhoto(uid, String(b.data || ""), String(b.alt || "")); refresh(); return NextResponse.json(r); }
       case "removePhoto": { const r = await removePhoto(uid, String(b.id || "")); refresh(); return NextResponse.json(r); }
