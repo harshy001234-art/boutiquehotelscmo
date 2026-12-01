@@ -2167,3 +2167,45 @@ button.ov-kpi:first-child { border-left: 0; }
   .hd-topr .hd-save { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .hd-opts, .hd-toast { animation: none; } .hd-more svg { transition: none; } }
+
+/* ===== Hotel page v3 ===== */
+.hp-skh { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; }
+.hp-main > .ov-sk, .hp-side > .ov-sk { display: block; }
+.hp-loaderr { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 520px; padding: 28px; font-size: 14px; color: #5a6969; }
+.hp-loaderr b { font-size: 16px; font-weight: 600; color: #0b1f1f; }
+.hp-loaderr .btn { margin-top: 6px; }
+.hp-urlrow { display: flex; gap: 8px; align-items: stretch; }
+.hp-urlrow .input { flex: 1; min-width: 0; }
+.hp-test { min-height: 44px; }
+.input.bad { border-color: #c0473b; box-shadow: 0 0 0 3px rgba(192,71,59,.12); }
+.hp-help { font-size: 12.5px; font-weight: 400; color: #5a6969; }
+.hp-help.bad { color: #a3352b; }
+.hp-count { margin-left: auto; font-size: 12.5px; font-weight: 500; color: #5a6969; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hp-count.warn { color: #8a5a10; }
+.hp-lab { display: flex; align-items: center; gap: 10px; }
+.chip-btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.chip-btn:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.hp-dropping { box-shadow: 0 0 0 2px var(--teal), 0 12px 30px -18px rgba(0,61,61,.5); background: #f6faf8; }
+.hp-up { color: var(--teal); font-weight: 500; }
+.hp-num { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 6px; background: rgba(11,31,31,.72); color: #fff; font: 600 11.5px var(--sans); font-variant-numeric: tabular-nums; }
+.hp-tools { flex-wrap: wrap; }
+.hp-tools button { min-height: 34px; }
+.hp-tools .hp-ic { width: 34px; padding: 0; font-size: 18px; line-height: 1; }
+.hp-tools button:disabled { opacity: .35; cursor: default; }
+.hp-tools button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.hp-tools .hp-del.armed { background: #a3352b; }
+.hp-rm { align-self: flex-start; min-height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; font: 500 13px var(--sans); color: #a3352b; cursor: pointer; }
+.hp-rm:hover { background: #f8e6e3; }
+.hp-check ul { gap: 2px; }
+.hp-check li button { display: flex; align-items: center; gap: 9px; width: calc(100% + 12px); min-height: 36px; padding: 0 6px; margin: 0 -6px; border: 0; border-radius: 8px; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; transition: background-color .15s ease-out; }
+.hp-check li button:hover { background: #f6f5f1; }
+.hp-check li button:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.hp-check li button em { margin-left: auto; }
+.hp-prev-b p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#photos, #amenities, #more, #desc { scroll-margin-top: 90px; }
+@media (max-width: 640px) {
+  .hp-tools button { min-height: 40px; }
+  .hp-tools .hp-ic { width: 40px; }
+  .hp-urlrow { flex-wrap: nowrap; }
+  .chips .chip-btn { min-height: 44px; }
+}

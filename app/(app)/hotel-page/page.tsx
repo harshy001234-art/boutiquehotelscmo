@@ -37,6 +37,10 @@ export default function HotelPageEditor() {
   const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
   const [uploading, setUploading] = useState<string>("");
   const [upPct, setUpPct] = useState<number | null>(null);
+  const [armed, setArmed] = useState<string | null>(null);
+  const [dropOver, setDropOver] = useState(false);
+  const [loadErr, setLoadErr] = useState("");
+  const [tries, setTries] = useState(0);
   const file = useRef<HTMLInputElement>(null);
 
   const api = async (action: string, extra: object = {}) => {
@@ -45,11 +49,26 @@ export default function HotelPageEditor() {
     if (!r.ok) throw new Error(d.error || "Something went wrong.");
     return d;
   };
-  useEffect(() => { if (user) api("get").then((d) => { setL(d.listing); setSavedL(JSON.stringify(d.listing)); }).catch((e) => setMsg({ t: (e as Error).message, bad: true })); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [user]);
+  useEffect(() => { if (user) { setLoadErr(""); api("get").then((d) => { setL(d.listing); setSavedL(JSON.stringify(d.listing)); }).catch((e) => setLoadErr((e as Error).message || "Couldn't load your page.")); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [user, tries]);
+  // Success messages fade after a few seconds; errors stay until the next action.
+  useEffect(() => { if (!msg || msg.bad) return; const t = setTimeout(() => setMsg(null), 4000); return () => clearTimeout(t); }, [msg]);
+  // Ctrl/Cmd + S saves, like any editor.
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); if (!busy) saveRef.current(); } };
+    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
+  }, [busy]);
+  useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(null), 4000); return () => clearTimeout(t); }, [armed]);
   const dirty = !!l && !!savedL && JSON.stringify(l) !== savedL;
   const guard = useUnsaved(dirty, async () => { const r = await saveRef.current(true); return !!r; });
   const saveRef = useRef<(q?: boolean) => Promise<Listing | null>>(async () => null);
-  if (!l) return <p className="muted" style={{ padding: 40 }}>{msg?.t || "Loading…"}</p>;
+  if (!l) return loadErr ? (
+    <div className="card hp-loaderr" role="alert"><b>Couldn&apos;t load your hotel page</b><span>{loadErr}</span><button type="button" className="btn btn-teal btn-sm" onClick={() => setTries((n) => n + 1)}>Try again</button></div>
+  ) : (
+    <div className="hp" aria-busy="true">
+      <div className="hp-skh"><span className="ov-sk" style={{ width: 90, height: 12 }} /><span className="ov-sk" style={{ width: 300, height: 36 }} /><span className="ov-sk" style={{ width: 380, height: 16 }} /></div>
+      <div className="hp-wrap"><div className="hp-main">{[260, 300, 180].map((h, i) => <span key={i} className="ov-sk" style={{ height: h, borderRadius: 16 }} />)}</div><aside className="hp-side"><span className="ov-sk" style={{ height: 300, borderRadius: 16 }} /><span className="ov-sk" style={{ height: 260, borderRadius: 16 }} /></aside></div>
+    </div>
+  );
 
   const set = (p: Partial<Listing>) => setL({ ...l, ...p });
   const toggle = (k: "collections" | "amenities", v: string, max: number) => {
@@ -69,15 +88,19 @@ export default function HotelPageEditor() {
     if (!files?.length) return;
     if (!l.slug) { const s = await save(true); if (!s) return; }
     let photos = [...(l.photos || [])];
-    for (const [i, f] of [...files].entries()) {
+    const ok = [...files].filter((f) => /^image\/(jpeg|png|webp)$/.test(f.type));
+    if (ok.length < files.length) setMsg({ t: `${files.length - ok.length} file${files.length - ok.length === 1 ? " isn't" : "s aren't"} a JPG, PNG or WebP photo and ${files.length - ok.length === 1 ? "was" : "were"} skipped. iPhone HEIC photos: export as JPG first.`, bad: true });
+    if (!ok.length) return;
+    for (const [i, f] of ok.entries()) {
       if (photos.length >= 12) { setMsg({ t: "You can add up to 12 photos.", bad: true }); break; }
-      setUploading(`Adding photo ${i + 1} of ${files.length}…`); setUpPct((i / files.length) * 100 + 4);
+      setUploading(`Adding photo ${i + 1} of ${ok.length}…`); setUpPct((i / ok.length) * 100 + 4);
       try { const data = await shrink(f); const p = await api("photo", { data, alt: "" }); photos = [...photos, p]; setL((cur) => ({ ...cur!, photos })); const ph = photos; setSavedL((prev) => (prev ? JSON.stringify({ ...JSON.parse(prev), photos: ph }) : prev)); }
       catch (e) { setMsg({ t: (e as Error).message, bad: true }); }
     }
     setUpPct(100); setUploading(""); setTimeout(() => setUpPct(null), 400); if (file.current) file.current.value = "";
   };
   const removePhoto = async (id: string) => { try { const d = await api("removePhoto", { id }); setL({ ...l, photos: d.photos, published: d.published }); setSavedL((prev) => (prev ? JSON.stringify({ ...JSON.parse(prev), photos: d.photos, published: d.published }) : prev)); } catch (e) { setMsg({ t: (e as Error).message, bad: true }); } };
+  const move = (id: string, by: -1 | 1) => { const ph = [...(l.photos || [])]; const i = ph.findIndex((x) => x.id === id), j = i + by; if (j < 0 || j >= ph.length) return; [ph[i], ph[j]] = [ph[j], ph[i]]; set({ photos: ph }); };
   const makeCover = (id: string) => { const ph = l.photos || []; const p = ph.find((x) => x.id === id)!; set({ photos: [p, ...ph.filter((x) => x.id !== id)] }); };
   const publish = async (on: boolean) => {
     setBusy("publish"); setMsg(null);
@@ -85,6 +108,9 @@ export default function HotelPageEditor() {
     finally { setBusy(""); }
   };
 
+  const badUrl = (u?: string) => !!u && !/^https?:\/\/[^\s.]+\.[^\s]{2,}/i.test(u.trim());
+  const jumpTo = (id: string) => { const el = document.getElementById(id); el?.scrollIntoView({ behavior: "smooth", block: "center" }); (el?.querySelector("input,textarea,button,summary") as HTMLElement | null)?.focus({ preventScroll: true }); if (el?.tagName === "DETAILS") (el as HTMLDetailsElement).open = true; };
+  const setupFrom = fromPrice(profile?.kb);
   const problems = publishProblems(l);
   const words = contentWords(l);
   const live = l.published && l.slug;
@@ -108,19 +134,26 @@ export default function HotelPageEditor() {
           {(l.country || "US") === "US"
             ? <label className="field">State<select className="input" value={l.state || ""} onChange={(e) => set({ state: e.target.value })}><option value="">Choose…</option>{states.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></label>
             : <label className="field">Region <span className="hp-opt">Optional</span><input className="input" value={l.area || ""} onChange={(e) => set({ area: e.target.value })} placeholder="Tuscany" /></label>}
-          <label className="field hp-wide" id="booking" style={{ scrollMarginTop: 90 }}>Booking link<input className="input" inputMode="url" value={l.bookingUrl || ""} onChange={(e) => set({ bookingUrl: e.target.value })} placeholder="https://yourhotel.com/book" /></label>
-          <label className="field">Website<input className="input" inputMode="url" value={l.website || ""} onChange={(e) => set({ website: e.target.value })} placeholder="https://yourhotel.com" /></label>
+          <div className="field hp-wide" id="booking" style={{ scrollMarginTop: 90 }}>
+            <label htmlFor="hp-book">Booking link</label>
+            <span className="hp-urlrow">
+              <input id="hp-book" className={badUrl(l.bookingUrl) ? "input bad" : "input"} type="url" inputMode="url" autoComplete="url" value={l.bookingUrl || ""} onChange={(e) => set({ bookingUrl: e.target.value })} placeholder="https://yourhotel.com/book" aria-invalid={badUrl(l.bookingUrl)} aria-describedby="hp-book-h" />
+              {l.bookingUrl && !badUrl(l.bookingUrl) && <a className="ov-ghost hp-test" href={l.bookingUrl.trim()} target="_blank" rel="noopener noreferrer" aria-label="Test your booking link in a new tab">Test ↗</a>}
+            </span>
+            <span id="hp-book-h" className={badUrl(l.bookingUrl) ? "hp-help bad" : "hp-help"}>{badUrl(l.bookingUrl) ? "Start with https:// and use the full address of your booking page." : "Where the Book direct button goes. Synced with Hotel setup."}</span>
+          </div>
+          <label className="field">Website<input className={badUrl(l.website) ? "input bad" : "input"} type="url" inputMode="url" autoComplete="url" value={l.website || ""} onChange={(e) => set({ website: e.target.value })} placeholder="https://yourhotel.com" aria-invalid={badUrl(l.website)} />{badUrl(l.website) && <span className="hp-help bad">Start with https://</span>}</label>
           {fromPrice(profile?.kb) > 0
             ? <div className="field">Rooms from<span className="hp-derived"><b>{fmtMoney(fromPrice(profile?.kb), profile?.kb?.currency)}</b> a night<Link href="/settings#rooms" className="ov-link">From Hotel setup</Link></span></div>
             : <label className="field">Rooms from <span className="hp-opt">Optional · per night</span><span className="hp-money"><span aria-hidden>$</span><input className="input" inputMode="numeric" value={l.priceFrom ?? ""} onChange={(e) => set({ priceFrom: Number(e.target.value.replace(/\D/g, "")) || null })} placeholder="180" /></span></label>}
-          <label className="field hp-wide">Tagline<input className="input" maxLength={120} value={l.tagline || ""} onChange={(e) => set({ tagline: e.target.value })} placeholder="A 12-room lodge at the foot of Mount Mansfield" /></label>
-          <label className="field hp-wide"><span className="hp-lab">Description<Strength words={words} /></span>
+          <label className="field hp-wide"><span className="hp-lab">Tagline<span className={(l.tagline || "").length >= 110 ? "hp-count warn" : "hp-count"} aria-live="polite">{(l.tagline || "").length}/120</span></span><input className="input" maxLength={120} value={l.tagline || ""} onChange={(e) => set({ tagline: e.target.value })} placeholder="A 12-room lodge at the foot of Mount Mansfield" /></label>
+          <label id="desc" className="field hp-wide"><span className="hp-lab">Description<Strength words={words} /></span>
             <textarea className="input" rows={6} value={l.description || ""} onChange={(e) => set({ description: e.target.value })} placeholder="The rooms, the setting, what guests love. In your own words." /></label>
         </div>
       </section>
 
-      <section className="card hp-card">
-        <div className="hp-h hp-row"><div><h2>Photos</h2><p>{(l.photos || []).length} of 12 · the first is your cover</p></div>
+      <section id="photos" className={dropOver ? "card hp-card hp-dropping" : "card hp-card"} onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDropOver(true); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropOver(false); }} onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); setDropOver(false); upload(e.dataTransfer.files); } }}>
+        <div className="hp-h hp-row"><div><h2>Photos</h2><p>{(l.photos || []).length} of 12 · the first is your cover{uploading ? <span className="hp-up" role="status"> · {uploading}</span> : null}</p></div>
           <Button variant="outline" size="sm" progress={upPct} progressLabel="Uploading" disabled={(l.photos || []).length >= 12} disabledReason="12 photos is the most. Remove one to add another." onClick={() => file.current?.click()}>Add photos</Button>
           <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => upload(e.target.files)} />
         </div>
@@ -135,25 +168,28 @@ export default function HotelPageEditor() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={photoUrl(l.slug!, p)} alt={p.alt} />
                   {i === 0 && <span className="hp-cover">Cover</span>}
+                  <span className="hp-num" aria-hidden>{i + 1}</span>
                   <span className="hp-tools">
+                    <button type="button" className="hp-ic" onClick={() => move(p.id, -1)} disabled={i === 0} aria-label={`Move photo ${i + 1} earlier`}>‹</button>
+                    <button type="button" className="hp-ic" onClick={() => move(p.id, 1)} disabled={i === (l.photos || []).length - 1} aria-label={`Move photo ${i + 1} later`}>›</button>
                     {i > 0 && <button type="button" onClick={() => makeCover(p.id)}>Make cover</button>}
-                    <button type="button" onClick={() => removePhoto(p.id)} aria-label="Remove photo">Remove</button>
+                    <button type="button" className={armed === p.id ? "hp-del armed" : "hp-del"} onClick={() => { if (armed === p.id) { setArmed(null); removePhoto(p.id); } else setArmed(p.id); }} aria-label={armed === p.id ? `Tap again to delete photo ${i + 1}` : `Remove photo ${i + 1}`}>{armed === p.id ? "Tap to delete" : "Remove"}</button>
                   </span>
                 </div>
                 <input className="input hp-alt" value={p.alt} placeholder="Describe this photo" aria-label={`Description for photo ${i + 1}`} onChange={(e) => set({ photos: (l.photos || []).map((x) => (x.id === p.id ? { ...x, alt: e.target.value } : x)) })} />
               </figure>
             ))}
           </div>
-          <p className="hp-tip">Drag photos to reorder. The first one is your cover.</p>
+          <p className="hp-tip">Drag photos or use ‹ › to reorder. Drop new photos anywhere on this card.</p>
           </>
-        ) : <button type="button" className="hp-drop" onClick={() => file.current?.click()}><b>Add photos</b><span>Rooms, common areas, the view. At least 3.</span></button>}
+        ) : <button type="button" className="hp-drop" onClick={() => file.current?.click()}><b>Drop photos here or click to add</b><span>Rooms, common areas, the view. At least 3. JPG, PNG or WebP.</span></button>}
       </section>
 
-      <section className="card hp-card">
-        <div className="hp-h"><h2>Type of stay</h2><p>Pick up to 5.</p></div>
-        <div className="chips">{COLLECTIONS.map((c) => <button key={c.id} type="button" className="chip-btn" aria-pressed={(l.collections || []).includes(c.id)} onClick={() => toggle("collections", c.id, 5)}>{c.label}</button>)}</div>
-        <div className="hp-h" style={{ marginTop: 10 }}><h2>Amenities</h2></div>
-        <div className="chips">{AMENITIES.map((a) => <button key={a} type="button" className="chip-btn" aria-pressed={(l.amenities || []).includes(a)} onClick={() => toggle("amenities", a, 20)}>{a}</button>)}</div>
+      <section id="amenities" className="card hp-card">
+        <div className="hp-h hp-row"><div><h2>Type of stay</h2><p>Pick up to 5. Travellers browse by these.</p></div><span className={(l.collections || []).length >= 5 ? "hp-count warn" : "hp-count"} aria-live="polite">{(l.collections || []).length} of 5</span></div>
+        <div className="chips" role="group" aria-label="Type of stay">{COLLECTIONS.map((c) => { const on = (l.collections || []).includes(c.id), full = !on && (l.collections || []).length >= 5; return <button key={c.id} type="button" className="chip-btn" aria-pressed={on} aria-disabled={full} title={full ? "You've picked 5. Remove one to choose this." : undefined} onClick={() => toggle("collections", c.id, 5)}>{c.label}</button>; })}</div>
+        <div className="hp-h hp-row" style={{ marginTop: 10 }}><div><h2>Amenities</h2><p>Pick at least 3.</p></div><span className="hp-count" aria-live="polite">{(l.amenities || []).length} selected</span></div>
+        <div className="chips" role="group" aria-label="Amenities">{AMENITIES.map((a) => <button key={a} type="button" className="chip-btn" aria-pressed={(l.amenities || []).includes(a)} onClick={() => toggle("amenities", a, 20)}>{a}</button>)}</div>
       </section>
 
       <section className="card hp-card">
@@ -162,7 +198,7 @@ export default function HotelPageEditor() {
         {[["Check-in", profile?.kb?.checkIn], ["Check-out", profile?.kb?.checkOut], ["Cancellation", profile?.kb?.cancellation]].some(([, v]) => v) && <div className="hp-pols">{[["Check-in", profile?.kb?.checkIn], ["Check-out", profile?.kb?.checkOut], ["Cancellation", profile?.kb?.cancellation]].filter(([, v]) => v).map(([k, v]) => <span key={k}><b>{k}</b>{v}</span>)}</div>}
       </section>
 
-      <details className="card hp-card hp-more">
+      <details id="more" className="card hp-card hp-more">
         <summary><span><h2>More details</h2><p>Optional. Highlights, nearby places and FAQs help you rank on Google.{nOpt ? ` ${nOpt} added.` : ""}</p></span><span className="hp-chev" aria-hidden>›</span></summary>
         <div className="hp-more-in">
           {(l.country || "US") === "US" && <label className="field">Area<input className="input" value={l.area || ""} onChange={(e) => set({ area: e.target.value })} placeholder="Hudson Valley" /></label>}
@@ -190,7 +226,7 @@ export default function HotelPageEditor() {
               <div key={i} className="hp-faq">
                 <input className="input" value={f.q} placeholder={i === 0 ? "Is there parking?" : "Another question"} onChange={(e) => { const arr = [...(l.faqs || [])]; arr[i] = { ...f, q: e.target.value }; set({ faqs: arr.filter((x) => x.q || x.a) }); }} aria-label="Question" />
                 <textarea className="input" rows={2} value={f.a} placeholder="Your answer" onChange={(e) => { const arr = [...(l.faqs || [])]; arr[i] = { ...f, a: e.target.value }; set({ faqs: arr.filter((x) => x.q || x.a) }); }} aria-label="Answer" />
-                {i < (l.faqs || []).length && <button type="button" className="ov-link" style={{ alignSelf: "flex-start", border: 0, background: "none", padding: 0, cursor: "pointer" }} onClick={() => set({ faqs: (l.faqs || []).filter((_, j) => j !== i) })}>Remove</button>}
+                {i < (l.faqs || []).length && <button type="button" className="hp-rm" aria-label={`Remove question ${i + 1}`} onClick={() => set({ faqs: (l.faqs || []).filter((_, j) => j !== i) })}>Remove</button>}
               </div>
             ))}
           </div>
@@ -205,18 +241,16 @@ export default function HotelPageEditor() {
           <div className="hp-prev-b">
             <b>{l.name || "Your hotel"}</b>
             <span>{[l.town, (l.country || "US") === "US" ? l.state : COUNTRIES.find(([c]) => c === l.country)?.[1]].filter(Boolean).join(", ")}</span>
-            {l.tagline && <p>{l.tagline}</p>}
-            <span className="hp-prev-f">{l.priceFrom ? <em>From ${l.priceFrom}</em> : <em />}<span className="hp-prev-btn">{l.bookingUrl ? "Book direct" : "Ask about dates"}</span></span>
+            {l.tagline && <p title={l.tagline}>{l.tagline}</p>}
+            <span className="hp-prev-f">{setupFrom || l.priceFrom ? <em>From {fmtMoney(setupFrom || l.priceFrom || 0, profile?.kb?.currency)}</em> : <em />}<span className="hp-prev-btn">{l.bookingUrl ? "Book direct" : "Ask about dates"}</span></span>
           </div>
         </div>
         <div className="card hp-check">
           <h2>{live ? "Your page" : "Before you publish"}</h2>
           <ul>
-            <li className={(l.photos || []).length >= 3 ? "ok" : ""}><i aria-hidden />3+ photos <em>{(l.photos || []).length}</em></li>
-            <li className={words >= 200 ? "ok" : ""}><i aria-hidden />200+ words <em>{words}</em></li>
-            <li className={l.bookingUrl ? "ok" : ""}><i aria-hidden />Booking link</li>
-            <li className={(l.amenities || []).length >= 3 ? "ok" : ""}><i aria-hidden />Amenities <em>{(l.amenities || []).length}</em></li>
-            <li className={(l.faqs || []).length ? "ok" : ""}><i aria-hidden />FAQs <em>{(l.faqs || []).length}</em></li>
+            {([["photos", "3+ photos", (l.photos || []).length >= 3, (l.photos || []).length], ["desc", "200+ words", words >= 200, words], ["booking", "Booking link", !!l.bookingUrl && !badUrl(l.bookingUrl), null], ["amenities", "3+ amenities", (l.amenities || []).length >= 3, (l.amenities || []).length], ["more", "FAQs", (l.faqs || []).length > 0, (l.faqs || []).length]] as const).map(([id, label, ok, n]) => (
+              <li key={id} className={ok ? "ok" : ""}><button type="button" onClick={() => jumpTo(id)} aria-label={`${label}: ${ok ? "done" : "to do"}. Go to section`}><i aria-hidden />{label}{n != null && <em>{n}</em>}</button></li>
+            ))}
           </ul>
           {!l.published && problems.length > 0 && <p className="hp-todo">{problems.join(" ")}</p>}
           {msg ? <p className={msg.bad ? "hp-msg bad" : "hp-msg"} role="status">{msg.t}</p> : dirty ? <p className="hp-msg hp-dirty" role="status"><i aria-hidden />Unsaved changes</p> : null}
