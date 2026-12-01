@@ -36,7 +36,7 @@ export default function Welcome() {
   const [since] = useState(() => Date.now());
   const [now, setNow] = useState(since);
   const [skipInbox, setSkipInbox] = useState(false);
-  const { d } = useDemand(4000);
+  const { d } = useDemand(6000);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const secs = Math.round((now - since) / 1000);
 

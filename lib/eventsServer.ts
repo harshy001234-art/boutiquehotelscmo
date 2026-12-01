@@ -275,6 +275,7 @@ export async function runEventRadar(force = false) {
   const perHotel = new Map<string, number>();
   const sorted = [...found.entries()].sort((a, b) => a[1].at - b[1].at);
   let batch = d.batch(), inBatch = 0, n = 0;
+  const all: StayEvent[] = [];
   for (const [slug, e] of sorted) {
     const near = [...e.near].sort((a, b) => a[1] - b[1]).filter(([s]) => (perHotel.get(s) || 0) < 300).slice(0, MAX_HOTELS_PER_EVENT);
     if (!near.length) continue;
@@ -283,6 +284,7 @@ export async function runEventRadar(force = false) {
       lat: e.lat!, lng: e.lng!, segment: e.segment, genre: e.genre, ticketUrl: e.ticketUrl, priceMin: e.priceMin ?? null, source: e.source,
       hotels: near.map(([s, mi]) => ({ slug: s, miles: mi })), updatedAt: Date.now() };
     batch.set(d.collection("events").doc(slug), JSON.parse(JSON.stringify(doc)));
+    all.push(doc);
     n++;
     if (++inBatch >= 400) { await batch.commit(); batch = d.batch(); inBatch = 0; }
   }
@@ -293,22 +295,40 @@ export async function runEventRadar(force = false) {
   const stale = (await d.collection("events").select("at").get()).docs.filter((x) => (x.get("at") as number) < Date.now() - 2 * 864e5 || !written.has(x.id));
   for (let i = 0; i < stale.length; i += 400) { const gone = d.batch(); stale.slice(i, i + 400).forEach((x) => gone.delete(x.ref)); await gone.commit(); }
 
+  // The site reads events from a few bundled documents instead of one read per event (keeps us inside the free daily quota).
+  await writeIndex(d, all);
+
   await state.set({ at: Date.now(), running: 0, hotels: listings.length, located: hotels.length, sources: counts, events: n }, { merge: true });
   revalidateTag(EVENTS_TAG, "max");
   return { hotels: listings.length, located: hotels.length, sources: counts, events: n };
 }
 
 /* ---------- public reads ---------- */
+const INDEX_CHUNK = 250;
+async function writeIndex(d: NonNullable<ReturnType<typeof db>>, all: StayEvent[]) {
+  const chunks = Math.ceil(all.length / INDEX_CHUNK);
+  const b = d.batch();
+  for (let i = 0; i < chunks; i++) b.set(d.collection("eventsIndex").doc(String(i)), { i, at: Date.now(), events: JSON.parse(JSON.stringify(all.slice(i * INDEX_CHUNK, (i + 1) * INDEX_CHUNK))) });
+  const old = await d.collection("eventsIndex").select().get();
+  old.docs.filter((x) => Number(x.id) >= chunks).forEach((x) => b.delete(x.ref));
+  await b.commit();
+}
+
 const upcomingEventsCached = unstable_cache(async () => {
   const d = db(); if (!d) return [] as StayEvent[];
-  const snap = await d.collection("events").where("at", ">=", Date.now() - 864e5).orderBy("at").limit(1000).get();
-  return snap.docs.map((x) => x.data() as StayEvent);
-}, ["events-upcoming"], { revalidate: 1800, tags: [EVENTS_TAG] });
+  const idx = await d.collection("eventsIndex").get(); // a handful of reads for every event
+  let list: StayEvent[];
+  if (idx.size) list = idx.docs.sort((a, b) => Number(a.id) - Number(b.id)).flatMap((x) => (x.get("events") as StayEvent[]) || []);
+  else { // first run before any index exists
+    const snap = await d.collection("events").where("at", ">=", Date.now() - 864e5).orderBy("at").limit(1000).get();
+    list = snap.docs.map((x) => x.data() as StayEvent);
+    await writeIndex(d, list).catch(() => undefined);
+  }
+  return list.filter((e) => e.at >= Date.now() - 864e5).sort((a, b) => a.at - b.at);
+}, ["events-upcoming-v2"], { revalidate: 6 * 3600, tags: [EVENTS_TAG] });
 
-const eventBySlugCached = unstable_cache(async (slug: string) => {
-  const d = db(); if (!d || !/^[a-z0-9-]{1,100}$/.test(slug)) return null;
-  return ((await d.collection("events").doc(slug).get()).data() as StayEvent | undefined) || null;
-}, ["events-one"], { revalidate: 1800, tags: [EVENTS_TAG] });
+// One event comes out of the bundled list, so it costs no extra read.
+const eventBySlugCached = async (slug: string) => (/^[a-z0-9-]{1,100}$/.test(slug) ? (await upcomingEventsCached()).find((e) => e.slug === slug) || null : null);
 
 export const upcomingEvents = () => safeRead(() => upcomingEventsCached(), [] as StayEvent[]);
 export const eventBySlug = (slug: string) => safeRead(() => eventBySlugCached(slug), null as StayEvent | null);

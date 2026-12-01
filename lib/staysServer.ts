@@ -139,7 +139,7 @@ const publishedListingsCached = unstable_cache(async () => {
   if (!d) return [] as Listing[];
   const snap = await d.collection("listings").where("published", "==", true).get();
   return snap.docs.map((x) => x.data() as Listing).sort((a, b) => (b.publishedAt || 0) - (a.publishedAt || 0));
-}, ["stays-published"], { revalidate: 300, tags: [STAYS_TAG] });
+}, ["stays-published"], { revalidate: 3600, tags: [STAYS_TAG] });
 
 const listingBySlugCached = unstable_cache(async (slug: string) => {
   const d = adminDb();
@@ -147,7 +147,7 @@ const listingBySlugCached = unstable_cache(async (slug: string) => {
   const s = await d.collection("listings").doc(slug).get();
   const l = s.data() as Listing | undefined;
   return l?.published ? l : null;
-}, ["stays-listing"], { revalidate: 300, tags: [STAYS_TAG] });
+}, ["stays-listing"], { revalidate: 3600, tags: [STAYS_TAG] });
 
 export async function listingPhoto(slug: string, id: string) {
   if (!/^[a-z0-9-]{1,80}$/.test(slug) || !/^[a-f0-9]{12}$/.test(id)) return null;

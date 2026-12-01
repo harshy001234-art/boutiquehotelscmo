@@ -94,9 +94,9 @@ export default function InboxPage() {
   const lastRef = useRef(meta?.lastScanAt || 0); lastRef.current = meta?.lastScanAt || lastRef.current;
   useEffect(() => {
     if (!meta?.email || meta.imapHost === "forward") return;
-    const tick = () => { if (document.visibilityState === "visible" && !busyRef.current && Date.now() - lastRef.current > 100_000) scanRef.current(30, true); };
-    const t = setInterval(tick, 120_000);
-    const onFocus = () => { if (Date.now() - lastRef.current > 60_000) tick(); };
+    const tick = () => { if (document.visibilityState === "visible" && !busyRef.current && Date.now() - lastRef.current > 240_000) scanRef.current(30, true); };
+    const t = setInterval(tick, 300_000);
+    const onFocus = () => { if (Date.now() - lastRef.current > 240_000) tick(); };
     window.addEventListener("focus", onFocus); document.addEventListener("visibilitychange", onFocus);
     return () => { clearInterval(t); window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onFocus); };
   }, [meta?.email, meta?.imapHost]);

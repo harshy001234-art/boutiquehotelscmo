@@ -265,7 +265,10 @@ async function saveLeads(uid: string, leads: Lead[], since: number) {
     if (old?.followUpSentAt) next.followUpSentAt = old.followUpSentAt;
     // Staff marked it done: keep it done unless the guest wrote again after that.
     if (old?.stageByHand && (old.stage === "confirmed" || old.stage === "lost") && next.lastInAt <= (old.stageAt ?? 0)) next.state = "replied";
-    batch.set(col.doc(l.id), JSON.parse(JSON.stringify(next)));
+    const clean = JSON.parse(JSON.stringify(next));
+    // Unchanged enquiries aren't written again: every write is also a read for each open inbox.
+    if (old && same(old, clean)) continue;
+    batch.set(col.doc(l.id), clean);
     if (++n % 400 === 0) { await batch.commit(); batch = docs().batch(); }
   }
   // Bookings confirmed by email join the guest journey.
@@ -282,6 +285,9 @@ async function saveLeads(uid: string, leads: Lead[], since: number) {
   }
   await batch.commit();
 }
+
+const sortKeys = (v: unknown): unknown => (Array.isArray(v) ? v.map(sortKeys) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v as object).sort().map((k) => [k, sortKeys((v as Record<string, unknown>)[k])])) : v);
+const same = (a: unknown, b: unknown) => JSON.stringify(sortKeys(a)) === JSON.stringify(sortKeys(b));
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
 
