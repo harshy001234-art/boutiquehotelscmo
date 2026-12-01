@@ -81,11 +81,12 @@ export function SaveBar({ dirty, saving, saved, error, onSave, label = "Save cha
     <div className={dirty ? "sv-bar dirty" : "sv-bar"} role="region" aria-label="Save">
       <span className="sv-st" role="status" aria-live="polite">
         <i aria-hidden />
-        {error ? <span className="sv-err">{error}</span> : saving ? "Saving…" : dirty ? "Unsaved changes" : saved ? "All changes saved" : "No changes"}
+        {error ? <span className="sv-err">{error}</span> : saving ? "Saving…" : dirty ? "Unsaved changes" : saved ? "✓ All changes saved" : "All changes saved"}
       </span>
       <span className="sv-acts">
         {children}
-        <button type="button" className="btn btn-sm" onClick={onSave} disabled={!dirty || saving}>{saving ? "Saving…" : dirty ? label : "Saved"}</button>
+        {/* A grey disabled button reads as broken: show the button only when there's something to save. */}
+        {dirty || saving || error ? <button type="button" className="btn btn-sm btn-teal" onClick={onSave} disabled={saving} aria-keyshortcuts="Control+S">{saving ? "Saving…" : label}</button> : null}
       </span>
     </div>
   );
