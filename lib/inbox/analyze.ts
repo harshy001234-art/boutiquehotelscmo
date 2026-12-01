@@ -73,6 +73,18 @@ export type Lead = {
   awaitingBooking?: boolean;
   /** "stays" when it came from the hotel's public page rather than email. */
   source?: string;
+  /** The guest's own words across the enquiry (latest parts only), for reading and AI. */
+  thread?: string;
+  /** What the guest wants, read by AI: booking, availability, price, wedding, group, corporate, change, cancellation, question. */
+  intent?: string;
+  /** Topics the guest asked about (parking, pets, breakfast…). */
+  asks?: string[];
+  /** What we still need from the guest to quote: arrival, departure, guests, rooms. */
+  missing?: string[];
+  /** The guest's exact words behind each detail, so nothing is a guess. */
+  quotes?: Partial<Record<"rooms" | "guests" | "nights" | "arrival" | "departure" | "budget", string>>;
+  /** Which message the understanding above was read from. */
+  readFor?: string;
   updatedAt: number;
 };
 
@@ -244,7 +256,6 @@ export function buildLeads(msgs: Msg[], opts: { hotelEmail: string; rate: number
       for (const k of Object.keys(e) as (keyof Extracted)[]) if ((acc[k] === null || acc[k] === "") && e[k] !== null && e[k] !== "") (acc as Record<string, unknown>)[k] = e[k];
       return acc;
     }, { rooms: null, nights: null, guests: null, arrival: null, departure: null, datesText: "", budget: null } as Extracted);
-    void guestText;
     let state: LeadState;
     if (type === "cancellation") state = repliedAfter ? "replied" : "cancellation";
     else if (!repliedAfter) state = "needs-reply";
@@ -270,6 +281,7 @@ export function buildLeads(msgs: Msg[], opts: { hotelEmail: string; rate: number
       rooms, nights, guests: ex.guests, arrival: ex.arrival, departure: ex.departure, datesText: ex.datesText, budget: ex.budget,
       value: value ?? null, priority,
       snippet: latestPart(lastIn.text).slice(0, 600),
+      thread: guestText.slice(-3000),
       lastInMessageId: lastIn.messageId ?? null,
       lastInSubject: lastIn.subject || "",
       ...(lastIn.graphId ? { lastInGraphId: lastIn.graphId } : {}),

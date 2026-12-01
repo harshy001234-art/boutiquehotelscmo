@@ -5,6 +5,8 @@
  */
 import type { Lead } from "./analyze";
 import type { HotelKB } from "../profile";
+import { fmtMoney, roomsFor } from "../rooms";
+import { engineLink } from "../proposal";
 
 type Hotel = { name: string; signer: string; signerRole: string; voice: string; bookingUrl?: string; loves?: string; kb?: HotelKB };
 
@@ -31,10 +33,16 @@ export function kbAnswers(text: string, type: Lead["type"], kb: HotelKB = {}) {
   return out;
 }
 
-/** Room types to suggest; prices only if the hotel allowed it. */
-function roomLines(kb: HotelKB = {}) {
-  if (!kb.rooms?.trim()) return [];
-  return kb.rooms.split(/\n+/).map((l) => l.trim()).filter(Boolean).slice(0, 6).map((l) => (kb.sharePrices ? l : l.replace(/\s*[-–—,|·]?\s*(from\s+)?\$\s?[\d,.]+(\s*(\/|per)\s*night)?/gi, "").trim())).filter(Boolean);
+/** Room types that fit the party, with "from" prices when the hotel shares them. */
+export function roomLines(kb: HotelKB = {}, guests: number | null = null, rooms: number | null = null) {
+  const share = kb.sharePrices ?? !!kb.roomTypes?.length;
+  return roomsFor(kb, guests, rooms).slice(0, 4).map((r) => [r.name, r.sleeps ? `sleeps ${r.sleeps}` : "", share && r.price ? `from ${fmtMoney(r.price, kb.currency)} a night` : ""].filter(Boolean).join(", "));
+}
+
+/** The booking link, with the guest's dates filled in when we have both. */
+export function bookingLinkFor(url: string, l: Pick<Lead, "arrival" | "departure" | "rooms">) {
+  if (!url) return "";
+  return (l.arrival && l.departure && engineLink(url, l.arrival, l.departure, l.rooms || 1)) || url;
 }
 
 const fmt = (iso: string | null) => (iso ? new Date(iso + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : "");
@@ -70,9 +78,10 @@ export function draftReply(l: Lead, hIn: Hotel, variant = 0): { subject: string;
 
   const ask: string[] = [];
   if (l.type !== "cancellation") {
-    if (!l.arrival) ask.push("your preferred dates");
-    if (!l.guests && l.type !== "booking") ask.push("how many guests will be joining");
-    if (!l.rooms && (l.type === "wedding" || l.type === "group" || l.type === "corporate")) ask.push("roughly how many rooms you'll need");
+    const miss = l.missing ?? [...(!l.arrival ? ["arrival"] : []), ...(!l.departure && !l.nights ? ["departure"] : []), ...(!l.guests ? ["guests"] : [])];
+    const words: Record<string, string> = { arrival: "your arrival date", departure: "your check-out date", guests: "how many guests", rooms: "how many rooms you need" };
+    if (miss.includes("arrival") && miss.includes("departure")) ask.push("your dates"); else miss.filter((m) => m === "arrival" || m === "departure").forEach((m) => ask.push(words[m]));
+    miss.filter((m) => m === "guests" || m === "rooms").forEach((m) => ask.push(words[m]));
     if (l.type === "wedding") ask.push("whether you'd like help with a welcome dinner or other events");
     if (l.type === "corporate") ask.push("any meeting space or meals you need");
   }
@@ -82,17 +91,18 @@ export function draftReply(l: Lead, hIn: Hotel, variant = 0): { subject: string;
     wedding: "Our team will check availability for your dates and send you a personalized group proposal.",
     corporate: "We'll check availability and come back to you with a proposal for your team.",
     group: "We'll check availability for your group and send you our best group rate.",
-    booking: l.arrival ? "We're checking availability for those dates now and will come back to you with the details and rate shortly." : "As soon as we have your dates, we'll check availability and send you the details and our best rate.",
+    booking: l.arrival && (l.departure || l.nights) ? "We're checking availability for those dates and will come back to you with the rate shortly." : "Once we have those details, we'll confirm availability and your rate.",
     cancellation: "We'll look up your reservation and confirm the cancellation and any refund under your booking terms.",
     general: "We'll come back to you with the details shortly.",
   };
-  const book = l.type === "booking" && h.bookingUrl ? `If you'd like to see live rates in the meantime, you can book directly here: ${h.bookingUrl}` : "";
+  const link = bookingLinkFor(h.bookingUrl, l);
+  const book = l.type === "booking" && link ? (l.arrival && l.departure ? `You can see live rates for your dates and book directly here: ${link}` : `You can see live rates and book directly here: ${link}`) : "";
   const close = l.type === "cancellation" ? "We hope to welcome you another time." : formal ? "We look forward to hearing from you." : "Looking forward to hearing from you!";
   const sign = [formal ? "Kind regards," : "Warm regards,", h.signer, [h.signerRole, h.name].filter(Boolean).join(", ")].filter(Boolean).join("\n");
 
-  const answers = kbAnswers(l.snippet, l.type, h.kb);
+  const answers = kbAnswers(l.thread || l.snippet, l.type, h.kb);
   const facts = answers.length ? `A few details that may help:\n${answers.map((a) => `• ${a}`).join("\n")}` : "";
-  const rooms = (l.type === "booking" || l.type === "group" || l.type === "wedding" || l.type === "corporate") ? roomLines(h.kb) : [];
+  const rooms = (l.type === "booking" || l.type === "group" || l.type === "wedding" || l.type === "corporate") ? roomLines(h.kb, l.guests, l.rooms) : [];
   const roomBlock = rooms.length ? `Our rooms include:\n${rooms.map((r) => `• ${r}`).join("\n")}` : "";
   const body = [hi, [thanks, opener[l.type]].join(" "), recap, roomBlock, facts, askLine, [next[l.type], book].filter(Boolean).join(" "), close, sign].filter(Boolean).join("\n\n");
   return { subject: l.subject, body };
@@ -134,7 +144,7 @@ export function ackText(l: Lead, pIn: { name?: string; signer?: string; signerRo
 export function autoAnswer(l: Lead, hIn: Hotel, within = "as soon as possible") {
   const h = { ...hIn, name: proper(hIn.name), bookingUrl: realBooking(hIn.bookingUrl) };
   const answers = kbAnswers(l.snippet, l.type, h.kb);
-  const rooms = l.type !== "cancellation" ? roomLines(h.kb) : [];
+  const rooms = l.type !== "cancellation" ? roomLines(h.kb, l.guests, l.rooms) : [];
   if (!answers.length && !rooms.length && !h.bookingUrl) return ackText(l, h, within);
   const d = draftReply(l, h, 0).body.split("\n\n");
   // Swap the "we're checking" line for a clear promise of a personal follow-up.

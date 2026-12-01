@@ -12,6 +12,10 @@ import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
 import { adminDb } from "../firebaseAdmin";
 import { buildLeads, isSystemSender, normSubject, type Lead, type Msg } from "./analyze";
+import { aiEnabled, aiUnderstand } from "./aiServer";
+import { missingFor, typeFor, type Intent } from "./understand";
+import { roomsFor } from "../rooms";
+import type { HotelKB } from "../profile";
 import { mergeJourney, stayFromLead, type JourneySettings } from "../journey";
 import { msAuthorizeUrl, msEnabled, msExchangeCode, msMe, msReadMailbox, msRefresh, msReply, msSend } from "./graph";
 import { gAuthorizeUrl, gEnabled, gExchangeCode, gMe, gReadMailbox, gRefresh, gSend } from "./gmail";
@@ -163,10 +167,48 @@ export async function scanInbox(uid: string, days: number, rate: number) {
     throw new InboxError(friendly(e), 502);
   }
   const leads = buildLeads(read.msgs, { hotelEmail: c.email, rate });
+  await understandLeads(uid, leads, rate);
   await saveLeads(uid, leads, Date.now() - days * 864e5);
   const meta: Partial<InboxMeta> = { lastScanAt: Date.now(), lastScanDays: days, scanned: read.scanned, found: leads.length, error: "" };
   await metaRef(uid).set(meta, { merge: true });
   return { scanned: read.scanned, found: leads.length };
+}
+
+/**
+ * Read each enquiry once per new guest message: what they want, only the details they wrote,
+ * and what is still missing. The value comes from the hotel's own room prices.
+ */
+async function understandLeads(uid: string, leads: Lead[], rate: number) {
+  const hotelDoc = (await docs().collection("hotels").doc(uid).get()).data() as { profile?: { kb?: HotelKB } } | undefined;
+  const kb = hotelDoc?.profile?.kb || {};
+  const old = new Map((await docs().collection("hotels").doc(uid).collection("leads").get()).docs.map((d) => [d.id, d.data() as Partial<Lead>]));
+  let calls = 0;
+  for (const l of leads) {
+    const readFor = l.lastInMessageId || String(l.lastInAt);
+    const o = old.get(l.id);
+    const keepType = l.type === "cancellation";
+    if (o?.readFor === readFor && o.intent) {
+      Object.assign(l, { intent: o.intent, asks: o.asks || [], missing: o.missing || [], quotes: o.quotes || {}, readFor, rooms: o.rooms ?? null, guests: o.guests ?? null, nights: o.nights ?? null, arrival: o.arrival ?? null, departure: o.departure ?? null, budget: o.budget ?? null });
+      if (!keepType && o.type) l.type = o.type;
+    } else if (aiEnabled() && calls < 20 && Date.now() - l.lastInAt < 60 * 864e5) {
+      calls++;
+      const u = await aiUnderstand(l.thread || l.snippet, l.subject, l.lastInAt);
+      if (u) {
+        Object.assign(l, { intent: u.intent, asks: u.asks, missing: u.missing, quotes: u.quotes, readFor, rooms: u.rooms, guests: u.guests, nights: u.nights, arrival: u.arrival, departure: u.departure, budget: u.budget, datesText: "" });
+        if (!keepType) l.type = typeFor(u.intent);
+      }
+    }
+    if (!l.intent) {
+      // Without AI: the strict reader's values, and the type as the intent.
+      const intent: Intent = l.type === "general" ? "question" : (l.type as Intent);
+      l.intent = intent; l.missing = missingFor({ intent, rooms: l.rooms, guests: l.guests, nights: l.nights, arrival: l.arrival, departure: l.departure });
+    }
+    // Value from the hotel's own prices; only with a stated length of stay.
+    if (!o?.valueByHand) {
+      const price = roomsFor(kb, l.guests, l.rooms)[0]?.price || rate || 0;
+      l.value = price && l.nights ? Math.round(price * l.nights * (l.rooms || 1)) : l.budget ?? null;
+    }
+  }
 }
 
 /** INBOX and Sent for the last `days`, as plain messages. */

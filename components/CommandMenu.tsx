@@ -17,7 +17,7 @@ const CMDS: Cmd[] = [
   { group: "Go to", label: "Hotel page", hint: "Your public page and booking link", href: "/hotel-page" },
   { group: "Go to", label: "Holidays & your dates", hint: "Every holiday with a send-by day", href: "/calendar" },
   { group: "Account", label: "Plan & billing", hint: "Your plan and invoices", href: "/billing" },
-  { group: "Account", label: "Settings", hint: "Hotel profile, voice and brand", href: "/settings" },
+  { group: "Account", label: "Hotel setup", hint: "Rooms, prices, policies and brand", href: "/settings" },
   { group: "Account", label: "Help & support", hint: "Talk to us", href: "/contact" },
 ];
 

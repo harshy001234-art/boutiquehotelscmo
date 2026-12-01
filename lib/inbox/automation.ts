@@ -126,7 +126,7 @@ export async function runForHotel(uid: string, site: string) {
           const hotelInfo = { name: profile.name || "", signer: profile.signer || "", signerRole: profile.signerRole || "", voice: profile.voice || "", bookingUrl: profile.bookingUrl, kb: profile.kb };
           const tpl = a.ackMode === "answer" ? autoAnswer(l, hotelInfo, a.ackWithin || "as soon as possible") : ackText(l, profile, a.ackWithin || "as soon as possible");
           // A personal note written from the guest's own words when AI is on; the template if AI is off or its text fails the checks.
-          const body = (await aiReply(l, l.snippet, hotelInfo, tpl, "auto", a.ackWithin || "as soon as possible")) || tpl;
+          const body = (await aiReply(l, l.thread || l.snippet, hotelInfo, tpl, "auto", a.ackWithin || "as soon as possible")) || tpl;
           await sendToGuest(uid, l, l.subject, body, "ack", c);
           await hotelRef.collection("leads").doc(l.id).set({ ackSentAt: now }, { merge: true });
           acks++;
@@ -134,7 +134,7 @@ export async function runForHotel(uid: string, site: string) {
           && now - l.lastOutAt >= (a.followUpDays || 3) * 864e5 && !(l.stageByHand && (l.stage === "confirmed" || l.stage === "lost")) && follows < 20 && await takeQuota(uid, plan, "inboxSends")) {
           const fh = { name: profile.name || "", signer: profile.signer || "", signerRole: profile.signerRole || "", voice: profile.voice || "", kb: profile.kb };
           const d = draftFollowUp(l, fh);
-          const fbody = (await aiReply(l, l.snippet, fh, d.body, "follow")) || d.body;
+          const fbody = (await aiReply(l, l.thread || l.snippet, fh, d.body, "follow")) || d.body;
           await sendToGuest(uid, l, d.subject, fbody, "follow-up", c);
           await hotelRef.collection("leads").doc(l.id).set({ followUpSentAt: now, lastOutAt: now, state: "replied" }, { merge: true });
           follows++;

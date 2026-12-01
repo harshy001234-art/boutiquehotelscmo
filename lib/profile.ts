@@ -5,7 +5,18 @@ import type { CustomOccasion } from "./calendar";
 import { sampleBrand, type HotelBrand } from "@/components/EmailLetter";
 
 /** Facts the hotel approves for replies to guest enquiries. Empty fields are never mentioned. */
+export type RoomType = { name: string; sleeps?: number | null; price?: number | null };
+
 export type HotelKB = {
+  /** Structured room types with "from" prices: the source for replies and value estimates. */
+  roomTypes?: RoomType[];
+  /** ISO currency of the prices, e.g. USD, EUR, GBP, INR. */
+  currency?: string;
+  /** Taxes and fees, in the hotel's words. */
+  taxes?: string;
+  /** Deposit or payment terms, in the hotel's words. */
+  deposit?: string;
+  /** Older free-text room list, still read when roomTypes is empty. */
   rooms?: string;
   sharePrices?: boolean;
   checkIn?: string;

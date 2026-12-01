@@ -34,7 +34,7 @@ type Item = { href: string; label: string; icon: string; badge?: "events" | "inb
 const groups: { title: string; items: Item[] }[] = [
   { title: "", items: [{ href: "/dashboard", label: "Dashboard", icon: I.home }, { href: "/events", label: "Events", icon: I.events, badge: "events" }, { href: "/hotel-page", label: "Hotel page", icon: I.page }] },
   { title: "Guests", items: [{ href: "/inbox", label: "Inbox", icon: I.inbox, badge: "inbox" }, { href: "/campaigns", label: "Emails", icon: I.emails }, { href: "/guests", label: "Guests", icon: I.guests }, { href: "/reviews", label: "Reviews", icon: I.reviews }] },
-  { title: "Account", items: [{ href: "/billing", label: "Plan & billing", icon: I.billing }, { href: "/settings", label: "Settings", icon: I.settings }, { href: "/contact", label: "Help & support", icon: I.help }] },
+  { title: "Account", items: [{ href: "/billing", label: "Plan & billing", icon: I.billing }, { href: "/settings", label: "Hotel setup", icon: I.settings }, { href: "/contact", label: "Help & support", icon: I.help }] },
 ];
 const tabs = [groups[0].items[0], groups[0].items[1], groups[1].items[0], groups[1].items[1], groups[1].items[2]];
 /** Pages that live under a tab without being one. */

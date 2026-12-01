@@ -15,6 +15,8 @@ import { useBilling } from "@/lib/useBilling";
 import { accessFor, type Access } from "@/lib/plan";
 import { ackText, autoAnswer, draftFollowUp, draftReply } from "@/lib/inbox/draft";
 import { aiSupported, polishReply } from "@/lib/inbox/localAI";
+import { INTENT_LABEL, MISSING_LABEL, type Intent } from "@/lib/inbox/understand";
+import { fmtMoney, fromPrice } from "@/lib/rooms";
 
 type Automation = { briefing?: boolean; monthlyReport?: boolean; briefingTo?: string; briefingHour?: number; timezone?: string; autoAck?: boolean; ackMode?: "ack" | "answer"; ackWithin?: string; autoFollowUp?: boolean; followUpDays?: number };
 type Meta = { email: string; imapHost: string; connectedAt: number; lastScanAt?: number; lastScanDays?: number; scanned?: number; found?: number; error?: string; automation?: Automation; lastAutoAt?: number; forwardTo?: string; sendVia?: "google" | "ms" | null; lastInboundAt?: number; forwardConfirm?: { code?: string; link?: string; at: number } };
@@ -124,6 +126,8 @@ export default function InboxPage() {
 
   const box: Box = { email: meta.email, direct: true };
   const list = tab === "todo" ? sorted.filter((l) => todo.includes(l)) : sorted;
+  const cur = profile.kb?.currency || "USD";
+  const priced = fromPrice(profile.kb) > 0 || rate > 0;
   const autoOn = !!(meta.automation?.autoAck || meta.automation?.autoFollowUp || meta.automation?.briefing);
   return (
     <div className="ib">
@@ -142,12 +146,12 @@ export default function InboxPage() {
       {meta.error && !msg && <p className="error">{meta.error}</p>}
 
       <section className="ov-card ov-kpis" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }} aria-label="What's waiting">
-        <div className="ov-kpi"><span className="ov-kpi-h">Value waiting</span><span className="ov-kpi-v"><span className={rate ? "ov-num" : "ov-num none"}>{rate ? money(stats.waiting) : "—"}</span></span><span className="ov-kpi-f"><RateEdit rate={rate} onSave={(n) => saveProfile({ ...profile, avgRate: n })} /></span></div>
-        <div className="ov-kpi"><span className="ov-kpi-h">Need a reply</span><span className="ov-kpi-v"><span className="ov-num">{stats.unanswered}</span></span><span className="ov-kpi-f">The guest wrote last</span></div>
-        <div className="ov-kpi"><span className="ov-kpi-h">Quotes gone quiet</span><span className="ov-kpi-v"><span className="ov-num">{stats.follow}</span></span><span className="ov-kpi-f">No answer to your price</span></div>
-        <div className="ov-kpi"><span className="ov-kpi-h">High priority</span><span className="ov-kpi-v"><span className="ov-num">{stats.high}</span></span><span className="ov-kpi-f">Weddings, groups, long waits</span></div>
+        <button type="button" className="ov-kpi" onClick={() => setTab("todo")}><span className="ov-kpi-h">Value waiting</span><span className="ov-kpi-v"><span className={priced ? "ov-num" : "ov-num none"}>{priced ? fmtMoney(stats.waiting, cur) : "—"}</span></span><span className="ov-kpi-f">{priced ? "From your room prices" : <a href="/settings#rooms" className="ov-link" onClick={(e) => e.stopPropagation()}>Add room prices</a>}</span></button>
+        <button type="button" className="ov-kpi" onClick={() => setTab("todo")}><span className="ov-kpi-h">Need a reply</span><span className="ov-kpi-v"><span className="ov-num">{stats.unanswered}</span></span><span className="ov-kpi-f">Guest wrote last</span></button>
+        <button type="button" className="ov-kpi" onClick={() => setTab("todo")}><span className="ov-kpi-h">Quotes gone quiet</span><span className="ov-kpi-v"><span className="ov-num">{stats.follow}</span></span><span className="ov-kpi-f">No answer to your price</span></button>
+        <button type="button" className="ov-kpi" onClick={() => setTab("todo")}><span className="ov-kpi-h">High priority</span><span className="ov-kpi-v"><span className="ov-num">{stats.high}</span></span><span className="ov-kpi-f">Groups, weddings, long waits</span></button>
       </section>
-      {!profile.kb?.rooms && !profile.kb?.checkIn && <Notice tone="info" action={{ href: "/settings#answers", label: "Add answers" }}>Add your rooms and policies so replies can answer guests&apos; questions.</Notice>}
+      {!priced && <Notice tone="info" action={{ href: "/settings#rooms", label: "Open hotel setup" }}>Add your rooms, prices and policies. Replies quote and answer from them.</Notice>}
 
       <div className="ev-filters" role="tablist" aria-label="View">
         {([["todo", "To reply", todo.length], ["pipeline", "Pipeline", null], ["all", "All", leads.length], ["results", "Results", null]] as const).map(([id, label, n]) => (
@@ -182,16 +186,6 @@ export default function InboxPage() {
   );
 }
 
-function RateEdit({ rate, onSave }: { rate: number; onSave: (n: number) => void }) {
-  const [v, setV] = useState(rate ? String(rate) : "");
-  useEffect(() => setV(rate ? String(rate) : ""), [rate]);
-  return (
-    <label className="ib-rate">At
-      <span>$<input value={v} inputMode="numeric" onChange={(e) => setV(e.target.value.replace(/\D/g, "").slice(0, 5))} onBlur={() => { const n = Number(v); if (n !== rate) onSave(n); }} placeholder="220" aria-label="Average nightly rate in dollars" /></span>a night
-    </label>
-  );
-}
-
 function LockedCard({ l }: { l: Lead }) {
   return (
     <a href="/billing" className="card" style={{ padding: "18px 20px", display: "flex", gap: 14, alignItems: "center", textDecoration: "none", borderLeft: "4px solid transparent" }}>
@@ -221,14 +215,14 @@ function LeadCard({ l, open, onToggle, profile, api, onUpdate, can, box }: {
       <button type="button" onClick={onToggle} aria-expanded={open} className="ib-head">
         <span className="ib-av" aria-hidden>{l.guestName.charAt(0).toUpperCase()}</span>
         <span className="ib-main">
-          <span className="ib-top"><b>{l.guestName}</b><span className="ib-tag">{TYPE_LABEL[l.type]}</span>{hot && <span className="ib-tag hot">High priority</span>}</span>
+          <span className="ib-top"><b>{l.guestName}</b><span className="ib-tag">{l.intent ? INTENT_LABEL[l.intent as Intent] || TYPE_LABEL[l.type] : TYPE_LABEL[l.type]}</span>{hot && <span className="ib-tag hot">High priority</span>}</span>
           <span className="ib-subj">{l.subject}</span>
-          <span className="ib-meta"><span style={{ color: status.c, fontWeight: 500 }}>{status.t}</span>{facts.map((f) => <span key={f}>· {f}</span>)}
+          <span className="ib-meta"><span style={{ color: status.c, fontWeight: 500 }}>{status.t}</span>{facts.map((f) => <span key={f}>· {f}</span>)}{(l.missing || []).length > 0 && l.state !== "replied" && <span className="ib-miss">· Needs {(l.missing || []).map((m) => MISSING_LABEL[m]?.toLowerCase()).filter(Boolean).join(", ")}</span>}
             {l.ackSentAt && l.state === "needs-reply" && <span className="ib-ok">· Instant reply sent</span>}
             {l.followUpSentAt && <span className="ib-ok">· Follow-up sent</span>}</span>
         </span>
         <span className="ib-right">
-          {l.value ? <b className="ov-num">{money(l.value)}</b> : <span className="ib-dim">—</span>}
+          {l.value ? <b className="ov-num">{fmtMoney(l.value, profile.kb?.currency)}</b> : <span className="ib-dim">—</span>}
           <span className="ib-dim">{STAGES.find((s) => s.id === l.stage)?.label}</span>
         </span>
         <span className="ib-chev" aria-hidden>›</span>
@@ -256,6 +250,15 @@ function CopyBtn({ text }: { text: string }) {
   return <button type="button" aria-live="polite" onClick={async () => { try { await navigator.clipboard?.writeText(text); setDone(true); } catch {} }} style={{ minWidth: 86 }}>{done ? "✓ Copied" : "Copy"}</button>;
 }
 
+/** The guest's message with the words behind each detail highlighted. */
+function marked(text: string, quotes: string[]) {
+  const qs = quotes.map((q) => q.trim()).filter((q) => q.length > 1).sort((a, b) => b.length - a.length);
+  if (!qs.length) return text;
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`(${qs.map(esc).join("|")})`, "gi");
+  return text.split(re).map((part, i) => (i % 2 ? <mark key={i} className="rp-mark">{part}</mark> : part));
+}
+
 const properName = (n: string) => (n && n === n.toUpperCase() ? n.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : n);
 
 function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>; api: (a: string, e?: object) => Promise<unknown>; onUpdate: (p: Partial<Lead>) => void; can: Access; box: Box }) {
@@ -275,7 +278,7 @@ function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile
   const cloudWrite = async (auto = false) => {
     setBusy("cloud"); if (!auto) setNote(null);
     try {
-      const r = (await api("aiDraft", { lead: l, guestText: l.snippet, template: make(v).body, hotel: { ...hotel, name: properName(hotel.name) } })) as { text?: string; error?: string };
+      const r = (await api("aiDraft", { lead: l, guestText: l.thread || l.snippet, template: make(v).body, hotel: { ...hotel, name: properName(hotel.name) } })) as { text?: string; error?: string };
       if (r.text && !(auto && edited.current)) { setBody(r.text); setNote({ t: "Written from the guest's own email. Check it before sending." }); }
       else if (!auto && r.error) setNote({ t: r.error });
     } catch (e) { if (!auto) setNote({ t: (e as Error).message, bad: true }); }
@@ -309,15 +312,17 @@ function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile
       <div className="rp-left">
         <div className="rp-msg">
           <div className="rp-from"><b>{l.guestName}</b><span className="muted">{new Date(l.lastInAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span></div>
-          <p>{l.snippet || "(no text)"}</p>
+          <p>{marked(l.snippet || "(no text)", Object.values(l.quotes || {}).filter(Boolean) as string[])}</p>
         </div>
         {l.type !== "cancellation" && (
           <div className="rp-asked">
-            <span className="rp-k">They asked for</span>
+            <span className="rp-k">From their email</span>
             <div className="rp-chips">
-              {[["Rooms", l.rooms ? String(l.rooms) : ""], ["Nights", l.nights ? String(l.nights) : ""], ["Guests", l.guests ? String(l.guests) : ""], ["Dates", l.arrival ? `${new Date(l.arrival + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}${l.departure ? ` – ${new Date(l.departure + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}` : ""]].map(([k, val]) => (
-                <span key={k} className={val ? "rp-chip" : "rp-chip miss"}>{k}<b>{val || "Not given"}</b></span>
+              {([["Rooms", l.rooms ? String(l.rooms) : "", "rooms"], ["Guests", l.guests ? String(l.guests) : "", "guests"], ["Nights", l.nights ? String(l.nights) : "", "nights"], ["Arrival", l.arrival ? shortDate(l.arrival) : "", "arrival"], ["Check-out", l.departure ? shortDate(l.departure) : "", "departure"]] as const).filter(([, v]) => v).map(([k, val, f]) => (
+                <span key={k} className="rp-chip" title={l.quotes?.[f] ? `"${l.quotes[f]}"` : undefined}>{k}<b>{val}</b></span>
               ))}
+              {(l.missing || []).map((m) => <span key={m} className="rp-chip miss">{MISSING_LABEL[m]}<b>Ask</b></span>)}
+              {!l.rooms && !l.guests && !l.nights && !l.arrival && !(l.missing || []).length && <span className="ib-dim" style={{ fontSize: 12.5 }}>No stay details in this email.</span>}
             </div>
           </div>
         )}

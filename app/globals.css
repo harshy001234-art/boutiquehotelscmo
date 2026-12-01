@@ -1722,3 +1722,28 @@ button.ov-kpi:first-child { border-left: 0; }
 .au-sure { font-size: 12.5px; color: #6b7a7a; }
 @media (max-width: 860px) { .ib-right { display: none; } }
 @media (prefers-reduced-motion: reduce) { .spin, .ib-dot::after { animation: none; } }
+
+/* ===== Hotel setup ===== */
+.hs { display: flex; flex-direction: column; gap: 20px; }
+.hs-top { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.hs-card { padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 90px; }
+.hs-sec { margin: 8px 0 0; font-size: 15px !important; font-weight: 600; color: #0b1f1f; }
+.hs-cur { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #5b6b6b; }
+.shell .hs-cur select.input { width: auto; min-height: 36px; font-size: 13.5px; padding: 0 28px 0 10px; }
+.hs-table { display: flex; flex-direction: column; gap: 6px; }
+.hs-tr { display: grid; grid-template-columns: minmax(0, 1fr) 80px 140px 28px; gap: 8px; align-items: center; }
+.hs-th span { font-size: 12px; color: #6b7a7a; font-weight: 500; }
+.shell .hs-tr .input { min-height: 40px; }
+.hs-money { position: relative; display: block; }
+.hs-money i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); font-style: normal; color: #97a3a3; font-size: 14px; }
+.hs-money .input { padding-left: 30px; width: 100%; box-sizing: border-box; }
+.hs-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.hs-link { border: 0; background: none; padding: 0; cursor: pointer; font: inherit; font-size: 13px; }
+.hs-note { font-size: 12.5px; color: #5b6b6b; }
+.hs-check { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: #3c4f4f; }
+.hs-check input { width: 16px; height: 16px; accent-color: var(--teal); }
+@media (max-width: 1100px) { .hs-top { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .hs-tr { grid-template-columns: minmax(0, 1fr) 60px 100px 24px; } }
+.rp-mark { background: #e3f2ec; color: inherit; border-radius: 3px; padding: 0 2px; box-shadow: inset 0 -1.5px 0 #7fbfa6; }
+.ib-miss { color: #8a5a10; }
+.shell .rp-chip.miss b { color: #8a5a10; }
