@@ -12,7 +12,8 @@ import { BrevoSend, type SendResult } from "@/components/BrevoSend";
 import { useAuth } from "@/lib/auth";
 import { evergreen, upcoming } from "@/lib/calendar";
 import { emailText } from "@/lib/emailHtml";
-import { usePhotos } from "@/lib/photos";
+import { compressImage, newPhoto, usePhotos, type Photo } from "@/lib/photos";
+import { photoUrl } from "@/lib/stays";
 import { isRealUrl, useProfile } from "@/lib/profile";
 import { writeEmail } from "@/lib/writer";
 import { getDefaultDesign, useCampaigns, useGuests } from "@/lib/store";
@@ -36,13 +37,17 @@ function Composer() {
 
   const [occasion, setOccasion] = useState(params.get("occasion") || evName || occasions[0]);
   const [audience, setAudience] = useState(audiences[0]);
-  const [offer, setOffer] = useState(evName ? "Stay the night, late checkout" : "Stay 3 nights, first dinner on us");
+  // Never pre-fill an offer: a made-up promise could go out to every guest.
+  const [offer, setOffer] = useState("");
   const [voice, setVoice] = useState(profile?.voice ?? voices[0]);
   const [subjects, setSubjects] = useState<string[]>([]);
   const [pick, setPick] = useState(0);
   const [content, setContent] = useState<LetterContent | null>(null);
   const [variant, setVariant] = useState(0);
   const [edited, setEdited] = useState(false);
+  /** Any choice the hotel made (design, font, colour, occasion, subject…), so leaving asks to save. */
+  const [touched, setTouched] = useState(false);
+  const designInit = useRef("");
   const [savedSig, setSavedSig] = useState("new");
   const saveRef = useRef<() => Promise<unknown>>(async () => undefined);
   const [design, setDesign] = useState<Design>({ templateId: "willow-letter" });
@@ -58,18 +63,33 @@ function Composer() {
   const [view, setView] = useState<"desktop" | "mobile">("desktop");
   const [draftId, setDraftId] = useState<string | null>(params.get("draft"));
 
+  // Pick the starting design once per link. The profile refreshes in the background; that must not undo a design chosen here.
   useEffect(() => {
     const t = params.get("template");
     if (params.get("draft") && !t) return;
+    if (!t && !profile) return;
+    const key = `${t || ""}|${params.get("font") || ""}|${params.get("draft") || ""}`;
+    if (designInit.current === key) return;
+    designInit.current = key;
     setDesign(t ? { templateId: t, fontId: params.get("font") || undefined } : profile?.design?.templateId ? profile.design : getDefaultDesign());
-  }, [params, profile?.design]);
+  }, [params, profile]);
+  const pickDesign = (d: Design) => { setDesign(d); setTouched(true); setBaked(null); };
+  // Load a draft once. Later refreshes of the list must not overwrite what's being edited.
+  const loadedDraft = useRef("");
   useEffect(() => {
     const id = params.get("draft");
-    const d = id && campaigns.find((c) => c.id === id);
-    if (d) { setOccasion(d.occasion); setAudience(d.audience); setSubjects(d.subjects); setContent(d.content); setPick(Math.max(0, d.subjects.indexOf(d.subject))); setEdited(true); if (d.design) setDesign(d.design); setSavedSig(""); }
+    if (!id || loadedDraft.current === id) return;
+    const d = campaigns.find((c) => c.id === id);
+    if (d) {
+      loadedDraft.current = id; setOccasion(d.occasion); setAudience(d.audience); setSubjects(d.subjects); setContent(d.content); setPick(Math.max(0, d.subjects.indexOf(d.subject))); setEdited(true); if (d.design) setDesign(d.design); setSavedSig(""); }
   }, [params, campaigns]);
+  const writeKey = useRef("");
   useEffect(() => {
     if (!profile || edited || params.get("draft")) return;
+    // Rewrite only when something the writer reads changed, not on every background refresh of the profile.
+    const key = JSON.stringify([profile.name, profile.town, profile.loves, occasion, audience, offer, voice, variant, evName]);
+    if (writeKey.current === key) return;
+    writeKey.current = key;
     const r = writeEmail({ hotel: profile, occasion, audience, offer, voice, event: evInfo && occasion === evName ? evInfo : undefined }, variant);
     setSubjects(r.subjects); setContent(r.content); setPick(0); setBaked(null);
   }, [profile, occasion, audience, offer, voice, variant, edited, params, evInfo, evName]);
@@ -79,7 +99,7 @@ function Composer() {
   }, [picker]);
 
   const sig = JSON.stringify({ occasion, audience, content, design, pick, subjects });
-  const dirty = edited && !!savedSig && savedSig !== sig;
+  const dirty = (edited || touched) && !!savedSig && savedSig !== sig;
   useEffect(() => { if (savedSig === "" && content) setSavedSig(sig); }, [savedSig, sig, content]);
   const guard = useUnsaved(dirty, async () => { try { await saveRef.current(); return true; } catch { return false; } });
   if (!profile || !content) return null;
@@ -123,6 +143,8 @@ function Composer() {
     const rest = campaigns.filter((c) => c.id !== id);
     const now = new Date().toISOString();
     setDraftId(id);
+    // Keep the address pointing at this draft, so a reload or a shared link opens it.
+    if (!sent && params.get("draft") !== id) { const u = new URL(window.location.href); u.searchParams.delete("template"); u.searchParams.delete("font"); u.searchParams.set("draft", id); window.history.replaceState(window.history.state, "", u.toString()); designInit.current = `||${id}`; loadedDraft.current = id; }
     return saveCampaigns([...rest, { id, occasion, audience, subject: letter.subject, subjects, content: letter, design, savedAt: now,
       ...(sent ? { status: sent.scheduled ? "scheduled" : "sent", sentAt: sent.at ?? now, brevoId: sent.campaignId, recipients: sent.count, via: sent.mode } : { status: "draft" as const }) }])
       .then((ok) => { if (!sent && !ok) throw new Error("Couldn't save the draft. Check your connection and try again."); setSavedSig(JSON.stringify({ occasion, audience, content, design, pick, subjects })); return ok; });
@@ -171,16 +193,16 @@ function Composer() {
             {tab === "write" && (
               <>
                 <Group title="What is this email for?">
-                  <label className="field">Occasion<select className="input" value={occasion} onChange={(e) => setOccasion(e.target.value)}>{occasions.map((o) => <option key={o}>{o}</option>)}</select></label>
-                  <label className="field">Send to<select className="input" value={audience} onChange={(e) => setAudience(e.target.value)}>{audiences.map((a) => <option key={a}>{a}</option>)}</select></label>
-                  <label className="field">Offer or news <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>optional</span><textarea className="input" rows={2} value={offer} onChange={(e) => setOffer(e.target.value)} placeholder="e.g. Stay 3 nights, dinner on us" /></label>
-                  <label className="field">Voice<select className="input" value={voice} onChange={(e) => setVoice(e.target.value)}>{voices.map((v) => <option key={v}>{v}</option>)}</select></label>
+                  <label className="field">Occasion<select className="input" value={occasion} onChange={(e) => { setOccasion(e.target.value); setTouched(true); }}>{occasions.map((o) => <option key={o}>{o}</option>)}</select></label>
+                  <label className="field">Written for<select className="input" value={audience} onChange={(e) => { setAudience(e.target.value); setTouched(true); }}>{audiences.map((a) => <option key={a}>{a}</option>)}</select><span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Sets the tone. You choose who gets it when you send.</span></label>
+                  <label className="field">Offer or news <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>optional</span><textarea className="input" rows={2} value={offer} onChange={(e) => { setOffer(e.target.value); setTouched(true); }} placeholder="Only what you really offer, e.g. 15% off two nights booked direct" /></label>
+                  <label className="field">Voice<select className="input" value={voice} onChange={(e) => { setVoice(e.target.value); setTouched(true); }}>{voices.map((v) => <option key={v}>{v}</option>)}</select></label>
                   {err && <p className="error" role="alert">{err}</p>}
-                  <button type="button" className="btn btn-o" onClick={write} disabled={busy}>{busy ? "Writing…" : "✦ Write a new version"}</button>
+                  <button type="button" className="btn btn-o" onClick={write} disabled={busy}>{busy ? "Writing…" : "Write a new version"}</button>
                 </Group>
                 <Group title="Subject line" hint="Pick one. Under 50 characters reads best on phones.">
                   {shownSubjects.map((sub, i) => (
-                    <button key={i} type="button" onClick={() => setPick(i)} aria-pressed={i === pick} className="subject-opt">
+                    <button key={i} type="button" onClick={() => { setPick(i); setTouched(true); }} aria-pressed={i === pick} className="subject-opt">
                       <span className="subject-radio" aria-hidden />
                       <span style={{ flex: 1 }}>{sub}</span>
                       <span className="muted" style={{ fontSize: 12, color: sub.length > 50 ? "#9b1c1c" : undefined }}>{sub.length}</span>
@@ -204,16 +226,17 @@ function Composer() {
                   </div>
                 </Group>
                 <Group title="Font and colour">
-                  <select className="input" aria-label="Font" value={design.fontId ?? t.font} onChange={(e) => { setDesign({ ...design, fontId: e.target.value === t.font ? undefined : e.target.value }); setBaked(null); }}>
+                  <select className="input" aria-label="Font" value={design.fontId ?? t.font} onChange={(e) => pickDesign({ ...design, fontId: e.target.value === t.font ? undefined : e.target.value })}>
                     {fonts.map((f) => <option key={f.id} value={f.id}>{f.name}{f.id === t.font ? " (design default)" : ""}</option>)}
                   </select>
                   <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, cursor: "pointer" }}>
-                    <input type="checkbox" checked={!!accent} onChange={(e) => { setDesign({ ...design, accent: e.target.checked ? profile.color : undefined }); setBaked(null); }} style={{ width: 18, height: 18, accentColor: "#001f1f" }} />
+                    <input type="checkbox" checked={!!accent} onChange={(e) => pickDesign({ ...design, accent: e.target.checked ? profile.color : undefined })} style={{ width: 18, height: 18, accentColor: "#001f1f" }} />
                     Use my brand colour <span style={{ width: 18, height: 18, borderRadius: "50%", background: profile.color }} />
                   </label>
                 </Group>
                 <Group title="Photos" hint={`Up to 4. This design shows ${photoSlots(t)}.`}>
                   <PhotoEditor photos={photos} onChange={editPhotos} />
+                  <HotelPhotos have={photos} onAdd={(p) => { editPhotos([...photos, p].slice(-4)); flash("Photo added from your hotel page."); }} getToken={getToken} />
                 </Group>
                 <button type="button" className="btn" onClick={() => setTab("text")}>Next: check the text →</button>
               </>
@@ -295,8 +318,8 @@ function Composer() {
         <div className="gallery-overlay" role="dialog" aria-modal="true" aria-label="Choose a design">
           <div className="container" style={{ padding: "20px 24px 60px" }}>
             <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}><button type="button" className="btn btn-o btn-sm" onClick={() => setPicker(false)} style={{ border: "1.5px solid var(--ink)" }}>Close ✕</button></div>
-            <TemplateStudio variant="app" brand={profile} photos={photos} onPhotos={editPhotos} initialId={t.id} onClose={() => setPicker(false)}
-              onUse={(nt, f) => { setDesign({ ...design, templateId: nt.id, fontId: f }); setBaked(null); setPicker(false); }} />
+            <TemplateStudio variant="app" brand={profile} photos={photos} onPhotos={editPhotos} initialId={t.id} initialFont={design.fontId} currentId={t.id} currentFont={design.fontId} useLabel="Use for this email" onClose={() => setPicker(false)}
+              onUse={(nt, f) => { pickDesign({ ...design, templateId: nt.id, fontId: f }); setPicker(false); flash(`${nt.name} is set for this email. Save the draft to keep it.`); }} />
           </div>
         </div>
       )}
@@ -305,6 +328,52 @@ function Composer() {
 }
 
 type Tab = "write" | "design" | "text" | "send";
+
+/** The hotel already has photos on its hotel page: offer them here instead of asking for new uploads. */
+function HotelPhotos({ have, onAdd, getToken }: { have: Photo[]; onAdd: (p: Photo) => void; getToken: () => Promise<string | null | undefined> }) {
+  const [list, setList] = useState<{ id: string; url: string; alt: string }[] | null>(null);
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const [added, setAdded] = useState<string[]>([]);
+  useEffect(() => {
+    let on = true;
+    (async () => {
+      try {
+        const r = await fetch("/api/stays", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "get", idToken: await getToken() }) });
+        const d = await r.json();
+        const l = d.listing as { slug?: string; photos?: { id: string; v: number; alt?: string }[] } | undefined;
+        if (on) setList(l?.slug ? (l.photos || []).map((p) => ({ id: p.id, url: photoUrl(l.slug!, p), alt: p.alt || "" })) : []);
+      } catch { if (on) setList([]); }
+    })();
+    return () => { on = false; };
+  }, [getToken]);
+  if (!list || !list.length) return null;
+  const add = async (p: { id: string; url: string }) => {
+    if (have.length >= 4) { setErr("You have 4 photos. Remove one to add another."); return; }
+    setBusy(p.id); setErr("");
+    try {
+      const b = await (await fetch(p.url)).blob();
+      onAdd(newPhoto(await compressImage(new File([b], `${p.id}.jpg`, { type: b.type || "image/jpeg" }))));
+      setAdded((a) => [...a, p.id]);
+    } catch { setErr("Couldn't add that photo. Try another one."); }
+    setBusy("");
+  };
+  return (
+    <div className="hph">
+      <span className="hph-t">From your hotel page</span>
+      <div className="hph-g">
+        {list.slice(0, 8).map((p) => (
+          <button key={p.id} type="button" className={added.includes(p.id) ? "hph-p on" : "hph-p"} onClick={() => add(p)} disabled={!!busy || added.includes(p.id)} aria-label={added.includes(p.id) ? `Added: ${p.alt || "hotel photo"}` : `Add ${p.alt || "this hotel photo"} to the email`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={p.url} alt="" loading="lazy" />
+            {busy === p.id ? <span className="hph-s">…</span> : added.includes(p.id) ? <span className="hph-s">✓</span> : <span className="hph-s add">+</span>}
+          </button>
+        ))}
+      </div>
+      {err && <p className="error" role="alert" style={{ margin: 0 }}>{err}</p>}
+    </div>
+  );
+}
 
 function Group({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (

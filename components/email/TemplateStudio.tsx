@@ -9,17 +9,18 @@ import { TextEditor } from "./TextEditor";
 import { PhotoEditor } from "./PhotoEditor";
 import { TemplateEmail } from "./TemplateEmail";
 
-export function TemplateThumb({ t, photos, fontId, brand, active, onClick, width = 150, hideName }: { t: Template; photos?: Photo[]; fontId?: string; brand?: HotelBrand; active?: boolean; onClick?: () => void; width?: number; hideName?: boolean }) {
+export function TemplateThumb({ t, photos, fontId, brand, active, inUse, onClick, width = 150, hideName }: { t: Template; photos?: Photo[]; fontId?: string; brand?: HotelBrand; active?: boolean; inUse?: boolean; onClick?: () => void; width?: number; hideName?: boolean }) {
   const s = sampleFor(t, brand);
   const scale = width / 600;
   return (
-    <button type="button" onClick={onClick} aria-pressed={active} aria-label={`${t.name} design`} data-template={t.id}
+    <button type="button" onClick={onClick} aria-pressed={active} aria-label={`${t.name} design${inUse ? ", in use" : ""}`} data-template={t.id} className="tpl-thumb"
       style={{ flex: "none", width, border: 0, background: "none", padding: 0, cursor: "pointer", display: "flex", flexDirection: "column", gap: 8, textAlign: "left", font: "inherit", color: "var(--ink)" }}>
       <span style={{ display: "block", width, height: width * 1.42, borderRadius: 14, overflow: "hidden", background: t.p.page, boxShadow: active ? "0 0 0 2px #f7f6f2, 0 0 0 4px #001f1f" : "0 1px 2px rgba(0,0,0,.06), 0 6px 18px rgba(0,31,31,.08)", transition: "box-shadow .2s, transform .25s", transform: active ? "translateY(-3px)" : "none", position: "relative" }}>
         <span style={{ position: "absolute", top: 0, left: 0, width: 600, transform: `scale(${scale})`, transformOrigin: "top left", pointerEvents: "none" }} aria-hidden>
           <TemplateEmail t={t} c={s.content} brand={s.brand} photos={photos} fontId={fontId} uid={`th-${t.id}`} />
         </span>
       </span>
+      {inUse && <span className="tpl-inuse" aria-hidden>In use</span>}
       {!hideName && <span style={{ fontSize: 13, fontWeight: active ? 600 : 500, paddingLeft: 2 }}>{t.name}</span>}
     </button>
   );
@@ -31,14 +32,20 @@ type StudioProps = {
   photos?: Photo[];
   onPhotos?: (p: Photo[]) => void;
   initialId?: string;
-  onUse: (t: Template, fontId?: string, content?: LetterContent) => void;
+  initialFont?: string;
+  /** The design the hotel uses now: marked "In use", and its button says so. */
+  currentId?: string;
+  currentFont?: string;
+  onUse: (t: Template, fontId?: string, content?: LetterContent) => void | Promise<unknown>;
+  useLabel?: string;
   onClose?: () => void;
 };
 
-export function TemplateStudio({ variant, brand, photos: extPhotos, onPhotos, initialId, onUse, onClose }: StudioProps) {
+export function TemplateStudio({ variant, brand, photos: extPhotos, onPhotos, initialId, initialFont, currentId, currentFont, onUse, useLabel, onClose }: StudioProps) {
   const [cat, setCat] = useState<(typeof categories)[number]>("All");
-  const [id, setId] = useState(initialId ?? templates[0].id);
-  const [fontId, setFontId] = useState<string | undefined>();
+  const [id, setId] = useState(initialId && templateById(initialId)?.id === initialId ? initialId : templates[0].id);
+  const [fontId, setFontId] = useState<string | undefined>(initialFont);
+  const [using, setUsing] = useState<"" | "busy" | "error">("");
   const [view, setView] = useState<"desktop" | "mobile">("desktop");
   const [localPhotos, setLocalPhotos] = useState<Photo[]>([]);
   const photos = extPhotos ?? localPhotos;
@@ -62,7 +69,11 @@ export function TemplateStudio({ variant, brand, photos: extPhotos, onPhotos, in
     if (top < 0) previewTop.current?.parentElement?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [id]);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); if (e.key === "Escape") onClose?.(); };
+    const k = (e: KeyboardEvent) => {
+      // Arrow keys belong to the field you're typing in, not the design picker.
+      if ((e.target as HTMLElement)?.closest?.("input,textarea,select,[contenteditable=true]")) return;
+      if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); if (e.key === "Escape") onClose?.();
+    };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   });
@@ -81,7 +92,7 @@ export function TemplateStudio({ variant, brand, photos: extPhotos, onPhotos, in
       </div>
 
       <div ref={strip} className="thumb-strip" style={{ display: "flex", gap: 16, overflowX: "auto", padding: "8px 4px 12px", scrollSnapType: "x proximity" }}>
-        {list.map((x) => <div key={x.id} style={{ scrollSnapAlign: "center", flex: "none" }}><TemplateThumb t={x} photos={photos} brand={brand} active={x.id === id} onClick={() => { setId(x.id); setFontId(undefined); }} /></div>)}
+        {list.map((x) => <div key={x.id} style={{ scrollSnapAlign: "center", flex: "none" }}><TemplateThumb t={x} photos={photos} brand={brand} active={x.id === id} inUse={x.id === currentId} onClick={() => { setId(x.id); setFontId(x.id === currentId ? currentFont : undefined); }} /></div>)}
       </div>
 
       <div className="studio-grid" style={{ display: "grid", gridTemplateColumns: "minmax(0,1.5fr) minmax(300px,1fr)", gap: 24, alignItems: "start" }}>
@@ -109,7 +120,7 @@ export function TemplateStudio({ variant, brand, photos: extPhotos, onPhotos, in
                 <button type="button" className="icon-btn" aria-label="Next design" onClick={() => go(1)} style={{ border: "1px solid #e6e2d8", borderRadius: "50%", width: 36, height: 36 }}>→</button>
               </span>
             </div>
-            <h3 style={{ fontSize: 26, lineHeight: 1.1, fontWeight: 500 }}>{t.name}</h3>
+            <h3 style={{ fontSize: 26, lineHeight: 1.1, fontWeight: 500, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>{t.name}{t.id === currentId && <span className="tpl-inuse static">In use</span>}</h3>
             <p className="muted" style={{ fontSize: 15 }}>{t.mood}</p>
             <div style={{ display: "flex", gap: 6 }} aria-label="Colours">{[t.p.accent, t.p.ink, t.p.paper, t.p.soft, t.p.far].map((c, i) => <span key={i} style={{ width: 22, height: 22, borderRadius: "50%", background: c, boxShadow: "inset 0 0 0 1px rgba(0,0,0,.1)" }} />)}</div>
           </div>
@@ -129,14 +140,22 @@ export function TemplateStudio({ variant, brand, photos: extPhotos, onPhotos, in
             <PhotoEditor photos={photos} onChange={setPhotos} hint={variant === "landing" ? "See the design with your own hotel. Your photo stays in this browser." : undefined} />
           </div>
 
-          <div className="card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 12 }}>
+          {variant === "landing" && <div className="card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 12 }}>
             <button type="button" onClick={() => setEditOpen((o) => !o)} aria-expanded={editOpen} style={{ border: 0, background: "none", padding: 0, cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", font: "inherit", color: "var(--ink)" }}>
               <span className="label">Edit the text</span><span style={{ fontSize: 18, transform: editOpen ? "rotate(45deg)" : "none", transition: "transform .2s" }}>+</span>
             </button>
             {editOpen && <TextEditor c={s.content} onChange={(c) => setEdits({ ...edits, [t.id]: c })} onReset={edits[t.id] ? () => { const n = { ...edits }; delete n[t.id]; setEdits(n); } : undefined} />}
-          </div>
+          </div>}
+          {variant === "app" && <p className="muted" style={{ fontSize: 13, margin: 0 }}>The sample text is only a preview. You write the real email in the next step.</p>}
 
-          <button type="button" className="btn" style={{ minHeight: variant === "landing" ? 54 : 46 }} onClick={() => onUse(t, fontId, edits[t.id])}>{variant === "landing" ? "Start free with this design" : "Use this design"} →</button>
+          <button type="button" className="btn" style={{ minHeight: variant === "landing" ? 54 : 46 }} disabled={using === "busy"} aria-busy={using === "busy"}
+            onClick={async () => {
+              setUsing("busy");
+              try { await onUse(t, fontId, edits[t.id]); setUsing(""); } catch { setUsing("error"); }
+            }}>
+            {using === "busy" ? "Saving…" : variant === "landing" ? "Start free with this design →" : useLabel ?? (t.id === currentId && (fontId ?? undefined) === (currentFont ?? undefined) ? "Write an email with it →" : "Use this design →")}
+          </button>
+          {using === "error" && <p className="error" role="alert" style={{ margin: 0 }}>Couldn&apos;t save your design. Check your connection and try again.</p>}
         </aside>
       </div>
     </div>

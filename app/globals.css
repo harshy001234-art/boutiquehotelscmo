@@ -2383,3 +2383,32 @@ button.ov-kpi:first-child { border-left: 0; }
 @media (max-width: 640px) { .cp-row { grid-template-columns: minmax(0, 1fr); } .cp .seg-tabs a { min-height: 44px; height: auto; } }
 @media (max-width: 640px) { .cp-nums { justify-content: flex-start; } .cp-nums span { align-items: flex-start; } .cp .seg-tabs a.chip-btn { min-height: 44px !important; } }
 @media (max-width: 640px) { .cp-err button, .cp-next-h .ov-link-hit { min-height: 44px; } }
+
+/* Designs: the design in use */
+.tpl-thumb { position: relative; }
+.tpl-thumb:focus-visible { outline: 2px solid var(--teal); outline-offset: 4px; border-radius: 14px; }
+.tpl-inuse { position: absolute; top: 8px; left: 8px; z-index: 1; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; background: #003d3d; color: #fff; font: 600 11px var(--sans); letter-spacing: .02em; box-shadow: 0 2px 8px rgba(0,31,31,.25); }
+.tpl-inuse.static { position: static; box-shadow: none; height: 24px; font-size: 12px; }
+.jr-acts { display: inline-flex; gap: 6px; }
+.jr-acts .ov-ghost { cursor: pointer; font-family: var(--sans); }
+.jr-bar .hp-allsaved { min-height: 36px; }
+/* Hotel page photos inside the email writer */
+.hph { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.hph-t { font-size: 12.5px; font-weight: 500; color: #5a6969; }
+.hph-g { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.hph-p { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: #f1efe9; cursor: pointer; transition: transform .15s ease-out, box-shadow .15s ease-out; }
+.hph-p img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hph-p:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 0 0 2px var(--teal); }
+.hph-p:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.hph-p:disabled { cursor: default; }
+.hph-p.on { box-shadow: 0 0 0 2px var(--teal); }
+.hph-s { position: absolute; right: 4px; bottom: 4px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--teal); color: #fff; font: 600 13px var(--sans); }
+.hph-s.add { background: rgba(255,255,255,.92); color: #0b1f1f; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+
+/* Email writer polish */
+.shell .subject-opt[aria-pressed="true"] { background: #f1f7f5; border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal) inset; }
+.shell .subject-opt:focus-visible, .shell .composer-tab:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .shell .composer-tab, .shell .composer-side .btn, .shell .composer-preview .chip-btn, .shell .gallery-overlay .chip-btn, .shell .chips .chip-btn-dark, .shell .chip-btn.chip-dark { min-height: 44px; }
+  .shell .composer-tab { padding: 0 8px; }
+}

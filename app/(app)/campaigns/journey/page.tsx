@@ -26,6 +26,8 @@ export default function JourneyPage() {
   const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [toast, setToast] = useState<{ t: string; undo?: () => void } | null>(null);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 6000); return () => clearTimeout(t); }, [toast]);
   const { billing } = useBilling();
   const plan = billing?.enabled ? billing.plan : "pro";
   const [base, setBase] = useState("");
@@ -104,7 +106,8 @@ export default function JourneyPage() {
         })}
         <div className="jr-bar">
           <span className="jr-note">{dirty ? <span className="sv-dirty"><i aria-hidden />Unsaved changes</span> : msg ? <span className={msg.bad ? "jr-bad" : "jr-ok"} role="status">{msg.t}</span> : inbox?.email ? `Sent from ${inbox.email}` : `Replies go to ${profile.replyEmail || user?.email}`}</span>
-          <button className="btn btn-sm" onClick={save} disabled={busy || !dirty}>{busy ? "Saving…" : dirty ? "Save changes" : "Saved"}</button>
+          {dirty || busy ? <button className="btn btn-sm btn-teal" onClick={save} disabled={busy}>{busy ? "Saving…" : "Save changes"}</button>
+            : <span className="hp-allsaved"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12l5 5 9-10" /></svg>All changes saved</span>}
         </div>
       </section>
 
@@ -134,9 +137,10 @@ export default function JourneyPage() {
                       <td>{st.paused ? "Paused" : nx ? `${STEP_INFO[nx.id].title.split(" ")[0]} · ${short(nx.date)}` : st.arrival ? (anyOn ? "All sent" : "Switch on above") : "Needs dates"}</td>
                       <td>{sent.length ? sent.map((s) => STEP_INFO[s].title.split(" ")[0]).join(", ") : "–"}</td>
                       <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                        <button className="auth-link" style={{ fontSize: 13 }} onClick={() => saveStays(stays.map((x) => (x.id === st.id ? { ...x, paused: !x.paused } : x)))}>{st.paused ? "Resume" : "Pause"}</button>
-                        {" · "}
-                        <button className="auth-link" style={{ fontSize: 13 }} onClick={() => saveStays(stays.filter((x) => x.id !== st.id))}>Remove</button>
+                        <span className="jr-acts">
+                          <button type="button" className="ov-ghost" onClick={() => saveStays(stays.map((x) => (x.id === st.id ? { ...x, paused: !x.paused } : x)))} aria-label={`${st.paused ? "Resume" : "Pause"} emails for ${st.guestName}`}>{st.paused ? "Resume" : "Pause"}</button>
+                          <button type="button" className="ov-ghost cp-del" onClick={() => { const before = stays; saveStays(stays.filter((x) => x.id !== st.id)); setToast({ t: `${st.guestName}'s stay removed`, undo: () => saveStays(before) }); }} aria-label={`Remove ${st.guestName}'s stay`}>Remove</button>
+                        </span>
                       </td>
                     </tr>
                   );
@@ -147,6 +151,7 @@ export default function JourneyPage() {
         )}
         {anyOn && upcoming.some((s) => s.arrival && stepDate("welcome", s, j)) && <span className="muted" style={{ fontSize: 12 }}>Emails go out once, on their day. A stay added late only gets the emails that are still on time.</span>}
       </section>
+      {toast && <div className="hd-toast" role="status" aria-live="polite"><span>{toast.t}</span>{toast.undo && <button type="button" onClick={() => { toast.undo?.(); setToast(null); }}>Undo</button>}<button type="button" className="hd-toast-x" onClick={() => setToast(null)} aria-label="Dismiss">×</button></div>}
     </div>
   );
 }

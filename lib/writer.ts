@@ -122,8 +122,10 @@ export function writeEmail(b: Brief, variant = 0): { subjects: string[]; content
   const e = list[variant % list.length];
   const loves = realLoves(b.hotel.loves).split(/[,;\n]/).map((s) => s.trim()).filter(Boolean);
   const town = cap((b.hotel.town || "town").split(",")[0].trim());
-  const love = (loves[(variant) % Math.max(loves.length, 1)] ?? "the view").replace(/^./, (c) => c.toLowerCase());
-  const fill = (s: string) => s.replace(/\{occ\}/g, b.occasion.trim()).replace(/\{hotel\}/g, b.hotel.name || "our hotel").replace(/\{town\}/g, town).replace(/\{love\}/g, love).replace(/\{when\}/g, b.event?.when || "").replace(/\{venue\}/g, b.event?.venue || "the venue");
+  // Without the hotel's own words we say nothing specific: "a quiet room" fits every sentence and makes no claim.
+  const mine = loves[variant % Math.max(loves.length, 1)]?.replace(/^(the|a|an|our)\s+/i, "").replace(/^./, (c) => c.toLowerCase());
+  const love = mine ?? "a quiet room";
+  const fill = (s: string) => s.replace(/\{occ\}/g, b.occasion.trim()).replace(/\{hotel\}/g, b.hotel.name || "our hotel").replace(/\{town\}/g, town).replace(/\b([Tt])he \{love\}/g, (_m, t) => (mine ? `${t}he ${mine}` : t === "T" ? "A quiet room" : "a quiet room")).replace(/\{love\}/g, love).replace(/\{when\}/g, b.event?.when || "").replace(/\{venue\}/g, b.event?.venue || "the venue");
   const tone = (s: string) => (b.voice === "Refined and formal" ? formal(fill(s)) : fill(s));
   const offer = b.offer.trim();
   const extra = audienceLine[b.audience];
