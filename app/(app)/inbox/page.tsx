@@ -460,50 +460,62 @@ function Connect({ api, profileRate, onRate, onConnected }: { api: (a: string, e
     } catch (e2) { setErr((e2 as Error).message); }
     setBusy(false);
   };
+  // Pick the provider from the address when it is obvious.
+  const onEmail = (v: string) => {
+    setEmail(v);
+    const dom = v.split("@")[1]?.toLowerCase() || "";
+    if (/^(gmail|googlemail)\.com$/.test(dom)) setProvider("imap.gmail.com");
+    else if (/^(outlook|hotmail|live|msn)\.[a-z.]+$/.test(dom)) setProvider("outlook");
+  };
   return (
-    <div className="container connect-grid" style={{ padding: "40px 24px 80px" }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-        <span className="badge" style={{ paddingRight: 12 }}>Booking recovery</span>
-        <h1 style={{ fontSize: "clamp(36px,4vw,52px)", lineHeight: 1 }}>How many bookings are waiting in your inbox?</h1>
-        <p className="lead">Connect your reservations inbox and we&apos;ll find guest enquiries from the last 30 to 90 days, show which ones never got a reply or a follow-up, and draft the replies for you.</p>
-        <ul style={{ display: "grid", gap: 10, padding: 0, listStyle: "none", fontSize: 15 }}>
-          {["Finds room, wedding, group and corporate enquiries", "Flags guests still waiting and quotes that went quiet", "Estimates what each enquiry is worth at your rate", "Drafts replies you check and send from your own address"].map((t) => <li key={t}>✓ {t}</li>)}
-        </ul>
-        <p className="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>We read your inbox only when you press Check inbox. We keep the enquiries we find (guest name, email, dates and a short excerpt), not your mailbox. Nothing is ever sent unless you press Send. Your password is stored encrypted, and you can disconnect at any time.</p>
-      </div>
-      <form onSubmit={submit} className="card" style={{ padding: 26, display: "flex", flexDirection: "column", gap: 14 }}>
-        <h2 style={{ fontSize: 22 }}>Connect your inbox</h2>
-        <label className="field"><span>Email provider</span>
-          <select className="input" value={provider} onChange={(e) => setProvider(e.target.value)}>{PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
-        </label>
-        {provider === "outlook" ? (
-          outlook === false
-            ? <p className="notice">Outlook and Microsoft 365 sign-in is being switched on. Please use a Gmail or Google Workspace mailbox for now.</p>
-            : <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, background: "#faf9f5", padding: 12, borderRadius: 12 }}>You&apos;ll sign in with Microsoft and approve reading and sending mail for this mailbox. No password is shared with us, and you can remove access any time.</p>
-        ) : <>
-        <label className="field"><span>Reservations email address</span><input className="input" type="email" required autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="reservations@yourhotel.com" /></label>
-        <label className="field"><span>{provider === "imap.gmail.com" || provider === "imap.mail.yahoo.com" || provider === "imap.mail.me.com" ? "App password" : "Email password"}</span>
-          <input className="input" type="password" required autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={provider === "imap.gmail.com" ? "16-letter app password" : ""} />
-        </label>
-        </>}
-        {gmail && (
-          <div className="muted" style={{ fontSize: 13, lineHeight: 1.55, background: "#faf9f5", padding: 12, borderRadius: 12, display: "flex", flexDirection: "column", gap: 6 }}>
-            <span>Gmail needs an <b>app password</b> (a 16-letter code from Google), not your normal password:</span>
-            <GmailSteps password={password} />
-            <AdminHelp kind="apppw" />
+    <div className="ic">
+      <PageHeader kicker="Inbox" title="Connect your inbox" status="Find enquiries that never got a reply. We draft the replies, you press Send." />
+      <div className="ic-grid">
+        <form onSubmit={submit} className="card ic-form">
+          <label className="field">Reservations email<input className="input" type="email" required autoComplete="off" value={email} onChange={(e) => onEmail(e.target.value)} placeholder="reservations@yourhotel.com" /></label>
+          <div className="field">Provider
+            <div className="ic-prov" role="radiogroup" aria-label="Email provider">
+              {PROVIDERS.map((p) => <button key={p.id} type="button" role="radio" aria-checked={provider === p.id} className="ic-opt" onClick={() => setProvider(p.id)}>{p.id === "outlook" ? "Outlook / Microsoft 365" : "Gmail / Google Workspace"}</button>)}
+            </div>
           </div>
-        )}
-        {provider === "other" && <>
-          <label className="field"><span>IMAP server</span><input className="input" required value={host} onChange={(e) => setHost(e.target.value)} placeholder="imap.yourhost.com" /></label>
-          <label className="field"><span>SMTP server (for sending)</span><input className="input" value={smtp} onChange={(e) => setSmtp(e.target.value)} placeholder="smtp.yourhost.com" /></label>
-        </>}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-          <label className="field"><span>Average nightly rate ($)</span><input className="input" inputMode="numeric" value={rate} onChange={(e) => setRate(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder="220" /></label>
-          <label className="field"><span>Look back</span><select className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}><option value={30}>30 days</option><option value={60}>60 days</option><option value={90}>90 days</option></select></label>
-        </div>
-        <button className="btn" disabled={busy || (provider === "outlook" && outlook === false)} style={{ minHeight: 50 }}>{busy ? "Connecting…" : provider === "outlook" ? "Sign in with Microsoft" : "Connect and check inbox"}</button>
-        {err && <p className="error" role="alert">{err}</p>}
-      </form>
+          {provider === "outlook" ? (
+            outlook === false
+              ? <p className="ic-note warn">Outlook sign-in is being switched on. Use a Gmail or Google Workspace mailbox for now.</p>
+              : <p className="ic-note">You sign in with Microsoft. No password is shared with us.</p>
+          ) : (
+            <label className="field"><span className="ic-lab">App password{gmail && <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer" className="ov-link">Create one ↗</a>}</span>
+              <input className="input" type="password" required autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={gmail ? "16 letters from Google" : ""} />
+              {gmail && password && password.replace(/\s+/g, "").length !== 16 && <span className="ic-hint bad">App passwords are 16 letters. This one has {password.replace(/\s+/g, "").length}.</span>}
+              {gmail && password.replace(/\s+/g, "").length === 16 && <span className="ic-hint ok">Looks right.</span>}
+            </label>
+          )}
+          {gmail && (
+            <details className="ic-help">
+              <summary>How do I get an app password?</summary>
+              <div><GmailSteps password={password} /><AdminHelp kind="apppw" /></div>
+            </details>
+          )}
+          {provider === "other" && <div className="hp-grid">
+            <label className="field">IMAP server<input className="input" required value={host} onChange={(e) => setHost(e.target.value)} placeholder="imap.yourhost.com" /></label>
+            <label className="field">SMTP server<input className="input" value={smtp} onChange={(e) => setSmtp(e.target.value)} placeholder="smtp.yourhost.com" /></label>
+          </div>}
+          <div className="hp-grid">
+            <label className="field">Average nightly rate <span className="hp-opt">Optional</span><span className="hp-money"><span aria-hidden>$</span><input className="input" inputMode="numeric" value={rate} onChange={(e) => setRate(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder="220" /></span></label>
+            <label className="field">Look back<select className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}><option value={30}>30 days</option><option value={60}>60 days</option><option value={90}>90 days</option></select></label>
+          </div>
+          <button className="btn btn-teal" disabled={busy || (provider === "outlook" && outlook === false)}>{busy ? "Connecting…" : provider === "outlook" ? "Sign in with Microsoft" : "Connect inbox"}</button>
+          {err && <p className="error" role="alert" style={{ margin: 0 }}>{err}</p>}
+        </form>
+        <aside className="card ic-side">
+          <h2>What you get</h2>
+          <ul>
+            <li><b>Missed enquiries</b><span>Room, group and wedding requests that never got a reply</span></li>
+            <li><b>What they are worth</b><span>Estimated at your nightly rate</span></li>
+            <li><b>Replies drafted</b><span>Check them and send from your own address</span></li>
+          </ul>
+          <p className="ic-priv"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>We only read when you press Check. Nothing is sent without you. Disconnect any time.</p>
+        </aside>
+      </div>
     </div>
   );
 }

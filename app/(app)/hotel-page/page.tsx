@@ -75,139 +75,123 @@ export default function HotelPageEditor() {
   const live = l.published && l.slug;
   const states = [...FOCUS_STATES.map((c) => STATES.find(([x]) => x === c)!), ...STATES.filter(([c]) => !FOCUS_STATES.includes(c))];
 
+  const nOpt = (l.highlights || []).filter(Boolean).length + Object.values(l.sections || {}).filter(Boolean).length + (l.nearby || []).length + (l.faqs || []).length;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 980 }}>
-      <PageHeader kicker="Hotel page" title="Get found by travelers"
-        status={<>A free page for <b>{l.name || "your hotel"}</b> on boutiquehotelscmo.com/stays. Travelers book on your site or send an enquiry to your Inbox.</>}
-        actions={<><span className="pill" style={{ background: live ? "#e6f2ec" : "#f0eee8", color: live ? "#1e7a46" : "var(--slate)", fontSize: 13, fontWeight: 500 }}>{live ? "● Live" : "Not published"}</span>
-          {live && <a href={`/stays/hotel/${l.slug}`} target="_blank" rel="noopener noreferrer" className="btn">View page ↗</a>}</>} />
+    <div className="hp">
+      <PageHeader kicker="Hotel page" title={l.name || "Your hotel"}
+        status={<span className="hp-status"><span className={live ? "hp-live on" : "hp-live"}><i />{live ? "Live" : "Not published"}</span>{live && <span className="hp-url">boutiquehotelscmo.com/stays/hotel/{l.slug}</span>}</span>}
+        actions={live ? <a href={`/stays/hotel/${l.slug}`} target="_blank" rel="noopener noreferrer" className="btn btn-o btn-sm">View page ↗</a> : undefined} />
 
-
-      <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
-        <h2 style={{ fontSize: 20 }}>The basics</h2>
-        <div className="grid-2" style={{ gap: 12 }}>
+      <section className="card hp-card">
+        <div className="hp-h"><h2>Basics</h2><p>What travellers see first.</p></div>
+        <div className="hp-grid">
           <label className="field">Hotel name<input className="input" value={l.name || ""} onChange={(e) => set({ name: e.target.value })} /></label>
           <label className="field">Town<input className="input" value={l.town || ""} onChange={(e) => set({ town: e.target.value })} placeholder="Stowe" /></label>
-        </div>
-        <div className="grid-2" style={{ gap: 12 }}>
           <label className="field">Country<select className="input" value={l.country || "US"} onChange={(e) => set({ country: e.target.value, ...(e.target.value !== "US" ? { state: "" } : {}) })}>{COUNTRIES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></label>
           {(l.country || "US") === "US"
             ? <label className="field">State<select className="input" value={l.state || ""} onChange={(e) => set({ state: e.target.value })}><option value="">Choose…</option>{states.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></label>
-            : <span />}
-        </div>
-        <div className="grid-2" style={{ gap: 12 }}>
-          <label className="field">Area <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Optional, e.g. Hudson Valley, Tuscany, Goa</span><input className="input" value={l.area || ""} onChange={(e) => set({ area: e.target.value })} /></label>
-        </div>
-        <label className="field">One line about your hotel<input className="input" maxLength={120} value={l.tagline || ""} onChange={(e) => set({ tagline: e.target.value })} placeholder="A 12-room lodge at the foot of Mount Mansfield" /></label>
-        <label className="field">Description <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>In your own words: the rooms, the setting, what guests love. {(l.description || "").length}/200+</span>
-          <textarea className="input" rows={7} value={l.description || ""} onChange={(e) => set({ description: e.target.value })} placeholder="Tell travelers what a stay with you is like." /></label>
-        <div className="grid-2" style={{ gap: 12 }}>
-          <label className="field" id="booking" style={{ scrollMarginTop: 90 }}>Book direct link <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Your booking engine</span><input className="input" value={l.bookingUrl || ""} onChange={(e) => set({ bookingUrl: e.target.value })} placeholder="https://yourhotel.com/book" /></label>
-          <label className="field">Rooms from ($ per night) <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Optional, your real lowest rate</span><input className="input" inputMode="numeric" value={l.priceFrom ?? ""} onChange={(e) => set({ priceFrom: Number(e.target.value.replace(/\D/g, "")) || null })} /></label>
-        </div>
-        <label className="field">Website<input className="input" value={l.website || ""} onChange={(e) => set({ website: e.target.value })} placeholder="https://yourhotel.com" /></label>
-      </section>
-
-      <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
-          <h2 style={{ fontSize: 20 }}>Tell your story</h2>
-          <Strength words={words} />
-        </div>
-        <p className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>Travelers and Google both reward pages that answer real questions. Write in your own words, as you would to a guest. Every box is optional; leave out what doesn&apos;t apply.</p>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <b style={{ fontWeight: 500 }}>Highlights <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}>Up to 6 short lines</span></b>
-          <div className="grid-2" style={{ gap: 8 }}>
-            {Array.from({ length: 6 }).map((_, i) => <input key={i} className="input" style={{ minHeight: 42 }} maxLength={120} value={(l.highlights || [])[i] || ""} placeholder={["Two-minute walk to the river", "Breakfast baked in our kitchen", "Fireplace in every suite", "Dogs welcome", "Hiking from the front door", "Seventy minutes from Grand Central"][i]} onChange={(e) => { const h = [...(l.highlights || [])]; h[i] = e.target.value; set({ highlights: h.slice(0, 6) }); }} aria-label={`Highlight ${i + 1}`} />)}
-          </div>
-        </div>
-        {SECTIONS.map((x) => (
-          <label key={x.id} className="field">{x.title} <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>{x.hint}</span>
-            <textarea className="input" rows={4} value={l.sections?.[x.id] || ""} onChange={(e) => set({ sections: { ...(l.sections || {}), [x.id]: e.target.value } })} />
-          </label>
-        ))}
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <b style={{ fontWeight: 500 }}>Nearby <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}>Places guests ask about, with how far they are</span></b>
-          {[...(l.nearby || []), { name: "", distance: "" }].slice(0, 12).map((n, i) => (
-            <div key={i} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 160px 28px", gap: 8 }}>
-              <input className="input" style={{ minHeight: 42 }} value={n.name} placeholder="Breakneck Ridge trailhead" onChange={(e) => { const arr = [...(l.nearby || [])]; arr[i] = { ...n, name: e.target.value }; set({ nearby: arr.filter((x) => x.name || x.distance) }); }} aria-label="Place" />
-              <input className="input" style={{ minHeight: 42 }} value={n.distance} placeholder="5 min drive" onChange={(e) => { const arr = [...(l.nearby || [])]; arr[i] = { ...n, distance: e.target.value }; set({ nearby: arr.filter((x) => x.name || x.distance) }); }} aria-label="Distance" />
-              {i < (l.nearby || []).length ? <button type="button" aria-label="Remove" onClick={() => set({ nearby: (l.nearby || []).filter((_, j) => j !== i) })} style={{ border: 0, background: "none", cursor: "pointer", fontSize: 18 }}>×</button> : <span />}
-            </div>
-          ))}
-        </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <b style={{ fontWeight: 500 }}>Questions guests ask <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}>Shown as an FAQ on your page and in Google</span></b>
-          {[...(l.faqs || []), { q: "", a: "" }].slice(0, 10).map((f, i) => (
-            <div key={i} style={{ display: "flex", flexDirection: "column", gap: 6, background: "#faf9f5", padding: 12, borderRadius: 12 }}>
-              <input className="input" style={{ minHeight: 42 }} value={f.q} placeholder={i === 0 ? "Is there an elevator?" : "Another question"} onChange={(e) => { const arr = [...(l.faqs || [])]; arr[i] = { ...f, q: e.target.value }; set({ faqs: arr.filter((x) => x.q || x.a) }); }} aria-label="Question" />
-              <textarea className="input" rows={2} value={f.a} placeholder="Your answer" onChange={(e) => { const arr = [...(l.faqs || [])]; arr[i] = { ...f, a: e.target.value }; set({ faqs: arr.filter((x) => x.q || x.a) }); }} aria-label="Answer" />
-              {i < (l.faqs || []).length && <button type="button" className="auth-link" style={{ alignSelf: "flex-start", fontSize: 13 }} onClick={() => set({ faqs: (l.faqs || []).filter((_, j) => j !== i) })}>Remove</button>}
-            </div>
-          ))}
+            : <label className="field">Region <span className="hp-opt">Optional</span><input className="input" value={l.area || ""} onChange={(e) => set({ area: e.target.value })} placeholder="Tuscany" /></label>}
+          <label className="field hp-wide" id="booking" style={{ scrollMarginTop: 90 }}>Booking link<input className="input" inputMode="url" value={l.bookingUrl || ""} onChange={(e) => set({ bookingUrl: e.target.value })} placeholder="https://yourhotel.com/book" /></label>
+          <label className="field">Website<input className="input" inputMode="url" value={l.website || ""} onChange={(e) => set({ website: e.target.value })} placeholder="https://yourhotel.com" /></label>
+          <label className="field">Rooms from <span className="hp-opt">Optional · per night</span><span className="hp-money"><span aria-hidden>$</span><input className="input" inputMode="numeric" value={l.priceFrom ?? ""} onChange={(e) => set({ priceFrom: Number(e.target.value.replace(/\D/g, "")) || null })} placeholder="180" /></span></label>
+          <label className="field hp-wide">Tagline<input className="input" maxLength={120} value={l.tagline || ""} onChange={(e) => set({ tagline: e.target.value })} placeholder="A 12-room lodge at the foot of Mount Mansfield" /></label>
+          <label className="field hp-wide"><span className="hp-lab">Description<Strength words={words} /></span>
+            <textarea className="input" rows={6} value={l.description || ""} onChange={(e) => set({ description: e.target.value })} placeholder="The rooms, the setting, what guests love. In your own words." /></label>
         </div>
       </section>
 
-      <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
-          <h2 style={{ fontSize: 20 }}>Photos <span className="muted" style={{ fontSize: 14, fontWeight: 400 }}>{(l.photos || []).length}/12 · at least 3</span></h2>
-          <Button variant="outline" size="sm" progress={upPct} progressLabel="Uploading" disabled={(l.photos || []).length >= 12} disabledReason="12 photos is the most. Remove one to add another." onClick={() => file.current?.click()}>+ Add photos</Button>
+      <section className="card hp-card">
+        <div className="hp-h hp-row"><div><h2>Photos</h2><p>{(l.photos || []).length} of 12 · the first is your cover</p></div>
+          <Button variant="outline" size="sm" progress={upPct} progressLabel="Uploading" disabled={(l.photos || []).length >= 12} disabledReason="12 photos is the most. Remove one to add another." onClick={() => file.current?.click()}>Add photos</Button>
           <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => upload(e.target.files)} />
         </div>
-        <p className="muted" style={{ fontSize: 13 }}>Use photos you own. The first one is your cover. We shrink them for fast loading.</p>
         {(l.photos || []).length ? (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: 10 }}>
+          <div className="hp-photos">
             {(l.photos || []).map((p, i) => (
-              <figure key={p.id} style={{ margin: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-                <div style={{ position: "relative", aspectRatio: "4 / 3", borderRadius: 12, overflow: "hidden", background: "#f0eee8" }}>
+              <figure key={p.id} className="hp-ph">
+                <div className="hp-img">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={photoUrl(l.slug!, p)} alt={p.alt} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                  {i === 0 && <span className="pill" style={{ position: "absolute", top: 8, left: 8, background: "#fff", fontSize: 11 }}>Cover</span>}
+                  <img src={photoUrl(l.slug!, p)} alt={p.alt} />
+                  {i === 0 && <span className="hp-cover">Cover</span>}
+                  <span className="hp-tools">
+                    {i > 0 && <button type="button" onClick={() => makeCover(p.id)}>Make cover</button>}
+                    <button type="button" onClick={() => removePhoto(p.id)} aria-label="Remove photo">Remove</button>
+                  </span>
                 </div>
-                <input className="input" style={{ minHeight: 34, fontSize: 13 }} value={p.alt} placeholder="Describe the photo" aria-label="Photo description" onChange={(e) => set({ photos: (l.photos || []).map((x) => (x.id === p.id ? { ...x, alt: e.target.value } : x)) })} />
-                <span style={{ display: "flex", gap: 10, fontSize: 13 }}>
-                  {i > 0 && <button className="auth-link" style={{ fontSize: 13 }} onClick={() => makeCover(p.id)}>Make cover</button>}
-                  <button className="auth-link" style={{ fontSize: 13 }} onClick={() => removePhoto(p.id)}>Remove</button>
-                </span>
+                <input className="input hp-alt" value={p.alt} placeholder="Describe this photo" aria-label="Photo description" onChange={(e) => set({ photos: (l.photos || []).map((x) => (x.id === p.id ? { ...x, alt: e.target.value } : x)) })} />
               </figure>
             ))}
           </div>
-        ) : <button onClick={() => file.current?.click()} style={{ border: "1.5px dashed #d9d5ca", borderRadius: 16, padding: 32, background: "#faf9f5", cursor: "pointer", font: "inherit", color: "var(--slate)" }}>Click to add photos of your rooms, common areas and surroundings</button>}
+        ) : <button type="button" className="hp-drop" onClick={() => file.current?.click()}><b>Add photos</b><span>Rooms, common areas, the view. At least 3.</span></button>}
       </section>
 
-      <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
-        <h2 style={{ fontSize: 20 }}>What kind of stay <span className="muted" style={{ fontSize: 14, fontWeight: 400 }}>Pick up to 5</span></h2>
+      <section className="card hp-card">
+        <div className="hp-h"><h2>Type of stay</h2><p>Pick up to 5.</p></div>
         <div className="chips">{COLLECTIONS.map((c) => <button key={c.id} type="button" className="chip-btn" aria-pressed={(l.collections || []).includes(c.id)} onClick={() => toggle("collections", c.id, 5)}>{c.label}</button>)}</div>
-        <h2 style={{ fontSize: 20, marginTop: 6 }}>Amenities</h2>
-        <div className="chips">{AMENITIES.map((a) => <button key={a} type="button" className="chip-btn" aria-pressed={(l.amenities || []).includes(a)} onClick={() => toggle("amenities", a, 20)} style={{ fontSize: 13 }}>{a}</button>)}</div>
+        <div className="hp-h" style={{ marginTop: 10 }}><h2>Amenities</h2></div>
+        <div className="chips">{AMENITIES.map((a) => <button key={a} type="button" className="chip-btn" aria-pressed={(l.amenities || []).includes(a)} onClick={() => toggle("amenities", a, 20)}>{a}</button>)}</div>
       </section>
 
-      <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 10 }}>
-        <h2 style={{ fontSize: 20 }}>Rooms and policies</h2>
-        <p className="muted" style={{ fontSize: 14 }}>These come from <Link href="/settings#answers">Hotel profile → Answers for guest emails</Link>, so your page and your email replies always say the same thing.</p>
-        {(l.rooms || []).length ? <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14 }}>{(l.rooms || []).map((r) => <li key={r.label}>{r.label}{r.detail ? `, ${r.detail}` : ""}{r.price ? ` · from $${r.price}` : ""}</li>)}</ul> : <p className="muted" style={{ fontSize: 14 }}>No room types yet.</p>}
-        <span className="muted" style={{ fontSize: 13 }}>{Object.entries(l.policies || {}).filter(([, v]) => v).map(([k]) => k.replace(/([A-Z])/g, " $1").toLowerCase()).join(", ") || "No policies yet"}</span>
-      </section>
-
-      <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 12, position: "sticky", bottom: 12, zIndex: 5 }}>
-        {!l.published && problems.length > 0 && <div style={{ fontSize: 14 }}><b style={{ fontWeight: 500 }}>Before you publish:</b><ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>{problems.map((p) => <li key={p} className="muted">{p}</li>)}</ul></div>}
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-          <Button variant="outline" disabled={!!busy && busy !== "save"} onClick={async () => (await save()) ? true : false} loadingLabel="Saving…" successLabel="Saved">Save</Button>
-          {l.published
-            ? <><a className="btn" href={`/stays/hotel/${l.slug}`} target="_blank" rel="noopener noreferrer">View your page</a><Button variant="quiet" disabled={!!busy} confirm="Tap again to hide it" onClick={() => publish(false)} loadingLabel="Hiding…" successLabel="Hidden" errorText={(e) => `${(e as Error).message || "Couldn't hide it."} Try again.`}>Hide page</Button></>
-            : <Button disabled={(!!busy && busy !== "publish") || problems.length > 0} disabledReason={problems.length ? "Fix the items above first." : undefined} onClick={() => publish(true)} loadingLabel="Publishing…" successLabel="Live" errorText={(e) => `${(e as Error).message || "Couldn't publish."} Try again.`}>Publish my page</Button>}
-          {msg && <span className={msg.bad ? "error" : "notice"} role="status">{msg.t}</span>}
+      <details className="card hp-card hp-more">
+        <summary><span><h2>More details</h2><p>Optional. Highlights, nearby places and FAQs help you rank on Google.{nOpt ? ` ${nOpt} added.` : ""}</p></span><span className="hp-chev" aria-hidden>›</span></summary>
+        <div className="hp-more-in">
+          {(l.country || "US") === "US" && <label className="field">Area<input className="input" value={l.area || ""} onChange={(e) => set({ area: e.target.value })} placeholder="Hudson Valley" /></label>}
+          <div className="field">Highlights
+            <div className="hp-grid" style={{ gap: 8 }}>
+              {Array.from({ length: 6 }).map((_, i) => <input key={i} className="input" maxLength={120} value={(l.highlights || [])[i] || ""} placeholder={["Two-minute walk to the river", "Breakfast baked in our kitchen", "Fireplace in every suite", "Dogs welcome", "Hiking from the front door", "70 minutes from the city"][i]} onChange={(e) => { const h = [...(l.highlights || [])]; h[i] = e.target.value; set({ highlights: h.slice(0, 6) }); }} aria-label={`Highlight ${i + 1}`} />)}
+            </div>
+          </div>
+          {SECTIONS.map((x) => (
+            <label key={x.id} className="field">{x.title}
+              <textarea className="input" rows={3} value={l.sections?.[x.id] || ""} placeholder={x.hint} onChange={(e) => set({ sections: { ...(l.sections || {}), [x.id]: e.target.value } })} />
+            </label>
+          ))}
+          <div className="field">Nearby
+            {[...(l.nearby || []), { name: "", distance: "" }].slice(0, 12).map((n, i) => (
+              <div key={i} className="hp-pair">
+                <input className="input" value={n.name} placeholder="Place, e.g. Central Park" onChange={(e) => { const arr = [...(l.nearby || [])]; arr[i] = { ...n, name: e.target.value }; set({ nearby: arr.filter((x) => x.name || x.distance) }); }} aria-label="Place" />
+                <input className="input" value={n.distance} placeholder="5 min walk" onChange={(e) => { const arr = [...(l.nearby || [])]; arr[i] = { ...n, distance: e.target.value }; set({ nearby: arr.filter((x) => x.name || x.distance) }); }} aria-label="Distance" />
+                {i < (l.nearby || []).length ? <button type="button" className="hp-x" aria-label="Remove" onClick={() => set({ nearby: (l.nearby || []).filter((_, j) => j !== i) })}>×</button> : <span />}
+              </div>
+            ))}
+          </div>
+          <div className="field">Questions guests ask
+            {[...(l.faqs || []), { q: "", a: "" }].slice(0, 10).map((f, i) => (
+              <div key={i} className="hp-faq">
+                <input className="input" value={f.q} placeholder={i === 0 ? "Is there parking?" : "Another question"} onChange={(e) => { const arr = [...(l.faqs || [])]; arr[i] = { ...f, q: e.target.value }; set({ faqs: arr.filter((x) => x.q || x.a) }); }} aria-label="Question" />
+                <textarea className="input" rows={2} value={f.a} placeholder="Your answer" onChange={(e) => { const arr = [...(l.faqs || [])]; arr[i] = { ...f, a: e.target.value }; set({ faqs: arr.filter((x) => x.q || x.a) }); }} aria-label="Answer" />
+                {i < (l.faqs || []).length && <button type="button" className="ov-link" style={{ alignSelf: "flex-start", border: 0, background: "none", padding: 0, cursor: "pointer" }} onClick={() => set({ faqs: (l.faqs || []).filter((_, j) => j !== i) })}>Remove</button>}
+              </div>
+            ))}
+          </div>
         </div>
+      </details>
+
+      <section className="card hp-card">
+        <div className="hp-h hp-row"><div><h2>Rooms and policies</h2><p>Shared with your email replies.</p></div><Link href="/settings#answers" className="ov-link">Edit →</Link></div>
+        {(l.rooms || []).length ? <div className="hp-rooms">{(l.rooms || []).map((r) => <div key={r.label}><b>{r.label}</b><span>{r.detail}</span>{r.price ? <em>from ${r.price}</em> : null}</div>)}</div> : <p className="ov-sub" style={{ margin: 0 }}>No room types yet.</p>}
       </section>
+
+      <div className="hp-bar">
+        {!l.published && problems.length > 0 ? <span className="hp-todo"><b>To publish:</b> {problems.join(" ")}</span> : msg ? <span className={msg.bad ? "hp-msg bad" : "hp-msg"} role="status">{msg.t}</span> : <span className="hp-msg">{live ? "Changes go live when you save." : "Ready to publish."}</span>}
+        <span className="hp-btns">
+          {l.published && <Button variant="quiet" size="sm" disabled={!!busy} confirm="Tap again to hide" onClick={() => publish(false)} loadingLabel="Hiding…" successLabel="Hidden" errorText={(e) => `${(e as Error).message || "Couldn't hide it."} Try again.`}>Hide page</Button>}
+          {l.published
+            ? <Button className="btn-teal" size="sm" disabled={!!busy && busy !== "save"} onClick={async () => (await save()) ? true : false} loadingLabel="Saving…" successLabel="Saved">Save changes</Button>
+            : <><Button variant="outline" size="sm" disabled={!!busy && busy !== "save"} onClick={async () => (await save()) ? true : false} loadingLabel="Saving…" successLabel="Saved">Save draft</Button>
+              <Button className="btn-teal" size="sm" disabled={(!!busy && busy !== "publish") || problems.length > 0} disabledReason={problems.length ? "Fix the items on the left first." : undefined} onClick={() => publish(true)} loadingLabel="Publishing…" successLabel="Live" errorText={(e) => `${(e as Error).message || "Couldn't publish."} Try again.`}>Publish</Button></>}
+        </span>
+      </div>
     </div>
   );
 }
 
 function Strength({ words }: { words: number }) {
-  const level = words >= 700 ? { t: "Excellent", c: "var(--forest)", w: 100 } : words >= 400 ? { t: "Good", c: "#2a8a7f", w: 70 } : words >= 200 ? { t: "Getting there", c: "#a0791a", w: 45 } : { t: "Too short", c: "#b4232f", w: 20 };
+  const level = words >= 700 ? { t: "Excellent", c: "#1d6b3f", w: 100 } : words >= 400 ? { t: "Good", c: "#2a8a7f", w: 70 } : words >= 200 ? { t: "Getting there", c: "#a0791a", w: 45 } : { t: "Too short", c: "#9b1c2e", w: 20 };
   return (
-    <span style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13 }} title="Original words on your page. Aim for 700+.">
-      <span style={{ width: 120, height: 8, borderRadius: 8, background: "#f0eee8", overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: `${level.w}%`, background: level.c }} /></span>
-      <b style={{ fontWeight: 500, color: level.c }}>{level.t}</b><span className="muted">{words} words</span>
+    <span className="hp-str" title="Original words on your page. Aim for 700+.">
+      <span className="hp-str-bar"><span style={{ width: `${level.w}%`, background: level.c }} /></span>
+      <b style={{ color: level.c }}>{level.t}</b><span>{words} words</span>
     </span>
   );
 }

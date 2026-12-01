@@ -52,12 +52,12 @@ export default function EventsPage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
-      <PageHeader kicker={near?.town ? `Events near ${near.town}` : "Events near you"} title="Events calendar"
-        status={!live ? "Publish your hotel page and we find events near you every day." : near ? <><b>{near.events.length} events</b> in the next five months. Each has a page that sends travellers to you, and an email you can send past guests.</> : "Loading events near you…"}
-        actions={<Link href="/calendar" className="btn btn-o">Holidays &amp; your dates</Link>} />
+      <PageHeader kicker={near?.town ? `Near ${near.town}` : "Near you"} title="Events"
+        status={!live ? "Publish your hotel page to start finding events." : near ? <><b>{near.events.length}</b> events in the next 5 months</> : "Loading…"}
+        actions={<Link href="/calendar" className="btn btn-o btn-sm">Holidays &amp; your dates</Link>} />
 
-      <div className="chips">
-        {kinds.map((k) => <button key={k} type="button" className="chip-btn chip-dark" aria-pressed={kind === k} onClick={() => setKind(k)}>{k}{k !== "All" && k !== "Holidays" && near ? ` ${near.events.filter((e) => kindOf(e) === k).length}` : ""}</button>)}
+      <div className="ev-filters" role="group" aria-label="Filter events">
+        {kinds.map((k) => <button key={k} type="button" className="ev-filter" aria-pressed={kind === k} onClick={() => setKind(k)}>{k !== "All" && <i className={k === "Sports" ? "sp" : k === "Music" ? "mu" : k === "Holidays" ? "hol" : "ar"} aria-hidden />}{k}{k !== "All" && k !== "Holidays" && near ? <em>{near.events.filter((e) => kindOf(e) === k).length}</em> : null}</button>)}
       </div>
 
       <div className="cal-wrap">
@@ -92,30 +92,28 @@ export default function EventsPage() {
         </section>
 
         <aside key={pick} className="card cal-day">
-          <span className="label">{dayLabel(pick, { weekday: "long" })}</span>
-          <h2 className="cal-dayh">{dayLabel(pick, { month: "long", day: "numeric" })}</h2>
+          <div className="cal-dayhd"><h2 className="cal-dayh">{dayLabel(pick, { weekday: "long", month: "long", day: "numeric" })}</h2><span className="ov-sub" style={{ margin: 0 }}>{dayEv.length + dayH.length} on this day</span></div>
           {!near ? <div className="db-skel" /> : dayEv.length + dayH.length === 0 ? (
-            <p className="muted" style={{ fontSize: 14 }}>Nothing near you on this day. Days with a dot have events.</p>
+            <p className="ov-sub">Nothing on this day.</p>
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div className="cal-list">
               {dayH.map((h, i) => (
                 <div key={h.name} className="cal-item" style={{ animationDelay: `${i * 0.05}s` }}>
-                  <span className="cal-tag hol">Holiday</span>
+                  <span className="cal-tag hol"><i />Holiday</span>
                   <b>{h.name}</b>
-                  <div className="cal-act"><Link href={`/campaigns/new?occasion=${encodeURIComponent(h.name)}`} className="btn btn-sm btn-meadow">Write email</Link></div>
+                  <div className="cal-act"><Link href={`/campaigns/new?occasion=${encodeURIComponent(h.name)}`} className="btn btn-sm btn-teal">Write email</Link></div>
                 </div>
               ))}
               {dayEv.map((e, i) => {
                 const by = sendBy(e.date), late = +by < Date.now();
                 return (
                   <div key={e.slug} className="cal-item" style={{ animationDelay: `${(dayH.length + i) * 0.05}s` }}>
-                    <span className={`cal-tag ${kindOf(e) === "Sports" ? "sp" : kindOf(e) === "Music" ? "mu" : "ar"}`}>{kindOf(e)}</span>
+                    <span className="cal-top"><span className={`cal-tag ${kindOf(e) === "Sports" ? "sp" : kindOf(e) === "Music" ? "mu" : "ar"}`}><i />{kindOf(e)}</span><span className={late ? "cal-when late" : "cal-when"}>{late ? "Send now" : `Send by ${by.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`}</span></span>
                     <b>{e.name}</b>
-                    <span className="muted" style={{ fontSize: 13 }}>{[e.venue, e.miles != null ? `${distShort(e.miles, e.country)} from you` : "", clock(e.time)].filter(Boolean).join(" · ")}</span>
-                    <span className={late ? "cal-when late" : "cal-when"}>{late ? "Send this week: travellers are booking now" : `Best sent by ${by.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`}</span>
+                    <span className="cal-meta">{[clock(e.time), e.venue, e.miles != null ? distShort(e.miles, e.country) : ""].filter(Boolean).join(" · ")}</span>
                     <div className="cal-act">
-                      <Link href={eventEmailHref(e)} className="btn btn-sm btn-meadow">Write email</Link>
-                      <a href={`/stays/events/${e.slug}`} target="_blank" rel="noopener" className="btn btn-sm btn-o">Event page ↗</a>
+                      <Link href={eventEmailHref(e)} className="btn btn-sm btn-teal">Write email</Link>
+                      <a href={`/stays/events/${e.slug}`} target="_blank" rel="noopener" className="ov-ghost">Event page ↗</a>
                     </div>
                   </div>
                 );
