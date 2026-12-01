@@ -77,7 +77,12 @@ export default function Dashboard() {
     <div className="ov">
       <header className="ov-top">
         <div><p className="ov-date">{fmtDate(new Date(), { weekday: "long", month: "long", day: "numeric" })}</p><h1 className="ov-title">Overview</h1></div>
-        <div className="ov-actions"><Link href="/guests" className="btn btn-o btn-sm">Import guests</Link><Link href="/campaigns/new" className="btn btn-sm">New email</Link></div>
+        <div className="ov-actions">
+          <Link href="/inbox" className="ov-bell" aria-label={!inbox?.email ? "Inbox not connected" : waiting.length ? `${waiting.length} guest${waiting.length === 1 ? "" : "s"} waiting for a reply` : "Inbox, all answered"} data-tip={!inbox?.email ? "Connect your inbox" : waiting.length ? `${waiting.length} guest${waiting.length === 1 ? " is" : "s are"} waiting for a reply` : "All enquiries answered"}>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m4 7 8 6 8-6" /></svg>
+            {waiting.length > 0 && <span className="ov-bell-n">{waiting.length > 9 ? "9+" : waiting.length}</span>}
+          </Link>
+          <Link href="/guests" className="btn btn-o btn-sm">Import guests</Link><Link href="/campaigns/new" className="btn btn-sm">New email</Link></div>
       </header>
 
       {demand && (!live || demand.building) && <DemandEngine />}
@@ -94,7 +99,7 @@ export default function Dashboard() {
         <SetupCard steps={steps} todos={todos} />
       </div>
 
-      <p className="ov-foot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg> Encrypted</p>
+      <p className="ov-foot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg> Encrypted · Your guest data is safe with us</p>
     </div>
   );
 }

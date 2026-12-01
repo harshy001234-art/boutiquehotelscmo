@@ -25,7 +25,7 @@ export function BuildSteps({ site, light }: { site: string; light?: boolean }) {
   );
 }
 
-/** Dashboard card: what the Demand Engine did this month, with nothing for the hotel to do except publish its page once. */
+/** Dashboard card: Event Radar setup, with nothing for the hotel to do except publish its page once. */
 export function DemandEngine() {
   const { user, getToken } = useAuth();
   const [d, setD] = useState<D | null>(null);
@@ -52,50 +52,34 @@ export function DemandEngine() {
   if (!d) return null;
 
   const on = d.published;
+  if (on) {
+    // Live page being refreshed from the website: a quiet one-line status.
+    if (!d.building) return null;
+    return <section className="ov-card ov-pad er-mini"><span className="er-live" aria-hidden />Refreshing your hotel page from your website…</section>;
+  }
+  const host = (d.website || site).replace(/^https?:\/\//, "").replace(/\/$/, "");
   return (
-    <section className={on ? "card demand" : "card demand demand-hero"} style={{ padding: on ? 24 : 32, display: "flex", flexDirection: "column", gap: 16 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ display: "inline-flex", gap: 8, alignItems: "center", fontSize: 12, fontWeight: 600, letterSpacing: ".08em", textTransform: "uppercase", color: on ? "#1e7a46" : "var(--meadow)" }}>
-            <span className={on ? "demand-dot on" : "demand-dot"} />Demand Engine · {on ? "On" : "Off"}
-          </span>
-          <h2 style={{ fontSize: on ? 22 : 30, letterSpacing: "-0.02em" }}>{on ? "New travellers, found for you" : "Get found by new travellers"}</h2>
-          <p className="muted" style={{ fontSize: 14, maxWidth: 560 }}>{on
-            ? "Every day we find concerts, games and shows near your hotel and publish a “where to stay” page for each one. Travellers land there and go straight to your booking page."
-            : "Enter your website and we build your free hotel page from it, then find events near you every day and send their travellers to your own booking page."}</p>
-        </div>
+    <section className="ov-card er">
+      <div className="er-main">
+        <span className="er-chip"><span className="er-dot" aria-hidden />Event Radar · Not live yet</span>
+        <h2 className="er-h">Turn local events into direct bookings</h2>
+        <p className="er-sub">We build your hotel page from your website, match it to concerts, games and shows nearby, and send those travellers to your booking engine.</p>
+        {d.building ? <BuildSteps site={host} light /> : (
+          <>
+            {d.problems.length > 0 && d.website && <p className="er-warn">Almost there: {d.problems.join(" ")} <Link href="/hotel-page" className="ov-link">Finish on Hotel page →</Link></p>}
+            <form onSubmit={build} className="er-form">
+              <label className="er-in"><span aria-hidden>https://</span><input inputMode="url" placeholder="yourhotel.com" value={site.replace(/^https?:\/\//, "")} onChange={(e) => setSite(e.target.value)} aria-label="Your hotel website" required /></label>
+              <button className="btn btn-teal" disabled={busy}>{busy ? "Starting…" : d.website ? "Rebuild my page" : "Build my page"}</button>
+            </form>
+            {err && <p className="error" style={{ margin: 0 }}>{err}</p>}
+          </>
+        )}
       </div>
-      {d.building && on && <div className="demand-status" style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 14px", borderRadius: 14, background: "var(--surface-2)", fontSize: 14 }}><span className="demand-dot on" />Refreshing your page from your website…</div>}
-      {!on && (d.building ? (
-        <BuildSteps site={d.website || site} />
-      ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {d.problems.length > 0 && d.website && <p className="muted" style={{ fontSize: 13.5, margin: 0 }}>Almost there. To go live: {d.problems.join(" ")} <Link href="/hotel-page">Finish on Hotel page →</Link></p>}
-          <form onSubmit={build} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input className="input" style={{ flex: "1 1 240px", minHeight: 46 }} inputMode="url" placeholder="yourhotel.com" value={site} onChange={(e) => setSite(e.target.value)} aria-label="Your hotel website" required />
-            <button className="btn" disabled={busy}>{busy ? "Starting…" : d.website ? "Rebuild from my website" : "Build my page from my website"}</button>
-          </form>
-          {err && <p className="error" style={{ margin: 0 }}>{err}</p>}
-        </div>
-      ))}
-      {on && <>
-        <div className="demand-stats">
-          <div><b>{d.eventsCount ?? d.events.length}</b><span>events near you, with a page</span></div>
-          <div><b>{d.clicksMonth}</b><span>travellers sent to your booking page this month</span></div>
-          <div><b>{d.fromEvents}</b><span>of them from event pages</span></div>
-        </div>
-        {!d.bookingUrl && <p className="notice" style={{ margin: 0 }}>Add your booking link on <Link href="/hotel-page">Hotel page</Link> so travellers can book directly. Until then they reach your page and can send a question.</p>}
-        {d.events.length > 0 ? <ul className="demand-list">{d.events.slice(0, 4).map((e) => (
-          <li key={e.slug}><a href={`/stays/events/${e.slug}`} target="_blank" rel="noopener">
-            <span className="muted">{day(e.date)}</span><b>{e.name}</b><span className="muted">{e.venue}{e.miles != null ? ` · ${distShort(e.miles, e.country)}` : ""}</span><span aria-hidden>↗</span>
-          </a></li>))}</ul>
-          : <p className="muted" style={{ fontSize: 14 }}>Looking for events near you. New ones show up here within a day.</p>}
-        {d.website && <form onSubmit={build} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
-          <span className="muted">Changed your website? </span>
-          <button className="auth-link" style={{ fontSize: 13 }} disabled={busy}>{busy ? "Starting…" : "Refresh my page from it"}</button>
-          {d.slug && <a href={`/stays/hotel/${d.slug}`} target="_blank" rel="noopener" style={{ marginLeft: "auto" }}>View my page ↗</a>}
-        </form>}
-      </>}
+      <ol className="er-steps" aria-label="How it works">
+        <li><span className="er-n">1</span><span><b>Hotel page</b><em>Built from your website in about a minute</em></span></li>
+        <li><span className="er-n">2</span><span><b>Events nearby</b><em>Matched every day, each with its own page</em></span></li>
+        <li><span className="er-n">3</span><span><b>Booking clicks</b><em>Straight to your booking engine, no commission</em></span></li>
+      </ol>
     </section>
   );
 }
