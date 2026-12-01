@@ -63,6 +63,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [leads] = useLeads(user?.uid);
   const [guests] = useGuests(user?.uid);
   const acct = useRef<HTMLDivElement>(null);
+  // The account menu opens beside the account row, outside the sidebar, so it never covers the plan card.
+  const [side, setSide] = useState<{ left: number; bottom: number } | null>(null);
+  useEffect(() => {
+    if (!menu) { setSide(null); return; }
+    const place = () => { const r = acct.current?.getBoundingClientRect(); const sb = acct.current?.closest(".sb")?.getBoundingClientRect(); if (r && r.width) setSide({ left: Math.round((sb?.right ?? r.right) + 10), bottom: Math.round(window.innerHeight - r.bottom) }); };
+    place();
+    window.addEventListener("resize", place); window.addEventListener("scroll", place, true);
+    return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
+  }, [menu]);
   const navRef = useRef<HTMLElement>(null);
   const [mark, setMark] = useState<{ top: number; h: number } | null>(null);
   const leaving = useRef(false);
@@ -150,7 +159,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <div className={rail ? "shell is-rail" : "shell"}>
       <div className="shell-wide">
         {demo && <div style={{ background: "var(--butter)", color: "#6b4a0f", fontSize: 13, textAlign: "center", padding: "8px 16px" }}>Demo mode: add your Firebase keys to .env.local to turn on real accounts.</div>}
-        <div className={billing?.plan === "trial" ? "mb-only" : undefined}><BillingBanner billing={billing} /></div>
+        <div className="mb-only"><BillingBanner billing={billing} /></div>
       </div>
 
       <aside className="sb" aria-label="Studio">
@@ -208,7 +217,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 </span>
                 <svg className="sb-fade" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
               </button>
-              {menu && <div className="sb-menu-up">{menuBox}</div>}
+              {menu && side && <div className="sb-menu-side" style={{ left: side.left, bottom: side.bottom }}>{menuBox}</div>}
             </div>
           </div>
         </div>
@@ -225,7 +234,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="shell-main"><div key={base} className="page-in">{children}</div></main>
+      <main className="shell-main"><div className="dt-only"><BillingBanner billing={billing} /></div><div key={base} className="page-in">{children}</div></main>
       <CommandMenu open={cmd} setOpen={setCmd} />
 
       <nav className="mb-tabs" aria-label="App">

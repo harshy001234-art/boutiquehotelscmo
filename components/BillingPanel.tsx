@@ -120,9 +120,11 @@ export function BillingBanner({ billing }: { billing: ClientBilling | null }) {
   if (!billing?.enabled || billing.plan === "essential" || billing.plan === "pro") return null;
   const ended = billing.plan === "expired";
   return (
-    <div style={{ background: ended ? "#fbe9ec" : "var(--ink)", color: ended ? "var(--oxblood)" : "#d6e0de", fontSize: 13, textAlign: "center", padding: "8px 16px" }}>
-      {ended ? "Your free trial has ended. Your data is safe. " : <>Free trial · <b style={{ color: "#fff", fontWeight: 500 }}>{timeLeft(billing.trialEndsAt)}</b> · </>}
-      <a href="/billing" style={{ fontWeight: 600, color: ended ? "inherit" : "var(--meadow)" }}>{ended ? "Choose a plan →" : "See plans →"}</a>
+    <div className={ended ? "trialbar ended" : "trialbar"} role="status">
+      {ended
+        ? <span>Your free trial has ended. Your guests, designs and drafts are safe.</span>
+        : <span><b>Free trial</b><i aria-hidden>·</i>{timeLeft(billing.trialEndsAt)}<em><i aria-hidden>·</i>Includes 5 enquiries, 3 replies, 1 proposal and 3 automatic emails</em></span>}
+      <a href="/billing">{ended ? "Choose a plan" : "See plans"}<span aria-hidden> →</span></a>
     </div>
   );
 }

@@ -14,7 +14,6 @@ import { Results } from "@/components/inbox/Results";
 import { Notice } from "@/components/Notice";
 import { useBilling } from "@/lib/useBilling";
 import { accessFor, type Access } from "@/lib/plan";
-import { TrialStrip } from "@/components/TrialStrip";
 import { ackText, autoAnswer, draftFollowUp, draftReply } from "@/lib/inbox/draft";
 import { aiSupported, polishReply } from "@/lib/inbox/localAI";
 import { INTENT_LABEL, MISSING_LABEL, type Intent } from "@/lib/inbox/understand";
@@ -189,7 +188,6 @@ export default function InboxPage() {
           </button>
           <button type="button" className="btn btn-o btn-sm" onClick={() => setAutoOpen(true)}><span className={autoOn ? "ib-on on" : "ib-on"} aria-hidden />Automations</button>
         </>} />
-      {plan === "trial" && <TrialStrip endsAt={billing?.trialEndsAt} items={["5 enquiries", "3 replies", "1 proposal"]} />}
       {plan === "expired" && <Notice tone="danger" action={{ href: "/billing", label: "Choose a plan" }}>Your trial has ended. New enquiries are still found.</Notice>}
       {busy === "scan" && !meta.lastScanAt && <p className="notice">Reading your recent emails. The first check can take a minute.</p>}
       {msg && <p className={msg.bad ? "error" : "notice"} role="status">{msg.t}</p>}
@@ -286,8 +284,8 @@ function LeadCard({ l, open, onToggle, profile, api, onUpdate, onQuick, can, box
   const status = l.awaitingBooking && l.stage !== "confirmed" && l.state !== "needs-reply" ? { t: "Accepted · waiting for booking and payment", c: "#6b4fb0" }
     : l.state === "needs-reply" && l.stage === "confirmed" ? { t: `Booked guest asked something ${ago(l.lastInAt)} ago`, c: "#2a8a7f" }
     : acked(l) ? null
-    : l.state === "needs-reply" ? { t: `No reply for ${ago(l.lastInAt)}`, c: l.priority === "high" ? "#b4232f" : "#8a5a00" }
-    : l.state === "follow-up" ? { t: `Quote sent ${ago(l.lastOutAt || l.lastInAt)} ago, no answer`, c: "#8a5a00" }
+    : l.state === "needs-reply" ? { t: `No reply for ${ago(l.lastInAt)}`, c: l.priority === "high" ? "#b4232f" : "#2c4357" }
+    : l.state === "follow-up" ? { t: `Quote sent ${ago(l.lastOutAt || l.lastInAt)} ago, no answer`, c: "#2c4357" }
     : l.state === "cancellation" ? { t: "Cancellation request", c: "#b4232f" } : { t: "Replied", c: "var(--lichen)" };
   const facts = [l.rooms && `${l.rooms} room${l.rooms === 1 ? "" : "s"}`, l.nights && `${l.nights} night${l.nights === 1 ? "" : "s"}`, l.guests && `${l.guests} guests`,
     l.arrival && `${shortDate(l.arrival)}${l.departure ? ` – ${shortDate(l.departure)}` : ""}`].filter(Boolean) as string[];

@@ -283,7 +283,7 @@ export default function HotelPageEditor() {
 }
 
 function Strength({ words }: { words: number }) {
-  const level = words >= 700 ? { t: "Excellent", c: "#1d6b3f", w: 100 } : words >= 400 ? { t: "Good", c: "#2a8a7f", w: 70 } : words >= 200 ? { t: "Getting there", c: "#8a5a10", w: 45 } : { t: "Too short", c: "#9b1c2e", w: 20 };
+  const level = words >= 700 ? { t: "Excellent", c: "#1d6b3f", w: 100 } : words >= 400 ? { t: "Good", c: "#2a8a7f", w: 70 } : words >= 200 ? { t: "Getting there", c: "#2c4357", w: 45 } : { t: "Too short", c: "#9b1c2e", w: 20 };
   return (
     <span className="hp-str" title="Original words on your page. Aim for 700+.">
       <span className="hp-str-bar"><span style={{ width: `${level.w}%`, background: level.c }} /></span>
