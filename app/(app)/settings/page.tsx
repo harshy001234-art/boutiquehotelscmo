@@ -27,7 +27,7 @@ export default function SettingsPage() {
       <PageHeader kicker="Account" title="Hotel setup" status="Rooms, prices and policies. Guest replies use only what you save here." />
       <div className="hs-top">
         <div className="hs-col">
-        <RoomsSetup p={p} setKb={setKb} setP={setP} />
+        <RoomsSetup p={p} setKb={setKb} setP={setP} persist={save} ready={!!profile && p === profile} />
         <section className="card hs-card" id="booking">
           <div className="hp-h"><h2>Booking</h2><p>Replies link here, with the guest&apos;s dates filled in when we have them.</p></div>
           <label className="field">Booking link <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>Where the email button goes: your booking engine or reservations page</span><input className="input" type="url" value={p.bookingUrl} onChange={set("bookingUrl")} placeholder="https://yourhotel.com/book" />{p.bookingUrl && !isRealUrl(p.bookingUrl) && <span className="error" style={{ fontSize: 12 }}>This looks like a placeholder. Add your real booking page (starting with https://).</span>}</label>
@@ -36,12 +36,12 @@ export default function SettingsPage() {
         <section className="card hs-card" id="answers" style={{ scrollMarginTop: 90 }}>
           <div className="hp-h"><h2>Policies</h2><p>Replies answer guests from these. Leave a box empty and it&apos;s never mentioned.</p></div>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <div className="grid-2" style={{ gap: 12 }}>
+            <div className="hs-pol">
               <label className="field">Check-in<input className="input" value={p.kb?.checkIn ?? ""} onChange={(e) => setKb({ checkIn: e.target.value })} placeholder="From 3 pm; early check-in on request" /></label>
               <label className="field">Check-out<input className="input" value={p.kb?.checkOut ?? ""} onChange={(e) => setKb({ checkOut: e.target.value })} placeholder="By 11 am" /></label>
             </div>
             <label className="field">Cancellation policy<input className="input" value={p.kb?.cancellation ?? ""} onChange={(e) => setKb({ cancellation: e.target.value })} placeholder="Free cancellation up to 7 days before arrival" /></label>
-            <div className="grid-2" style={{ gap: 12 }}>
+            <div className="hs-pol">
               <label className="field">Parking<input className="input" value={p.kb?.parking ?? ""} onChange={(e) => setKb({ parking: e.target.value })} placeholder="Free on-site parking" /></label>
               <label className="field">Pets<input className="input" value={p.kb?.pets ?? ""} onChange={(e) => setKb({ pets: e.target.value })} placeholder="Dogs welcome in garden rooms, $35 per stay" /></label>
             </div>

@@ -18,7 +18,7 @@ function privateIp(ip: string) {
   if (isIP(ip) === 6) return /^(::1|fc|fd|fe80|::ffff:(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.))/i.test(ip);
   return /^(0\.|10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(ip);
 }
-async function safeFetch(u: string, ms = 12000, maxBytes = 3_000_000) {
+export async function safeFetch(u: string, ms = 12000, maxBytes = 3_000_000) {
   let url = new URL(u);
   for (let hop = 0; hop < 4; hop++) {
     if (!/^https?:$/.test(url.protocol)) throw new Error("bad protocol");

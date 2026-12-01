@@ -16,6 +16,8 @@ export type HotelKB = {
   taxes?: string;
   /** Deposit or payment terms, in the hotel's words. */
   deposit?: string;
+  /** When we last looked for room types on the hotel's website. */
+  roomsTriedAt?: number;
   /** Older free-text room list, still read when roomTypes is empty. */
   rooms?: string;
   sharePrices?: boolean;

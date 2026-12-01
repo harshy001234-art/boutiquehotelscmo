@@ -1,13 +1,13 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import type { HotelKB, HotelProfile, RoomType } from "@/lib/profile";
 import { CURRENCIES, currencyFor, parseRoomLine, roomList, sym } from "@/lib/rooms";
 
-type Props = { p: HotelProfile; setKb: (patch: Partial<HotelKB>) => void; setP: (p: HotelProfile) => void };
+type Props = { p: HotelProfile; setKb: (patch: Partial<HotelKB>) => void; setP: (p: HotelProfile) => void; persist: (p: HotelProfile) => void; ready: boolean };
 
 /** Rooms and "from" prices: what replies quote and what enquiry values are worked out from. */
-export function RoomsSetup({ p, setKb, setP }: Props) {
+export function RoomsSetup({ p, setKb, setP, persist, ready }: Props) {
   const { getToken } = useAuth();
   const kb = p.kb || {};
   const rows: RoomType[] = kb.roomTypes?.length ? kb.roomTypes : roomList(kb);
@@ -16,18 +16,28 @@ export function RoomsSetup({ p, setKb, setP }: Props) {
   const setRows = (next: RoomType[]) => setKb({ roomTypes: next, ...(kb.sharePrices === undefined ? { sharePrices: true } : {}) });
   const edit = (i: number, patch: Partial<RoomType>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
-  const importPage = async () => {
-    setNote("");
+  const [finding, setFinding] = useState(false);
+  const importPage = async (auto = false) => {
+    setNote(""); setFinding(true);
     try {
-      const r = await fetch("/api/stays", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "get", idToken: await getToken() }) });
-      const d = (await r.json()) as { listing?: { rooms?: { label: string; detail?: string; price?: number | null }[]; country?: string; bookingUrl?: string } };
-      const list = (d.listing?.rooms || []).map((x) => ({ ...(parseRoomLine(`${x.label}, ${x.detail || ""}`) || { name: x.label }), name: x.label, price: x.price ?? null }));
-      if (!list.length) { setNote("Your hotel page has no room types yet. Add them here."); return; }
-      setKb({ roomTypes: list, currency: kb.currency || currencyFor(d.listing?.country), sharePrices: kb.sharePrices ?? true });
-      if (!p.bookingUrl && d.listing?.bookingUrl) setP({ ...p, bookingUrl: d.listing.bookingUrl, kb: { ...kb, roomTypes: list, currency: kb.currency || currencyFor(d.listing?.country), sharePrices: kb.sharePrices ?? true } });
-      setNote(`Imported ${list.length} room type${list.length === 1 ? "" : "s"}. Check the prices, then save.`);
-    } catch { setNote("Couldn't read your hotel page. Add rooms by hand."); }
+      const r = await fetch("/api/stays", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "findRooms", website: p.website || "", idToken: await getToken() }) });
+      const d = (await r.json()) as { rooms?: RoomType[]; currency?: string; from?: string; site?: string };
+      const list = (d.rooms || []).filter((x) => x.name);
+      const next: HotelProfile = { ...p, kb: { ...kb, roomsTriedAt: Date.now(), ...(list.length ? { roomTypes: list, currency: kb.currency || d.currency || "USD", sharePrices: kb.sharePrices ?? true } : {}) } };
+      setP(next);
+      if (auto || list.length) persist(next);
+      const host = (d.site || "").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+      setNote(list.length ? `Found ${list.length} room type${list.length === 1 ? "" : "s"}${d.from === "site" && host ? ` on ${host}` : " on your hotel page"}.${list.some((x) => !x.price) ? " Add the prices your site doesn't show." : ""}` : auto ? "" : "We couldn't find room types on your website. Add them by hand.");
+    } catch { if (!auto) setNote("Couldn't reach your website. Add rooms by hand."); }
+    setFinding(false);
   };
+  // First visit with no rooms: look for them once, without a click.
+  const tried = useRef(false);
+  useEffect(() => {
+    if (!ready || tried.current || rows.length || kb.roomsTriedAt) return;
+    tried.current = true; importPage(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
 
   return (
     <section className="card hs-card" id="rooms">
@@ -39,9 +49,10 @@ export function RoomsSetup({ p, setKb, setP }: Props) {
       </div>
       {rows.length === 0 ? (
         <div className="hs-empty">
+          {finding ? <><b><span className="hs-spin" aria-hidden />Looking for your rooms</b><span>Reading your hotel page and website. This takes a few seconds.</span></> : <>
           <b>No room types yet</b>
-          <span>Add each room type with its lowest nightly price. Replies use them to suggest rooms.</span>
-          <span className="hs-empty-b"><button type="button" className="btn btn-sm" onClick={importPage}>Import from my hotel page</button><button type="button" className="btn btn-o btn-sm" onClick={() => setRows([{ name: "", sleeps: 2, price: null }])}>Add by hand</button></span>
+          <span>Add each room type with its lowest nightly price. Replies use them to suggest rooms.</span></>}
+          <span className="hs-empty-b"><button type="button" className="btn btn-sm" disabled={finding} onClick={() => importPage()}>{finding ? "Looking…" : "Find my rooms"}</button><button type="button" className="btn btn-o btn-sm" onClick={() => setRows([{ name: "", sleeps: 2, price: null }])}>Add by hand</button></span>
           {note && <span className="hs-note" role="status">{note}</span>}
         </div>
       ) : <>
@@ -58,7 +69,7 @@ export function RoomsSetup({ p, setKb, setP }: Props) {
       </div>
       <div className="hs-acts">
         <button type="button" className="btn btn-o btn-sm" onClick={() => setRows([...rows, { name: "", sleeps: 2, price: null }])}>Add room type</button>
-        <button type="button" className="ov-link hs-link" onClick={importPage}>Import again</button>
+        <button type="button" className="ov-link hs-link" disabled={finding} onClick={() => importPage()}>{finding ? "Looking…" : "Find again"}</button>
         {note && <span className="hs-note" role="status">{note}</span>}
       </div>
       <div className="hs-switch"><span><b>Show prices in replies</b><em>As &quot;from {sym(cur)}… a night&quot;. Final rates stay on your booking engine.</em></span><button type="button" role="switch" className="sw" aria-checked={kb.sharePrices ?? true} aria-label="Show prices in replies" onClick={() => setKb({ sharePrices: !(kb.sharePrices ?? true) })}><span /></button></div>

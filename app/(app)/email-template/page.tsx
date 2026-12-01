@@ -37,17 +37,12 @@ export default function EmailTemplatePage() {
       <PageHeader kicker="Emails" title="Email template" status="Your design, colours and sender. Every email you send uses these." />
     <div className="grid-2 st-grid" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", alignItems: "start", gap: 20 }}>
       <form onSubmit={(e) => { e.preventDefault(); save(p); setSaved(true); setTimeout(() => setSaved(false), 2000); }} className="card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 16 }}>
-        <div className="hp-h"><h2>Sender and voice</h2><p>Who signs your emails and how they sound.</p></div>
-        <label className="field">Hotel name<input className="input" value={p.name} onChange={set("name")} required /></label>
+        <div className="hp-h"><h2>Sender</h2><p>Who your emails come from.</p></div>
         <div className="grid-2" style={{ gap: 12 }}>
+  <label className="field">Hotel name<input className="input" value={p.name} onChange={set("name")} required /></label>
           <label className="field">Town, state<input className="input" value={p.town} onChange={set("town")} /></label>
-          <label className="field">Rooms<input className="input" type="number" value={p.rooms} onChange={set("rooms")} /></label>
         </div>
-        <label className="field">What guests love<textarea className="input" rows={3} value={p.loves} onChange={set("loves")} /></label>
-        <div className="grid-2" style={{ gap: 12 }}>
-          <label className="field">Voice<select className="input" value={p.voice} onChange={set("voice")}>{["Warm and intimate", "Refined and formal", "Relaxed and modern", "Adventurous and outdoorsy"].map((v) => <option key={v}>{v}</option>)}</select></label>
-          <label className="field">Property type<input className="input" value={p.type} onChange={set("type")} /></label>
-        </div>
+        <label className="field">What guests love <span className="hp-opt">Used when we write your emails</span><textarea className="input" rows={2} value={p.loves} onChange={set("loves")} /></label>
         <div className="grid-2" style={{ gap: 12 }}>
           <label className="field">Signed by<input className="input" value={p.signer} onChange={set("signer")} /></label>
           <label className="field">Their role<input className="input" value={p.signerRole} onChange={set("signerRole")} /></label>
@@ -98,7 +93,7 @@ export default function EmailTemplatePage() {
           <span><b>{design.name}</b><em>Your design · updates as you type</em></span>
           <a href="/templates" className="btn btn-o btn-sm">Change design</a>
         </div>
-        <div className="et-prev" style={{ background: design.p.page }}><TemplateEmail t={design} c={sample.content} brand={p} photos={photos} fontId={fontId} uid="et" /></div>
+        <div className="et-prev" data-lenis-prevent style={{ background: design.p.page }}><TemplateEmail t={design} c={sample.content} brand={p} photos={photos} fontId={fontId} uid="et" /></div>
       </div>
     </div>
       <div className="jr-bar"><span className="jr-note">{saved ? <span className="jr-ok">Saved</span> : "Changes apply to new replies and emails."}</span><button type="button" className="btn btn-sm" onClick={() => { save(p); setSaved(true); setTimeout(() => setSaved(false), 2000); }}>Save</button></div>

@@ -1,4 +1,5 @@
 import { NextResponse, after } from "next/server";
+import { currencyFor } from "@/lib/rooms";
 import { autoBuildPage } from "@/lib/autoPage";
 import { googleCheck } from "@/lib/googleCheck";
 import { revalidatePath, revalidateTag } from "next/cache";
@@ -36,6 +37,16 @@ export async function POST(req: Request) {
     const uid = await uidFrom(b.idToken);
     switch (b.action) {
       case "get": return NextResponse.json(await getOwn(uid));
+      case "findRooms": {
+        // Room types from the hotel page first, else read from the hotel's own website.
+        const me = await getOwn(uid);
+        const page = (me.listing.rooms || []).map((r) => ({ name: r.label, sleeps: null, price: r.price ?? null }));
+        if (page.length) return NextResponse.json({ rooms: page, currency: currencyFor(me.listing.country), from: "page" });
+        const { findRooms } = await import("@/lib/roomsServer");
+        const site = String(me.listing.website || b.website || "");
+        const f = await findRooms(site, me.listing.country);
+        return NextResponse.json({ rooms: f.rooms, currency: f.currency, from: "site", site });
+      }
       case "autobuild": {
         const site = String(b.website || "").trim();
         if (!/^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(site)) return NextResponse.json({ error: "Enter your hotel's website, like yourhotel.com" }, { status: 400 });

@@ -1763,3 +1763,18 @@ button.ov-kpi:first-child { border-left: 0; }
 .et-design b { font-size: 14px; font-weight: 600; }
 .et-design em { font-style: normal; font-size: 12.5px; color: #6b7a7a; }
 .et-prev { border-radius: 16px; padding: 18px; max-height: calc(100vh - 220px); overflow-y: auto; box-shadow: 0 0 0 1px #e6e3dc; }
+/* Inbox stat cards: clearly clickable */
+.ib-kpi { position: relative; }
+.ib-kpi .ov-kpi-h { justify-content: flex-start; gap: 8px; }
+.ib-ki { width: 26px; height: 26px; border-radius: 8px; background: #f2f0ea; color: #3c4f4f; display: inline-flex; align-items: center; justify-content: center; flex: none; transition: background-color .18s ease-out, color .18s ease-out; }
+.ib-kpi.hot .ib-ki { background: #fbecee; color: #9b1c2e; }
+.ib-go { margin-left: auto; color: #97a3a3; opacity: 0; transform: translateX(-4px); transition: opacity .18s ease-out, transform .18s ease-out; }
+.ib-kpi:hover .ib-go, .ib-kpi:focus-visible .ib-go { opacity: 1; transform: none; }
+.ib-kpi:hover .ib-ki { background: var(--teal); color: #fff; }
+.ib-kpi:active { background: #f6f4ef; }
+.shell .rp-fields { grid-template-columns: minmax(0, 1fr); }
+.hs-spin { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 50%; border: 2px solid #cfe3dc; border-top-color: var(--teal); animation: ibSpin .8s linear infinite; vertical-align: -1px; }
+.hs { padding-bottom: 84px; }
+.hs-pol { display: flex; flex-direction: column; gap: 12px; }
+.shell .hs-cur select.input { width: 104px; padding: 0 30px 0 12px; }
+.et-prev { overscroll-behavior: contain; scrollbar-width: thin; }

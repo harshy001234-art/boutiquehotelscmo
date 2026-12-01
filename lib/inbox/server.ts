@@ -205,7 +205,8 @@ async function understandLeads(uid: string, leads: Lead[], rate: number) {
     }
     // Value from the hotel's own prices; only with a stated length of stay.
     if (!o?.valueByHand) {
-      const price = roomsFor(kb, l.guests, l.rooms)[0]?.price || rate || 0;
+      const price = roomsFor(kb, l.guests, l.rooms)[0]?.price || 0;
+      void rate;
       l.value = price && l.nights ? Math.round(price * l.nights * (l.rooms || 1)) : l.budget ?? null;
     }
   }

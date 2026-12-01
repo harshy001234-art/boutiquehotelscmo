@@ -127,7 +127,7 @@ export default function InboxPage() {
   const box: Box = { email: meta.email, direct: true };
   const list = tab === "todo" ? sorted.filter((l) => todo.includes(l)) : sorted;
   const cur = profile.kb?.currency || "USD";
-  const priced = fromPrice(profile.kb) > 0 || rate > 0;
+  const priced = fromPrice(profile.kb) > 0;
   const autoOn = !!(meta.automation?.autoAck || meta.automation?.autoFollowUp || meta.automation?.briefing);
   return (
     <div className="ib">
@@ -145,13 +145,23 @@ export default function InboxPage() {
       {msg && <p className={msg.bad ? "error" : "notice"} role="status">{msg.t}</p>}
       {meta.error && !msg && <p className="error">{meta.error}</p>}
 
-      <section className="ov-card ov-kpis" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }} aria-label="What's waiting">
-        <button type="button" className="ov-kpi" onClick={() => setTab("todo")}><span className="ov-kpi-h">Value waiting</span><span className="ov-kpi-v"><span className={priced ? "ov-num" : "ov-num none"}>{priced ? fmtMoney(stats.waiting, cur) : "—"}</span></span><span className="ov-kpi-f">{priced ? "From your room prices" : <a href="/settings#rooms" className="ov-link" onClick={(e) => e.stopPropagation()}>Add room prices</a>}</span></button>
-        <button type="button" className="ov-kpi" onClick={() => setTab("todo")}><span className="ov-kpi-h">Need a reply</span><span className="ov-kpi-v"><span className="ov-num">{stats.unanswered}</span></span><span className="ov-kpi-f">Guest wrote last</span></button>
-        <button type="button" className="ov-kpi" onClick={() => setTab("todo")}><span className="ov-kpi-h">Quotes gone quiet</span><span className="ov-kpi-v"><span className="ov-num">{stats.follow}</span></span><span className="ov-kpi-f">No answer to your price</span></button>
-        <button type="button" className="ov-kpi" onClick={() => setTab("todo")}><span className="ov-kpi-h">High priority</span><span className="ov-kpi-v"><span className="ov-num">{stats.high}</span></span><span className="ov-kpi-f">Groups, weddings, long waits</span></button>
+      <section className="ov-card ov-kpis ib-kpis" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }} aria-label="What's waiting">
+        {([
+          priced
+            ? { k: "value", label: "Value waiting", n: fmtMoney(stats.waiting, cur), foot: "From your room prices", d: "M12 3v18M17 7.5c0-1.9-2.2-3.5-5-3.5S7 5.6 7 7.5 9.2 11 12 11s5 1.6 5 3.5-2.2 3.5-5 3.5-5-1.6-5-3.5", go: "todo" as const }
+            : { k: "open", label: "Open enquiries", n: String(leads.filter((l) => l.stage !== "confirmed" && l.stage !== "lost").length), foot: "Not booked or lost yet", d: "M3 13h5l1.5 3h5L16 13h5M5 5h14l2 8v6H3v-6z", go: "all" as const },
+          { k: "reply", label: "Need a reply", n: String(stats.unanswered), foot: "Guest wrote last", d: "M4 5h16v11H8l-4 4z", go: "todo" as const, hot: stats.unanswered > 0 },
+          { k: "quiet", label: "Quotes gone quiet", n: String(stats.follow), foot: "No answer to your price", d: "M12 8v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", go: "todo" as const },
+          { k: "high", label: "High priority", n: String(stats.high), foot: "Groups, weddings, long waits", d: "M12 3l9 16H3zM12 10v4M12 17h.01", go: "todo" as const },
+        ]).map((x) => (
+          <button key={x.k} type="button" className={"hot" in x && x.hot ? "ov-kpi ib-kpi hot" : "ov-kpi ib-kpi"} onClick={() => setTab(x.go)} aria-label={`${x.label}: ${x.n}. Show them`}>
+            <span className="ov-kpi-h"><span className="ib-ki" aria-hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={x.d} /></svg></span>{x.label}<span className="ib-go" aria-hidden>→</span></span>
+            <span className="ov-kpi-v"><span className="ov-num">{x.n}</span></span>
+            <span className="ov-kpi-f">{x.foot}</span>
+          </button>
+        ))}
       </section>
-      {!priced && <Notice tone="info" action={{ href: "/settings#rooms", label: "Open hotel setup" }}>Add your rooms, prices and policies. Replies quote and answer from them.</Notice>}
+      {!priced && <Notice tone="info" action={{ href: "/settings#rooms", label: "Add rooms" }}>Add your rooms and prices so replies can suggest them.</Notice>}
 
       <div className="ev-filters" role="tablist" aria-label="View">
         {([["todo", "To reply", todo.length], ["pipeline", "Pipeline", null], ["all", "All", leads.length], ["results", "Results", null]] as const).map(([id, label, n]) => (
@@ -222,7 +232,7 @@ function LeadCard({ l, open, onToggle, profile, api, onUpdate, can, box }: {
             {l.followUpSentAt && <span className="ib-ok">· Follow-up sent</span>}</span>
         </span>
         <span className="ib-right">
-          {l.value ? <b className="ov-num">{fmtMoney(l.value, profile.kb?.currency)}</b> : <span className="ib-dim">—</span>}
+          {l.value && fromPrice(profile.kb) > 0 ? <b className="ov-num">{fmtMoney(l.value, profile.kb?.currency)}</b> : null}
           <span className="ib-dim">{STAGES.find((s) => s.id === l.stage)?.label}</span>
         </span>
         <span className="ib-chev" aria-hidden>›</span>
@@ -331,9 +341,6 @@ function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile
             <select className="input" value={l.stage} onChange={(e) => onUpdate({ stage: e.target.value as Stage, stageByHand: true, stageAt: Date.now(), ...(e.target.value === "confirmed" || e.target.value === "lost" ? { state: "replied" } : {}) })}>
               {STAGES.map((st) => <option key={st.id} value={st.id}>{st.label}</option>)}
             </select>
-          </label>
-          <label><span className="rp-k">Value{l.valueByHand ? "" : " · estimate"}</span>
-            <span className="rp-money"><i>$</i><input className="input" inputMode="numeric" defaultValue={l.value ?? ""} onBlur={(e) => { const n = Number(e.target.value.replace(/\D/g, "")); if (n !== (l.value ?? 0)) onUpdate({ value: n || null, valueByHand: true }); }} /></span>
           </label>
         </div>
         {l.stage === "lost" && <select className="input" value={l.lostReason || ""} onChange={(e) => onUpdate({ lostReason: e.target.value })} aria-label="Why was it lost?">
