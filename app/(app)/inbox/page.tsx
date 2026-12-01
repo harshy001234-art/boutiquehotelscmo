@@ -2,6 +2,7 @@
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useAuth } from "@/lib/auth";
 import { useHotelDoc } from "@/lib/db";
 import { useProfile } from "@/lib/profile";
@@ -47,6 +48,7 @@ export default function InboxPage() {
   const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
   const [tab, setTab] = useState<"todo" | "pipeline" | "all" | "results">("todo");
   const [open, setOpen] = useState<string | null>(null);
+  const [autoOpen, setAutoOpen] = useState(false);
 
   const api = async (action: string, extra: object = {}) => {
     const r = await fetch("/api/inbox", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, idToken: await getToken(), ...extra }) });
@@ -86,7 +88,7 @@ export default function InboxPage() {
   useEffect(() => {
     if (auto.current || !metaReady || !meta?.email || busy) return;
     auto.current = true;
-    if (!meta.lastScanAt || Date.now() - meta.lastScanAt > 30 * 60_000) scan(meta.lastScanDays && meta.lastScanDays <= 30 ? meta.lastScanDays : 30, true);
+    if (!meta.lastScanAt || Date.now() - meta.lastScanAt > 100_000) scan(meta.lastScanDays && meta.lastScanDays <= 30 ? meta.lastScanDays : 30, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [metaReady, meta?.email]);
 
@@ -96,9 +98,9 @@ export default function InboxPage() {
   const lastRef = useRef(meta?.lastScanAt || 0); lastRef.current = meta?.lastScanAt || lastRef.current;
   useEffect(() => {
     if (!meta?.email || meta.imapHost === "forward") return;
-    const tick = () => { if (document.visibilityState === "visible" && !busyRef.current && Date.now() - lastRef.current > 240_000) scanRef.current(30, true); };
-    const t = setInterval(tick, 300_000);
-    const onFocus = () => { if (Date.now() - lastRef.current > 240_000) tick(); };
+    const tick = () => { if (document.visibilityState === "visible" && !busyRef.current && Date.now() - lastRef.current > 100_000) scanRef.current(30, true); };
+    const t = setInterval(tick, 120_000);
+    const onFocus = () => { if (Date.now() - lastRef.current > 100_000) tick(); };
     window.addEventListener("focus", onFocus); document.addEventListener("visibilitychange", onFocus);
     return () => { clearInterval(t); window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onFocus); };
   }, [meta?.email, meta?.imapHost]);
@@ -122,75 +124,60 @@ export default function InboxPage() {
 
   const box: Box = { email: meta.email, direct: true };
   const list = tab === "todo" ? sorted.filter((l) => todo.includes(l)) : sorted;
+  const autoOn = !!(meta.automation?.autoAck || meta.automation?.autoFollowUp || meta.automation?.briefing);
   return (
-    <div className="container" style={{ padding: "32px 24px 80px", display: "flex", flexDirection: "column", gap: 22 }}>
+    <div className="ib">
       <PageHeader kicker="Inbox" title="Guest enquiries"
-        status={<><b>{meta.email}</b> · <span className="live-chk"><i className={busy === "scan" ? "on" : ""} />{busy === "scan" ? "checking for new emails…" : meta.lastScanAt ? `live · checked ${ago(meta.lastScanAt)} ago` : "not checked yet"}</span></>}
+        status={<span className="ib-status"><span className={busy === "scan" ? "ib-dot on" : "ib-dot"} />{meta.email} · {busy === "scan" ? "checking for new emails…" : meta.lastScanAt ? `updated ${ago(meta.lastScanAt)} ago` : "not checked yet"}</span>}
         actions={<>
-          <button type="button" className="auth-link" style={{ fontSize: 13 }} disabled={!!busy} onClick={() => scan(90)} title="Look through the last 90 days">Look back 90 days</button>
-          <Button disabled={!!busy && busy !== "scan"} onClick={() => scan(meta.lastScanDays && meta.lastScanDays <= 30 ? meta.lastScanDays : 30)} loadingLabel="Checking…" successLabel="Up to date" cooldown={30} cooldownLabel={(t) => `Check again in ${t}`}>Check now</Button>
+          <button type="button" className="ib-icon" onClick={() => scan(meta.lastScanDays && meta.lastScanDays <= 30 ? meta.lastScanDays : 30)} disabled={!!busy} aria-label="Check for new emails" data-tip="New emails appear on their own. Check now">
+            <svg className={busy === "scan" ? "spin" : undefined} width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4" /></svg>
+          </button>
+          <button type="button" className="btn btn-o btn-sm" onClick={() => setAutoOpen(true)}><span className={autoOn ? "ib-on on" : "ib-on"} aria-hidden />Automations</button>
         </>} />
-      {plan === "trial" && <Notice tone="info" action={{ href: "/billing", label: "See plans" }}>Trial: 5 enquiries open, 3 replies and 1 proposal.</Notice>}
+      {plan === "trial" && <Notice tone="info" action={{ href: "/billing", label: "See plans" }}>Trial: open 5 enquiries, send 3 replies and 1 proposal.</Notice>}
       {plan === "expired" && <Notice tone="danger" action={{ href: "/billing", label: "Choose a plan" }}>Your trial has ended. New enquiries are still found.</Notice>}
-      {busy === "scan" && !meta.lastScanAt && <p className="notice">Reading your recent emails. This can take up to a minute the first time.</p>}
+      {busy === "scan" && !meta.lastScanAt && <p className="notice">Reading your recent emails. The first check can take a minute.</p>}
       {msg && <p className={msg.bad ? "error" : "notice"} role="status">{msg.t}</p>}
       {meta.error && !msg && <p className="error">{meta.error}</p>}
 
-      <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "baseline" }}>
-          <h2 style={{ fontSize: 22 }}>What's waiting</h2>
-          <RateEdit rate={rate} onSave={(n) => saveProfile({ ...profile, avgRate: n })} />
-        </div>
-        <div className="grid-4" style={{ gap: 12 }}>
-          <Stat big={rate ? money(stats.waiting) : "–"} label="Waiting for a reply" sub={rate ? "Guests who haven't booked yet" : "Add your average rate"} tint="var(--meadow)" />
-          <Stat big={String(stats.unanswered)} label="Need a reply" sub="The guest wrote last" />
-          <Stat big={String(stats.follow)} label="Quotes gone quiet" sub="You sent a price, no answer" />
-          <Stat big={String(stats.high)} label="High priority" sub="Weddings, groups, long waits" />
-        </div>
-        {!profile.kb?.rooms && !profile.kb?.checkIn && <Notice tone="info" action={{ href: "/settings#answers", label: "Add answers" }}>Add your rooms, check-in times and policies so replies can answer guests&apos; questions.</Notice>}
-        <p className="muted" style={{ fontSize: 13 }}>Estimate: your average rate × rooms × nights. Booked stays are not counted.</p>
+      <section className="ov-card ov-kpis" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }} aria-label="What's waiting">
+        <div className="ov-kpi"><span className="ov-kpi-h">Value waiting</span><span className="ov-kpi-v"><span className={rate ? "ov-num" : "ov-num none"}>{rate ? money(stats.waiting) : "—"}</span></span><span className="ov-kpi-f"><RateEdit rate={rate} onSave={(n) => saveProfile({ ...profile, avgRate: n })} /></span></div>
+        <div className="ov-kpi"><span className="ov-kpi-h">Need a reply</span><span className="ov-kpi-v"><span className="ov-num">{stats.unanswered}</span></span><span className="ov-kpi-f">The guest wrote last</span></div>
+        <div className="ov-kpi"><span className="ov-kpi-h">Quotes gone quiet</span><span className="ov-kpi-v"><span className="ov-num">{stats.follow}</span></span><span className="ov-kpi-f">No answer to your price</span></div>
+        <div className="ov-kpi"><span className="ov-kpi-h">High priority</span><span className="ov-kpi-v"><span className="ov-num">{stats.high}</span></span><span className="ov-kpi-f">Weddings, groups, long waits</span></div>
       </section>
+      {!profile.kb?.rooms && !profile.kb?.checkIn && <Notice tone="info" action={{ href: "/settings#answers", label: "Add answers" }}>Add your rooms and policies so replies can answer guests&apos; questions.</Notice>}
 
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-        {([["todo", `Needs attention (${todo.length})`], ["pipeline", "Pipeline"], ["all", `All enquiries (${leads.length})`], ["results", "Results"]] as const).map(([id, label]) => (
-          <button key={id} className="chip-btn" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>
+      <div className="ev-filters" role="tablist" aria-label="View">
+        {([["todo", "To reply", todo.length], ["pipeline", "Pipeline", null], ["all", "All", leads.length], ["results", "Results", null]] as const).map(([id, label, n]) => (
+          <button key={id} type="button" role="tab" className="ev-filter" aria-pressed={tab === id} aria-selected={tab === id} onClick={() => setTab(id)}>{label}{n != null && <em>{n}</em>}</button>
         ))}
       </div>
 
       {!leads.length ? (
-        <div className="card" style={{ padding: 32, textAlign: "center" }}>
-          <p style={{ fontSize: 18 }}>{meta.lastScanAt ? "No booking enquiries found yet." : "Check your inbox to find booking enquiries."}</p>
-          <p className="muted" style={{ marginTop: 8 }}>We look for emails from guests asking about rooms, dates, weddings, groups or corporate stays, and skip newsletters and booking-site notices.</p>
+        <div className="card ib-empty">
+          <b>{meta.lastScanAt ? "No booking enquiries yet" : "Checking your inbox…"}</b>
+          <span>Guest emails about rooms, dates, weddings and groups show up here on their own. Newsletters and booking-site notices are skipped.</span>
         </div>
       ) : tab === "results" ? (
         <Results leads={leads} rate={rate} />
       ) : tab === "pipeline" ? (
         <Pipeline leads={leads} onStage={(id, stage) => update(id, { stage, stageByHand: true, stageAt: Date.now(), ...(stage === "confirmed" || stage === "lost" ? { state: "replied" } : {}) })} onOpen={(id) => { setOpen(id); setTab("all"); }} />
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div className="ib-list">
           {list.length ? list.map((l) => {
             const locked = sorted.indexOf(l) >= can.inboxVisible;
             return locked ? <LockedCard key={l.id} l={l} /> : (
               <LeadCard key={l.id} l={l} open={open === l.id} onToggle={() => setOpen(open === l.id ? null : l.id)} profile={profile} api={api} can={can} box={box}
                 onUpdate={(p) => update(l.id, p)} />
             );
-          }) : <p className="muted card" style={{ padding: 24 }}>Nothing waiting on you. Nice work.</p>}
+          }) : <div className="card ib-empty"><b>All caught up</b><span>No guest is waiting on you.</span></div>}
         </div>
       )}
 
-      <Automations a={meta.automation || {}} lastRun={meta.lastAutoAt} profile={profile} defaultTo={profile.replyEmail || user?.email || ""} api={api} can={can} />
-
-      <Disconnect email={meta.email} api={api} />
-    </div>
-  );
-}
-
-function Stat({ big, label, sub, tint }: { big: string; label: string; sub: string; tint?: string }) {
-  return (
-    <div style={{ background: tint || "#faf9f5", borderRadius: 18, padding: 18, display: "flex", flexDirection: "column", gap: 4 }}>
-      <span style={{ fontSize: 34, fontWeight: 500, letterSpacing: "-0.02em" }}>{big}</span>
-      <span style={{ fontWeight: 500, fontSize: 14 }}>{label}</span>
-      <span className="muted" style={{ fontSize: 13 }}>{sub}</span>
+      {autoOpen && <Automations a={meta.automation || {}} lastRun={meta.lastAutoAt} profile={profile} defaultTo={profile.replyEmail || user?.email || ""} api={api} can={can}
+        email={meta.email} onClose={() => setAutoOpen(false)} onLookBack={() => { setAutoOpen(false); scan(90); }} />}
     </div>
   );
 }
@@ -199,12 +186,8 @@ function RateEdit({ rate, onSave }: { rate: number; onSave: (n: number) => void 
   const [v, setV] = useState(rate ? String(rate) : "");
   useEffect(() => setV(rate ? String(rate) : ""), [rate]);
   return (
-    <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14 }}>
-      <span className="muted">Average nightly rate</span>
-      <span style={{ display: "flex", alignItems: "center", border: "1px solid #d9d5ca", borderRadius: 10, padding: "0 10px", background: "#fff" }}>$
-        <input value={v} inputMode="numeric" onChange={(e) => setV(e.target.value.replace(/\D/g, "").slice(0, 5))} onBlur={() => { const n = Number(v); if (n !== rate) onSave(n); }}
-          style={{ width: 64, border: 0, outline: "none", padding: "8px 4px", font: "inherit", background: "transparent" }} placeholder="220" aria-label="Average nightly rate in dollars" />
-      </span>
+    <label className="ib-rate">At
+      <span>$<input value={v} inputMode="numeric" onChange={(e) => setV(e.target.value.replace(/\D/g, "").slice(0, 5))} onBlur={() => { const n = Number(v); if (n !== rate) onSave(n); }} placeholder="220" aria-label="Average nightly rate in dollars" /></span>a night
     </label>
   );
 }
@@ -232,28 +215,23 @@ function LeadCard({ l, open, onToggle, profile, api, onUpdate, can, box }: {
     : l.state === "cancellation" ? { t: "Cancellation request", c: "#b4232f" } : { t: "Replied", c: "var(--lichen)" };
   const facts = [l.rooms && `${l.rooms} room${l.rooms === 1 ? "" : "s"}`, l.nights && `${l.nights} night${l.nights === 1 ? "" : "s"}`, l.guests && `${l.guests} guests`,
     l.arrival && `${shortDate(l.arrival)}${l.departure ? ` – ${shortDate(l.departure)}` : ""}`].filter(Boolean) as string[];
+  const hot = l.priority === "high" && l.state !== "replied";
   return (
-    <article className="card" style={{ padding: 0, overflow: "hidden", borderLeft: `4px solid ${l.priority === "high" && l.state !== "replied" ? "#e0566a" : "transparent"}` }}>
-      <button onClick={onToggle} aria-expanded={open} style={{ all: "unset", cursor: "pointer", display: "flex", gap: 14, padding: "18px 20px", width: "100%", boxSizing: "border-box", alignItems: "flex-start" }}>
-        <span style={{ width: 40, height: 40, borderRadius: "50%", background: typeTint[l.type], display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 500, flex: "none" }}>{l.guestName.charAt(0).toUpperCase()}</span>
-        <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 5 }}>
-          <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <b style={{ fontWeight: 500, fontSize: 17 }}>{l.guestName}</b>
-            <span className="pill" style={{ background: typeTint[l.type], fontSize: 12 }}>{TYPE_LABEL[l.type]}</span>
-            {l.priority === "high" && l.state !== "replied" && <span className="pill" style={{ background: "#fbe9ec", fontSize: 12, color: "#b4232f" }}>High priority</span>}
-          </span>
-          <span style={{ fontSize: 14, color: "var(--ink)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.subject}</span>
-          <span style={{ display: "flex", gap: 10, flexWrap: "wrap", fontSize: 13 }}>
-            <span style={{ color: status.c, fontWeight: 500 }}>{status.t}</span>
-            {facts.map((f) => <span key={f} className="muted">· {f}</span>)}
-            {l.ackSentAt && l.state === "needs-reply" && <span style={{ color: "var(--forest)" }}>· ✓ Instant reply sent</span>}
-            {l.followUpSentAt && <span style={{ color: "var(--forest)" }}>· ✓ Follow-up sent automatically</span>}
-          </span>
+    <article className={`card ib-card${hot ? " hot" : ""}${open ? " open" : ""}`}>
+      <button type="button" onClick={onToggle} aria-expanded={open} className="ib-head">
+        <span className="ib-av" aria-hidden>{l.guestName.charAt(0).toUpperCase()}</span>
+        <span className="ib-main">
+          <span className="ib-top"><b>{l.guestName}</b><span className="ib-tag">{TYPE_LABEL[l.type]}</span>{hot && <span className="ib-tag hot">High priority</span>}</span>
+          <span className="ib-subj">{l.subject}</span>
+          <span className="ib-meta"><span style={{ color: status.c, fontWeight: 500 }}>{status.t}</span>{facts.map((f) => <span key={f}>· {f}</span>)}
+            {l.ackSentAt && l.state === "needs-reply" && <span className="ib-ok">· Instant reply sent</span>}
+            {l.followUpSentAt && <span className="ib-ok">· Follow-up sent</span>}</span>
         </span>
-        <span style={{ textAlign: "right", flex: "none" }}>
-          {l.value ? <span style={{ fontSize: 20, fontWeight: 500 }}>{money(l.value)}</span> : <span className="muted" style={{ fontSize: 13 }}>Value unknown</span>}
-          <span className="muted" style={{ display: "block", fontSize: 12 }}>{STAGES.find((s) => s.id === l.stage)?.label}</span>
+        <span className="ib-right">
+          {l.value ? <b className="ov-num">{money(l.value)}</b> : <span className="ib-dim">—</span>}
+          <span className="ib-dim">{STAGES.find((s) => s.id === l.stage)?.label}</span>
         </span>
+        <span className="ib-chev" aria-hidden>›</span>
       </button>
       {open && <Reply l={l} profile={profile} api={api} onUpdate={onUpdate} can={can} box={box} />}
     </article>
@@ -349,7 +327,7 @@ function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile
               {STAGES.map((st) => <option key={st.id} value={st.id}>{st.label}</option>)}
             </select>
           </label>
-          <label><span className="rp-k">Value {l.valueByHand ? "" : "(estimate)"}</span>
+          <label><span className="rp-k">Value{l.valueByHand ? "" : " · estimate"}</span>
             <span className="rp-money"><i>$</i><input className="input" inputMode="numeric" defaultValue={l.value ?? ""} onBlur={(e) => { const n = Number(e.target.value.replace(/\D/g, "")); if (n !== (l.value ?? 0)) onUpdate({ value: n || null, valueByHand: true }); }} /></span>
           </label>
         </div>
@@ -361,7 +339,7 @@ function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile
           ? <a className="btn btn-o rp-prop" href={`/inbox/proposal?lead=${encodeURIComponent(l.id)}`}>{l.proposalId ? "Open proposal" : "Create a proposal →"}</a>
           : <a className="btn btn-o rp-prop" href="/billing" title="Proposals are part of Pro">Create a proposal · Pro</a>)}
         <div className="rp-links">
-          {l.state !== "replied" && <button type="button" onClick={() => onUpdate({ state: "replied" })}>✓ Mark as handled</button>}
+          {l.state !== "replied" && <button type="button" onClick={() => onUpdate({ state: "replied" })}>Mark as handled</button>}
           <button type="button" onClick={() => onUpdate({ ignored: true })} title="Hide this and keep it hidden on future checks">Not a booking</button>
         </div>
         <textarea className="input rp-notes" placeholder="Notes for your team" defaultValue={l.notes || ""} onBlur={(e) => e.target.value !== (l.notes || "") && onUpdate({ notes: e.target.value })} />
@@ -379,15 +357,15 @@ function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile
             errorText={(e) => `${(e as Error).message || "Couldn't send."} Check your inbox connection, then try again.`}
             icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 4l16 8-16 8 3-8zM7 12h13" /></svg>}>Send reply</Button>
           <span className="rp-tools">
-            {cloud && l.state !== "follow-up" && <button type="button" disabled={!!busy} onClick={() => cloudWrite(false)}>{busy === "cloud" ? "Writing…" : "✨ Rewrite with AI"}</button>}
+            {cloud && l.state !== "follow-up" && <button type="button" disabled={!!busy} onClick={() => cloudWrite(false)}>{busy === "cloud" ? "Writing…" : "Rewrite"}</button>}
             {!cloud && ai && <button type="button" disabled={!!busy} onClick={polish}>{busy === "ai" ? (prog && prog.pct < 100 ? `Loading AI ${prog.pct}%` : "Writing…") : "✨ Improve with AI"}</button>}
-            {l.state !== "follow-up" && <button type="button" disabled={!!busy} onClick={() => { const nv = v + 1; setV(nv); setBody(make(nv).body); edited.current = true; }}>Another version</button>}
+            {!cloud && l.state !== "follow-up" && <button type="button" disabled={!!busy} onClick={() => { const nv = v + 1; setV(nv); setBody(make(nv).body); edited.current = true; }}>Another version</button>}
             <CopyBtn text={body} />
           </span>
         </div>
         {busy === "ai" && prog && prog.pct < 100 && <p className="muted" style={{ fontSize: 13, margin: 0 }}>First time only: downloading a free AI model into this browser.</p>}
         {note && <p className={note.bad ? "error" : "rp-note"} role="status">{note.t}</p>}
-        <p className="muted" style={{ fontSize: 12, margin: 0 }}>Sent from your own mailbox, in the guest&apos;s thread. Check prices and availability before sending.</p>
+        <p className="muted" style={{ fontSize: 12, margin: 0 }}>Sends from your mailbox, in the same thread. Check prices and dates first.</p>
       </div>
     </div>
   );
@@ -395,18 +373,19 @@ function Reply({ l, profile, api, onUpdate, can, box: mbox }: { l: Lead; profile
 
 function Pipeline({ leads, onStage, onOpen }: { leads: Lead[]; onStage: (id: string, s: Stage) => void; onOpen: (id: string) => void }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(200px, 1fr))", gap: 12, overflowX: "auto", paddingBottom: 8 }} data-lenis-prevent>
+    <div className="ib-pipe" data-lenis-prevent>
       {STAGES.map((s) => {
         const col = leads.filter((l) => l.stage === s.id).sort((a, b) => (b.value || 0) - (a.value || 0));
         const total = col.reduce((t, l) => t + (l.value || 0), 0);
         return (
-          <div key={s.id} style={{ background: "#faf9f5", borderRadius: 18, padding: 12, display: "flex", flexDirection: "column", gap: 8, minHeight: 160 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", padding: "2px 4px" }}><b style={{ fontWeight: 500 }}>{s.label} <span className="muted">{col.length}</span></b><span className="muted" style={{ fontSize: 13 }}>{total ? money(total) : ""}</span></div>
+          <div key={s.id} className="ib-col">
+            <div className="ib-colh"><b>{s.label}</b><em>{col.length}</em>{total ? <span>{money(total)}</span> : null}</div>
+            {col.length === 0 && <span className="ib-colempty">None</span>}
             {col.map((l) => (
-              <div key={l.id} style={{ background: "#fff", borderRadius: 12, padding: 12, display: "flex", flexDirection: "column", gap: 6, boxShadow: "0 1px 2px rgba(0,31,31,.06)" }}>
-                <button onClick={() => onOpen(l.id)} style={{ all: "unset", cursor: "pointer", fontWeight: 500 }}>{l.guestName}</button>
-                <span className="muted" style={{ fontSize: 12 }}>{TYPE_LABEL[l.type]}{l.value ? ` · ${money(l.value)}` : ""}</span>
-                <select className="input" style={{ minHeight: 32, fontSize: 13, padding: "4px 8px" }} value={l.stage} onChange={(e) => onStage(l.id, e.target.value as Stage)} aria-label={`Stage for ${l.guestName}`}>
+              <div key={l.id} className="ib-pc">
+                <button type="button" onClick={() => onOpen(l.id)}>{l.guestName}</button>
+                <span>{TYPE_LABEL[l.type]}{l.value ? ` · ${money(l.value)}` : ""}</span>
+                <select className="input" value={l.stage} onChange={(e) => onStage(l.id, e.target.value as Stage)} aria-label={`Stage for ${l.guestName}`}>
                   {STAGES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
                 </select>
               </div>
@@ -589,76 +568,71 @@ function GmailSteps({ password }: { password: string }) {
   );
 }
 
-function Disconnect({ email, api }: { email: string; api: (a: string) => Promise<unknown> }) {
-  const [sure, setSure] = useState(false);
-  return (
-    <div style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "center", fontSize: 13, marginTop: 20 }} className="muted">
-      {!sure ? <button className="auth-link" style={{ fontSize: 13 }} onClick={() => setSure(true)}>Disconnect {email}</button>
-        : <>Disconnect and forget the password? <button className="auth-link" style={{ fontSize: 13 }} onClick={() => api("disconnect").then(() => location.reload())}>Yes, disconnect</button><button className="auth-link" style={{ fontSize: 13 }} onClick={() => setSure(false)}>Cancel</button></>}
-    </div>
-  );
-}
 
-function Automations({ a, lastRun, profile, defaultTo, api, can }: { a: Automation; lastRun?: number; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>; defaultTo: string; api: (x: string, e?: object) => Promise<unknown>; can: Access }) {
+function Automations({ a, lastRun, profile, defaultTo, api, can, email, onClose, onLookBack }: { a: Automation; lastRun?: number; profile: NonNullable<ReturnType<typeof useProfile>["profile"]>; defaultTo: string; api: (x: string, e?: object) => Promise<unknown>; can: Access; email: string; onClose: () => void; onLookBack: () => void }) {
   const aiOn = useAiOn();
   const [v, setV] = useState<Automation>({ briefing: false, monthlyReport: false, briefingTo: defaultTo, briefingHour: 8, autoAck: false, ackMode: "ack", ackWithin: "as soon as possible", autoFollowUp: false, followUpDays: 3, ...a });
-  const [state, setState] = useState<{ t: string; bad?: boolean } | null>(null);
   const [preview, setPreview] = useState<"" | "ack" | "follow">("");
+  const [sure, setSure] = useState(false);
   const set = (p: Partial<Automation>) => setV((x) => ({ ...x, ...p }));
-  const save = async () => {
-    setState(null);
-    try { await api("automation", { automation: { ...v, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } }); setState({ t: "Saved. Automations run every hour." }); }
-    catch (e) { setState({ t: (e as Error).message, bad: true }); }
-  };
+  const save = async () => { await api("automation", { automation: { ...v, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } }); };
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, [onClose]);
   const sample: Lead = { id: "x", guestEmail: "", guestName: "Sarah Miles", type: "wedding", subject: "Wedding enquiry", firstAt: 0, lastInAt: 0, lastOutAt: null, state: "needs-reply", stage: "new", quoted: false, rooms: 15, nights: 2, guests: null, arrival: "2027-06-12", departure: "2027-06-14", datesText: "", budget: null, value: null, priority: "high", snippet: "Hi, we're planning our wedding for 15 rooms, June 12-14. Is there parking for guests, and can we bring our dog?", lastInMessageId: null, references: [], messages: 1, updatedAt: 0 };
   const hotel = { name: profile.name, signer: profile.signer, signerRole: profile.signerRole, voice: profile.voice };
   const row = (on: boolean, toggle: (b: boolean) => void, title: string, desc: string, extra?: React.ReactNode, allowed = true) => (
-    <div style={{ display: "flex", gap: 14, alignItems: "flex-start", padding: "16px 0", borderTop: "1px solid #f0eee8", opacity: allowed ? 1 : 0.6 }}>
-      <button type="button" role="switch" aria-checked={on && allowed} aria-label={title} disabled={!allowed} onClick={() => toggle(!on)} style={{ flex: "none", width: 46, height: 28, borderRadius: 20, border: 0, background: on ? "var(--forest)" : "#d9d5ca", position: "relative", cursor: "pointer", transition: "background .2s" }}>
-        <span style={{ position: "absolute", top: 3, left: on ? 21 : 3, width: 22, height: 22, borderRadius: "50%", background: "#fff", transition: "left .2s" }} />
-      </button>
-      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-        <b style={{ fontWeight: 500 }}>{title}{!allowed && <a href="/billing" className="pill" style={{ marginLeft: 8, background: "var(--lav)", color: "var(--iris)", fontSize: 11, textDecoration: "none" }}>Pro</a>}</b>
-        <span className="muted" style={{ fontSize: 14, lineHeight: 1.45 }}>{desc}</span>
-        {extra}
+    <div className={allowed ? "au-row" : "au-row off"}>
+      <div className="au-top">
+        <span className="au-t"><b>{title}</b>{!allowed && <a href="/billing" className="ib-tag pro">Pro</a>}</span>
+        <button type="button" role="switch" className="sw" aria-checked={on && allowed} aria-label={title} disabled={!allowed} onClick={() => toggle(!on)}><span /></button>
       </div>
+      <span className="au-d">{desc}</span>
+      {extra}
     </div>
   );
-  return (
-    <section className="card" style={{ padding: 24 }} id="automations">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
-        <h2 style={{ fontSize: 22 }}>Automations</h2>
-        <span className="muted" style={{ fontSize: 13 }}>{lastRun ? `Last run ${new Date(lastRun).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : "Runs every hour once switched on"}</span>
+  const sel = (value: string | number | undefined, onChange: (x: string) => void, opts: [string | number, string][], label: string) => (
+    <select className="input au-sel" value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>{opts.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
+  );
+  return createPortal(
+    <div className="ov-drawer-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="ov-drawer au" role="dialog" aria-modal="true" aria-label="Automations">
+        <div className="ov-drawer-h">
+          <div><h2 className="ov-h" style={{ fontSize: 17 }}>Automations</h2><p className="ov-sub">{lastRun ? `Last ran ${new Date(lastRun).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : "Runs every hour once switched on"}</p></div>
+          <button type="button" className="cmd-x" onClick={onClose} aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+        </div>
+
+        <h3 className="au-h">Replies to guests</h3>
+        {row(!!v.autoAck, (b) => set({ autoAck: b }), "Instant reply", aiOn ? "New guests get a personal reply within the hour. It never promises a room or a price." : "New guests hear back within the hour. It never promises a room.",
+          <div className="au-x">
+            {v.autoAck && !aiOn && sel(v.ackMode, (x) => set({ ackMode: x as "ack" | "answer" }), [["answer", "Answer from my saved answers"], ["ack", "Just say we received it"]], "What to send")}
+            {v.autoAck && sel(v.ackWithin, (x) => set({ ackWithin: x }), [["as soon as possible", "Promise: as soon as possible"], ["within a few hours", "Promise: within a few hours"], ["within one business day", "Promise: within one business day"], ["by tomorrow morning", "Promise: by tomorrow morning"]], "When you'll answer")}
+            <button type="button" className="ov-link au-ex" onClick={() => setPreview(preview === "ack" ? "" : "ack")}>{preview === "ack" ? "Hide example" : "See example"}</button>
+          </div>, can.autoReplies)}
+        {preview === "ack" && <pre className="au-pre">{v.ackMode === "answer" ? autoAnswer(sample, { ...hotel, bookingUrl: profile.bookingUrl, kb: profile.kb }, v.ackWithin) : ackText(sample, hotel, v.ackWithin)}</pre>}
+        {v.autoAck && (aiOn || v.ackMode === "answer") && !profile.kb?.rooms && !profile.kb?.parking && !profile.kb?.checkIn && !profile.kb?.pets && <p className="au-tip">Add your <a href="/settings#answers" className="ov-link">rooms and policies</a> so replies can answer questions.</p>}
+        {row(!!v.autoFollowUp, (b) => set({ autoFollowUp: b }), "Follow up quiet quotes", "One friendly nudge when a guest goes quiet after your price. Never after Confirmed or Lost.",
+          <div className="au-x">
+            {v.autoFollowUp && sel(v.followUpDays, (x) => set({ followUpDays: Number(x) }), [2, 3, 4, 5, 7].map((d) => [d, `After ${d} days`]), "Follow up after")}
+            <button type="button" className="ov-link au-ex" onClick={() => setPreview(preview === "follow" ? "" : "follow")}>{preview === "follow" ? "Hide example" : "See example"}</button>
+          </div>, can.autoReplies)}
+        {preview === "follow" && <pre className="au-pre">{draftFollowUp(sample, hotel).body}</pre>}
+
+        <h3 className="au-h">Emails to you</h3>
+        {row(!!v.briefing, (b) => set({ briefing: b }), "Morning briefing", "Who is still waiting, only on days someone is.",
+          v.briefing ? <div className="au-x">{sel(v.briefingHour, (x) => set({ briefingHour: Number(x) }), [6, 7, 8, 9, 10].map((h) => [h, `At ${h}:00 am`]), "Time")}</div> : undefined, can.briefing)}
+        {row(!!v.monthlyReport, (b) => set({ monthlyReport: b }), "Monthly results", "On the 1st: enquiries, bookings and reply time.", undefined, can.monthly)}
+        {(v.briefing || v.monthlyReport) && <label className="field" style={{ marginTop: 4 }}>Send them to<input className="input" type="email" value={v.briefingTo || ""} onChange={(e) => set({ briefingTo: e.target.value })} placeholder="owner@yourhotel.com" /></label>}
+
+        <div className="au-save"><Button className="btn-teal" block onClick={save} loadingLabel="Saving…" successLabel="Saved" errorText={(e) => (e as Error).message}>Save</Button></div>
+
+        <h3 className="au-h">Mailbox</h3>
+        <div className="au-mail">
+          <span>{email}</span>
+          <button type="button" className="ov-link" onClick={onLookBack}>Look back 90 days</button>
+          {!sure ? <button type="button" className="ov-link au-danger" onClick={() => setSure(true)}>Disconnect</button>
+            : <span className="au-sure">Forget the password and stop checking? <button type="button" className="ov-link au-danger" onClick={() => api("disconnect").then(() => location.reload())}>Yes, disconnect</button> <button type="button" className="ov-link" onClick={() => setSure(false)}>Cancel</button></span>}
+        </div>
       </div>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", padding: "14px 0 4px" }}>
-        <span style={{ fontSize: 14, fontWeight: 500 }}>Owner emails go to</span>
-        <input className="input" type="email" value={v.briefingTo || ""} onChange={(e) => set({ briefingTo: e.target.value })} placeholder="owner@yourhotel.com" style={{ maxWidth: 280, minHeight: 40 }} aria-label="Owner email address" />
-        <select className="input" value={v.briefingHour} onChange={(e) => set({ briefingHour: Number(e.target.value) })} style={{ width: "auto", minHeight: 40 }} aria-label="Time">{[6, 7, 8, 9, 10].map((h) => <option key={h} value={h}>at {h}:00 am</option>)}</select>
-      </div>
-      {row(!!v.briefing, (b) => set({ briefing: b }), "Morning briefing", "An email each morning with the guests still waiting. Only on days someone is.", undefined, can.briefing)}
-      {row(!!v.monthlyReport, (b) => set({ monthlyReport: b }), "Monthly results", "On the 1st: last month's enquiries, bookings, reply time and lost reasons.", undefined, can.monthly)}
-      {row(!!v.autoAck, (b) => set({ autoAck: b }), "Instant reply to new enquiries", aiOn ? "Each new guest gets a personal reply within the hour, written by AI from their own email. It never promises a room or a price, and you still answer them yourself." : "New guests get a reply from your address within the hour. It never promises a room. You still answer them yourself.",
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          {v.autoAck && aiOn && <span className="pill ai-pill">✨ Personal AI reply</span>}
-          {v.autoAck && !aiOn && <select className="input" value={v.ackMode} onChange={(e) => set({ ackMode: e.target.value as "ack" | "answer" })} style={{ width: "auto", minHeight: 40 }} aria-label="What to send">
-            <option value="answer">Answer their questions from my saved answers</option>
-            <option value="ack">Just say we received it</option>
-          </select>}
-          {v.autoAck && <><span className="muted" style={{ fontSize: 13 }}>We&apos;ll reply</span><select className="input" value={v.ackWithin} onChange={(e) => set({ ackWithin: e.target.value })} style={{ width: "auto", minHeight: 40 }}>{["as soon as possible", "within a few hours", "within one business day", "by tomorrow morning"].map((x) => <option key={x}>{x}</option>)}</select></>}
-          <button type="button" className="auth-link" style={{ fontSize: 13 }} onClick={() => setPreview(preview === "ack" ? "" : "ack")}>{preview === "ack" ? "Hide example" : "See an example"}</button>
-        </div>, can.autoReplies)}
-      {preview === "ack" && <pre style={{ whiteSpace: "pre-wrap", font: "14px/1.5 var(--sans)", background: "#faf9f5", borderRadius: 12, padding: 14, margin: "0 0 8px 60px" }}>{v.ackMode === "answer" ? autoAnswer(sample, { ...hotel, bookingUrl: profile.bookingUrl, kb: profile.kb }, v.ackWithin) : ackText(sample, hotel, v.ackWithin)}</pre>}
-      {v.autoAck && (aiOn || v.ackMode === "answer") && !profile.kb?.rooms && !profile.kb?.parking && !profile.kb?.checkIn && !profile.kb?.pets && <p className="notice" style={{ margin: "0 0 8px 60px" }}>Add your answers in <a href="/settings#answers" style={{ color: "inherit", fontWeight: 600 }}>Hotel profile → Answers for guest emails</a>. {aiOn ? " The more you add, the more the AI can answer." : " Until then, guests get the short \"we received it\" note."}</p>}
-      {row(!!v.autoFollowUp, (b) => set({ autoFollowUp: b }), "Follow up quiet quotes", aiOn ? "One friendly, personal nudge written by AI when a guest goes quiet after your quote. Once per guest, never after Confirmed or Lost." : "One friendly nudge when a guest goes quiet after your quote. Once per guest, never after Confirmed or Lost.",
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          {v.autoFollowUp && <><span className="muted" style={{ fontSize: 13 }}>After</span><select className="input" value={v.followUpDays} onChange={(e) => set({ followUpDays: Number(e.target.value) })} style={{ width: "auto", minHeight: 40 }}>{[2, 3, 4, 5, 7].map((d) => <option key={d} value={d}>{d} days</option>)}</select></>}
-          <button type="button" className="auth-link" style={{ fontSize: 13 }} onClick={() => setPreview(preview === "follow" ? "" : "follow")}>{preview === "follow" ? "Hide example" : "See an example"}</button>
-        </div>, can.autoReplies)}
-      {preview === "follow" && <pre style={{ whiteSpace: "pre-wrap", font: "14px/1.5 var(--sans)", background: "#faf9f5", borderRadius: 12, padding: 14, margin: "0 0 8px 60px" }}>{draftFollowUp(sample, hotel).body}</pre>}
-      <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", paddingTop: 12, borderTop: "1px solid #f0eee8" }}>
-        <button className="btn" onClick={save}>Save automations</button>
-        {state && <span className={state.bad ? "error" : "notice"} role="status">{state.t}</span>}
-      </div>
-    </section>
+    </div>,
+    document.body,
   );
 }
