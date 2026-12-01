@@ -16,7 +16,6 @@ import { compressImage, newPhoto, usePhotos, type Photo } from "@/lib/photos";
 import { photoUrl } from "@/lib/stays";
 import { isRealUrl, useProfile } from "@/lib/profile";
 import { writeEmail } from "@/lib/writer";
-import { addressProblem } from "@/lib/address";
 import { getDefaultDesign, useCampaigns, useGuests } from "@/lib/store";
 import { exportTemplateHtml } from "@/lib/templateExport";
 import { fonts, photoSlots, templateById, type Design } from "@/lib/templates";
@@ -152,10 +151,9 @@ function Composer() {
   };
   saveRef.current = () => save();
   const sentBefore = draftId ? campaigns.find((c) => c.id === draftId && c.brevoId) : undefined;
-  const addressOk = !addressProblem(profile.address);
   const checks = [
     ["Unsubscribe link included", true, ""],
-    ["Mailing address in footer", addressOk, "/email-template"],
+    ["Mailing address in footer", !!profile.address?.trim() && !/^Your street address/i.test(profile.address), "/email-template"],
     ["Subject under 50 characters", letter.subject.length <= 50, "text"],
     ["Booking link set", isRealUrl(profile.bookingUrl), "/settings#booking"],
     ["Your own photo added", photos.length > 0, "design"],
@@ -312,7 +310,7 @@ function Composer() {
       {sending && user && (
         <BrevoSend uid={user.uid} userEmail={user.email ?? ""} hotelName={profile.name} guests={guests} subject={letter.subject} preheader={letter.preheader} campaignName={`${profile.name} · ${occasion}`}
           replyTo={profile.replyEmail || user.email || ""} getToken={getToken}
-          prepareHtml={prepareHtml} blocker={!addressOk ? `${addressProblem(profile.address)} Fix it in Email template.` : !isRealUrl(profile.bookingUrl) ? "Add your real booking link first, so the email button takes guests to your booking page." : undefined} onClose={() => setSending(false)}
+          prepareHtml={prepareHtml} blocker={!isRealUrl(profile.bookingUrl) ? "Add your real booking link first, so the email button takes guests to your booking page." : undefined} onClose={() => setSending(false)}
           onSent={(r) => { save(r); flash(r.scheduled ? `Scheduled for ${new Date(r.at!).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} to ${r.count} guests. It's on your Campaigns page.` : `Sent to ${r.count} guests. A copy is on its way to your inbox, and opens and clicks will show on your Campaigns page.`); }} />
       )}
       {picker && (

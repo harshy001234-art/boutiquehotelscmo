@@ -1,5 +1,6 @@
 "use client";
 import { PageHeader } from "@/components/PageHeader";
+import { TrialStrip } from "@/components/TrialStrip";
 import { useUnsaved } from "@/lib/useUnsaved";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
@@ -61,7 +62,7 @@ export default function JourneyPage() {
       {guard}
       <PageHeader kicker="Emails" title="Automatic guest emails" status="Three emails that go out by themselves around every stay."><CampaignTabs /></PageHeader>
 
-      {plan === "trial" && <Notice tone="info" action={{ href: "/billing", label: "See plans" }}>Trial: up to 3 automatic emails go out.</Notice>}
+      {plan === "trial" && <TrialStrip endsAt={billing?.trialEndsAt} items={["3 automatic emails"]} />}
       {(plan === "essential" || plan === "expired") && <Notice tone="info" action={{ href: "/billing", label: "Upgrade to Pro" }}>Automatic guest emails are part of Pro. You can set them up now.</Notice>}
       <section style={{ display: "grid", gap: 12 }}>
         {STEPS.map((id) => {

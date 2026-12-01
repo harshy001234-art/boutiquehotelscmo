@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { realLoves } from "@/lib/loves";
-import { addressProblem } from "@/lib/address";
 import { useAuth } from "@/lib/auth";
 import { defaultProfile, useProfile, type HotelProfile } from "@/lib/profile";
 import { BrevoConnect, useBrevo } from "@/components/BrevoSend";
@@ -46,9 +45,9 @@ export default function EmailTemplatePage() {
 
   const [saving, setSaving] = useState(false);
   const [saveErr, setSaveErr] = useState("");
-  const errs = { replyEmail: emailOk(p.replyEmail) ? "" : "Check the email address.", website: urlOk(p.website) ? "" : "Start with https:// and use your full homepage address.", address: addressProblem(p.address), name: p.name.trim() ? "" : "Add your hotel's name." };
+  const errs = { replyEmail: emailOk(p.replyEmail) ? "" : "Check the email address.", website: urlOk(p.website) ? "" : "Start with https:// and use your full homepage address.", name: p.name.trim() ? "" : "Add your hotel's name." };
   const doSave = async () => {
-    const bad = Object.entries(errs).filter(([k, v]) => v && k !== "address");
+    const bad = Object.entries(errs).filter(([, v]) => v);
     if (bad.length) { setTouched((t) => ({ ...t, ...Object.fromEntries(bad.map(([k]) => [k, true])) })); setSaveErr("Fix the highlighted fields first."); return false; }
     setSaving(true); setSaveErr("");
     try { await save({ ...p, name: p.name.trim(), website: p.website?.trim(), replyEmail: p.replyEmail?.trim() }); setSaved(true); return true; }
@@ -57,7 +56,7 @@ export default function EmailTemplatePage() {
   const guard = useUnsaved(dirty, doSave);
   const set = (k: keyof HotelProfile) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setP({ ...p, [k]: e.target.value });
   const blur = (k: string) => () => setTouched((t) => ({ ...t, [k]: true }));
-  const show = (k: keyof typeof errs) => (touched[k] || (k === "address" && !!profile)) && errs[k];
+  const show = (k: keyof typeof errs) => (touched[k]) && errs[k];
   const loves = realLoves(p.loves).split(/[,;\n]/).map((s) => s.trim()).filter(Boolean);
   const custom = !swatches.some(([c]) => c.toLowerCase() === (p.color || "").toLowerCase());
 
@@ -89,9 +88,8 @@ export default function EmailTemplatePage() {
 
           <section className="card et-card" aria-labelledby="et-foot">
             <div className="hp-h"><h2 id="et-foot">Footer and links</h2><p>Shown at the bottom of every email.</p></div>
-            <label className="field">Mailing address<span className="hp-help">Required by law in marketing emails (US CAN-SPAM, and similar rules elsewhere).</span>
-              <input className={show("address") ? "input bad" : "input"} value={p.address} onChange={set("address")} onBlur={blur("address")} aria-invalid={!!show("address")} placeholder="221 W 23rd St, New York, NY 10011" autoComplete="street-address" />
-              {show("address") && <span className="hp-help bad" role="alert">{errs.address} You can&apos;t send until it&apos;s fixed.</span>}
+            <label className="field">Mailing address<span className="hp-help">Write it any way you like.</span>
+              <input className="input" value={p.address} onChange={set("address")} placeholder="221 W 23rd St, New York, NY 10011" autoComplete="street-address" />
             </label>
             <label className="field">Website<span className="hp-help">For &quot;Visit our website&quot; in every email.</span>
               <span className="hp-urlrow">
