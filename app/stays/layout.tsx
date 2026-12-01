@@ -3,7 +3,7 @@ import { StudioReturn } from "@/components/stays/StudioReturn";
 
 export default function StaysLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div style={{ background: "#fbfaf6", minHeight: "100vh" }}>
+    <div className="stays" style={{ background: "#fbfaf6", minHeight: "100vh" }}>
       <StaysHeader />
       <main>{children}</main>
       <StaysFooter />

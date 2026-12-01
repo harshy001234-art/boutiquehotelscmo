@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   openGraph: { title: "Discover boutique hotels. Book direct.", description: "Independent hotels, in their own words. No booking fees.", url: "/stays" },
 };
 
-const serif = { fontFamily: "Georgia, 'Times New Roman', serif", fontWeight: 400 } as const;
+const serif = { fontFamily: "var(--display)", fontWeight: 600, letterSpacing: "-0.028em" } as const;
 
 export default async function StaysHome({ searchParams }: { searchParams: Promise<{ c?: string; q?: string }> }) {
   const listings = await publishedListings();

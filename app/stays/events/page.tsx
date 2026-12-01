@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   description: "Concerts, games, shows and festivals coming up across the US, each with independent boutique hotels nearby that you can book direct.",
   alternates: { canonical: "/stays/events" },
 };
-const serif = { fontFamily: "Georgia, 'Times New Roman', serif", fontWeight: 400 } as const;
+const serif = { fontFamily: "var(--display)", fontWeight: 600, letterSpacing: "-0.028em" } as const;
 
 export default async function EventsHub({ searchParams }: { searchParams: Promise<{ s?: string }> }) {
   const { s } = await searchParams;

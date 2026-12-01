@@ -7,6 +7,7 @@ import { EnquiryForm } from "@/components/stays/EnquiryForm";
 import { HotelCard } from "@/components/stays/HotelCard";
 import { jsonLdScript } from "@/lib/seo";
 import { EventStays } from "@/components/stays/EventStays";
+import { BookingBox } from "@/components/stays/BookingBox";
 
 export const revalidate = 300;
 const SITE = "https://boutiquehotelscmo.com";
@@ -18,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const where = placeName(l);
   const desc = (l.tagline ? `${l.tagline}. ` : "") + l.description.replace(/\s+/g, " ").slice(0, 150);
   return {
-    title: `${l.name}, ${where}: Boutique Hotel, Book Direct`,
+    title: `${l.name}, ${l.town}${l.state ? `, ${l.state}` : ""} · Rooms${l.priceFrom ? ` from ${money(l.priceFrom)}` : ""}, Book Direct`,
     description: desc.slice(0, 158),
     alternates: { canonical: `/stays/hotel/${l.slug}` },
     openGraph: { title: `${l.name} · ${where}`, description: desc.slice(0, 200), url: `/stays/hotel/${l.slug}`, type: "website", images: l.photos[0] ? [{ url: `${SITE}${photoUrl(l.slug, l.photos[0])}`, alt: l.photos[0].alt || l.name }] : undefined },
@@ -42,6 +43,7 @@ export default async function HotelPage({ params }: { params: Promise<{ slug: st
     ...(l.amenities.length ? { amenityFeature: l.amenities.map((a) => ({ "@type": "LocationFeatureSpecification", name: a, value: true })) } : {}),
     ...(pol.checkIn ? { checkinTime: pol.checkIn } : {}), ...(pol.checkOut ? { checkoutTime: pol.checkOut } : {}),
     ...(l.website ? { sameAs: [l.website] } : {}),
+    ...(l.bookingUrl ? { potentialAction: { "@type": "ReserveAction", target: { "@type": "EntryPoint", urlTemplate: l.bookingUrl, actionPlatform: ["http://schema.org/DesktopWebPlatform", "http://schema.org/MobileWebPlatform"] }, result: { "@type": "LodgingReservation", name: `Stay at ${l.name}` } } } : {}),
   }, {
     "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
       { "@type": "ListItem", position: 1, name: "Stays", item: `${SITE}/stays` },
@@ -50,79 +52,100 @@ export default async function HotelPage({ params }: { params: Promise<{ slug: st
     ] }, ...((l.faqs || []).length ? [{ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: (l.faqs || []).map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }] : [])];
   const [cover, ...rest] = l.photos;
   const sections = SECTIONS.filter((x) => l.sections?.[x.id]);
-  const toc = [["about", "About"], ...sections.map((x) => [x.id, x.title]), ...(l.rooms.length ? [["rooms-list", "Rooms"]] : []), ...((l.nearby || []).length ? [["nearby", "Nearby"]] : []), ...(policyRows.length ? [["know", "Good to know"]] : []), ...((l.faqs || []).length ? [["faq", "FAQ"]] : [])];
+  const facts = [["Check-in", pol.checkIn], ["Check-out", pol.checkOut], ["Cancellation", pol.cancellation], ["Breakfast", pol.breakfast]].filter(([, v]) => v) as [string, string][];
+  const toc = [["about", "Overview"], ...(l.rooms.length ? [["rooms-list", "Rooms"]] : []), ...sections.map((x) => [x.id, x.title]), ...(l.amenities.length ? [["amenities", "Amenities"]] : []), ...((l.nearby || []).length ? [["nearby", "Nearby"]] : []), ...(policyRows.length ? [["know", "Policies"]] : []), ...((l.faqs || []).length ? [["faq", "FAQ"]] : []), ["enquire", "Contact"]];
+  const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${l.name} ${l.address || where}`)}`;
   return (
-    <>
+    <div className="hx">
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(ld)} />
-      <div className="container" style={{ padding: "26px 24px 0" }}>
-        <nav aria-label="Breadcrumb" className="muted" style={{ fontSize: 13 }}><Link href="/stays">Stays</Link> / <Link href={regionHref(l)}>{regionName(l)}</Link> / {l.name}</nav>
+      <div className="container hx-top">
+        <nav aria-label="Breadcrumb" className="hx-crumbs"><Link href="/stays">Stays</Link><span>/</span><Link href={regionHref(l)}>{regionName(l)}</Link><span>/</span><span aria-current="page">{l.name}</span></nav>
+        <div className="hx-head">
+          <div>
+            <h1>{l.name}</h1>
+            <p className="hx-where">{where}{l.area ? ` · ${l.area}` : ""}{l.address ? <> · <a href={maps} target="_blank" rel="noopener noreferrer">Show on map</a></> : null}</p>
+          </div>
+          {l.collections.some((x) => COLLECTIONS.some((y) => y.id === x)) && <div className="hx-tags">{l.collections.map((x) => COLLECTIONS.find((y) => y.id === x)).filter(Boolean).map((y) => <Link key={y!.id} href={`/stays?c=${y!.id}`}>{y!.label}</Link>)}</div>}
+        </div>
       </div>
-      <section className="container" style={{ padding: "14px 24px 0" }}>
-        <div className="stay-gallery">
+
+      <section className="container">
+        <div className="stay-gallery hx-gallery">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {cover && <img src={photoUrl(l.slug, cover)} alt={cover.alt || l.name} className="g-main" />}
+          {cover && <img src={photoUrl(l.slug, cover)} alt={cover.alt || l.name} className="g-main" fetchPriority="high" />}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {rest.slice(0, 4).map((p) => <img key={p.id} src={photoUrl(l.slug, p)} alt={p.alt || l.name} loading="lazy" />)}
         </div>
       </section>
-      <section className="container stay-grid" style={{ padding: "28px 24px 40px" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 22, minWidth: 0 }}>
-          <div>
-            <h1 style={{ fontFamily: "Georgia, 'Times New Roman', serif", fontWeight: 400, fontSize: "clamp(34px,4.6vw,52px)", lineHeight: 1.03 }}>{l.name}</h1>
-            <p className="muted" style={{ marginTop: 8, fontSize: 16 }}>{where}{l.area ? ` · ${l.area}` : ""}</p>
-            {l.tagline && <p style={{ marginTop: 12, fontSize: 19, lineHeight: 1.45 }}>{l.tagline}</p>}
-            <div className="chips" style={{ marginTop: 14 }}>{l.collections.map((x) => <Link key={x} href={`/stays?c=${x}`} className="pill" style={{ background: "#f0ece2", textDecoration: "none" }}>{COLLECTIONS.find((y) => y.id === x)?.label}</Link>)}</div>
-          </div>
-          {(l.highlights || []).length > 0 && <ul className="stay-highlights">{(l.highlights || []).map((h) => <li key={h}>{h}</li>)}</ul>}
-          {toc.length > 3 && <nav aria-label="On this page" className="stay-toc">{toc.map(([id, t]) => <a key={id} href={`#${id}`}>{t}</a>)}</nav>}
-          <div id="about" className="stay-prose" style={{ scrollMarginTop: 80 }}><h2 className="stay-h2">About {l.name}</h2>{l.description}</div>
-          {sections.map((x) => <div key={x.id} id={x.id} className="stay-prose" style={{ scrollMarginTop: 80 }}><h2 className="stay-h2">{x.title}</h2>{l.sections![x.id]}</div>)}
-          {rest.length > 4 && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 10 }}>
+
+      <section className="container hx-grid">
+        <div className="hx-main">
+          {l.tagline && <p className="hx-lead">{l.tagline}</p>}
+          {facts.length > 0 && <dl className="hx-facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+          {(l.highlights || []).length > 0 && <ul className="hx-high">{(l.highlights || []).map((h) => <li key={h}>{h}</li>)}</ul>}
+          <nav aria-label="On this page" className="hx-toc">{toc.map(([id, t]) => <a key={id} href={`#${id}`}>{t}</a>)}</nav>
+
+          <section id="about" className="hx-sec"><h2>About {l.name}</h2><div className="hx-prose">{l.description}</div></section>
+
+          {l.rooms.length > 0 && <section id="rooms-list" className="hx-sec">
+            <h2>Rooms</h2>
+            <div className="hx-rooms">{l.rooms.map((r) => (
+              <div key={r.label} className="hx-room">
+                <div><b>{r.label}</b>{r.detail && <span>{r.detail}</span>}</div>
+                <div className="hx-room-r">{r.price ? <span><small>from</small> {money(r.price)}<small> / night</small></span> : null}{l.bookingUrl && <a href="#book">Check dates</a>}</div>
+              </div>))}</div>
+          </section>}
+
+          {sections.map((x) => <section key={x.id} id={x.id} className="hx-sec"><h2>{x.title}</h2><div className="hx-prose">{l.sections![x.id]}</div></section>)}
+
+          {rest.length > 4 && <div className="hx-more-photos">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {rest.slice(4).map((p) => <img key={p.id} src={photoUrl(l.slug, p)} alt={p.alt || l.name} loading="lazy" style={{ width: "100%", aspectRatio: "4/3", objectFit: "cover", borderRadius: 14 }} />)}
+            {rest.slice(4).map((p) => <img key={p.id} src={photoUrl(l.slug, p)} alt={p.alt || l.name} loading="lazy" />)}
           </div>}
-          {l.rooms.length > 0 && <div id="rooms-list" style={{ scrollMarginTop: 80 }}>
-            <h2 className="stay-h2">Room types</h2>
-            {l.rooms.map((r) => <div key={r.label} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "12px 0", borderTop: "1px solid #ece8df" }}><span><b style={{ fontWeight: 500 }}>{r.label}</b>{r.detail && <span className="muted"> · {r.detail}</span>}</span>{r.price ? <span style={{ whiteSpace: "nowrap" }}>from {money(r.price)}</span> : null}</div>)}
-          </div>}
-          {(l.nearby || []).length > 0 && <div id="nearby" style={{ scrollMarginTop: 80 }}>
-            <h2 className="stay-h2">What&apos;s nearby</h2>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", columnGap: 28 }}>{(l.nearby || []).map((n) => <div key={n.name} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "11px 0", borderTop: "1px solid #ece8df", fontSize: 15 }}><span>{n.name}</span><span className="muted" style={{ whiteSpace: "nowrap" }}>{n.distance}</span></div>)}</div>
-          </div>}
-          {l.amenities.length > 0 && <div>
-            <h2 className="stay-h2">Amenities</h2>
-            <ul style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: 8, padding: 0, listStyle: "none" }}>{l.amenities.map((a) => <li key={a}>✓ {a}</li>)}</ul>
-          </div>}
-          {policyRows.length > 0 && <div id="know" style={{ scrollMarginTop: 80 }}>
-            <h2 className="stay-h2">Good to know</h2>
-            {policyRows.map(([k, v]) => <div key={k} style={{ display: "grid", gridTemplateColumns: "130px 1fr", gap: 12, padding: "10px 0", borderTop: "1px solid #ece8df", fontSize: 15 }}><span className="muted">{k}</span><span>{v}</span></div>)}
-          </div>}
-          {(l.faqs || []).length > 0 && <div id="faq" style={{ scrollMarginTop: 80 }}>
-            <h2 className="stay-h2">Questions guests ask</h2>
+
+          {l.amenities.length > 0 && <section id="amenities" className="hx-sec">
+            <h2>Amenities</h2>
+            <ul className="hx-amen">{l.amenities.map((a) => <li key={a}>{a}</li>)}</ul>
+          </section>}
+
+          {(l.nearby || []).length > 0 && <section id="nearby" className="hx-sec">
+            <h2>What&apos;s nearby</h2>
+            <div className="hx-near">{(l.nearby || []).map((n) => <div key={n.name}><span>{n.name}</span><span>{n.distance}</span></div>)}</div>
+          </section>}
+
+          {policyRows.length > 0 && <section id="know" className="hx-sec">
+            <h2>Policies</h2>
+            <dl className="hx-pol">{policyRows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          </section>}
+
+          {(l.faqs || []).length > 0 && <section id="faq" className="hx-sec">
+            <h2>Questions guests ask</h2>
             {(l.faqs || []).map((f) => <details key={f.q} className="stay-faq"><summary>{f.q}</summary><p>{f.a}</p></details>)}
-          </div>}
+          </section>}
+
           <EventStays hotel={l.slug} title={`Events near ${l.name}`} limit={5} />
-          {l.address && <p className="muted" style={{ fontSize: 14 }}>{l.address} · <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${l.name} ${l.address}`)}`} target="_blank" rel="noopener noreferrer">Open in Maps</a></p>}
+
+          <section id="enquire" className="hx-sec hx-enq">
+            <h2>Ask {l.name}</h2>
+            <p className="hx-sub">Questions about rooms, dates, groups or anything else go straight to the hotel team, who reply by email.</p>
+            <EnquiryForm slug={l.slug} hotel={l.name} color={c} />
+          </section>
+          {l.address && <p className="hx-addr">{l.name} · {l.address} · <a href={maps} target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>}
         </div>
-        <aside className="stay-aside" id="enquire" style={{ scrollMarginTop: 80 }}>
-          <div className="card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 14 }}>
-            {l.priceFrom ? <span><span className="muted">Rooms from</span> <b style={{ fontSize: 24, fontWeight: 600 }}>{money(l.priceFrom)}</b><span className="muted"> / night</span></span> : null}
-            {l.bookingUrl && <a href={`/go/${l.slug}?from=page`} target="_blank" rel="noopener nofollow" className="btn" style={{ minHeight: 52, background: c, borderColor: c }}>Check rates and book direct ↗</a>}
-            <div style={{ borderTop: l.bookingUrl ? "1px solid #ece8df" : "none", paddingTop: l.bookingUrl ? 14 : 0, display: "flex", flexDirection: "column", gap: 10 }}>
-              <b style={{ fontWeight: 500 }}>{l.bookingUrl ? "Or ask the hotel a question" : `Ask ${l.name} about a stay`}</b>
-              <EnquiryForm slug={l.slug} hotel={l.name} color={c} />
-            </div>
-          </div>
+        <aside className="hx-aside">
+          <BookingBox slug={l.slug} hotel={l.name} priceFrom={l.priceFrom} bookable={!!l.bookingUrl} />
         </aside>
       </section>
-      <div className="stay-mobile-cta">
-        {l.bookingUrl && <a href={`/go/${l.slug}?from=page`} target="_blank" rel="noopener nofollow" className="btn" style={{ flex: 1, background: c, borderColor: c }}>Book direct ↗</a>}
-        <a href="#enquire" className={l.bookingUrl ? "btn btn-o" : "btn"} style={{ flex: 1, ...(l.bookingUrl ? { background: "#fff" } : { background: c, borderColor: c }) }}>Ask the hotel</a>
+
+      <div className="hx-bar">
+        <div>{l.priceFrom ? <><b>{money(l.priceFrom)}</b><span> / night</span></> : <b>{l.name}</b>}<small>Book direct, no fees from us</small></div>
+        <a href={l.bookingUrl ? "#book" : "#enquire"}>{l.bookingUrl ? "Check availability" : "Ask the hotel"}</a>
       </div>
-      {more.length > 0 && <section className="container" style={{ paddingBottom: 30 }}>
-        <h2 style={{ fontSize: 24, marginBottom: 16 }}>More boutique hotels in {regionName(l)}</h2>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 24 }}>{more.map((x) => <HotelCard key={x.slug} l={x} />)}</div>
+
+      {more.length > 0 && <section className="container hx-related">
+        <h2>More boutique hotels in {regionName(l)}</h2>
+        <div className="hx-related-g">{more.map((x) => <HotelCard key={x.slug} l={x} />)}</div>
       </section>}
-    </>
+    </div>
   );
 }

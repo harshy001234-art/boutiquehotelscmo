@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { incr, pubDb } from "@/lib/sqlDb";
 import { listingBySlug } from "@/lib/staysServer";
+import { engineLink } from "@/lib/proposal";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,7 +29,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
         { clicks: await incr(), months: { [month]: { clicks: await incr(), [from]: await incr() } }, lastClickAt: Date.now() }, { merge: true }),
     ]).catch((e) => console.error("go", (e as Error).message));
   }
-  const u = new URL(dest);
+  // The guest's dates, when they picked them: supported booking engines open on those nights.
+  const iso = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+  const din = iso(q.get("in")), dout = iso(q.get("out"));
+  const dated = din && dout && dout > din && l.bookingUrl ? engineLink(l.bookingUrl, din, dout, Math.max(1, Math.min(9, Number(q.get("rooms")) || 1))) : "";
+  const u = new URL(dated || dest);
   if (!/boutiquehotelscmo\.com$/.test(u.hostname)) { u.searchParams.set("utm_source", "boutiquehotelscmo"); u.searchParams.set("utm_medium", from); if (ev) u.searchParams.set("utm_campaign", ev.slice(0, 60)); }
   return NextResponse.redirect(u.toString(), 302);
 }
