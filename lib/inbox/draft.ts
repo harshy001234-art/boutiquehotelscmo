@@ -35,7 +35,7 @@ export function kbAnswers(text: string, type: Lead["type"], kb: HotelKB = {}) {
 
 /** Room types that fit the party, with "from" prices when the hotel shares them. */
 export function roomLines(kb: HotelKB = {}, guests: number | null = null, rooms: number | null = null) {
-  const share = kb.sharePrices ?? !!kb.roomTypes?.length;
+  const share = !!kb.roomTypes?.some((r) => (r.price || 0) > 0);
   return roomsFor(kb, guests, rooms).slice(0, 4).map((r) => [r.name, r.sleeps ? `sleeps ${r.sleeps}` : "", share && r.price ? `from ${fmtMoney(r.price, kb.currency)} a night` : ""].filter(Boolean).join(", "));
 }
 

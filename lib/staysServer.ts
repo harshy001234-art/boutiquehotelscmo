@@ -29,7 +29,7 @@ async function profileOf(uid: string) { return (unwrap((await db().collection("h
 /** Rooms and policies come from the hotel's saved answers, so there is one place to keep them true. */
 function fromProfile(p: Profile) {
   const kb = (p.kb || {}) as HotelKB;
-  const share = kb.sharePrices ?? !!kb.roomTypes?.length;
+  const share = !!kb.roomTypes?.some((r) => (r.price || 0) > 0);
   const rooms = roomList(kb).slice(0, 10).map((r) => ({ label: r.name, detail: r.sleeps ? `Sleeps ${r.sleeps}` : "", price: share ? r.price ?? null : null }));
   const k = p.kb || {};
   return { rooms, policies: { checkIn: k.checkIn || "", checkOut: k.checkOut || "", cancellation: k.cancellation || "", pets: k.pets || "", parking: k.parking || "", breakfast: k.breakfast || "" } };

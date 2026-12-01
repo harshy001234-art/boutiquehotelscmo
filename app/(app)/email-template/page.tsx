@@ -154,7 +154,7 @@ export default function EmailTemplatePage() {
           </div>
         </aside>
       </div>
-      <SaveBar dirty={dirty} saving={saving} saved={saved} error={saveErr} onSave={doSave} />
+      <SaveBar dirty={dirty} saving={saving} saved={saved} error={saveErr} onSave={doSave} onDiscard={() => { if (profile) setP(profile); setTouched({}); setSaveErr(""); }} />
       {guard}
     </div>
   );

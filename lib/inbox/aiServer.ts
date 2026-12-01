@@ -19,7 +19,7 @@ type Hotel = { name: string; signer: string; signerRole: string; voice: string; 
 const money = (s: string) => new Set((s.match(/(?:[$€£₹¥฿]|A\$|C\$|S\$|NZ\$|MX\$|\b(?:aed|chf|rp|usd|eur|gbp|inr)\b)\s?[\d,]+(?:\.\d+)?|\b\d[\d,]*(?:\.\d+)?\s?(?:usd|dollars|eur|euros?|gbp|pounds|inr|rupees|€|£)\b/gi) || []).map((m) => String(Number(m.replace(/[^\d.]/g, "")))));
 const PROMISE = /\b(we have (a |the )?(room|rooms|availability)|(is|are) available for you|confirm(ed)? your (booking|reservation|stay)|you('| a)re (all )?booked|reserved (a|the|your) room|guarantee)/i;
 
-const kbText = (kb: HotelKB = {}) => Object.entries(kb).filter(([k, v]) => typeof v === "string" && v.trim() && !["sharePrices", "rooms", "currency"].includes(k)).map(([k, v]) => `${k}: ${String(v).trim()}`).join("\n");
+const kbText = (kb: HotelKB = {}) => Object.entries(kb).filter(([k, v]) => typeof v === "string" && v.trim() && !["sharePrices", "rooms", "currency", "taxes", "deposit"].includes(k)).map(([k, v]) => `${k}: ${String(v).trim()}`).join("\n");
 
 /**
  * mode "draft": a reply the hotel reviews before sending.
@@ -33,7 +33,8 @@ export async function aiReply(l: Lead, guestText: string, h: Hotel, template: st
   const known = [l.rooms ? `rooms: ${l.rooms}` : "", l.nights ? `nights: ${l.nights}` : "", l.guests ? `guests: ${l.guests}` : "", l.arrival ? `arrival: ${l.arrival}` : "", l.departure ? `departure: ${l.departure}` : ""].filter(Boolean).join(", ") || "nothing specific yet";
   const kb = h.kb || {};
   // Prices only when the hotel saved some: otherwise the model fills the gap with "from … a night".
-  const share = (kb.sharePrices ?? !!kb.roomTypes?.length) && mode !== "follow" && roomsFor(kb, l.guests, l.rooms).some((r) => (r.price || 0) > 0);
+  // Prices show whenever rooms have them (the old on/off switch is gone).
+  const share = mode !== "follow" && roomsFor(kb, l.guests, l.rooms).some((r) => (r.price || 0) > 0);
   const loves = realLoves(h.loves);
   const roomFacts = roomsFor(kb, l.guests, l.rooms).slice(0, 4).map((r) => `- ${r.name}${r.sleeps ? `, sleeps ${r.sleeps}` : ""}${share && r.price ? `, from ${fmtMoney(r.price, kb.currency)} a night` : ""}`).join("\n");
   const link = h.bookingUrl ? bookingLinkFor(h.bookingUrl, l) : "";

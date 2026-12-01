@@ -69,7 +69,11 @@ export function useUnsaved(dirty: boolean, onSave: () => Promise<boolean | void>
 }
 
 /** The status line and Save button used at the bottom of editing pages. */
-export function SaveBar({ dirty, saving, saved, error, onSave, label = "Save changes", children }: { dirty: boolean; saving: boolean; saved: boolean; error?: string; onSave: () => void; label?: string; children?: React.ReactNode }) {
+/**
+ * A floating save control. Hidden while there's nothing to save; slides up with Discard and Save when
+ * something changes; confirms "Saved" for a moment after saving; keeps errors on screen with Retry.
+ */
+export function SaveBar({ dirty, saving, saved, error, onSave, onDiscard, label = "Save changes", children }: { dirty: boolean; saving: boolean; saved: boolean; error?: string; onSave: () => void; onDiscard?: () => void; label?: string; children?: React.ReactNode }) {
   // Ctrl/Cmd + S saves, like a document.
   const ref = useRef({ dirty, saving, onSave }); ref.current = { dirty, saving, onSave };
   useEffect(() => {
@@ -77,17 +81,33 @@ export function SaveBar({ dirty, saving, saved, error, onSave, label = "Save cha
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, []);
+  // "Saved" shows briefly after a save, then the bar gets out of the way.
+  const [flash, setFlash] = useState(false);
+  const was = useRef(saving);
+  useEffect(() => {
+    if (was.current && !saving && saved && !error) { setFlash(true); const t = setTimeout(() => setFlash(false), 2200); was.current = saving; return () => clearTimeout(t); }
+    was.current = saving;
+  }, [saving, saved, error]);
+  const mode = error ? "error" : saving ? "saving" : dirty ? "dirty" : flash ? "saved" : "idle";
+  const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   return (
-    <div className={dirty ? "sv-bar dirty" : "sv-bar"} role="region" aria-label="Save">
-      <span className="sv-st" role="status" aria-live="polite">
-        <i aria-hidden />
-        {error ? <span className="sv-err">{error}</span> : saving ? "Saving…" : dirty ? "Unsaved changes" : saved ? "✓ All changes saved" : "All changes saved"}
-      </span>
-      <span className="sv-acts">
-        {children}
-        {/* A grey disabled button reads as broken: show the button only when there's something to save. */}
-        {dirty || saving || error ? <button type="button" className="btn btn-sm btn-teal" onClick={onSave} disabled={saving} aria-keyshortcuts="Control+S">{saving ? "Saving…" : label}</button> : null}
-      </span>
+    <div className={`sv sv-${mode}`} role="region" aria-label="Save changes" aria-hidden={mode === "idle"}>
+      <div className="sv-pill">
+        <span className="sv-st" role="status" aria-live="polite">
+          {mode === "saved" ? <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12l5 5 9-10" /></svg> : mode === "saving" ? <i className="sv-spin" aria-hidden /> : <i aria-hidden />}
+          {mode === "error" ? <span className="sv-err">{error}</span> : mode === "saving" ? "Saving…" : mode === "dirty" ? "Unsaved changes" : mode === "saved" ? "All changes saved" : ""}
+        </span>
+        {(mode === "dirty" || mode === "error" || mode === "saving") && (
+          <span className="sv-acts">
+            {children}
+            {onDiscard && mode !== "saving" && <button type="button" className="sv-btn ghost" onClick={onDiscard}>Discard</button>}
+            <button type="button" className="sv-btn" onClick={onSave} disabled={saving} aria-keyshortcuts="Control+S Meta+S">
+              {saving ? "Saving…" : error ? "Try again" : label}
+              {!saving && !error && <kbd aria-hidden>{mac ? "⌘S" : "Ctrl S"}</kbd>}
+            </button>
+          </span>
+        )}
+      </div>
     </div>
   );
 }

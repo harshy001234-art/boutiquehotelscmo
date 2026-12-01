@@ -13,7 +13,11 @@ export function RoomsSetup({ p, setKb, setP, persist, ready }: Props) {
   const rows: RoomType[] = kb.roomTypes?.length ? kb.roomTypes : roomList(kb);
   const cur = kb.currency || "USD";
   const [note, setNote] = useState("");
-  const setRows = (next: RoomType[]) => setKb({ roomTypes: next, ...(kb.sharePrices === undefined ? { sharePrices: true } : {}) });
+  const [undo, setUndo] = useState<{ t: string; rows: RoomType[] } | null>(null);
+  const setRows = (next: RoomType[]) => setKb({ roomTypes: next });
+  const focusLast = useRef(false);
+  useEffect(() => { if (focusLast.current) { focusLast.current = false; (document.querySelector("#rooms .hs-tr:last-child input") as HTMLInputElement | null)?.focus(); } });
+  const addRow = () => { focusLast.current = true; setRows([...rows, { name: "", sleeps: 2, price: null }]); };
   const edit = (i: number, patch: Partial<RoomType>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
   const [finding, setFinding] = useState(false);
@@ -23,7 +27,9 @@ export function RoomsSetup({ p, setKb, setP, persist, ready }: Props) {
       const r = await fetch("/api/stays", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "findRooms", website: p.website || "", idToken: await getToken() }) });
       const d = (await r.json()) as { rooms?: RoomType[]; currency?: string; from?: string; site?: string };
       const list = (d.rooms || []).filter((x) => x.name);
-      const next: HotelProfile = { ...p, kb: { ...kb, roomsTriedAt: Date.now(), ...(list.length ? { roomTypes: list, currency: kb.currency || d.currency || "USD", sharePrices: kb.sharePrices ?? true } : {}) } };
+      const next: HotelProfile = { ...p, kb: { ...kb, roomsTriedAt: Date.now(), ...(list.length ? { roomTypes: list, currency: kb.currency || d.currency || "USD" } : {}) } };
+      // Replacing rooms the hotel typed in can be undone.
+      if (!auto && list.length && rows.some((r) => r.name)) setUndo({ t: "Rooms replaced with what we found.", rows });
       setP(next);
       if (auto || list.length) persist(next);
       const host = (d.site || "").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
@@ -52,7 +58,7 @@ export function RoomsSetup({ p, setKb, setP, persist, ready }: Props) {
           {finding ? <><b><span className="hs-spin" aria-hidden />Looking for your rooms</b><span>Reading your hotel page and website. This takes a few seconds.</span></> : <>
           <b>No room types yet</b>
           <span>Add each room type with its lowest nightly price. Replies use them to suggest rooms.</span></>}
-          <span className="hs-empty-b"><button type="button" className="btn btn-sm" disabled={finding} onClick={() => importPage()}>{finding ? "Looking…" : "Find my rooms"}</button><button type="button" className="btn btn-o btn-sm" onClick={() => setRows([{ name: "", sleeps: 2, price: null }])}>Add by hand</button></span>
+          <span className="hs-empty-b"><button type="button" className="btn btn-sm" disabled={finding} onClick={() => importPage()}>{finding ? "Looking…" : "Find my rooms"}</button><button type="button" className="btn btn-o btn-sm" onClick={addRow}>Add by hand</button></span>
           {note && <span className="hs-note" role="status">{note}</span>}
         </div>
       ) : <>
@@ -60,24 +66,21 @@ export function RoomsSetup({ p, setKb, setP, persist, ready }: Props) {
         <div className="hs-tr hs-th" role="row"><span role="columnheader">Room type</span><span role="columnheader">Sleeps</span><span role="columnheader">From, per night</span><span /></div>
         {rows.map((r, i) => (
           <div key={i} className="hs-tr" role="row">
-            <input className="input" value={r.name} onChange={(e) => edit(i, { name: e.target.value })} placeholder="Deluxe King" aria-label="Room type" />
+            <input className={!r.name.trim() && (r.price || r.sleeps !== 2) ? "input bad" : "input"} value={r.name} onChange={(e) => edit(i, { name: e.target.value })} placeholder="Deluxe King" aria-label={`Room type ${i + 1}`} title={r.name} />
             <input className="input" inputMode="numeric" value={r.sleeps ?? ""} onChange={(e) => edit(i, { sleeps: Number(e.target.value.replace(/\D/g, "")) || null })} placeholder="2" aria-label="Sleeps" />
-            <span className="hs-money"><i aria-hidden>{sym(cur)}</i><input className="input" inputMode="numeric" value={r.price ?? ""} onChange={(e) => edit(i, { price: Number(e.target.value.replace(/[^\d]/g, "")) || null })} placeholder="220" aria-label="Price from, per night" /></span>
-            <button type="button" className="hp-x" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={`Remove ${r.name || "room"}`}>×</button>
+            <span className="hs-money"><i aria-hidden>{sym(cur)}</i><input className="input" inputMode="numeric" value={r.price ?? ""} onChange={(e) => edit(i, { price: Number(e.target.value.replace(/[^\d]/g, "")) || null })} onKeyDown={(e) => { if (e.key === "Enter" && i === rows.length - 1) { e.preventDefault(); addRow(); } }} placeholder="Price" aria-label={`From price per night, ${r.name || `room ${i + 1}`}`} /></span>
+            <button type="button" className="hp-x" onClick={() => { setUndo({ t: `${r.name || "Room"} removed.`, rows }); setRows(rows.filter((_, j) => j !== i)); }} aria-label={`Remove ${r.name || "room"}`}>×</button>
           </div>
         ))}
       </div>
       <div className="hs-acts">
-        <button type="button" className="btn btn-o btn-sm" onClick={() => setRows([...rows, { name: "", sleeps: 2, price: null }])}>Add room type</button>
-        <button type="button" className="ov-link hs-link" disabled={finding} onClick={() => importPage()}>{finding ? "Looking…" : "Find again"}</button>
+        <button type="button" className="ov-ghost hs-add" onClick={addRow}>+ Add room type</button>
+        <button type="button" className="ov-ghost hs-add" disabled={finding} onClick={() => importPage()}>{finding ? "Looking…" : "Find on my website"}</button>
         {note && <span className="hs-note" role="status">{note}</span>}
       </div>
-      <div className="hs-switch"><span><b>Show prices in replies</b><em>As &quot;from {sym(cur)}… a night&quot;. Final rates stay on your booking engine.</em></span><button type="button" role="switch" className="sw" aria-checked={kb.sharePrices ?? true} aria-label="Show prices in replies" onClick={() => setKb({ sharePrices: !(kb.sharePrices ?? true) })}><span /></button></div>
+      {undo && <p className="hs-undo" role="status"><span>{undo.t}</span><button type="button" onClick={() => { setRows(undo.rows); setUndo(null); }}>Undo</button></p>}
+      <p className="hs-foot">{rows.some((r) => r.price) ? <>Replies show these as &quot;from {sym(cur)}… a night&quot;. Final rates stay on your booking engine.</> : <>Add a price to show &quot;from&quot; rates in replies. Without one, replies only name the rooms.</>}</p>
       </>}
-      <div className="hp-grid">
-        <label className="field">Taxes and fees <span className="hp-opt">Optional</span><input className="input" value={kb.taxes ?? ""} onChange={(e) => setKb({ taxes: e.target.value })} placeholder="14.75% hotel tax, $25 resort fee per night" /></label>
-        <label className="field">Deposit and payment <span className="hp-opt">Optional</span><input className="input" value={kb.deposit ?? ""} onChange={(e) => setKb({ deposit: e.target.value })} placeholder="First night charged at booking" /></label>
-      </div>
     </section>
   );
 }
