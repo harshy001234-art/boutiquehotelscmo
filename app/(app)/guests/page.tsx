@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { useAuth } from "@/lib/auth";
 import { parseGuests, useGuests, type Guest } from "@/lib/store";
-import { PLAN_INFO, useBilling } from "@/lib/useBilling";
+import { PLAN_INFO, effectivePlan, useBilling } from "@/lib/useBilling";
 
 const tags = ["Past guest", "Booked", "VIP", "Repeat", "Came via OTA", "Newsletter"];
 const plural = (n: number, w: string) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
@@ -21,7 +21,8 @@ export default function GuestsPage() {
   const { user } = useAuth();
   const [guests, save, { ready }] = useGuests(user?.uid);
   const { billing } = useBilling();
-  const limit = billing?.enabled && billing.plan !== "expired" ? PLAN_INFO[billing.plan].guests : null;
+  const eff = effectivePlan(billing);
+  const limit = billing?.enabled && eff !== "expired" ? PLAN_INFO[eff].guests : null;
   const [text, setText] = useState("");
   const [fileName, setFileName] = useState("");
   const [tag, setTag] = useState(tags[0]);

@@ -6,6 +6,9 @@ export type ClientBilling = {
   enabled: boolean;
   plan: "trial" | "essential" | "pro" | "expired";
   trialEndsAt?: string;
+  /** Every feature during the trial (hotels that joined from the Stays pages). */
+  full?: boolean;
+  trialDays?: number;
   hasBillingAccount?: boolean;
   subscription?: { status: string; renewsAt?: string; cancelAtPeriodEnd?: boolean };
 };
@@ -52,3 +55,6 @@ export function timeLeft(iso?: string) {
   const h = Math.ceil(ms / 3_600_000);
   return h > 24 ? `${Math.ceil(h / 24)} days left` : `${h} hour${h === 1 ? "" : "s"} left`;
 }
+
+/** The plan whose features apply: a full trial works like Pro. */
+export const effectivePlan = (b: ClientBilling | null): "trial" | "essential" | "pro" | "expired" => (!b?.enabled ? "pro" : b.plan === "trial" && b.full ? "pro" : b.plan);

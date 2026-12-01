@@ -50,6 +50,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, signOut, demo, needsVerification, getToken } = useAuth();
   const { profile, ready } = useProfile(user?.uid);
   useSeedPhotos(user?.uid, getToken, path, !!needsVerification);
+  // A hotel that came from the Stays pages: claim the 30-day, all-features trial once, right after signing up.
+  const { billing, refresh: refreshBilling } = useBilling();
+  useEffect(() => {
+    if (!user || needsVerification) return;
+    let mark: { at?: number } | null = null;
+    try { mark = JSON.parse(localStorage.getItem("bhcmo-offer") || "null"); } catch {}
+    if (!mark || Date.now() - (mark.at || 0) > 7 * 864e5) return;
+    (async () => {
+      try {
+        const r = await fetch("/api/billing/offer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idToken: await getToken() }) });
+        if (r.ok || r.status === 401 || r.status === 403) { if (r.ok) localStorage.removeItem("bhcmo-offer"); refreshBilling?.(); }
+      } catch {}
+    })();
+  }, [user, needsVerification, getToken, refreshBilling]);
   const [menu, setMenu] = useState(false);
   const [cmd, setCmd] = useState(false);
   const [mac, setMac] = useState(true);
@@ -58,7 +72,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => { try { setRail(localStorage.getItem("sb-rail") === "1"); } catch {} }, []);
   const toggleRail = () => setRail((r) => { try { localStorage.setItem("sb-rail", r ? "0" : "1"); } catch {} return !r; });
   useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)), []);
-  const { billing } = useBilling();
   const { d: demand } = useDemand();
   const [leads] = useLeads(user?.uid);
   const [guests] = useGuests(user?.uid);
@@ -122,7 +135,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   };
   const live = !!demand?.published;
   const paid = billing?.plan === "essential" || billing?.plan === "pro";
-  const plan = billing?.enabled ? (paid ? PLAN_INFO[billing.plan as "essential" | "pro"] : PLAN_INFO.trial) : null;
+  const plan = billing?.enabled ? (paid ? PLAN_INFO[billing.plan as "essential" | "pro"] : billing.full ? PLAN_INFO.pro : PLAN_INFO.trial) : null;
   const used = plan ? Math.min(1, guests.length / plan.guests) : 0;
   const daysLeft = billing?.plan === "trial" && billing.trialEndsAt ? Math.max(0, Math.ceil((new Date(billing.trialEndsAt).getTime() - Date.now()) / 864e5)) : null;
   const planLine = !billing?.enabled ? "" : billing.plan === "expired" ? "Trial ended" : billing.plan === "trial" ? timeLeft(billing.trialEndsAt) : billing.subscription?.cancelAtPeriodEnd ? `Ends ${billing.subscription.renewsAt ? new Date(billing.subscription.renewsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "soon"}` : billing.subscription?.renewsAt ? `Renews ${new Date(billing.subscription.renewsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "Monthly";

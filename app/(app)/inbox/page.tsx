@@ -12,7 +12,7 @@ import { stayFromLead } from "@/lib/journey";
 import { LOST_REASONS, STAGES, TYPE_LABEL, type Lead, type Stage } from "@/lib/inbox/analyze";
 import { Results } from "@/components/inbox/Results";
 import { Notice } from "@/components/Notice";
-import { useBilling } from "@/lib/useBilling";
+import { effectivePlan, useBilling } from "@/lib/useBilling";
 import { accessFor, type Access } from "@/lib/plan";
 import { ackText, autoAnswer, draftFollowUp, draftReply } from "@/lib/inbox/draft";
 import { aiSupported, polishReply } from "@/lib/inbox/localAI";
@@ -48,7 +48,7 @@ export default function InboxPage() {
   const leads = useMemo(() => visible.filter((l) => l.intent !== "not_guest"), [visible]);
   const notGuests = useMemo(() => visible.filter((l) => l.intent === "not_guest"), [visible]);
   const { billing } = useBilling();
-  const plan = billing?.enabled ? billing.plan : "pro";
+  const plan = effectivePlan(billing);
   const can = accessFor(plan);
   const { value: meta, ready: metaReady } = useHotelDoc<Meta>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
   const [busy, setBusy] = useState("");

@@ -1,47 +1,32 @@
-"use client";
-import { useState } from "react";
-
 type Props = {
-  slug: string; hotel: string; priceFrom?: number | null; bookable: boolean;
-  /** Pre-filled nights, e.g. the night of an event. */
+  slug: string; hotel: string; priceFrom?: number | null; bookable: boolean; website?: string;
+  /** Nights to open the booking page on, e.g. the night of an event. */
   checkIn?: string; checkOut?: string;
   from?: string; event?: string;
 };
-const plusDays = (iso: string, n: number) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const nightsOf = (a: string, b: string) => Math.max(0, Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 864e5));
 
-/** The booking panel: pick nights, then go straight to the hotel's own booking engine on those dates. */
-export function BookingBox({ slug, hotel, priceFrom, bookable, checkIn, checkOut, from = "page", event }: Props) {
-  const today = new Date().toISOString().slice(0, 10);
-  const [din, setIn] = useState(checkIn || "");
-  const [dout, setOut] = useState(checkOut || "");
-  const [rooms, setRooms] = useState(1);
-  const [err, setErr] = useState("");
-  const n = din && dout ? nightsOf(din, dout) : 0;
-  const href = `/go/${slug}?from=${from}${event ? `&e=${event}` : ""}${din && dout && n > 0 ? `&in=${din}&out=${dout}&rooms=${rooms}` : ""}`;
-  const go = (e: React.MouseEvent) => { if (din && dout && n <= 0) { e.preventDefault(); setErr("Check-out must be after check-in."); } };
+/** One clear action: Book now opens the hotel's own booking page. Nothing to fill in first. */
+export function BookingBox({ slug, hotel, priceFrom, bookable, website, checkIn, checkOut, from = "page", event }: Props) {
+  const q = `from=${from}${event ? `&e=${event}` : ""}${checkIn && checkOut ? `&in=${checkIn}&out=${checkOut}` : ""}`;
+  const site = website ? website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "") : "";
   return (
     <div className="bk" id="book">
       <div className="bk-price">
-        {priceFrom ? <><span>From</span><b>${Math.round(priceFrom).toLocaleString("en-US")}</b><span>/ night</span></> : <b className="sm">Book direct with {hotel}</b>}
+        {priceFrom ? <><span>Rooms from</span><b>${Math.round(priceFrom).toLocaleString("en-US")}</b><span>a night</span></> : <b className="sm">Stay at {hotel}</b>}
       </div>
-      {bookable ? <>
-        <div className="bk-dates">
-          <label><span>Check-in</span><input type="date" value={din} min={today} onChange={(e) => { setErr(""); setIn(e.target.value); if (e.target.value && (!dout || dout <= e.target.value)) setOut(plusDays(e.target.value, 1)); }} /></label>
-          <label><span>Check-out</span><input type="date" value={dout} min={din ? plusDays(din, 1) : today} onChange={(e) => { setErr(""); setOut(e.target.value); }} /></label>
-          <label className="bk-rooms"><span>Rooms</span><select value={rooms} onChange={(e) => setRooms(Number(e.target.value))}>{[1, 2, 3, 4, 5, 6].map((r) => <option key={r} value={r}>{r}</option>)}</select></label>
-        </div>
-        <a className="bk-go" href={href} target="_blank" rel="noopener nofollow" onClick={go}>
-          {n > 0 ? `Check ${n} ${n === 1 ? "night" : "nights"} · book direct` : "Check availability"}
-        </a>
-        {err && <p className="bk-err" role="alert">{err}</p>}
-      </> : <a className="bk-go" href="#enquire">Ask about your dates</a>}
+      {bookable
+        ? <a className="bk-go" href={`/go/${slug}?${q}`} target="_blank" rel="noopener nofollow">Book now <span aria-hidden>→</span></a>
+        : <a className="bk-go" href="#enquire">Ask about your dates <span aria-hidden>→</span></a>}
+      <p className="bk-note">{bookable ? "Opens the hotel's own booking page, where you pick dates and see live rates." : "The hotel replies to you by email."}</p>
       <ul className="bk-why">
-        <li>Booked on {hotel}&apos;s own website</li>
-        <li>No middleman, and no fees added by us</li>
+        <li>Book with {hotel} itself, not a middleman</li>
+        <li>No fees added by us</li>
         <li>Questions go straight to the hotel team</li>
       </ul>
-      {bookable && <a className="bk-ask" href="#enquire">Have a question first? Ask the hotel</a>}
+      <div className="bk-links">
+        {site && <a href={`/go/${slug}?from=website&to=site`} target="_blank" rel="noopener nofollow">{site} ↗</a>}
+        <a href="#enquire">Ask a question</a>
+      </div>
     </div>
   );
 }

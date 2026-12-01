@@ -10,8 +10,9 @@ export async function planOf(uid: string): Promise<PlanKey> {
   const auth = adminAuth();
   if (!auth) return "pro";
   const u = await auth.getUser(uid);
-  const b = await billingFor({ email: (u.email || "").toLowerCase(), createdAt: new Date(u.metadata.creationTime).getTime() });
-  return b.enabled ? (b.plan as PlanKey) : "pro";
+  const b = await billingFor({ email: (u.email || "").toLowerCase(), createdAt: new Date(u.metadata.creationTime).getTime(), uid });
+  // The Stays offer: every feature during the trial.
+  return !b.enabled ? "pro" : b.plan === "trial" && b.full ? "pro" : (b.plan as PlanKey);
 }
 
 /** Use one unit of a limited allowance. Returns false when it's used up (nothing is consumed then). */

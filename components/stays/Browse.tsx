@@ -4,7 +4,7 @@ import { COLLECTIONS, countryName, stateName, type Listing } from "@/lib/stays";
 import { HotelCardClient } from "./HotelCardClient";
 
 /** Search and filter the published hotels (all on the page; Phase 1 has a small, curated set). */
-export function Browse({ listings, initialCollection = "", initialQuery = "" }: { listings: Listing[]; initialCollection?: string; initialQuery?: string }) {
+export function Browse({ listings, initialCollection = "", initialQuery = "", hideSearch = false }: { listings: Listing[]; initialCollection?: string; initialQuery?: string; hideSearch?: boolean }) {
   const [q, setQ] = useState(initialQuery);
   const [c, setC] = useState(initialCollection);
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -16,7 +16,7 @@ export function Browse({ listings, initialCollection = "", initialQuery = "" }: 
   const used = COLLECTIONS.filter((x) => listings.some((l) => l.collections.includes(x.id)));
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-      <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by town, state or what you're after: Catskills, pet-friendly, hot tub…" aria-label="Search hotels" style={{ maxWidth: 640, minHeight: 54, borderRadius: 999, padding: "0 22px" }} />
+      {!hideSearch && <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by town, state or what you're after: Catskills, pet-friendly, hot tub…" aria-label="Search hotels" style={{ maxWidth: 640, minHeight: 54, borderRadius: 999, padding: "0 22px" }} />}
       {used.length > 1 && <div className="chips">
         <button className="chip-btn" aria-pressed={!c} onClick={() => setC("")}>All</button>
         {used.map((x) => <button key={x.id} className="chip-btn" aria-pressed={c === x.id} onClick={() => setC(c === x.id ? "" : x.id)}>{x.label}</button>)}

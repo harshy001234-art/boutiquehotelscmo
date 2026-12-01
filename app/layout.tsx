@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { OfferMark } from "@/components/OfferMark";
 import { Clarity } from "@/components/Clarity";
 import { BRAND, DESCRIPTION, KEYWORDS, SITE, TAGLINE } from "@/lib/seo";
 import "./globals.css";
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SmoothScroll />
         <Clarity />
         <AuthProvider>{children}</AuthProvider>
+        <OfferMark />
       </body>
     </html>
   );

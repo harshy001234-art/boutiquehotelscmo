@@ -8,6 +8,7 @@
  */
 import DodoPayments from "dodopayments";
 import { firebaseConfig } from "./firebaseConfig";
+import { adminDb } from "./firebaseAdmin";
 
 export type PlanId = "trial" | "essential" | "pro";
 export const PLAN_LIMITS: Record<PlanId, { guests: number; emailsPer12h: number | null; name: string; price: string }> = {
@@ -21,6 +22,9 @@ export type BillingStatus = {
   enabled: boolean;
   plan: PlanId | "expired";
   trialEndsAt?: string;
+  /** A trial with every feature switched on (hotels that joined from the Stays pages). */
+  full?: boolean;
+  trialDays?: number;
   subscription?: { status: string; productId: string; renewsAt?: string; cancelAtPeriodEnd?: boolean };
 };
 
@@ -62,9 +66,31 @@ export const forgetBilling = (email?: string) => { if (email) cache.delete(email
 const LIVE = new Set(["active", "past_due"]);
 
 /** The hotel's current plan. Paid subscription wins; otherwise the 3-day trial; otherwise expired. */
-export async function billingFor(user: { email: string; createdAt: number }): Promise<BillingStatus & { customerId?: string }> {
-  const trialEnds = user.createdAt + TRIAL_DAYS * 86_400_000;
-  const trial: BillingStatus = { enabled: true, plan: Date.now() < trialEnds ? "trial" : "expired", trialEndsAt: new Date(trialEnds).toISOString() };
+/** Hotels that joined from the Stays pages: a 30-day trial with every feature. Kept in offers/{uid}. */
+export const STAYS_TRIAL_DAYS = 30;
+export async function offerFor(uid?: string): Promise<{ trialDays: number; full: boolean } | null> {
+  if (!uid) return null;
+  try {
+    const db = adminDb(); if (!db) return null;
+    const o = (await db.collection("offers").doc(uid).get()).data() as { trialDays?: number; full?: boolean } | undefined;
+    return o?.trialDays ? { trialDays: Math.min(Number(o.trialDays) || TRIAL_DAYS, 60), full: !!o.full } : null;
+  } catch { return null; }
+}
+/** Give a brand-new account the Stays offer. Only within a day of signing up, and only once. */
+export async function claimStaysOffer(user: { uid: string; createdAt: number }) {
+  if (Date.now() - user.createdAt > 86_400_000) return false;
+  const db = adminDb(); if (!db) return false;
+  const ref = db.collection("offers").doc(user.uid);
+  if ((await ref.get()).exists) return true;
+  await ref.set({ trialDays: STAYS_TRIAL_DAYS, full: true, source: "stays", at: Date.now() });
+  return true;
+}
+
+export async function billingFor(user: { email: string; createdAt: number; uid?: string }): Promise<BillingStatus & { customerId?: string }> {
+  const offer = await offerFor(user.uid);
+  const days = offer?.trialDays || TRIAL_DAYS;
+  const trialEnds = user.createdAt + days * 86_400_000;
+  const trial: BillingStatus = { enabled: true, plan: Date.now() < trialEnds ? "trial" : "expired", trialEndsAt: new Date(trialEnds).toISOString(), trialDays: days, ...(offer?.full ? { full: true } : {}) };
   if (!billingEnabled()) return { enabled: false, plan: "pro" };
   if (!user.email) return trial;
   const hit = cache.get(user.email);
@@ -95,8 +121,8 @@ export async function billingFor(user: { email: string; createdAt: number }): Pr
 /** Throws if this send is not allowed on the hotel's plan; records trial sends. */
 export function checkSendAllowed(uid: string, b: BillingStatus, recipients: number, kind: "send" | "test") {
   if (!b.enabled) return;
-  if (b.plan === "expired") throw new BillingError("Your 3-day free trial has ended. Choose a plan on the Billing page to keep sending.", 402);
-  const lim = PLAN_LIMITS[b.plan];
+  if (b.plan === "expired") throw new BillingError("Your free trial has ended. Choose a plan on the Billing page to keep sending.", 402);
+  const lim = PLAN_LIMITS[b.plan === "trial" && b.full ? "pro" : b.plan];
   if (kind === "send" && recipients > lim.guests) {
     throw new BillingError(`Your ${lim.name} plan sends to up to ${lim.guests.toLocaleString("en-US")} guests. Pick a smaller group or upgrade on the Billing page.`, 402);
   }

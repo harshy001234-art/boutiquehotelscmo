@@ -47,7 +47,7 @@ export default async function StatePage({ params }: { params: Promise<{ state: s
           <div className="card" style={{ padding: 28, maxWidth: 720, display: "flex", flexDirection: "column", gap: 10 }}>
             <b style={{ fontWeight: 500, fontSize: 19 }}>No hotels in {name} yet</b>
             <p className="muted">Hotels publish their own pages here. If you run a boutique hotel in {name}, you can list it for free.</p>
-            <span style={{ display: "flex", gap: 10, flexWrap: "wrap" }}><Link href="/hotel-page" className="btn">List your hotel free</Link><Link href="/stays" className="btn btn-o">Browse all stays</Link></span>
+            <span style={{ display: "flex", gap: 10, flexWrap: "wrap" }}><Link href="/signup?from=stays" className="btn">List your hotel free</Link><Link href="/stays" className="btn btn-o">Browse all stays</Link></span>
           </div>
         )}
       </section>

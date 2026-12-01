@@ -131,7 +131,7 @@ export function BillingBanner({ billing }: { billing: ClientBilling | null }) {
 export function PlanChip({ billing }: { billing: ClientBilling | null }) {
   if (!billing?.enabled) return null;
   const left = billing.plan === "trial" ? timeLeft(billing.trialEndsAt) : "";
-  const name = billing.plan === "pro" ? "Pro" : billing.plan === "essential" ? "Essential" : billing.plan === "trial" ? "Free trial" : "Trial ended";
+  const name = billing.plan === "pro" ? "Pro" : billing.plan === "essential" ? "Essential" : billing.plan === "trial" ? (billing.full ? "Free trial · all features" : "Free trial") : "Trial ended";
   return (
     <a href="/billing" className={`plan-chip ${billing.plan}`} title={billing.plan === "pro" ? "Manage plan" : "See plans"}>
       <i aria-hidden />

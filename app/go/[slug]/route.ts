@@ -15,7 +15,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const q = new URL(req.url).searchParams;
   const from = (q.get("from") || "page").replace(/[^a-z-]/g, "").slice(0, 20);
   const ev = (q.get("e") || "").replace(/[^a-z0-9-]/g, "").slice(0, 100);
-  const dest = l.bookingUrl || l.website || `${SITE}/stays/hotel/${l.slug}`;
+  const wantSite = q.get("to") === "site" && !!l.website;
+  const dest = (wantSite ? l.website : l.bookingUrl || l.website) || `${SITE}/stays/hotel/${l.slug}`;
   const ua = req.headers.get("user-agent") || "";
   const d = await pubDb();
   if (d && !/bot|crawl|spider|preview|fetch|monitor|curl|wget/i.test(ua)) {
@@ -32,7 +33,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   // The guest's dates, when they picked them: supported booking engines open on those nights.
   const iso = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
   const din = iso(q.get("in")), dout = iso(q.get("out"));
-  const dated = din && dout && dout > din && l.bookingUrl ? engineLink(l.bookingUrl, din, dout, Math.max(1, Math.min(9, Number(q.get("rooms")) || 1))) : "";
+  const dated = !wantSite && din && dout && dout > din && l.bookingUrl ? engineLink(l.bookingUrl, din, dout, Math.max(1, Math.min(9, Number(q.get("rooms")) || 1))) : "";
   const u = new URL(dated || dest);
   if (!/boutiquehotelscmo\.com$/.test(u.hostname)) { u.searchParams.set("utm_source", "boutiquehotelscmo"); u.searchParams.set("utm_medium", from); if (ev) u.searchParams.set("utm_campaign", ev.slice(0, 60)); }
   return NextResponse.redirect(u.toString(), 302);

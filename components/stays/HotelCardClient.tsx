@@ -16,7 +16,7 @@ export function HotelCardClient({ l }: { l: Listing }) {
       </div>
       <span className="muted" style={{ fontSize: 14, marginTop: -6 }}>{placeName(l)}{l.area ? ` · ${l.area}` : ""}</span>
       {l.tagline && <span style={{ fontSize: 14, lineHeight: 1.4 }}>{l.tagline}</span>}
-      <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{l.collections.slice(0, 2).map((c) => <span key={c} className="pill" style={{ background: "#f0ece2", fontSize: 12 }}>{COLLECTIONS.find((x) => x.id === c)?.label}</span>)}</span>
+      <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{l.collections.map((c) => COLLECTIONS.find((x) => x.id === c)).filter(Boolean).slice(0, 2).map((x) => <span key={x!.id} className="pill" style={{ background: "#f0ece2", fontSize: 12 }}>{x!.label}</span>)}</span>
     </Link>
   );
 }

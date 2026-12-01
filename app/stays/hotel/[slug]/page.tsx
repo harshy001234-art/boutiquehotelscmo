@@ -63,7 +63,7 @@ export default async function HotelPage({ params }: { params: Promise<{ slug: st
         <div className="hx-head">
           <div>
             <h1>{l.name}</h1>
-            <p className="hx-where">{where}{l.area ? ` · ${l.area}` : ""}{l.address ? <> · <a href={maps} target="_blank" rel="noopener noreferrer">Show on map</a></> : null}</p>
+            <p className="hx-where">{where}{l.area ? ` · ${l.area}` : ""}{l.address ? <> · <a href={maps} target="_blank" rel="noopener noreferrer">Show on map</a></> : null}{l.website ? <> · <a href={`/go/${l.slug}?from=website&to=site`} target="_blank" rel="noopener nofollow">Hotel website ↗</a></> : null}</p>
           </div>
           {l.collections.some((x) => COLLECTIONS.some((y) => y.id === x)) && <div className="hx-tags">{l.collections.map((x) => COLLECTIONS.find((y) => y.id === x)).filter(Boolean).map((y) => <Link key={y!.id} href={`/stays?c=${y!.id}`}>{y!.label}</Link>)}</div>}
         </div>
@@ -92,7 +92,7 @@ export default async function HotelPage({ params }: { params: Promise<{ slug: st
             <div className="hx-rooms">{l.rooms.map((r) => (
               <div key={r.label} className="hx-room">
                 <div><b>{r.label}</b>{r.detail && <span>{r.detail}</span>}</div>
-                <div className="hx-room-r">{r.price ? <span><small>from</small> {money(r.price)}<small> / night</small></span> : null}{l.bookingUrl && <a href="#book">Check dates</a>}</div>
+                <div className="hx-room-r">{r.price ? <span><small>from</small> {money(r.price)}<small> / night</small></span> : null}{l.bookingUrl && <a href={`/go/${l.slug}?from=room`} target="_blank" rel="noopener nofollow">Book</a>}</div>
               </div>))}</div>
           </section>}
 
@@ -130,16 +130,16 @@ export default async function HotelPage({ params }: { params: Promise<{ slug: st
             <p className="hx-sub">Questions about rooms, dates, groups or anything else go straight to the hotel team, who reply by email.</p>
             <EnquiryForm slug={l.slug} hotel={l.name} color={c} />
           </section>
-          {l.address && <p className="hx-addr">{l.name} · {l.address} · <a href={maps} target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>}
+          <p className="hx-addr">{l.name}{l.address ? ` · ${l.address}` : ""}{l.address ? <> · <a href={maps} target="_blank" rel="noopener noreferrer">Google Maps</a></> : null}{l.website ? <> · <a href={`/go/${l.slug}?from=website&to=site`} target="_blank" rel="noopener nofollow">{l.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a></> : null}</p>
         </div>
         <aside className="hx-aside">
-          <BookingBox slug={l.slug} hotel={l.name} priceFrom={l.priceFrom} bookable={!!l.bookingUrl} />
+          <BookingBox slug={l.slug} hotel={l.name} priceFrom={l.priceFrom} bookable={!!l.bookingUrl} website={l.website} />
         </aside>
       </section>
 
       <div className="hx-bar">
-        <div>{l.priceFrom ? <><b>{money(l.priceFrom)}</b><span> / night</span></> : <b>{l.name}</b>}<small>Book direct, no fees from us</small></div>
-        <a href={l.bookingUrl ? "#book" : "#enquire"}>{l.bookingUrl ? "Check availability" : "Ask the hotel"}</a>
+        <div>{l.priceFrom ? <><b>{money(l.priceFrom)}</b><span> / night</span></> : <b>{l.name}</b>}<small>Book with the hotel directly</small></div>
+        <a href={l.bookingUrl ? `/go/${l.slug}?from=page` : "#enquire"} {...(l.bookingUrl ? { target: "_blank", rel: "noopener nofollow" } : {})}>{l.bookingUrl ? "Book now" : "Ask the hotel"}</a>
       </div>
 
       {more.length > 0 && <section className="container hx-related">

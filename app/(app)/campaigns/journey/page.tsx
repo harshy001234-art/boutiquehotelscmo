@@ -7,7 +7,7 @@ import { useHotelDoc } from "@/lib/db";
 import { useProfile } from "@/lib/profile";
 import { useGuests, useStays } from "@/lib/store";
 import { CampaignTabs } from "@/components/CampaignTabs";
-import { useBilling } from "@/lib/useBilling";
+import { effectivePlan, useBilling } from "@/lib/useBilling";
 import { Notice } from "@/components/Notice";
 import { STEP_INFO, fillStep, mergeJourney, nextStep, stepDate, type JourneySettings, type Stay, type StepId } from "@/lib/journey";
 
@@ -29,7 +29,7 @@ export default function JourneyPage() {
   const [toast, setToast] = useState<{ t: string; undo?: () => void } | null>(null);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 6000); return () => clearTimeout(t); }, [toast]);
   const { billing } = useBilling();
-  const plan = billing?.enabled ? billing.plan : "pro";
+  const plan = effectivePlan(billing);
   const [base, setBase] = useState("");
   useEffect(() => { if (ready) { const m = mergeJourney(saved); setJ(m); setBase(JSON.stringify(m)); } }, [ready, saved]);
   const dirty = !!base && JSON.stringify(j) !== base;
