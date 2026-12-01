@@ -135,14 +135,14 @@ function Composer() {
     <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
       <section style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-end", justifyContent: "space-between" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
-          <span className="label">{draftId ? "Draft" : "New email"} · {audience}</span>
-          <h1 style={{ fontSize: "clamp(30px,3.6vw,44px)", lineHeight: 1 }}>{occasion}</h1>
+          <span className="cp-kick">{draftId ? "Draft" : "New email"} · {audience}</span>
+          <h1 className="cp-title">{occasion}</h1>
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-          <button type="button" onClick={() => setTab("send")} className="pill" style={{ border: 0, cursor: "pointer", background: ready === checks.length ? "var(--meadow)" : "var(--warn-bg)", color: ready === checks.length ? "var(--forest)" : "var(--warn-fg)", padding: "8px 14px", fontSize: 13 }}>{ready === checks.length ? "✓ Ready to send" : `${ready}/${checks.length} ready`}</button>
-          <Button variant="outline" onClick={() => save()} loadingLabel="Saving…" successLabel="Saved" errorText={(e) => (e as Error).message}>Save draft</Button>
-          <button type="button" className="btn btn-o hide-sm" onClick={copyHtml} disabled={exporting}>{exporting ? "Preparing…" : "Copy HTML"}</button>
-          <button type="button" className="btn" onClick={() => setSending(true)}>Send to guests</button>
+          <button type="button" onClick={() => setTab("send")} className={ready === checks.length ? "cp-ready ok" : "cp-ready"}>{ready === checks.length ? "✓ Ready to send" : `${ready}/${checks.length} ready`}</button>
+          <Button variant="outline" size="sm" onClick={() => save()} loadingLabel="Saving…" successLabel="Saved" errorText={(e) => (e as Error).message}>Save draft</Button>
+          <button type="button" className="btn btn-o btn-sm hide-sm" onClick={copyHtml} disabled={exporting}>{exporting ? "Preparing…" : "Copy HTML"}</button>
+          <button type="button" className="btn btn-sm" onClick={() => setSending(true)}>Send to guests</button>
         </div>
       </section>
       {note && <p className="notice fade-up" role="status">{note}</p>}

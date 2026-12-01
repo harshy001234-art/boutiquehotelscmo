@@ -50,7 +50,7 @@ export default function JourneyPage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-      <PageHeader kicker="Emails" title="Automatic guest emails" status="A welcome before guests arrive, a thank-you with a review link after they leave, and an invitation to come back. Set them up once."><CampaignTabs /></PageHeader>
+      <PageHeader kicker="Emails" title="Automatic guest emails" status="Three emails that go out by themselves around every stay."><CampaignTabs /></PageHeader>
 
       {plan === "trial" && <Notice tone="info" action={{ href: "/billing", label: "See plans" }}>Trial: up to 3 automatic emails go out.</Notice>}
       {(plan === "essential" || plan === "expired") && <Notice tone="info" action={{ href: "/billing", label: "Upgrade to Pro" }}>Automatic guest emails are part of Pro. You can set them up now.</Notice>}
@@ -61,14 +61,14 @@ export default function JourneyPage() {
           return (
             <div key={id} className="card" style={{ padding: 0, overflow: "hidden" }}>
               <div style={{ display: "flex", gap: 16, alignItems: "center", padding: "18px 22px", flexWrap: "wrap" }}>
-                <button type="button" role="switch" aria-checked={st.on} aria-label={info.title} onClick={() => setStep(id, { on: !st.on })} style={{ flex: "none", width: 46, height: 28, borderRadius: 20, border: 0, background: st.on ? "var(--forest)" : "#d9d5ca", position: "relative", cursor: "pointer" }}>
-                  <span style={{ position: "absolute", top: 3, left: st.on ? 21 : 3, width: 22, height: 22, borderRadius: "50%", background: "#fff", transition: "left .2s" }} />
+                <button type="button" role="switch" aria-checked={st.on} aria-label={info.title} onClick={() => setStep(id, { on: !st.on })} className="sw">
+                  <span />
                 </button>
-                <span style={{ width: 38, height: 38, borderRadius: "50%", background: "var(--surface-2)", border: "1px solid var(--line)", fontSize: 14, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600 }}>{STEPS.indexOf(id) + 1}</span>
-                <div style={{ flex: "1 1 220px", minWidth: 0 }}>
-                  <b style={{ fontWeight: 500, fontSize: 17 }}>{info.title}</b>
+                <div style={{ flex: "1 1 220px", minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+                  <b style={{ fontWeight: 600, fontSize: 15 }}>{info.title}</b>
+                  <span style={{ fontSize: 12.5, color: st.on ? "#1d6b3f" : "#6b7a7a" }}>{st.on ? `On · ${info.when(st.days)}` : "Off"}</span>
                 </div>
-                <select className="input" value={st.days} onChange={(e) => setStep(id, { days: Number(e.target.value) })} style={{ width: "auto", minHeight: 40 }} aria-label={`When to send: ${info.title}`}>
+                <select className="input" value={st.days} onChange={(e) => setStep(id, { days: Number(e.target.value) })} style={{ width: "auto", minHeight: 38 }} aria-label={`When to send: ${info.title}`}>
                   {info.dayOptions.map((d) => <option key={d} value={d}>{info.when(d)}</option>)}
                 </select>
                 <button type="button" className="btn btn-o btn-sm" onClick={() => setOpen(open === id ? null : id)}>{open === id ? "Close" : "Edit email"}</button>
@@ -95,11 +95,10 @@ export default function JourneyPage() {
             </div>
           );
         })}
-        <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <button className="btn" onClick={save} disabled={busy}>{busy ? "Saving…" : "Save automatic emails"}</button>
-          {msg && <span className={msg.bad ? "error" : "notice"} role="status">{msg.t}</span>}
+        <div className="jr-bar">
+          <span className="jr-note">{msg ? <span className={msg.bad ? "jr-bad" : "jr-ok"} role="status">{msg.t}</span> : inbox?.email ? `Sent from ${inbox.email}` : `Replies go to ${profile.replyEmail || user?.email}`}</span>
+          <button className="btn btn-sm" onClick={save} disabled={busy}>{busy ? "Saving…" : "Save"}</button>
         </div>
-        <p className="muted" style={{ fontSize: 13 }}>{inbox?.email ? `Sent from ${inbox.email}, so replies land in your own inbox.` : `Sent in ${profile.name}'s name; guest replies go to ${profile.replyEmail || user?.email}. Connect your inbox to send from your own address.`}</p>
       </section>
 
       <section className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
@@ -107,7 +106,7 @@ export default function JourneyPage() {
           <h2 style={{ fontSize: 22 }}>Stays</h2>
           <button className="btn btn-o btn-sm" onClick={() => setAdding(!adding)}>{adding ? "Close" : "+ Add a stay"}</button>
         </div>
-        <p className="muted" style={{ fontSize: 14 }}>Enquiries you mark Confirmed in Inbox appear here by themselves. Add bookings from anywhere else by hand.</p>
+        <p className="muted" style={{ fontSize: 13, margin: 0 }}>Confirmed bookings from Inbox show up here. Add others by hand.</p>
         {adding && <AddStay onAdd={(st) => {
           saveStays([...stays, st]);
           if (!guests.some((g) => g.email === st.guestEmail)) saveGuests([...guests, { email: st.guestEmail, name: st.guestName, tag: "Booked", added: new Date().toISOString() }]);

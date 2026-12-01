@@ -96,9 +96,9 @@ export function BillingPanel() {
           {plans.map((p) => {
             const pro = p.id === "pro";
             return (
-              <div key={p.id} style={{ border: pro ? "1.5px solid var(--forest)" : "1px solid var(--line)", borderRadius: 18, padding: 20, display: "flex", flexDirection: "column", gap: 10, background: pro ? "linear-gradient(180deg, #eef8ef 0%, #fff 55%)" : "#fff", boxShadow: pro ? "0 18px 40px -28px rgba(42,78,28,.55)" : "none" }}>
-                <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}><b style={{ fontWeight: 500, fontSize: 17 }}>{PLAN_INFO[p.id].name}</b>{pro && <span className="pill" style={{ background: "var(--forest)", color: "#fff", fontSize: 11 }}>✦ Recommended</span>}</span>
-                <span><b style={{ fontWeight: 500, fontSize: 32, letterSpacing: "-0.02em" }}>{PLAN_INFO[p.id].price}</b><span className="muted" style={{ fontSize: 14 }}> / month</span></span>
+              <div key={p.id} style={{ border: pro ? "1.5px solid var(--teal)" : "1px solid #e6e3dc", borderRadius: 14, padding: 20, display: "flex", flexDirection: "column", gap: 10, background: "#fff", boxShadow: pro ? "0 18px 40px -28px rgba(0,61,61,.45)" : "none" }}>
+                <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}><b style={{ fontWeight: 600, fontSize: 15 }}>{PLAN_INFO[p.id].name}</b>{pro && <span className="pill" style={{ background: "var(--teal)", color: "#fff", fontSize: 11 }}>Recommended</span>}</span>
+                <span><b style={{ fontWeight: 600, fontSize: 30, letterSpacing: "-0.02em" }}>{PLAN_INFO[p.id].price}</b><span className="muted" style={{ fontSize: 14 }}> / month</span></span>
                 <span className="muted" style={{ fontSize: 14 }}>{p.for}</span>
                 <span style={{ display: "flex", flexDirection: "column", gap: 8, margin: "4px 0 6px" }}>
                   {p.feat.map((f) => <span key={f} style={{ display: "flex", gap: 8, fontSize: 14, lineHeight: 1.35 }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2.4" aria-hidden style={{ flex: "none", marginTop: 1 }}><path d="M5 12l5 5 9-10" /></svg>{f}</span>)}

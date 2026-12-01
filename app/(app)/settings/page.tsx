@@ -21,10 +21,9 @@ export default function SettingsPage() {
   const set = (k: keyof HotelProfile) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setP({ ...p, [k]: e.target.value });
 
   return (
-    <div className="grid-2" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", alignItems: "start", gap: 28 }}>
-      <form onSubmit={(e) => { e.preventDefault(); save(p); setSaved(true); setTimeout(() => setSaved(false), 2000); }} className="card" style={{ padding: 28, display: "flex", flexDirection: "column", gap: 16 }}>
-        <span className="label">Hotel profile</span>
-        <h1 style={{ fontSize: 36, lineHeight: 1 }}>How your emails sound and look</h1>
+    <div className="grid-2 st-grid" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", alignItems: "start", gap: 20 }}>
+      <form onSubmit={(e) => { e.preventDefault(); save(p); setSaved(true); setTimeout(() => setSaved(false), 2000); }} className="card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 16 }}>
+        <div className="hp-h"><h2>Hotel profile</h2><p>How your emails sound and look. The preview updates as you type.</p></div>
         <label className="field">Hotel name<input className="input" value={p.name} onChange={set("name")} required /></label>
         <div className="grid-2" style={{ gap: 12 }}>
           <label className="field">Town, state<input className="input" value={p.town} onChange={set("town")} /></label>

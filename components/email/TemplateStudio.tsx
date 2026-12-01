@@ -119,7 +119,7 @@ export function TemplateStudio({ variant, brand, photos: extPhotos, onPhotos, in
             <div className="chips" role="group" aria-label="Font">
               {fonts.map((f) => {
                 const on = (fontId ?? t.font) === f.id;
-                return <button key={f.id} type="button" aria-pressed={on} onClick={() => setFontId(f.id === t.font ? undefined : f.id)} style={{ border: `1.5px solid ${on ? "var(--ink)" : "#e6e2d8"}`, background: on ? "var(--meadow)" : "#fff", borderRadius: 12, padding: "8px 12px", cursor: "pointer", fontFamily: f.head, fontSize: 17, color: "var(--ink)", textTransform: f.caps ? "uppercase" : "none" }}>{f.name}{f.id === t.font && <span style={{ fontFamily: "var(--sans)", fontSize: 10, marginLeft: 6, color: "var(--lichen)", textTransform: "none" }}>default</span>}</button>;
+                return <button key={f.id} type="button" aria-pressed={on} onClick={() => setFontId(f.id === t.font ? undefined : f.id)} style={{ border: `1.5px solid ${on ? (variant === "landing" ? "var(--ink)" : "var(--teal)") : "#e6e2d8"}`, background: on ? (variant === "landing" ? "var(--meadow)" : "#f0f7f5") : "#fff", borderRadius: 12, padding: "8px 12px", cursor: "pointer", fontFamily: f.head, fontSize: 17, color: "var(--ink)", textTransform: f.caps ? "uppercase" : "none" }}>{f.name}{f.id === t.font && <span style={{ fontFamily: "var(--sans)", fontSize: 10, marginLeft: 6, color: "var(--lichen)", textTransform: "none" }}>default</span>}</button>;
               })}
             </div>
           </div>
@@ -136,7 +136,7 @@ export function TemplateStudio({ variant, brand, photos: extPhotos, onPhotos, in
             {editOpen && <TextEditor c={s.content} onChange={(c) => setEdits({ ...edits, [t.id]: c })} onReset={edits[t.id] ? () => { const n = { ...edits }; delete n[t.id]; setEdits(n); } : undefined} />}
           </div>
 
-          <button type="button" className="btn" style={{ minHeight: 54 }} onClick={() => onUse(t, fontId, edits[t.id])}>{variant === "landing" ? "Start free with this design" : "Use this design"} →</button>
+          <button type="button" className="btn" style={{ minHeight: variant === "landing" ? 54 : 46 }} onClick={() => onUse(t, fontId, edits[t.id])}>{variant === "landing" ? "Start free with this design" : "Use this design"} →</button>
         </aside>
       </div>
     </div>
