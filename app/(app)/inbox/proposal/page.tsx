@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import { ProposalDoc } from "@/components/proposal/ProposalDoc";
+import { ProposalDoc, tidyName } from "@/components/proposal/ProposalDoc";
 import { useAuth } from "@/lib/auth";
 import { useProfile, type HotelProfile } from "@/lib/profile";
 import { useLeads } from "@/lib/store";
@@ -13,7 +13,7 @@ import { useUnsaved } from "@/lib/useUnsaved";
 import { TYPE_LABEL, type Lead } from "@/lib/inbox/analyze";
 import { roomList, roomsFor, sym } from "@/lib/rooms";
 import { photoUrl } from "@/lib/stays";
-import { lineTotal, money, nightsBetween, proposalTotal, type Proposal, type ProposalLine } from "@/lib/proposal";
+import { lineTotal, money, nightsBetween, proposalTotal, stayTitle, type Proposal, type ProposalLine } from "@/lib/proposal";
 
 const proper = (n = "") => { const t = n.trim(); return t && t === t.toUpperCase() ? t.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : t; };
 const plus = (days: number) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
@@ -32,7 +32,7 @@ function draftFrom(lead: Lead | undefined, profile: HotelProfile, town: string, 
   const first = (lead?.guestName || "").split(" ")[0];
   return {
     leadId: lead?.id, guestName: lead?.guestName || "", guestEmail: lead?.guestEmail || "", guests: lead?.guests ?? null,
-    title: `Your ${kind} at ${name}`,
+    title: stayTitle(kind, lead?.arrival || null, nightsBetween(lead?.arrival || null, lead?.departure || null) || lead?.nights || 0, tidyName(name)),
     intro: `${first ? `Dear ${first},\n\n` : ""}Thank you for thinking of ${name}. We would love to have you, and have put together the rooms below for your ${kind}. If anything should be different, simply tell us and we will adjust it.`,
     arrival: lead?.arrival || null, departure: lead?.departure || null,
     rooms: best ? [{ label: best.name, detail: best.sleeps ? `Sleeps ${best.sleeps}` : "", qty, nights, price: best.price || 0 }] : [],
@@ -62,6 +62,7 @@ function Editor() {
   const [preview, setPreview] = useState(false);
   const [showAsk, setShowAsk] = useState(false);
   const [touched, setTouched] = useState(false);
+  const [asking, setAsking] = useState(false);
   const started = useRef(false);
 
   const api = async (action: string, extra: object = {}) => {
@@ -303,7 +304,17 @@ function Editor() {
             {p.guests ? <div><span>Guests</span><b>{p.guests}</b></div> : null}
           </div>
           <div className="pr-total"><span>Total</span><b>{money(total, cur)}</b></div>
-          {!locked && <Button block onClick={doSend} confirm={blocking.length ? undefined : "Tap again to send"} disabled={!!busy && busy !== "send"} loadingLabel="Sending…" successLabel="Sent" errorText={(e) => (e as Error).message || "Couldn't send. Try again."}>{p.sentAt ? "Send again" : "Send to guest"}</Button>}
+          {!locked && !asking && <Button block onClick={() => { if (blocking.length) { focus(blocking[0].id); throw new Error(`Add ${blocking[0].t.charAt(0).toLowerCase() + blocking[0].t.slice(1)} first.`); } setMsg(null); setAsking(true); }} disabled={!!busy} errorText={(e) => (e as Error).message}>{p.sentAt ? "Send again" : "Send to guest"}</Button>}
+          {!locked && asking && (
+            <div className="pe-confirm" role="group" aria-label="Confirm sending">
+              <b>Send to {p.guestName?.split(" ")[0] || "the guest"}?</b>
+              <span>{p.guestEmail} gets an email with a private link to this proposal{p.sentAt ? " again" : ""}.</span>
+              <div>
+                <Button size="sm" autoFocus onClick={async () => { try { await doSend(); setAsking(false); } catch (e) { throw e; } }} loadingLabel="Sending…" successLabel="Sent" errorText={(e) => (e as Error).message || "Couldn't send. Try again."}>Yes, send it</Button>
+                <button type="button" className="btn btn-o btn-sm" disabled={busy === "send"} onClick={() => setAsking(false)}>Cancel</button>
+              </div>
+            </div>
+          )}
           {!locked && <Button block variant="outline" disabled={!!busy && busy !== "save"} onClick={doSave} loadingLabel="Saving…" successLabel="Saved" errorText={(e) => `${(e as Error).message || "Couldn't save."} Try again.`}>{dirty || !p.id ? "Save draft" : "Saved"}</Button>}
           {p.id && p.status !== "draft" && <a className="db-link" style={{ textAlign: "center" }} href={`/p/${p.id}`} target="_blank" rel="noopener noreferrer">Open guest page ↗</a>}
           {msg && <p className={msg.bad ? "error" : "notice"} role="status" style={{ margin: 0 }}>{msg.t}{msg.link && !msg.bad ? <> <a href={msg.link} target="_blank" rel="noopener noreferrer" style={{ color: "inherit", fontWeight: 600 }}>Open guest page</a></> : null}</p>}
@@ -316,7 +327,7 @@ function Editor() {
         <div className="pe-pv" role="dialog" aria-modal="true" aria-label="Guest preview" onKeyDown={(e) => e.key === "Escape" && setPreview(false)}>
           <div className="pe-pv-bar"><span>What {p.guestName?.split(" ")[0] || "the guest"} will see</span><button type="button" className="btn btn-sm" autoFocus onClick={() => setPreview(false)}>Close preview</button></div>
           <div className="pe-pv-body" data-lenis-prevent>
-            <ProposalDoc p={doc} respond={<div className="pd-act"><h3>Shall we hold it for you?</h3><p>Accept below and {p.hotel?.name} will take it from there.</p><div className="pd-act-row"><span className="pd-btn">Accept proposal</span><span className="pd-btn ghost">Not this time</span></div></div>} />
+            <ProposalDoc p={doc} respond={<div className="pd-act"><h3>Shall we hold it for you?</h3><p>Accept and we will take care of the rest. If you have a question first, simply reply to our email.</p><div className="pd-act-row"><span className="pd-btn">Accept proposal</span><span className="pd-btn ghost">Not this time</span></div></div>} />
           </div>
         </div>
       )}

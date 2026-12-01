@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { publicProposal } from "@/lib/proposalServer";
 import { money, proposalTotal } from "@/lib/proposal";
-import { ProposalDoc } from "@/components/proposal/ProposalDoc";
+import { ProposalDoc, tidyName } from "@/components/proposal/ProposalDoc";
 import { Respond, PrintButton } from "./Respond";
 
 export const dynamic = "force-dynamic";
@@ -14,9 +14,9 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
   if (!p) notFound();
   const expired = !!p.validUntil && new Date(p.validUntil + "T23:59:59").getTime() < Date.now();
   return (
-    <main style={{ background: "#efebe3", minHeight: "100vh", padding: "clamp(0px, 3vw, 36px) 0 64px" }}>
+    <main style={{ background: "#e8e3da", minHeight: "100vh", padding: "clamp(0px, 4vw, 48px) 0 clamp(0px, 4vw, 64px)" }}>
       <ProposalDoc p={p} expired={expired} footer={<PrintButton />}
-        respond={<Respond id={p.id} status={p.status} expired={expired} hotel={p.hotel.name} respondedName={p.responseName} bookable={!!p.hotel.bookingUrl} booked={!!p.bookedAt} total={money(proposalTotal(p), p.currency)} />} />
+        respond={<Respond id={p.id} status={p.status} expired={expired} hotel={tidyName(p.hotel.name)} respondedName={p.responseName} bookable={!!p.hotel.bookingUrl} booked={!!p.bookedAt} total={money(proposalTotal(p), p.currency)} />} />
     </main>
   );
 }

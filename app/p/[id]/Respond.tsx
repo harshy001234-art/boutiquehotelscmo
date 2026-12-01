@@ -43,7 +43,7 @@ export function Respond({ id, status, expired, hotel, respondedName, bookable, b
     <section className="pd-act no-print">
       {!mode ? <>
         <h3>Shall we hold it for you?</h3>
-        <p>Accept below and {hotel} will take it from there. Questions first? Reply to the email this came with.</p>
+        <p>Accept and we will take care of the rest. If you have a question first, simply reply to our email.</p>
         <div className="pd-act-row">
           <button type="button" className="pd-btn" onClick={() => setMode("accept")}>Accept proposal</button>
           <button type="button" className="pd-btn ghost" onClick={() => setMode("decline")}>Not this time</button>

@@ -77,3 +77,14 @@ export function engineLink(url: string | undefined, arrival: string | null, depa
     return u.toString();
   } catch { return ""; }
 }
+
+const WORDS = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen"];
+/** A title that reads like a hotel wrote it: "Three nights in December", "Your wedding in June". */
+export function stayTitle(kind: string, arrival: string | null, nights: number, hotel: string) {
+  const month = arrival ? new Date(arrival + "T12:00:00").toLocaleDateString("en-US", { month: "long" }) : "";
+  if (kind === "wedding") return month ? `Your wedding in ${month}` : `Your wedding at ${hotel}`;
+  if (kind === "team's stay") return month ? `Your team in ${month}` : `Your team at ${hotel}`;
+  if (kind === "group stay") return month ? `Your group in ${month}` : `Your group at ${hotel}`;
+  if (nights > 0 && nights < WORDS.length && month) return `${WORDS[nights]} ${nights === 1 ? "night" : "nights"} in ${month}`;
+  return month ? `Your stay in ${month}` : `Your stay at ${hotel}`;
+}
