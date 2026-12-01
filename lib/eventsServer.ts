@@ -8,7 +8,7 @@
 import { createHash } from "crypto";
 import { safeRead } from "./staysServer";
 import { unstable_cache, revalidateTag } from "next/cache";
-import { adminDb } from "./firebaseAdmin";
+import { pubDb } from "./sqlDb";
 import { publishedListingsStrict } from "./staysServer";
 import tzlookup from "@photostructure/tz-lookup";
 import { COUNTRIES, countryName, isUS, parseCountry, slugify, type Listing } from "./stays";
@@ -24,7 +24,7 @@ export type StayEvent = {
 };
 type Geo = { lat: number; lng: number; key?: string; at?: number; city?: string; state?: string; country?: string };
 
-const db = () => adminDb();
+const db = () => pubDb();
 const RADIUS_MI = 20;
 const DAYS_AHEAD = 150;
 const MAX_HOTELS_PER_EVENT = 8;
@@ -49,7 +49,7 @@ export function miles(a: { lat: number; lng: number }, b: { lat: number; lng: nu
 
 /* ---------- hotel locations (geocoded once per address) ---------- */
 async function geoFor(l: Listing): Promise<Geo | null> {
-  const d = db(); if (!d) return null;
+  const d = await db(); if (!d) return null;
   const cn = isUS(l) ? "USA" : countryName(l.country);
   const q = [l.address, l.town, isUS(l) ? l.state : "", cn].filter(Boolean).join(", ");
   const key = createHash("sha1").update(`v2|${l.name}|${q}`.toLowerCase()).digest("hex").slice(0, 16);
@@ -193,7 +193,7 @@ async function fromTicketmaster(points: Geo[]): Promise<Raw[]> {
 
 /** Venues without coordinates (ESPN): look them up once and keep them. */
 async function placeVenues(raws: Raw[], near: Geo[], budget = 120) {
-  const d = db()!;
+  const d = (await db())!;
   const need = new Map<string, Raw>();
   for (const r of raws) if (r.lat == null && !need.has(r.venueKey)) need.set(r.venueKey, r);
   const cache = new Map<string, { lat: number; lng: number } | null>();
@@ -228,7 +228,7 @@ async function placeVenues(raws: Raw[], near: Geo[], budget = 120) {
 
 /** The daily run: locate hotels, gather events from every source, attach nearby hotels, publish. */
 export async function runEventRadar(force = false) {
-  const d = db();
+  const d = await db();
   if (!d) return { skipped: "no db" };
   const state = d.collection("system").doc("eventRadar");
   const last = ((await state.get()).data() as { at?: number } | undefined)?.at || 0;
@@ -305,7 +305,7 @@ export async function runEventRadar(force = false) {
 
 /* ---------- public reads ---------- */
 const INDEX_CHUNK = 250;
-async function writeIndex(d: NonNullable<ReturnType<typeof db>>, all: StayEvent[]) {
+async function writeIndex(d: NonNullable<Awaited<ReturnType<typeof db>>>, all: StayEvent[]) {
   const chunks = Math.ceil(all.length / INDEX_CHUNK);
   const b = d.batch();
   for (let i = 0; i < chunks; i++) b.set(d.collection("eventsIndex").doc(String(i)), { i, at: Date.now(), events: JSON.parse(JSON.stringify(all.slice(i * INDEX_CHUNK, (i + 1) * INDEX_CHUNK))) });
@@ -314,8 +314,8 @@ async function writeIndex(d: NonNullable<ReturnType<typeof db>>, all: StayEvent[
   await b.commit();
 }
 
-const upcomingEventsCached = unstable_cache(async () => {
-  const d = db(); if (!d) return [] as StayEvent[];
+const upcomingEventsCached = unstable_cache(async (): Promise<StayEvent[]> => {
+  const d = await db(); if (!d) return [] as StayEvent[];
   const idx = await d.collection("eventsIndex").get(); // a handful of reads for every event
   let list: StayEvent[];
   if (idx.size) list = idx.docs.sort((a, b) => Number(a.id) - Number(b.id)).flatMap((x) => (x.get("events") as StayEvent[]) || []);
@@ -330,8 +330,8 @@ const upcomingEventsCached = unstable_cache(async () => {
 // One event comes out of the bundled list, so it costs no extra read.
 const eventBySlugCached = async (slug: string) => (/^[a-z0-9-]{1,100}$/.test(slug) ? (await upcomingEventsCached()).find((e) => e.slug === slug) || null : null);
 
-export const upcomingEvents = () => safeRead(() => upcomingEventsCached(), [] as StayEvent[]);
-export const eventBySlug = (slug: string) => safeRead(() => eventBySlugCached(slug), null as StayEvent | null);
+export const upcomingEvents = (): Promise<StayEvent[]> => safeRead(() => upcomingEventsCached(), [] as StayEvent[]);
+export const eventBySlug = (slug: string): Promise<StayEvent | null> => safeRead(() => eventBySlugCached(slug), null as StayEvent | null);
 export const eventsForHotel = async (slug: string, n = 6) => (await upcomingEvents()).filter((e) => e.at > Date.now() && e.hotels.some((h) => h.slug === slug)).slice(0, n);
 
 /** Diagnostics: what each source finds around a point, without saving anything. */
@@ -346,7 +346,7 @@ export async function previewSources(lat: number, lng: number) {
         // Only venues in the same city area matter; locate a few to prove the path works.
         const close = raws.filter((r) => r.lat == null);
         const sample = [...new Map(close.map((r) => [r.venueKey, r])).values()].slice(0, 400);
-        const d = db();
+        const d = await db();
         if (d) for (const r of sample) { const s = await d.collection("venueGeo").doc(r.venueKey.replace(/\//g, "-")).get(); if (s.exists) { const v = s.data() as { lat: number; lng: number }; if (v.lat) { r.lat = v.lat; r.lng = v.lng; } } }
       }
       const near = raws.filter((r) => r.lat != null && miles(g, { lat: r.lat, lng: r.lng! }) <= RADIUS_MI);

@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { FieldValue } from "firebase-admin/firestore";
-import { adminDb } from "@/lib/firebaseAdmin";
+import { incr, pubDb } from "@/lib/sqlDb";
 import { listingBySlug } from "@/lib/staysServer";
 
 export const runtime = "nodejs";
@@ -17,13 +16,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const ev = (q.get("e") || "").replace(/[^a-z0-9-]/g, "").slice(0, 100);
   const dest = l.bookingUrl || l.website || `${SITE}/stays/hotel/${l.slug}`;
   const ua = req.headers.get("user-agent") || "";
-  const d = adminDb();
+  const d = await pubDb();
   if (d && !/bot|crawl|spider|preview|fetch|monitor|curl|wget/i.test(ua)) {
     const month = new Date().toISOString().slice(0, 7);
     await Promise.all([
       d.collection("clicks").add({ slug, uid: l.uid, from, event: ev || null, at: Date.now() }),
       d.collection("hotels").doc(l.uid).collection("stats").doc("demand").set(
-        { clicks: FieldValue.increment(1), months: { [month]: { clicks: FieldValue.increment(1), [from]: FieldValue.increment(1) } }, lastClickAt: Date.now() }, { merge: true }),
+        { clicks: await incr(), months: { [month]: { clicks: await incr(), [from]: await incr() } }, lastClickAt: Date.now() }, { merge: true }),
     ]).catch((e) => console.error("go", (e as Error).message));
   }
   const u = new URL(dest);

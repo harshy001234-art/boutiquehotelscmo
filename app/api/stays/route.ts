@@ -6,6 +6,7 @@ import { adminAuth } from "@/lib/firebaseAdmin";
 import { InboxError } from "@/lib/inbox/server";
 import { STAYS_TAG, addPhoto, enquire, getOwn, removePhoto, saveOwn, setPublished } from "@/lib/staysServer";
 import { siteUrl } from "@/lib/blogCms";
+import { pubDb } from "@/lib/sqlDb";
 import { photoUrl } from "@/lib/stays";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { eventsForHotel, runEventRadar } from "@/lib/eventsServer";
@@ -38,15 +39,15 @@ export async function POST(req: Request) {
       case "autobuild": {
         const site = String(b.website || "").trim();
         if (!/^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(site)) return NextResponse.json({ error: "Enter your hotel's website, like yourhotel.com" }, { status: 400 });
-        await adminDb()?.collection("hotels").doc(uid).collection("stats").doc("demand").set({ building: Date.now() }, { merge: true });
+        await (await pubDb())?.collection("hotels").doc(uid).collection("stats").doc("demand").set({ building: Date.now() }, { merge: true });
         after(async () => {
           try {
             const r = await autoBuildPage(uid, site, { force: !!b.force, hints: (b.hints || {}) as never }); refresh((r as { slug?: string }).slug);
-            await adminDb()?.collection("hotels").doc(uid).collection("stats").doc("demand").set({ building: 0, built: r, builtAt: Date.now() }, { merge: true });
+            await (await pubDb())?.collection("hotels").doc(uid).collection("stats").doc("demand").set({ building: 0, built: r, builtAt: Date.now() }, { merge: true });
             // A newly live hotel gets its nearby events today, not tomorrow.
             if ((r as { published?: boolean }).published) await runEventRadar(true).catch((e) => console.error("events after publish", e));
           }
-          catch (e) { console.error("autobuild", e); await adminDb()?.collection("hotels").doc(uid).collection("stats").doc("demand").set({ building: 0, built: { error: (e as Error).message } }, { merge: true }); }
+          catch (e) { console.error("autobuild", e); await (await pubDb())?.collection("hotels").doc(uid).collection("stats").doc("demand").set({ building: 0, built: { error: (e as Error).message } }, { merge: true }); }
         });
         return NextResponse.json({ ok: true, started: true }, { status: 202 });
       }
@@ -54,7 +55,7 @@ export async function POST(req: Request) {
       case "demand": {
         const own = await getOwn(uid);
         const slug = own.listing.published ? own.listing.slug : undefined;
-        const stats = ((await adminDb()?.collection("hotels").doc(uid).collection("stats").doc("demand").get())?.data() || {}) as { clicks?: number; months?: Record<string, Record<string, number>>; building?: number; builtAt?: number; built?: { error?: string } };
+        const stats = ((await (await pubDb())?.collection("hotels").doc(uid).collection("stats").doc("demand").get())?.data() || {}) as { clicks?: number; months?: Record<string, Record<string, number>>; building?: number; builtAt?: number; built?: { error?: string } };
         const month = new Date().toISOString().slice(0, 7);
         const allEv = slug ? await eventsForHotel(slug, 1000) : [];
         const events = allEv.slice(0, 12).map((e) => ({ slug: e.slug, name: e.name, date: e.date, venue: e.venue, country: e.country || "US", miles: e.hotels.find((h) => h.slug === slug)?.miles ?? null }));

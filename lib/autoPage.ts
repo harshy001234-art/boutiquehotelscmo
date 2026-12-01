@@ -7,6 +7,7 @@ import { lookup } from "dns/promises";
 import { isIP } from "net";
 import sharp from "sharp";
 import { parse, type HTMLElement } from "node-html-parser";
+import { pubDb } from "./sqlDb";
 import { adminDb } from "./firebaseAdmin";
 import { addPhoto, getOwn, removePhoto, saveOwn, setPublished } from "./staysServer";
 import { AMENITIES, COUNTRIES, STATES, parseCountry, publishProblems, type Listing } from "./stays";
@@ -225,7 +226,7 @@ export async function autoBuildPage(uid: string, websiteIn: string, opts: { forc
     ...(!profTown && placeLine ? { town: placeLine } : {}), ...((s?.address || cur.address) ? { address: [s?.address || cur.address, placeLine].filter(Boolean).join(", ") } : {}) } }, { merge: true });
 
   // Photos: up to 8 good ones from their site. A rebuild replaces the photos an earlier build added (never the hotel's own uploads).
-  const statsRef = adminDb()?.collection("hotels").doc(uid).collection("stats").doc("demand");
+  const statsRef = (await pubDb())?.collection("hotels").doc(uid).collection("stats").doc("demand");
   const prevAuto = (((await statsRef?.get())?.data() || {}) as { autoPhotos?: string[] }).autoPhotos || [];
   if (opts.force && prevAuto.length && (s?.images || []).length >= 3) for (const id of prevAuto) await removePhoto(uid, id).catch(() => undefined);
   let added = (await getOwn(uid)).listing.photos?.length || 0;

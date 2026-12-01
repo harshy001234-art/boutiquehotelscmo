@@ -1,4 +1,5 @@
 /** Stays on the server: listings in Firestore listings/{slug} (written only here), photos in listings/{slug}/photos/{id}. */
+import { pubDb } from "./sqlDb";
 import { randomBytes } from "crypto";
 import { unstable_cache } from "next/cache";
 import { adminAuth, adminDb } from "./firebaseAdmin";
@@ -9,7 +10,9 @@ import { AMENITIES, COLLECTIONS, COUNTRY_CODES, SECTIONS, STATES, parseCountry, 
 
 export const STAYS_TAG = "stays";
 const db = () => { const d = adminDb(); if (!d) throw new InboxError("Hotel pages aren't switched on yet.", 503); return d; };
-const col = () => db().collection("listings");
+/** Hotel pages, their photos and stats live in our own database once migrated (see lib/sqlDb). */
+const pdb = async () => { const d = await pubDb(); if (!d) throw new InboxError("Hotel pages aren't switched on yet.", 503); return d; };
+const col = async () => (await pdb()).collection("listings");
 const clip = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
 const url = (s: unknown) => { const u = clip(s, 400); return /^https:\/\/[^\s/]+\.[^\s]+$/i.test(u) && !/boutiquehotelscmo\.com|example\.(com|org|net)|yourhotel/i.test(u) ? u : ""; };
 const unwrap = (v: unknown): unknown => {
@@ -37,20 +40,20 @@ async function slugFor(uid: string, name: string, town: string) {
   const base = slugify(`${name} ${town}`) || "hotel";
   for (let i = 0; i < 50; i++) {
     const s = i ? `${base}-${i + 1}` : base;
-    const d = await col().doc(s).get();
+    const d = await (await col()).doc(s).get();
     if (!d.exists || (d.data() as Listing).uid === uid) return s;
   }
   return `${base}-${randomBytes(3).toString("hex")}`;
 }
 
-async function ownSlug(uid: string) { return ((await db().collection("hotels").doc(uid).collection("meta").doc("listing").get()).data() as { slug?: string } | undefined)?.slug || null; }
+async function ownSlug(uid: string) { return ((await (await pdb()).collection("hotels").doc(uid).collection("meta").doc("listing").get()).data() as { slug?: string } | undefined)?.slug || null; }
 
 /** The hotel's page, or a starting point built from its profile. */
 export async function getOwn(uid: string) {
   const slug = await ownSlug(uid);
   const p = await profileOf(uid);
   if (slug) {
-    const d = await col().doc(slug).get();
+    const d = await (await col()).doc(slug).get();
     if (d.exists) { const l = d.data() as Listing; return { listing: { ...l, ...fromProfile(p) }, problems: publishProblems(l) }; }
   }
   const draftCountry = parseCountry(p.town || "") || "US";
@@ -67,7 +70,7 @@ export async function saveOwn(uid: string, input: Partial<Listing>) {
   const country = COUNTRY_CODES.includes(String(input.country || "US")) ? String(input.country || "US") : "US";
   const state = country === "US" && STATES.some(([c]) => c === input.state) ? String(input.state) : "";
   if (country === "US" && !state) throw new InboxError("Pick your state.");
-  const existing = slug ? ((await col().doc(slug).get()).data() as Listing | undefined) : undefined;
+  const existing = slug ? ((await (await col()).doc(slug).get()).data() as Listing | undefined) : undefined;
   if (!existing) { slug = await slugFor(uid, name, town); }
   const now = Date.now();
   const keepPhotos = new Map((existing?.photos || []).map((x) => [x.id, x]));
@@ -87,15 +90,15 @@ export async function saveOwn(uid: string, input: Partial<Listing>) {
     published: existing?.published ?? false, createdAt: existing?.createdAt || now, updatedAt: now, ...(existing?.publishedAt ? { publishedAt: existing.publishedAt } : {}),
   };
   if (l.published && publishProblems(l).length) l.published = false;
-  await col().doc(l.slug).set(JSON.parse(JSON.stringify(l)));
-  await db().collection("hotels").doc(uid).collection("meta").doc("listing").set({ slug: l.slug });
+  await (await col()).doc(l.slug).set(JSON.parse(JSON.stringify(l)));
+  await (await pdb()).collection("hotels").doc(uid).collection("meta").doc("listing").set({ slug: l.slug });
   return { listing: l, problems: publishProblems(l) };
 }
 
 export async function setPublished(uid: string, on: boolean) {
   const slug = await ownSlug(uid);
   if (!slug) throw new InboxError("Save your page first.");
-  const ref = col().doc(slug);
+  const ref = (await col()).doc(slug);
   const l = (await ref.get()).data() as Listing;
   if (on) { const pr = publishProblems(l); if (pr.length) throw new InboxError(pr[0]); }
   await ref.set({ published: on, updatedAt: Date.now(), ...(on && !l.publishedAt ? { publishedAt: Date.now() } : {}) }, { merge: true });
@@ -109,7 +112,7 @@ export async function addPhoto(uid: string, dataUrl: string, alt: string) {
   const m = /^data:image\/(webp|jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl || "");
   if (!m) throw new InboxError("That file isn't a photo we can use. Try a JPG or PNG.");
   if (Buffer.byteLength(m[2], "base64") > MAX_BYTES) throw new InboxError("That photo is too large even after shrinking. Try a smaller one.");
-  const ref = col().doc(slug);
+  const ref = (await col()).doc(slug);
   const l = (await ref.get()).data() as Listing;
   if (l.photos.length >= MAX_PHOTOS) throw new InboxError(`You can add up to ${MAX_PHOTOS} photos.`);
   const id = randomBytes(6).toString("hex"), v = Date.now();
@@ -122,7 +125,7 @@ export async function addPhoto(uid: string, dataUrl: string, alt: string) {
 export async function removePhoto(uid: string, id: string) {
   const slug = await ownSlug(uid);
   if (!slug) throw new InboxError("Not found.", 404);
-  const ref = col().doc(slug);
+  const ref = (await col()).doc(slug);
   const l = (await ref.get()).data() as Listing;
   const photos = l.photos.filter((p) => p.id !== id);
   await ref.collection("photos").doc(id).delete().catch(() => undefined);
@@ -134,15 +137,15 @@ export async function removePhoto(uid: string, id: string) {
 
 /* ---------- Public reads (cached; saving revalidates the "stays" tag) ---------- */
 
-const publishedListingsCached = unstable_cache(async () => {
-  const d = adminDb();
+const publishedListingsCached = unstable_cache(async (): Promise<Listing[]> => {
+  const d = await pubDb();
   if (!d) return [] as Listing[];
   const snap = await d.collection("listings").where("published", "==", true).get();
   return snap.docs.map((x) => x.data() as Listing).sort((a, b) => (b.publishedAt || 0) - (a.publishedAt || 0));
 }, ["stays-published"], { revalidate: 3600, tags: [STAYS_TAG] });
 
-const listingBySlugCached = unstable_cache(async (slug: string) => {
-  const d = adminDb();
+const listingBySlugCached = unstable_cache(async (slug: string): Promise<Listing | null> => {
+  const d = await pubDb();
   if (!d || !/^[a-z0-9-]{1,80}$/.test(slug)) return null;
   const s = await d.collection("listings").doc(slug).get();
   const l = s.data() as Listing | undefined;
@@ -151,7 +154,7 @@ const listingBySlugCached = unstable_cache(async (slug: string) => {
 
 export async function listingPhoto(slug: string, id: string) {
   if (!/^[a-z0-9-]{1,80}$/.test(slug) || !/^[a-f0-9]{12}$/.test(id)) return null;
-  const s = await db().collection("listings").doc(slug).collection("photos").doc(id).get();
+  const s = await (await pdb()).collection("listings").doc(slug).collection("photos").doc(id).get();
   const m = /^data:(image\/\w+);base64,(.+)$/.exec((s.data() as { data?: string } | undefined)?.data || "");
   return m ? { type: m[1], bytes: Buffer.from(m[2], "base64") } : null;
 }
@@ -234,7 +237,7 @@ export async function safeRead<T>(fn: () => Promise<T>, empty: T): Promise<T> {
   if (duringBuild()) return empty;
   try { return await fn(); } catch (e) { console.error("db read", (e as Error).message); return empty; }
 }
-export const publishedListings = () => safeRead(() => publishedListingsCached(), [] as Listing[]);
-export const listingBySlug = (slug: string) => safeRead(() => listingBySlugCached(slug), null as Listing | null);
+export const publishedListings = (): Promise<Listing[]> => safeRead(() => publishedListingsCached(), [] as Listing[]);
+export const listingBySlug = (slug: string): Promise<Listing | null> => safeRead(() => listingBySlugCached(slug), null as Listing | null);
 /** For jobs that change data (the event radar): errors are thrown, never read as an empty list. */
-export const publishedListingsStrict = () => publishedListingsCached();
+export const publishedListingsStrict = (): Promise<Listing[]> => publishedListingsCached();

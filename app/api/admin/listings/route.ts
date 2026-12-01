@@ -1,6 +1,7 @@
 import { NextResponse, after } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
-import { adminAuth, adminDb } from "@/lib/firebaseAdmin";
+import { adminAuth } from "@/lib/firebaseAdmin";
+import { pubDb } from "@/lib/sqlDb";
 import { isAdminEmail } from "@/lib/blogCms";
 import { STAYS_TAG } from "@/lib/staysServer";
 import { runEventRadar } from "@/lib/eventsServer";
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 /** Admin only: list every hotel page, and hide pages (one, or all that are live). */
 export async function POST(req: Request) {
   const b = (await req.json().catch(() => ({}))) as { idToken?: string; action?: string; slug?: string };
-  const auth = adminAuth(), db = adminDb();
+  const auth = adminAuth(), db = await pubDb();
   if (!auth || !db) return NextResponse.json({ error: "Server not configured." }, { status: 500 });
   const who = b.idToken ? await auth.verifyIdToken(b.idToken).catch(() => null) : null;
   if (!who?.email_verified || !isAdminEmail(who.email)) return NextResponse.json({ error: "Not allowed." }, { status: 403 });

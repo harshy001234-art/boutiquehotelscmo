@@ -8,7 +8,7 @@
  */
 import { safeRead } from "./staysServer";
 import { unstable_cache } from "next/cache";
-import { adminDb } from "./firebaseAdmin";
+import { pubDb } from "./sqlDb";
 import { EVENTS_TAG, miles, upcomingEvents, type StayEvent } from "./eventsServer";
 import { STAYS_TAG, publishedListings } from "./staysServer";
 import { countryName, slugify, stateName, type Listing } from "./stays";
@@ -55,7 +55,7 @@ const eventHubsCached = unstable_cache(async () => {
 
 /** Published hotels with their saved coordinates. */
 const hotelsWithGeoCached = unstable_cache(async () => {
-  const d = adminDb(); if (!d) return [] as (Listing & { lat: number; lng: number })[];
+  const d = await pubDb(); if (!d) return [] as (Listing & { lat: number; lng: number })[];
   const ls = await publishedListings();
   if (!ls.length) return [];
   const snaps = await d.getAll(...ls.map((l) => d.collection("listingGeo").doc(l.slug)));
