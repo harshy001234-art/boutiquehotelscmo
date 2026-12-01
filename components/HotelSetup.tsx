@@ -37,6 +37,14 @@ export function RoomsSetup({ p, setKb, setP }: Props) {
           <select className="input" value={cur} onChange={(e) => setKb({ currency: e.target.value })}>{CURRENCIES.map(([c]) => <option key={c} value={c}>{c}</option>)}</select>
         </label>
       </div>
+      {rows.length === 0 ? (
+        <div className="hs-empty">
+          <b>No room types yet</b>
+          <span>Add each room type with its lowest nightly price. Replies use them to suggest rooms.</span>
+          <span className="hs-empty-b"><button type="button" className="btn btn-sm" onClick={importPage}>Import from my hotel page</button><button type="button" className="btn btn-o btn-sm" onClick={() => setRows([{ name: "", sleeps: 2, price: null }])}>Add by hand</button></span>
+          {note && <span className="hs-note" role="status">{note}</span>}
+        </div>
+      ) : <>
       <div className="hs-table" role="table" aria-label="Room types">
         <div className="hs-tr hs-th" role="row"><span role="columnheader">Room type</span><span role="columnheader">Sleeps</span><span role="columnheader">From, per night</span><span /></div>
         {rows.map((r, i) => (
@@ -50,10 +58,11 @@ export function RoomsSetup({ p, setKb, setP }: Props) {
       </div>
       <div className="hs-acts">
         <button type="button" className="btn btn-o btn-sm" onClick={() => setRows([...rows, { name: "", sleeps: 2, price: null }])}>Add room type</button>
-        <button type="button" className="ov-link hs-link" onClick={importPage}>Import from my hotel page</button>
+        <button type="button" className="ov-link hs-link" onClick={importPage}>Import again</button>
         {note && <span className="hs-note" role="status">{note}</span>}
       </div>
-      <label className="hs-check"><input type="checkbox" checked={kb.sharePrices ?? !!rows.length} onChange={(e) => setKb({ sharePrices: e.target.checked })} /> Show &quot;from&quot; prices in replies</label>
+      <div className="hs-switch"><span><b>Show prices in replies</b><em>As &quot;from {sym(cur)}… a night&quot;. Final rates stay on your booking engine.</em></span><button type="button" role="switch" className="sw" aria-checked={kb.sharePrices ?? true} aria-label="Show prices in replies" onClick={() => setKb({ sharePrices: !(kb.sharePrices ?? true) })}><span /></button></div>
+      </>}
       <div className="hp-grid">
         <label className="field">Taxes and fees <span className="hp-opt">Optional</span><input className="input" value={kb.taxes ?? ""} onChange={(e) => setKb({ taxes: e.target.value })} placeholder="14.75% hotel tax, $25 resort fee per night" /></label>
         <label className="field">Deposit and payment <span className="hp-opt">Optional</span><input className="input" value={kb.deposit ?? ""} onChange={(e) => setKb({ deposit: e.target.value })} placeholder="First night charged at booking" /></label>

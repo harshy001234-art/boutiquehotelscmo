@@ -1747,3 +1747,19 @@ button.ov-kpi:first-child { border-left: 0; }
 .rp-mark { background: #e3f2ec; color: inherit; border-radius: 3px; padding: 0 2px; box-shadow: inset 0 -1.5px 0 #7fbfa6; }
 .ib-miss { color: #8a5a10; }
 .shell .rp-chip.miss b { color: #8a5a10; }
+.hs-col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.shell .hs-cur select.input { width: 92px; }
+.hs-empty { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 18px; border-radius: 12px; background: #fbfaf7; border: 1px dashed #dcd7cb; }
+.hs-empty b { font-size: 14px; font-weight: 600; }
+.hs-empty > span:not(.hs-empty-b):not(.hs-note) { font-size: 13px; color: #6b7a7a; }
+.hs-empty-b { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.hs-switch { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px 0 2px; border-top: 1px solid #f0eee8; }
+.hs-switch > span { display: flex; flex-direction: column; gap: 2px; }
+.hs-switch b { font-size: 13.5px; font-weight: 600; }
+.hs-switch em { font-style: normal; font-size: 12.5px; color: #6b7a7a; }
+/* Email template page */
+.et-design { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px #e6e3dc; }
+.et-design > span { display: flex; flex-direction: column; gap: 2px; }
+.et-design b { font-size: 14px; font-weight: 600; }
+.et-design em { font-style: normal; font-size: 12.5px; color: #6b7a7a; }
+.et-prev { border-radius: 16px; padding: 18px; max-height: calc(100vh - 220px); overflow-y: auto; box-shadow: 0 0 0 1px #e6e3dc; }

@@ -45,6 +45,8 @@ export type HotelProfile = HotelBrand & {
   leadDays?: Record<string, number>;
   /** Average nightly rate in USD, used for enquiry value estimates. */
   avgRate?: number;
+  /** The email design every new email starts from. */
+  design?: { templateId: string; fontId?: string };
   /** The hotel's own dates (anniversary, local festival…). */
   customOccasions?: CustomOccasion[];
 };

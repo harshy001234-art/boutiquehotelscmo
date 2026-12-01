@@ -57,8 +57,9 @@ function Composer() {
 
   useEffect(() => {
     const t = params.get("template");
-    setDesign(t ? { templateId: t, fontId: params.get("font") || undefined } : getDefaultDesign());
-  }, [params]);
+    if (params.get("draft") && !t) return;
+    setDesign(t ? { templateId: t, fontId: params.get("font") || undefined } : profile?.design?.templateId ? profile.design : getDefaultDesign());
+  }, [params, profile?.design]);
   useEffect(() => {
     const id = params.get("draft");
     const d = id && campaigns.find((c) => c.id === id);

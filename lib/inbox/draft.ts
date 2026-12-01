@@ -65,7 +65,7 @@ export function draftReply(l: Lead, hIn: Hotel, variant = 0): { subject: string;
   if (l.nights) what.push(plural(l.nights, "night"));
   if (l.guests) what.push(plural(l.guests, "guest"));
   const when = l.arrival ? (l.departure ? `from ${fmt(l.arrival)} to ${fmt(l.departure)}` : `from ${fmt(l.arrival)}`) : "";
-  const recap = what.length || when ? `You're looking for ${[what.join(", "), when].filter(Boolean).join(" ")}.` : "";
+  const recap = what.length ? `You're looking for ${[what.join(", "), when].filter(Boolean).join(" ")}.` : l.arrival ? `You'd like to arrive on ${fmt(l.arrival)}${l.departure ? ` and leave on ${fmt(l.departure)}` : ""}.` : "";
 
   const opener: Record<Lead["type"], string> = {
     wedding: `Congratulations on your upcoming wedding! We would be honored to welcome you and your guests.`,

@@ -23,6 +23,7 @@ const I = {
   reviews: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z",
   billing: "M3 6h18v12H3zM3 10h18M7 15h3",
   settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1",
+  template: "M4 4h16v16H4zM4 9h16M9 9v11",
   help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.5V14M12 17.5v.01",
   site: "M3 11l9-7 9 7M5 10v10h14V10",
   out: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10",
@@ -33,10 +34,10 @@ const Ico = ({ d, s = 18 }: { d: string; s?: number }) => <svg width={s} height=
 type Item = { href: string; label: string; icon: string; badge?: "events" | "inbox" | "plan" };
 const groups: { title: string; items: Item[] }[] = [
   { title: "", items: [{ href: "/dashboard", label: "Dashboard", icon: I.home }, { href: "/events", label: "Events", icon: I.events, badge: "events" }, { href: "/hotel-page", label: "Hotel page", icon: I.page }] },
-  { title: "Guests", items: [{ href: "/inbox", label: "Inbox", icon: I.inbox, badge: "inbox" }, { href: "/campaigns", label: "Emails", icon: I.emails }, { href: "/guests", label: "Guests", icon: I.guests }, { href: "/reviews", label: "Reviews", icon: I.reviews }] },
+  { title: "Guests", items: [{ href: "/inbox", label: "Inbox", icon: I.inbox, badge: "inbox" }, { href: "/campaigns", label: "Emails", icon: I.emails }, { href: "/email-template", label: "Email template", icon: I.template }, { href: "/guests", label: "Guests", icon: I.guests }, { href: "/reviews", label: "Reviews", icon: I.reviews }] },
   { title: "Account", items: [{ href: "/billing", label: "Plan & billing", icon: I.billing }, { href: "/settings", label: "Hotel setup", icon: I.settings }, { href: "/contact", label: "Help & support", icon: I.help }] },
 ];
-const tabs = [groups[0].items[0], groups[0].items[1], groups[1].items[0], groups[1].items[1], groups[1].items[2]];
+const tabs = [groups[0].items[0], groups[0].items[1], groups[1].items[0], groups[1].items[1], groups[1].items[3]];
 /** Pages that live under a tab without being one. */
 const under: Record<string, string> = { "/templates": "/campaigns", "/welcome": "/dashboard", "/calendar": "/events", "/google": "/hotel-page", "/journey": "/campaigns" };
 
@@ -132,7 +133,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </div>
       <div style={{ height: 1, background: "#f0eee8", margin: "0 4px 6px" }} />
       <div className="sb-menu-more">
-        {[groups[0].items[2], groups[1].items[3], ...groups[2].items].map((it) => <Link key={it.href} role="menuitem" href={it.href} onClick={() => setMenu(false)}><Ico d={it.icon} s={17} />{it.label}</Link>)}
+        {[groups[0].items[2], groups[1].items[2], groups[1].items[4], ...groups[2].items].map((it) => <Link key={it.href} role="menuitem" href={it.href} onClick={() => setMenu(false)}><Ico d={it.icon} s={17} />{it.label}</Link>)}
         <div style={{ height: 1, background: "#f0eee8", margin: "6px 4px" }} />
       </div>
       <Link role="menuitem" href="/settings" onClick={() => setMenu(false)}><Ico d={I.settings} s={17} />Hotel profile</Link>
