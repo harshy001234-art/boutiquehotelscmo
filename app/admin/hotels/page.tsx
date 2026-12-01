@@ -23,7 +23,7 @@ export default function AdminHotels() {
     setBusy(action); setDbMsg("");
     const r = await fetch("/api/admin/db", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idToken: await getToken(), action }) }).catch(() => null);
     const j = (await r?.json().catch(() => ({}))) as { error?: string; docs?: number; live?: boolean; copied?: number };
-    setDbMsg(j?.error ? `✕ ${j.error}` : action === "check" ? `✓ Connected · ${j.docs} documents · ${j.live ? "the site is using our database" : "the site still uses Firestore"}` : `✓ Copied ${j.copied} documents. The site switches to our database within a minute.`);
+    setDbMsg(j?.error ? `✕ ${j.error}` : action === "check" ? `✓ Connected · ${j.docs} documents · ${j.live ? "the site is using our database" : "the site still uses Firestore"}` : action === "fresh" ? "✓ Switched. The site uses our database within a minute." : `✓ Copied ${j.copied} documents. The site switches to our database within a minute.`);
     setBusy("");
   };
   return (
@@ -37,7 +37,8 @@ export default function AdminHotels() {
         <span className="muted" style={{ fontSize: 13.5 }}>Hotel pages, events and stats move here from Firestore, so they no longer count against Firestore&apos;s daily limit. Check the connection first, then copy once.</span>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button className="btn btn-o btn-sm" disabled={!!busy} onClick={() => dbCall("check")}>{busy === "check" ? "Checking…" : "Check connection"}</button>
-          <button className="btn btn-sm" disabled={!!busy} onClick={() => { if (confirm("Copy hotel pages, events and stats into our database and switch the site to it?")) dbCall("migrate"); }}>{busy === "migrate" ? "Copying…" : "Copy data and switch"}</button>
+          <button className="btn btn-sm" disabled={!!busy} onClick={() => { if (confirm("Switch the site to our database now, starting empty? Hotel pages made before this will need to be built again.")) dbCall("fresh"); }}>{busy === "fresh" ? "Switching…" : "Switch now (start fresh)"}</button>
+          <button className="btn btn-o btn-sm" disabled={!!busy} onClick={() => { if (confirm("Copy hotel pages, events and stats into our database and switch the site to it?")) dbCall("migrate"); }}>{busy === "migrate" ? "Copying…" : "Copy data and switch"}</button>
         </div>
         {dbMsg && <p className={dbMsg.startsWith("✕") ? "error" : "notice"} style={{ margin: 0 }}>{dbMsg}</p>}
       </section>

@@ -25,6 +25,12 @@ export async function POST(req: Request) {
       const c = await sqlCheck();
       return NextResponse.json({ ...c, live: await sqlLive() });
     }
+    if (b.action === "fresh") { // start clean: no copy, the site uses our database from now on
+      await sqlCheck();
+      await sqlDb.collection("system").doc("migration").set({ doneAt: Date.now(), copied: 0, fresh: true });
+      revalidateTag(STAYS_TAG, "max"); revalidateTag(EVENTS_TAG, "max");
+      return NextResponse.json({ ok: true, copied: 0 });
+    }
     if (b.action === "migrate") {
       const fs = adminDb();
       if (!fs) return NextResponse.json({ error: "Firestore isn't configured." }, { status: 500 });
