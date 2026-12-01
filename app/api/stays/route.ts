@@ -54,7 +54,7 @@ export async function POST(req: Request) {
       case "demand": {
         const own = await getOwn(uid);
         const slug = own.listing.published ? own.listing.slug : undefined;
-        const stats = ((await adminDb()?.collection("hotels").doc(uid).collection("stats").doc("demand").get())?.data() || {}) as { clicks?: number; months?: Record<string, Record<string, number>>; building?: number; builtAt?: number };
+        const stats = ((await adminDb()?.collection("hotels").doc(uid).collection("stats").doc("demand").get())?.data() || {}) as { clicks?: number; months?: Record<string, Record<string, number>>; building?: number; builtAt?: number; built?: { error?: string } };
         const month = new Date().toISOString().slice(0, 7);
         const allEv = slug ? await eventsForHotel(slug, 1000) : [];
         const events = allEv.slice(0, 12).map((e) => ({ slug: e.slug, name: e.name, date: e.date, venue: e.venue, country: e.country || "US", miles: e.hotels.find((h) => h.slug === slug)?.miles ?? null }));
@@ -63,7 +63,7 @@ export async function POST(req: Request) {
         const cur = stats.months?.[month] || {};
         const sources = { event: cur.event || 0, page: cur.page || 0, other: Math.max(0, (cur.clicks || 0) - (cur.event || 0) - (cur.page || 0)) };
         const ph = (own.listing.photos || [])[0];
-        return NextResponse.json({ cover: ph && own.listing.slug ? photoUrl(own.listing.slug, ph) : null, town: own.listing.town || "", months, sources, lastMonth: months[10]?.clicks || 0, eventsCount: allEv.length, building: !!stats.building && Date.now() - stats.building < 3 * 60_000, builtAt: stats.builtAt || null, photos: (own.listing.photos || []).length, problems: own.problems, website: own.listing.website || "", published: !!slug, slug: slug || null, bookingUrl: !!own.listing.bookingUrl, clicksMonth: stats.months?.[month]?.clicks || 0, fromEvents: stats.months?.[month]?.event || 0, clicksTotal: stats.clicks || 0, events });
+        return NextResponse.json({ buildError: stats.built?.error || null, cover: ph && own.listing.slug ? photoUrl(own.listing.slug, ph) : null, town: own.listing.town || "", months, sources, lastMonth: months[10]?.clicks || 0, eventsCount: allEv.length, building: !!stats.building && Date.now() - stats.building < 3 * 60_000, builtAt: stats.builtAt || null, photos: (own.listing.photos || []).length, problems: own.problems, website: own.listing.website || "", published: !!slug, slug: slug || null, bookingUrl: !!own.listing.bookingUrl, clicksMonth: stats.months?.[month]?.clicks || 0, fromEvents: stats.months?.[month]?.event || 0, clicksTotal: stats.clicks || 0, events });
       }
       case "events": {
         const own = await getOwn(uid);

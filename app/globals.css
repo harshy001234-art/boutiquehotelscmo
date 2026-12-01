@@ -1057,3 +1057,16 @@ html:not(.is-scrolling) .ev-hotel:hover{box-shadow:0 20px 40px -28px rgba(0,31,3
 .pr-state.wait { background: var(--warn-bg); color: var(--warn-fg); }
 .pr-state.wait b { font-weight: 600; font-size: 14px; }
 .pr-state .btn { align-self: flex-start; }
+/* Numbered build rings: the number sits inside the spinning circle */
+.bs-ring { position: relative; width: 26px; height: 26px; border: 0 !important; animation: none !important; display: inline-flex; align-items: center; justify-content: center; }
+.bs-ring::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(0,61,61,.14); border-top-color: var(--teal); animation: gsSpin .9s linear infinite; }
+.demand-hero .bs-ring::before { border-color: rgba(205,250,206,.25); border-top-color: var(--meadow); }
+.bs-ring i, .bs-ico i { font-style: normal; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; animation: gsPop .35s ease both; }
+.bs-ico { position: relative; width: 24px !important; height: 24px !important; }
+.bs-steps li.now .bs-ico { border: 0 !important; animation: none !important; }
+.bs-steps li.now .bs-ico::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(0,61,61,.14); border-top-color: var(--teal); animation: gsSpin .9s linear infinite; }
+.demand-hero .bs-steps li.now .bs-ico::before { border-color: rgba(205,250,206,.25); border-top-color: var(--meadow); }
+.bs-steps li.now .bs-ico i { color: var(--teal); }
+.demand-hero .bs-steps li.now .bs-ico i { color: var(--meadow); }
+.bs-steps li.next .bs-ico { border: 1.5px solid currentColor !important; }
+.bs-steps li.next .bs-ico i { animation: none; }

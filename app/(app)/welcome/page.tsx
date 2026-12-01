@@ -42,7 +42,8 @@ export default function Welcome() {
 
   const site = d?.website?.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
   const noSite = d && !d.website && !d.building && secs > 8;
-  const reading = !d || d.building || (!d.published && !d.problems.length) || (secs < 6 && !d.published);
+  // Still building, or the build hasn't started reporting yet. Never wait more than three minutes.
+  const reading = secs < 180 && (!d || d.building || (!d.published && !d.buildError && secs < 25));
   const live = !!d?.published;
   const events = d?.events || [];
   const looking = live && !events.length && secs < 300;
@@ -69,9 +70,9 @@ export default function Welcome() {
         {noSite ? (
           <Step state="warn" title="Add your website" detail={<>We build your page from it. <Link href="/dashboard">Add it on your dashboard →</Link></>} />
         ) : <>
-          {reading ? null : <Step state="done" title={`Read ${site || "your website"}`} detail={d ? `${d.photos} photo${d.photos === 1 ? "" : "s"} and your description` : undefined} />}
+          {reading ? null : <Step state={d?.photos || live ? "done" : "warn"} title={`Read ${site || "your website"}`} detail={d ? `${d.photos} photo${d.photos === 1 ? "" : "s"} and your description` : undefined} />}
           {!reading && <Step state={live ? "done" : "warn"} title={live ? "Your hotel page is live" : "Your page needs one more thing"}
-            detail={live ? <Link href={`/stays/hotel/${d!.slug}`} target="_blank" className="wl-link">View your page ↗</Link> : d?.problems.length ? <>{d.problems.join(" ")} <Link href="/hotel-page">Finish on Hotel page →</Link></> : undefined} />}
+            detail={live ? <Link href={`/stays/hotel/${d!.slug}`} target="_blank" className="wl-link">View your page ↗</Link> : <>{d?.buildError || !d?.photos ? `We couldn't read everything from ${site || "your website"} (some large hotel sites block it). ` : ""}{d?.problems.length ? d.problems.join(" ") : "Add a few photos and a short description, then publish."} <Link href="/hotel-page">Finish on Hotel page →</Link></>} />}
           {live && <Step state={events.length ? "done" : looking ? "now" : "skip"} title={events.length ? `${d?.eventsCount || events.length} events near you, each with a page` : looking ? "Finding concerts, games and shows near you…" : "No big events nearby right now"}
             detail={events.length ? <>First up: <b style={{ fontWeight: 600 }}>{events[0].name}</b>, {day(events[0].date)} at {events[0].venue}{events[0].miles != null ? ` (${distShort(events[0].miles, events[0].country)})` : ""}.</>
               : looking ? "This runs in the background. Carry on below; it keeps going." : "We check every day and add pages as events are announced."} />}
