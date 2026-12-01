@@ -5,13 +5,14 @@ import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
 import { firstName, platformLinks, platforms, replyVariants, writeReply, type Platform, type Review } from "@/lib/reviewReply";
 import { useReviews } from "@/lib/store";
+import { useUnsaved } from "@/lib/useUnsaved";
 
 const starsText = (n: number) => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n);
 
 export default function ReviewsPage() {
   const { user } = useAuth();
   const { profile } = useProfile(user?.uid);
-  const [reviews, save] = useReviews(user?.uid);
+  const [reviews, save, { ready }] = useReviews(user?.uid);
 
   const [id, setId] = useState<string | null>(null);
   const [guest, setGuest] = useState("");
@@ -32,7 +33,24 @@ export default function ReviewsPage() {
   const sorted = useMemo(() => [...reviews].sort((a, b) => b.savedAt.localeCompare(a.savedAt)), [reviews]);
   const shown = sorted.filter((r) => filter === "all" || r.status === filter);
   const counts = { all: reviews.length, draft: reviews.filter((r) => r.status === "draft").length, posted: reviews.filter((r) => r.status === "posted").length };
-  if (!profile) return null;
+  // A reply you wrote but didn't save or copy counts as unsaved.
+  const savedItem = id ? reviews.find((r) => r.id === id) : undefined;
+  const dirty = !!reply.trim() && (!savedItem || savedItem.reply !== reply.trim() || savedItem.text !== text.trim() || savedItem.guest !== guest.trim() || savedItem.stars !== stars || savedItem.platform !== platform);
+  const guard = useUnsaved(dirty, async () => store(savedItem?.status === "posted" ? "posted" : "draft"));
+  const [toast, setToast] = useState<{ t: string; undo?: () => void } | null>(null);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 6000); return () => clearTimeout(t); }, [toast]);
+  if (!profile || !ready) return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 24 }} aria-busy="true">
+      <div className="hp-skh"><span className="ov-sk" style={{ width: 60, height: 12 }} /><span className="ov-sk" style={{ width: 260, height: 36 }} /></div>
+      <div className="grid-2" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1.1fr)" }}><span className="ov-sk" style={{ height: 420, borderRadius: 16 }} /><span className="ov-sk" style={{ height: 260, borderRadius: 16 }} /></div>
+    </div>
+  );
+  const remove = (r: Review) => {
+    const before = reviews;
+    save(reviews.filter((x) => x.id !== r.id));
+    if (id === r.id) reset();
+    setToast({ t: `Review from ${r.guest || "a guest"} deleted`, undo: () => save(before) });
+  };
 
   const write = (nv = v) => {
     if (!text.trim() && !stars) return;
@@ -40,7 +58,9 @@ export default function ReviewsPage() {
   };
   const another = () => { const nv = (v + 1) % replyVariants; setV(nv); write(nv); };
   const reset = () => { setId(null); setGuest(""); setText(""); setFix(""); setReply(""); setStars(5); setPlatform("Google"); setV(0); };
-  const open = (r: Review) => { setId(r.id); setGuest(r.guest); setPlatform(r.platform); setStars(r.stars); setText(r.text); setFix(r.fix || ""); setReply(r.reply); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const open = async (r: Review) => {
+    // Opening another review keeps the one in progress: it's saved as a draft first.
+    if (dirty && r.id !== id) { if (!(await store(savedItem?.status === "posted" ? "posted" : "draft"))) return; flash("Your reply was saved as a draft."); } setId(r.id); setGuest(r.guest); setPlatform(r.platform); setStars(r.stars); setText(r.text); setFix(r.fix || ""); setReply(r.reply); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   const store = async (status: Review["status"]) => {
     const rid = id || `r${Date.now().toString(36)}`;
@@ -51,15 +71,22 @@ export default function ReviewsPage() {
     return true;
   };
   const copy = async () => {
-    try { await navigator.clipboard.writeText(reply.trim()); } catch { flash("Couldn't copy. Select the reply and copy it yourself."); return; }
-    await store(id && reviews.find((r) => r.id === id)?.status === "posted" ? "posted" : "draft");
     const link = platformLinks[platform];
+    // Start the copy and open the site in the same click: browsers block pop-ups opened after a wait.
+    const copying = navigator.clipboard?.writeText(reply.trim());
     if (link) window.open(link, "_blank", "noopener");
+    try { await copying; } catch {
+      const a = document.createElement("textarea"); a.value = reply.trim(); a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select();
+      const ok = (() => { try { return document.execCommand("copy"); } catch { return false; } })(); a.remove();
+      if (!ok) { flash("Couldn't copy. Select the reply and copy it yourself."); return; }
+    }
+    await store(id && reviews.find((r) => r.id === id)?.status === "posted" ? "posted" : "draft");
     flash(link ? `Reply copied. Paste it under ${firstName(guest) || "the guest"}'s review on ${platform}, then mark it as posted.` : "Reply copied.");
   };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
+      {guard}
       <PageHeader kicker="Reviews" title="Review replies" status={<>Paste a review, get a reply signed by {profile.signer || "you"}, then post it on the review site.</>} />
 
       <section className="grid-2" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1.1fr)", alignItems: "start" }}>
@@ -81,7 +108,7 @@ export default function ReviewsPage() {
             <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}>Only add what you really did. The reply never promises refunds or fixes on its own.</span>
           </label>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <button type="button" className="btn" onClick={() => write()} >✦ {reply ? "Write it again" : "Write reply"}</button>
+            <button type="button" className="btn btn-teal" onClick={() => write()}>{reply ? "Write it again" : "Write reply"}</button>
             {(id || text || reply) && <button type="button" className="btn btn-o" onClick={reset}>New review</button>}
           </div>
         </div>
@@ -107,7 +134,7 @@ export default function ReviewsPage() {
               </div>
             </div>
             <div style={{ display: "flex", gap: 10, flexDirection: "row-reverse" }}>
-              <span style={{ flex: "none", width: 32, height: 32, borderRadius: "50%", background: "var(--lav)", color: "var(--iris)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13 }}>✦</span>
+              <span title={profile.signer || "You"} style={{ flex: "none", width: 32, height: 32, borderRadius: "50%", background: "#003d3d", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 600 }}>{(profile.signer || profile.name || "Y").charAt(0).toUpperCase()}</span>
               <textarea ref={box} aria-label="Reply" value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Press “Write reply” and your reply appears here. You can edit every word." rows={5} style={{ flex: 1, minWidth: 0, background: "var(--surface-2)", border: "1px solid var(--line)", borderRadius: "14px 4px 14px 14px", padding: "10px 14px", font: "14px/1.45 var(--sans)", color: "var(--ink)", resize: "vertical" }} />
             </div>
             {reply && <span className="muted" style={{ fontSize: 12, textAlign: "right" }}>{reply.trim().length} characters{platform === "Google" && reply.length > 4000 ? " · Google allows up to 4,096" : ""}</span>}
@@ -130,21 +157,25 @@ export default function ReviewsPage() {
             {([["all", "All"], ["draft", "To post"], ["posted", "Posted"]] as const).map(([k, l]) => <button key={k} type="button" className="chip-btn chip-dark" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l} <span style={{ opacity: 0.6 }}>{counts[k]}</span></button>)}
           </div>
         </div>
-        {!shown.length && <p className="muted">{reviews.length ? "Nothing here." : "Reviews you reply to are saved here, so you can see which ones still need an answer."}</p>}
+        {!shown.length && <div className="cp-none"><span>{reviews.length ? (filter === "draft" ? "Every reply is posted." : "Nothing posted yet. Copy a reply, post it, then mark it as posted.") : "Replies you save show here, so you can see which reviews still need an answer."}</span>{reviews.length > 0 && <button type="button" className="ov-ghost" onClick={() => setFilter("all")}>Show all</button>}</div>}
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {shown.map((r) => (
-            <button key={r.id} type="button" className="review-row" aria-pressed={r.id === id} onClick={() => open(r)}>
-              <span style={{ flex: "none", width: 40, height: 40, borderRadius: "50%", background: r.stars >= 4 ? "#e3f3e6" : r.stars === 3 ? "var(--warn-bg)" : "#fbe9ec", color: r.stars >= 4 ? "var(--forest)" : r.stars === 3 ? "var(--warn-fg)" : "var(--oxblood)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 600 }}>{(r.guest || "G").charAt(0).toUpperCase()}</span>
+            <div key={r.id} className="rv-wrap">
+            <button type="button" className="review-row" aria-pressed={r.id === id} onClick={() => open(r)} aria-label={`${r.guest || "Guest"}, ${r.stars} stars on ${r.platform}. ${r.status === "posted" ? "Posted" : "To post"}. Open`}>
+              <span style={{ flex: "none", width: 40, height: 40, borderRadius: "50%", background: "#f1efe9", color: r.stars >= 4 ? "#0e4f4f" : r.stars === 3 ? "#8a5a10" : "#a3352b", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 600 }}>{(r.guest || "G").charAt(0).toUpperCase()}</span>
               <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
                 <span style={{ fontSize: 13, display: "flex", flexWrap: "wrap", gap: "2px 8px", alignItems: "center" }}><b style={{ fontWeight: 500, fontSize: 15 }}>{r.guest || "Guest"}</b><span style={{ color: "#d39b1f", letterSpacing: 1 }}>{starsText(r.stars)}</span><span className="pill" style={{ background: "var(--surface-2)", color: "var(--slate)", fontSize: 11, padding: "1px 8px" }}>{r.platform}</span><span className="muted">{new Date(r.savedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span></span>
                 <span style={{ fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>“{r.text || "Stars only"}”</span>
                 {r.reply && <span style={{ fontSize: 13, color: "var(--slate)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", borderLeft: "2px solid var(--line)", paddingLeft: 10, marginTop: 2 }}>Your reply: {r.reply.split("\n")[0]}</span>}
               </span>
-              <span className="pill" style={{ flex: "none", alignSelf: "center", fontSize: 12, background: r.status === "posted" ? "#e3f3e6" : "var(--warn-bg)", color: r.status === "posted" ? "var(--forest)" : "var(--warn-fg)", gap: 6 }}><span aria-hidden style={{ width: 6, height: 6, borderRadius: "50%", background: "currentColor" }} />{r.status === "posted" ? "Posted" : "To post"}</span>
+              <span className={r.status === "posted" ? "rv-st ok" : "rv-st"}><span aria-hidden />{r.status === "posted" ? "Posted" : "To post"}</span>
             </button>
+            <button type="button" className="gx-del rv-del" onClick={() => remove(r)} aria-label={`Delete the review from ${r.guest || "this guest"}`} title="Delete"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg></button>
+            </div>
           ))}
         </div>
       </section>
+      {toast && <div className="hd-toast" role="status" aria-live="polite"><span>{toast.t}</span>{toast.undo && <button type="button" onClick={() => { toast.undo?.(); setToast(null); }}>Undo</button>}<button type="button" className="hd-toast-x" onClick={() => setToast(null)} aria-label="Dismiss">×</button></div>}
     </div>
   );
 }
