@@ -1,73 +1,89 @@
 "use client";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { Lead } from "@/lib/inbox/analyze";
 import { fmtHours, pct, periods, results } from "@/lib/inbox/results";
 import { fmtMoney } from "@/lib/rooms";
 
-export function Results({ leads, cur }: { leads: Lead[]; cur: string }) {
-  const usd = (n: number) => fmtMoney(n, cur);
+type Which = "month" | "last" | "90";
+
+/** What the inbox brought in for a period: value booked, conversion, reply speed, the funnel and why enquiries were lost. */
+export function Results({ leads, cur, priced }: { leads: Lead[]; cur: string; priced: boolean }) {
+  const money = (n: number) => fmtMoney(n, cur);
   const ps = useMemo(() => periods(), []);
-  const [which, setWhich] = useState<"month" | "last" | "90">("month");
+  const [which, setWhich] = useState<Which>("month");
   const r = useMemo(() => results(leads, ps[which]), [leads, ps, which]);
   const top = Math.max(1, ...r.funnel.map((f) => f.n));
-  const card = (big: string, label: string, sub: string, tint = "#faf9f5") => (
-    <div style={{ background: tint, borderRadius: 18, padding: 18, display: "flex", flexDirection: "column", gap: 4 }}>
-      <span style={{ fontSize: 32, fontWeight: 500, letterSpacing: "-0.02em" }}>{big}</span>
-      <span style={{ fontWeight: 500, fontSize: 14 }}>{label}</span>
-      <span className="muted" style={{ fontSize: 13 }}>{sub}</span>
-    </div>
-  );
+  // Without room prices there is no value to show: say so instead of a misleading $0.
+  const noPrice = <Link href="/settings#rooms" className="ov-link">Add room prices</Link>;
+
+  const stats: { k: string; v: string; label: string; foot: React.ReactNode }[] = [
+    { k: "booked", v: priced ? money(r.bookedValue) : String(r.confirmed), label: priced ? "Booked from enquiries" : "Bookings from enquiries", foot: priced ? `${r.confirmed} confirmed of ${r.enquiries}` : <>{r.confirmed} of {r.enquiries} confirmed. {noPrice} to see value.</> },
+    { k: "rec", v: priced ? money(r.recoveredValue) : String(r.recoveredCount), label: "Recovered", foot: r.recoveredCount ? `${r.recoveredCount} saved after a late reply or follow-up` : "Bookings saved after a late reply or follow-up" },
+    { k: "conv", v: pct(r.conversion), label: "Conversion", foot: `Enquiries that became bookings${r.winRate !== null ? ` · ${pct(r.winRate)} of decided` : ""}` },
+    { k: "time", v: fmtHours(r.medianReplyHours), label: "Typical reply time", foot: r.repliedWithinDay !== null ? `${pct(r.repliedWithinDay)} answered within a day${r.instantReplies ? ` · ${r.instantReplies} instant` : ""}` : "From enquiry to your first reply" },
+  ];
+
   return (
-    <section style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <div className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 18 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <h2 className="ov-h" style={{ fontSize: 17 }}>Results · {ps[which].label}</h2>
-          <div className="ev-filters" role="group" aria-label="Period">
-            {(["month", "last", "90"] as const).map((k) => <button key={k} type="button" className="ev-filter" aria-pressed={which === k} onClick={() => setWhich(k)}>{k === "month" ? "This month" : k === "last" ? "Last month" : "90 days"}</button>)}
+    <section className="card rs" aria-labelledby="rs-h">
+      <div className="rs-head">
+        <div><h2 id="rs-h" className="ov-h">Results</h2><p className="ov-sub">{ps[which].label}{r.enquiries ? ` · ${r.enquiries} enquir${r.enquiries === 1 ? "y" : "ies"}` : ""}</p></div>
+        <div className="ev-filters" role="group" aria-label="Period">
+          {(["month", "last", "90"] as const).map((k) => <button key={k} type="button" className="ev-filter" aria-pressed={which === k} onClick={() => setWhich(k)}>{k === "month" ? "This month" : k === "last" ? "Last month" : "90 days"}</button>)}
+        </div>
+      </div>
+
+      {r.enquiries === 0 ? (
+        <div className="rs-empty">
+          <b>No enquiries in {which === "90" ? "the last 90 days" : ps[which].label}</b>
+          <span>Results fill in as enquiries arrive and you mark them Confirmed or Lost.</span>
+          {which !== "90" && <button type="button" className="ov-ghost" onClick={() => setWhich("90")}>See the last 90 days</button>}
+        </div>
+      ) : (<>
+        <div className="rs-stats">
+          {stats.map((s) => (
+            <div key={s.k} className="rs-stat">
+              <span className="rs-l">{s.label}</span>
+              <span className="rs-v ov-num">{s.v}</span>
+              <span className="rs-f">{s.foot}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="rs-two">
+          <div>
+            <h3 className="rs-h3">From enquiry to booking</h3>
+            <ul className="rs-funnel">
+              {r.funnel.map((f, i) => (
+                <li key={f.label}>
+                  <span>{f.label}</span>
+                  <span className="rs-bar" aria-hidden><i style={{ width: `${(f.n / top) * 100}%`, animationDelay: `${i * 0.06}s` }} /></span>
+                  <b className="ov-num">{f.n}</b>
+                </li>
+              ))}
+            </ul>
+            {r.open > 0 && <p className="rs-note">{r.open} still open{priced && r.openValue ? `, about ${money(r.openValue)}` : ""}.</p>}
+          </div>
+          <div>
+            <h3 className="rs-h3">Why enquiries were lost</h3>
+            {r.reasons.length ? (
+              <ul className="rs-list">{r.reasons.map(([why, n]) => <li key={why}><span>{why}</span><b className="ov-num">{n}</b></li>)}</ul>
+            ) : <p className="rs-note">Nothing marked Lost yet. Pick a reason when you mark one Lost and patterns show here.</p>}
           </div>
         </div>
-        {r.enquiries === 0 ? (
-          <div className="ib-rempty"><span>No enquiries in this period yet. Results fill in as enquiries arrive and you mark them Confirmed or Lost.</span>{which !== "90" && <button type="button" className="ov-ghost" onClick={() => setWhich("90")}>See the last 90 days</button>}</div>
-        ) : (<>
-          <div className="grid-4" style={{ gap: 12 }}>
-            {card(usd(r.bookedValue), "Booked from enquiries", `${r.confirmed} confirmed of ${r.enquiries}`, "var(--meadow)")}
-            {card(usd(r.recoveredValue), "Recovered", r.recoveredCount ? `${r.recoveredCount} booking${r.recoveredCount === 1 ? "" : "s"} that had been waiting or gone quiet` : "Bookings saved after a late reply or follow-up", "var(--lav)")}
-            {card(pct(r.conversion), "Conversion", `Enquiries that became bookings${r.winRate !== null ? ` · ${pct(r.winRate)} of decided` : ""}`)}
-            {card(fmtHours(r.medianReplyHours), "Typical reply time", r.repliedWithinDay !== null ? `${pct(r.repliedWithinDay)} answered within a day${r.instantReplies ? ` · ${r.instantReplies} instant repl${r.instantReplies === 1 ? "y" : "ies"}` : ""}` : "From enquiry to your first reply")}
-          </div>
 
-          <div className="grid-2" style={{ gap: 16, alignItems: "start" }}>
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <b style={{ fontWeight: 500 }}>From enquiry to booking</b>
-              {r.funnel.map((f) => (
-                <div key={f.label} style={{ display: "grid", gridTemplateColumns: "110px 1fr 40px", alignItems: "center", gap: 10, fontSize: 14 }}>
-                  <span className="muted">{f.label}</span>
-                  <span style={{ background: "#f0eee8", borderRadius: 8, height: 14, overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: `${(f.n / top) * 100}%`, background: "var(--forest)", borderRadius: 8 }} /></span>
-                  <b style={{ fontWeight: 500, textAlign: "right" }}>{f.n}</b>
-                </div>
-              ))}
-              {r.open > 0 && <span className="muted" style={{ fontSize: 13 }}>{r.open} still open{r.openValue ? `, about ${usd(r.openValue)}` : ""}.</span>}
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <b style={{ fontWeight: 500 }}>Why enquiries were lost</b>
-              {r.reasons.length ? r.reasons.map(([why, n]) => (
-                <div key={why} style={{ display: "flex", justifyContent: "space-between", fontSize: 14, padding: "6px 0", borderBottom: "1px solid #f0eee8" }}><span>{why}</span><b style={{ fontWeight: 500 }}>{n}</b></div>
-              )) : <span className="muted" style={{ fontSize: 14 }}>Nothing marked Lost yet. When you mark an enquiry Lost, pick a reason and patterns show up here.</span>}
-            </div>
+        <div>
+          <h3 className="rs-h3">By type</h3>
+          <div className="rs-table" data-lenis-prevent>
+            <table>
+              <thead><tr><th>Type</th><th className="n">Enquiries</th><th className="n">Booked</th>{priced && <th className="n">Booked value</th>}</tr></thead>
+              <tbody>{r.byType.map(([t, v]) => <tr key={t}><td>{t}</td><td className="n ov-num">{v.n}</td><td className="n ov-num">{v.booked}</td>{priced && <td className="n ov-num">{v.value ? money(v.value) : "—"}</td>}</tr>)}</tbody>
+            </table>
           </div>
+        </div>
+      </>)}
 
-          <div>
-            <b style={{ fontWeight: 500 }}>By type</b>
-            <div style={{ overflowX: "auto" }} data-lenis-prevent>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14, marginTop: 8 }}>
-                <thead><tr className="muted" style={{ textAlign: "left" }}><th style={{ fontWeight: 400, padding: "6px 0" }}>Type</th><th style={{ fontWeight: 400 }}>Enquiries</th><th style={{ fontWeight: 400 }}>Booked</th><th style={{ fontWeight: 400, textAlign: "right" }}>Booked value</th></tr></thead>
-                <tbody>{r.byType.map(([t, v]) => <tr key={t} style={{ borderTop: "1px solid #f0eee8" }}><td style={{ padding: "8px 0" }}>{t}</td><td>{v.n}</td><td>{v.booked}</td><td style={{ textAlign: "right" }}>{v.value ? usd(v.value) : "–"}</td></tr>)}</tbody>
-              </table>
-            </div>
-          </div>
-        </>)}
-        <p className="muted" style={{ fontSize: 12 }}>Booked value comes from your room prices in Hotel setup × the nights and rooms each guest asked for. Mark enquiries Confirmed or Lost to keep these numbers true.</p>
-      </div>
+      <p className="rs-foot">{priced ? "Booked value is your room price × the nights and rooms each guest asked for." : <>Values show once your rooms have prices. {noPrice}.</>} Mark enquiries Confirmed or Lost to keep these numbers true.</p>
     </section>
   );
 }

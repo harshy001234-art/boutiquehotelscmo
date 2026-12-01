@@ -16,7 +16,7 @@ import { accessFor, type Access } from "@/lib/plan";
 import { ackText, autoAnswer, draftFollowUp, draftReply } from "@/lib/inbox/draft";
 import { aiSupported, polishReply } from "@/lib/inbox/localAI";
 import { INTENT_LABEL, MISSING_LABEL, type Intent } from "@/lib/inbox/understand";
-import { fmtMoney, fromPrice } from "@/lib/rooms";
+import { fmtMoney, fromPrice, roomList } from "@/lib/rooms";
 
 type Automation = { briefing?: boolean; monthlyReport?: boolean; briefingTo?: string; briefingHour?: number; timezone?: string; autoAck?: boolean; ackMode?: "ack" | "answer"; ackWithin?: string; autoFollowUp?: boolean; followUpDays?: number };
 type Meta = { email: string; imapHost: string; connectedAt: number; lastScanAt?: number; lastScanDays?: number; scanned?: number; found?: number; error?: string; automation?: Automation; lastAutoAt?: number; forwardTo?: string; sendVia?: "google" | "ms" | null; lastInboundAt?: number; forwardConfirm?: { code?: string; link?: string; at: number } };
@@ -174,6 +174,7 @@ export default function InboxPage() {
   const list = base.filter(hit);
   const cur = profile.kb?.currency || "USD";
   const priced = fromPrice(profile.kb) > 0;
+  const hasRooms = roomList(profile.kb).length > 0;
   const autoOn = !!(meta.automation?.autoAck || meta.automation?.autoFollowUp || meta.automation?.briefing);
   return (
     <div className="ib">
@@ -207,7 +208,7 @@ export default function InboxPage() {
           </button>
         ))}
       </section>
-      {!priced && <Notice tone="info" action={{ href: "/settings#rooms", label: "Add rooms" }}>Add your rooms and prices so replies can suggest them.</Notice>}
+      {!hasRooms && <Notice tone="info" action={{ href: "/settings#rooms", label: "Add rooms" }}>Add your rooms so replies can suggest them.</Notice>}
 
       <div className="evx-bar">
         <div className="ev-filters evx-kinds" role="tablist" aria-label="View">
@@ -234,7 +235,7 @@ export default function InboxPage() {
           <span>Guest emails about rooms, dates, weddings and groups show up here on their own. Newsletters and booking-site notices are skipped.</span>
         </div>
       ) : tab === "results" ? (
-        <Results leads={leads} cur={cur} />
+        <Results leads={leads} cur={cur} priced={priced} />
       ) : tab === "pipeline" ? (
         <Pipeline leads={leads} cur={cur} onStage={(id, stage) => update(id, { stage, stageByHand: true, stageAt: Date.now(), ...(stage === "confirmed" || stage === "lost" ? { state: "replied" } : {}) })} onOpen={(id) => { setOpen(id); setTab("all"); }} />
       ) : (
@@ -728,7 +729,7 @@ function Automations({ a, lastRun, profile, defaultTo, api, can, email, onClose,
             <button type="button" className="ov-link au-ex" onClick={() => setPreview(preview === "ack" ? "" : "ack")}>{preview === "ack" ? "Hide example" : "See example"}</button>
           </div>, can.autoReplies)}
         {preview === "ack" && <pre className="au-pre">{v.ackMode === "answer" ? autoAnswer(sample, { ...hotel, bookingUrl: profile.bookingUrl, kb: profile.kb }, v.ackWithin) : ackText(sample, hotel, v.ackWithin)}</pre>}
-        {v.autoAck && (aiOn || v.ackMode === "answer") && !profile.kb?.rooms && !profile.kb?.parking && !profile.kb?.checkIn && !profile.kb?.pets && <p className="au-tip">Add your <a href="/settings#answers" className="ov-link">rooms and policies</a> so replies can answer questions.</p>}
+        {v.autoAck && (aiOn || v.ackMode === "answer") && !roomList(profile.kb).length && !profile.kb?.parking && !profile.kb?.checkIn && !profile.kb?.pets && <p className="au-tip">Add your <a href="/settings#answers" className="ov-link">rooms and policies</a> so replies can answer questions.</p>}
         {row(!!v.autoFollowUp, (b) => set({ autoFollowUp: b }), "Follow up quiet quotes", "One friendly nudge when a guest goes quiet after your price. Never after Confirmed or Lost.",
           <div className="au-x">
             {v.autoFollowUp && sel(v.followUpDays, (x) => set({ followUpDays: Number(x) }), [2, 3, 4, 5, 7].map((d) => [d, `After ${d} days`]), "Follow up after")}
