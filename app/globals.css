@@ -2237,3 +2237,6 @@ button.ov-kpi:first-child { border-left: 0; }
   .ib-head { padding: 14px; gap: 12px; }
   .ib-right { display: none; }
 }
+
+/* Status lines in the hotel page side card take their own height (flex-basis was turning into 260px of height). */
+.hp-check .hp-msg, .hp-check .hp-todo { flex: none; }

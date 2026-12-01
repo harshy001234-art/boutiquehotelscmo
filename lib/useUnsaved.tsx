@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * Stops someone leaving a page with unsaved edits: the browser asks on reload/close, and links
@@ -28,10 +29,31 @@ export function useUnsaved(dirty: boolean, onSave: () => Promise<boolean | void>
     return () => { window.removeEventListener("beforeunload", before); document.removeEventListener("click", click, true); };
   }, []);
 
+  // While the dialog is open: Esc keeps editing, Tab stays inside it, the page behind doesn't scroll.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!to) return;
+    const prev = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !busy) { e.preventDefault(); setTo(null); return; }
+      if (e.key !== "Tab" || !box.current) return;
+      const f = [...box.current.querySelectorAll<HTMLButtonElement>("button:not([disabled])")];
+      if (!f.length) return;
+      const i = f.indexOf(document.activeElement as HTMLButtonElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+    };
+    document.addEventListener("keydown", key, true);
+    return () => { document.removeEventListener("keydown", key, true); document.body.style.overflow = overflow; prev?.focus?.(); };
+  }, [to, busy]);
+
   const go = (href: string) => { dirtyRef.current = false; setTo(null); router.push(href); };
-  const dialog = to ? (
-    <div className="uv-bg" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setTo(null); }}>
-      <div className="uv" role="alertdialog" aria-modal="true" aria-labelledby="uv-t" aria-describedby="uv-d">
+  // Rendered on <body>: inside the page an animated parent would trap the overlay in the content area.
+  const dialog = to && typeof document !== "undefined" ? createPortal(
+    <div className="uv-bg" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) setTo(null); }}>
+      <div ref={box} className="uv" role="alertdialog" aria-modal="true" aria-labelledby="uv-t" aria-describedby="uv-d">
         <h2 id="uv-t">Save your changes?</h2>
         <p id="uv-d">You have changes on this page that aren&apos;t saved yet.</p>
         <div className="uv-acts">
@@ -40,7 +62,8 @@ export function useUnsaved(dirty: boolean, onSave: () => Promise<boolean | void>
           <button type="button" className="uv-keep" disabled={busy} onClick={() => setTo(null)}>Keep editing</button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   ) : null;
   return dialog;
 }
