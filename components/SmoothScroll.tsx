@@ -18,21 +18,6 @@ export function SmoothScroll() {
     document.addEventListener("visibilitychange", update);
     return () => { document.removeEventListener("visibilitychange", update); document.body.removeAttribute("data-motion-hidden"); };
   }, []);
-  // Keep the reader at the same position after a hard refresh, while leaving client navigation to Next.
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const key = `scroll:${window.location.pathname}`;
-    const restore = () => {
-      const saved = Number(sessionStorage.getItem(key) || 0);
-      if (saved > 0) requestAnimationFrame(() => window.scrollTo({ top: saved, left: 0, behavior: "auto" }));
-    };
-    const save = () => sessionStorage.setItem(key, String(window.scrollY));
-    window.addEventListener("beforeunload", save);
-    window.addEventListener("pagehide", save);
-    window.addEventListener("pageshow", restore);
-    restore();
-    return () => { window.removeEventListener("beforeunload", save); window.removeEventListener("pagehide", save); window.removeEventListener("pageshow", restore); };
-  }, []);
   // Pause looping CSS animations in sections that are off screen, so scrolling has the whole frame budget.
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
