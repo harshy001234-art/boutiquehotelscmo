@@ -3585,3 +3585,20 @@ body[data-motion-hidden] *, body[data-motion-hidden] *::before, body[data-motion
   main:has(#platform) *, main:has(#platform) *::before, main:has(#platform) *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; }
 }
 
+
+/* Premium editorial events rail */
+.occ-strip { padding: 38px 0 44px; border-top: 1px solid rgba(0,31,31,.08); border-bottom: 1px solid rgba(0,31,31,.08); }
+.occ-strip::before, .occ-strip::after { display: none; }
+.occ-rail { display: flex; align-items: center; gap: 32px; max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+.occ-kicker { flex: none; color: var(--mist); font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+.occ-viewport { min-width: 0; flex: 1; overflow: hidden; }
+.occ-marquee { gap: 28px; animation-duration: 110s; }
+.occ-item { position: relative; display: inline-flex; align-items: baseline; gap: 8px; flex: none; padding-right: 28px; color: var(--slate); white-space: nowrap; }
+.occ-item::after { content: "·"; position: absolute; right: 9px; color: var(--line); }
+.occ-name { font-size: 15px; font-weight: 500; }
+.occ-feature .occ-name { color: var(--teal); font-weight: 650; }
+.occ-d { color: var(--mist); font-size: 13px; }
+@media (max-width: 700px) {
+  .occ-rail { display: block; padding: 0 20px; }
+  .occ-kicker { display: block; margin-bottom: 12px; }
+}
