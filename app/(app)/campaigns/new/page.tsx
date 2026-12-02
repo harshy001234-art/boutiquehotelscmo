@@ -380,7 +380,7 @@ function HotelPhotos({ have, onAdd, getToken }: { have: Photo[]; onAdd: (p: Phot
 function Group({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: 12, paddingBottom: 18, borderBottom: "1px solid #f0eee8" }}>
-      <div><h2 style={{ fontSize: 17, fontWeight: 500 }}>{title}</h2>{hint && <p className="muted" style={{ fontSize: 13, marginTop: 2 }}>{hint}</p>}</div>
+      <div><h2 style={{ fontSize: 17, fontWeight: 600 }}>{title}</h2>{hint && <p className="muted" style={{ fontSize: 13, marginTop: 2 }}>{hint}</p>}</div>
       {children}
     </section>
   );

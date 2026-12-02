@@ -120,7 +120,7 @@ export function TemplateStudio({ variant, brand, photos: extPhotos, onPhotos, in
                 <button type="button" className="icon-btn" aria-label="Next design" onClick={() => go(1)} style={{ border: "1px solid #e6e2d8", borderRadius: "50%", width: 36, height: 36 }}>→</button>
               </span>
             </div>
-            <h3 style={{ fontSize: 26, lineHeight: 1.1, fontWeight: 500, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>{t.name}{t.id === currentId && <span className="tpl-inuse static">In use</span>}</h3>
+            <h3 style={{ fontSize: 26, lineHeight: 1.1, fontWeight: 600, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>{t.name}{t.id === currentId && <span className="tpl-inuse static">In use</span>}</h3>
             <p className="muted" style={{ fontSize: 15 }}>{t.mood}</p>
             <div style={{ display: "flex", gap: 6 }} aria-label="Colours">{[t.p.accent, t.p.ink, t.p.paper, t.p.soft, t.p.far].map((c, i) => <span key={i} style={{ width: 22, height: 22, borderRadius: "50%", background: c, boxShadow: "inset 0 0 0 1px rgba(0,0,0,.1)" }} />)}</div>
           </div>

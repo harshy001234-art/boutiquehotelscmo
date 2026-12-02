@@ -99,7 +99,7 @@ export default function GuidePage() {
       <main className="container" style={{ padding: "56px 24px 104px", maxWidth: 1160, margin: "0 auto" }}>
         <header className="guide-head">
           <span className="label">Studio guide</span>
-          <h1 style={{ fontSize: "clamp(36px,4.4vw,52px)", lineHeight: 1.05, letterSpacing: "-0.03em", fontWeight: 500, margin: 0 }}>How to use the studio</h1>
+          <h1 style={{ fontSize: "clamp(36px,4.4vw,52px)", lineHeight: 1.05, letterSpacing: "-0.04em", fontWeight: 700, margin: 0 }}>How to use the studio</h1>
           <p className="lead" style={{ margin: 0 }}>Every feature, step by step, with screenshots. Start with your hotel profile, then connect your inbox.</p>
         </header>
         <div className="guide-grid">
