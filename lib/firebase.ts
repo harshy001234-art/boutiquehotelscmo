@@ -24,19 +24,24 @@ export function getFirebaseAuth(): Auth | null {
 }
 
 const messages: Record<string, string> = {
-  "auth/invalid-credential": "That email and password don't match. Try again or reset your password.",
-  "auth/wrong-password": "That email and password don't match. Try again or reset your password.",
-  "auth/user-not-found": "There's no account with that email yet.",
-  "auth/email-already-in-use": "An account with this email already exists. Try logging in.",
+  "auth/invalid-credential": "That email and password don't match. If you signed up with Google, use Continue with Google. You can also get a sign-in link by email.",
+  "auth/wrong-password": "That email and password don't match. If you signed up with Google, use Continue with Google. You can also get a sign-in link by email.",
+  "auth/user-not-found": "There's no account with that email yet. Start your free pilot instead.",
+  "auth/email-already-in-use": "You already have an account with this email. Log in instead.",
   "auth/invalid-email": "That doesn't look like a valid email address.",
   "auth/weak-password": "Please use a stronger password (at least 8 characters).",
   "auth/too-many-requests": "Too many attempts. Please wait a minute and try again.",
-  "auth/popup-closed-by-user": "The Google window was closed before signing in.",
+  "auth/popup-closed-by-user": "",
+  "auth/cancelled-popup-request": "",
+  "auth/user-cancelled": "",
+  "auth/unauthorized-domain": "Google sign-in isn't set up for this web address yet. Use your email and password instead.",
+  "auth/account-exists-with-different-credential": "This email already has an account. Log in with your password or a sign-in link.",
+  "auth/missing-email": "Enter your email first.",
   "auth/network-request-failed": "We couldn't reach the server. Check your connection.",
   "auth/invalid-action-code": "This link has expired or was already used. Request a new one.",
 };
 
 export function authMessage(err: unknown): string {
   const code = (err as { code?: string })?.code ?? "";
-  return messages[code] ?? "Something went wrong. Please try again.";
+  return code in messages ? messages[code] : "Something went wrong. Please try again.";
 }

@@ -5,34 +5,35 @@ const eyeOpen = <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stro
 const eyeOff = <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M3 3l18 18M10.6 5.1A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.8 9.8 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg>;
 const lock = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#889494" strokeWidth="1.8" aria-hidden style={{ flex: "none", marginLeft: 14 }}><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>;
 
+/** Length is what makes a password strong (NIST SP 800-63B); no rules about symbols or case. */
 export function strength(pw: string) {
-  const ok = [pw.length >= 8, /[A-Z]/.test(pw) && /[a-z]/.test(pw), /[0-9]/.test(pw), /[^A-Za-z0-9]/.test(pw)];
-  return { ok, score: ok.filter(Boolean).length };
+  const n = [...pw].length;
+  const score = n === 0 ? 0 : n < 8 ? 1 : n < 12 ? 2 : n < 16 ? 3 : 4;
+  return { ok: n >= 8, score };
 }
 
-export function PasswordField({ value, onChange, label = "Password", placeholder = "At least 8 characters", meter = false, autoComplete = "current-password", extra }: { value: string; onChange: (v: string) => void; label?: string; placeholder?: string; meter?: boolean; autoComplete?: string; extra?: React.ReactNode }) {
+export function PasswordField({ value, onChange, label = "Password", placeholder = "At least 8 characters", meter = false, autoComplete = "current-password", extra, id = "pw" }: { value: string; onChange: (v: string) => void; label?: string; placeholder?: string; meter?: boolean; autoComplete?: string; extra?: React.ReactNode; id?: string }) {
   const [show, setShow] = useState(false);
-  const { ok, score } = strength(value);
-  const cols = ["#e57373", "#e8b96a", "#a9c23f", "#2a4e1c"];
-  const labels = ["Too short", "Weak", "Fair", "Good", "Strong"];
+  const [caps, setCaps] = useState(false);
+  const { score } = strength(value);
+  const cols = ["#e6e2d8", "#e57373", "#a9c23f", "#4f8a3a", "#2a4e1c"];
+  const labels = ["", "Too short", "Good", "Strong", "Very strong"];
   return (
     <div className="field">
-      <span style={{ display: "flex", justifyContent: "space-between" }}><label htmlFor="pw">{label}</label>{extra}</span>
+      <span style={{ display: "flex", justifyContent: "space-between" }}><label htmlFor={id}>{label}</label>{extra}</span>
       <span className="input-wrap">
         {lock}
-        <input id="pw" type={show ? "text" : "password"} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} autoComplete={autoComplete} required />
-        <button type="button" className="icon-btn" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"}>{show ? eyeOff : eyeOpen}</button>
+        <input id={id} type={show ? "text" : "password"} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} autoComplete={autoComplete} required minLength={meter ? 8 : undefined} maxLength={128}
+          onKeyUp={(e) => setCaps(e.getModifierState?.("CapsLock") ?? false)} onBlur={() => setCaps(false)} aria-describedby={meter ? `${id}-hint` : undefined} />
+        <button type="button" className="icon-btn" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show}>{show ? eyeOff : eyeOpen}</button>
       </span>
+      {caps && <span style={{ fontSize: 12.5, fontWeight: 400, color: "#a36a14" }}>Caps Lock is on.</span>}
       {meter && (
         <>
-          <span style={{ display: "flex", gap: 4, marginTop: 4 }}>{[0, 1, 2, 3].map((i) => <span key={i} style={{ flex: 1, height: 4, borderRadius: 2, background: value && score > i ? cols[Math.max(0, score - 1)] : "#e6e2d8", transition: "background-color .3s" }} />)}</span>
-          <span style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}><span className="muted" style={{ fontWeight: 400 }}>Password strength</span><span style={{ color: score >= 3 ? "var(--forest)" : score === 2 ? "var(--saffron)" : "#c0392b" }}>{value ? labels[score] : ""}</span></span>
-          <span className="grid-2" style={{ gap: "6px 12px", marginTop: 2 }}>
-            {["8+ characters", "Upper and lower case", "A number", "A symbol"].map((t, i) => (
-              <span key={t} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 400, color: ok[i] ? "var(--forest)" : "var(--lichen)" }}>
-                <span style={{ flex: "none", width: 18, height: 18, borderRadius: "50%", background: ok[i] ? "var(--forest)" : "#e6e2d8", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, transition: "background-color .3s" }}>{ok[i] ? "✓" : ""}</span>{t}
-              </span>
-            ))}
+          <span style={{ display: "flex", gap: 4, marginTop: 2 }} aria-hidden>{[1, 2, 3, 4].map((i) => <span key={i} style={{ flex: 1, height: 4, borderRadius: 2, background: score >= i ? cols[score] : "#e6e2d8", transition: "background-color .3s" }} />)}</span>
+          <span id={`${id}-hint`} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 12.5, fontWeight: 400 }}>
+            <span className="muted">Use 8 or more characters. A short phrase is easiest to remember.</span>
+            <span style={{ flex: "none", color: score >= 2 ? "var(--forest)" : "#c0392b", fontWeight: 500 }}>{labels[score]}</span>
           </span>
         </>
       )}

@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/auth";
 type Mode = "loading" | "code" | "link";
 
 /** Email/password accounts confirm their email with a 6-digit code (or Firebase's link if codes are off). */
-export function VerifyEmail({ compact }: { compact?: boolean }) {
+export function VerifyEmail({ compact, onDone }: { compact?: boolean; onDone?: () => void }) {
   const { user, getToken, resendVerification, checkVerified, signOut } = useAuth();
   const [mode, setMode] = useState<Mode>("loading");
   const [digits, setDigits] = useState<string[]>(Array(6).fill(""));
@@ -61,7 +61,7 @@ export function VerifyEmail({ compact }: { compact?: boolean }) {
   const verify = async (code: string) => {
     setBusy("verify"); setMsg(null);
     const d = await api("verify", { code });
-    if (d.ok) { setMsg({ t: "Email confirmed. Opening your studio…" }); await checkVerified(); }
+    if (d.ok) { setMsg({ t: "Email confirmed. You're all set." }); await checkVerified(); onDone?.(); }
     else { setMsg({ t: d.error || "That code didn't work.", bad: true }); setDigits(Array(6).fill("")); boxes.current[0]?.focus(); }
     setBusy("");
   };
@@ -100,12 +100,19 @@ export function VerifyEmail({ compact }: { compact?: boolean }) {
         </div>
         <button type="button" className="btn" style={{ minHeight: 50, width: "100%" }} disabled={!!busy || digits.some((d) => !d)} onClick={() => verify(digits.join(""))}>{busy === "verify" ? "Checking…" : "Confirm"}</button>
         <button type="button" className="auth-link" disabled={!!busy || wait > 0} onClick={() => send()}>{wait > 0 ? `Send a new code in ${wait}s` : busy === "send" ? "Sending…" : "Send a new code"}</button>
-        <span className="muted" style={{ fontSize: 13 }}>Can&apos;t find it? Check spam or promotions for an email from boutiquehotelscmo.</span>
+        <details className="vf-help">
+          <summary>Code not arriving?</summary>
+          <ul>
+            <li>Check spam, junk or promotions for an email from <b>boutiquehotelscmo</b>.</li>
+            <li>On Microsoft 365, Outlook or a company mail server, look in <b>Quarantine</b>, or ask whoever runs your email to allow boutiquehotelscmo.com.</li>
+            <li>Or get a one-click confirmation link from our sign-in provider instead: <button type="button" className="auth-link" style={{ padding: 0, fontSize: 13 }} disabled={!!busy} onClick={async () => { try { await resendVerification(); setMode("link"); setWait(60); setMsg({ t: "Link sent. Open it, then come back here." }); } catch { setMsg({ t: "Too many tries. Please wait a few minutes.", bad: true }); } }}>send me a link</button>.</li>
+          </ul>
+        </details>
       </>}
 
       {mode === "link" && <>
         <p className="muted" style={{ lineHeight: 1.5 }}>We sent a link to <b style={{ color: "var(--ink)", fontWeight: 500 }}>{user?.email}</b>. Click it to confirm it&apos;s you, then come back here. This page updates by itself.</p>
-        <button type="button" className="btn" style={{ minHeight: 50, width: "100%" }} disabled={!!busy} onClick={async () => { setBusy("check"); if (!(await checkVerified())) setMsg({ t: "Not confirmed yet. Open the email and click the link.", bad: true }); setBusy(""); }}>{busy === "check" ? "Checking…" : "I've confirmed my email"}</button>
+        <button type="button" className="btn" style={{ minHeight: 50, width: "100%" }} disabled={!!busy} onClick={async () => { setBusy("check"); if (!(await checkVerified())) setMsg({ t: "Not confirmed yet. Open the email and click the link.", bad: true }); else { api("publish").catch(() => undefined); onDone?.(); } setBusy(""); }}>{busy === "check" ? "Checking…" : "I've confirmed my email"}</button>
         <button type="button" className="auth-link" disabled={!!busy || wait > 0} onClick={async () => { try { await resendVerification(); setMsg({ t: "Sent again." }); setWait(60); } catch { setMsg({ t: "Too many tries. Please wait a few minutes.", bad: true }); } }}>{wait > 0 ? `Send the email again in ${wait}s` : "Send the email again"}</button>
       </>}
 

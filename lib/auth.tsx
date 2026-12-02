@@ -13,6 +13,7 @@ import {
   signInWithEmailAndPassword,
   signInWithEmailLink,
   signInWithPopup,
+  signInWithRedirect,
   signOut as fbSignOut,
   updateProfile,
   sendEmailVerification,
@@ -31,11 +32,12 @@ type AuthCtx = {
   signInWithGoogle: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   sendLoginLink: (email: string) => Promise<void>;
-  completeLinkSignIn: (url: string) => Promise<boolean>;
+  /** Finishes a sign-in link. Throws { code: "needs-email" } when opened on another device: ask for the email, then call again with it. */
+  completeLinkSignIn: (url: string, email?: string) => Promise<boolean>;
   signOut: () => Promise<void>;
   /** Firebase ID token for server calls; null in demo mode. */
   getToken: () => Promise<string | null>;
-  /** Email/password accounts must confirm their email before using the studio. */
+  /** Email/password accounts confirm their email before sending to guests, publishing or paying. The studio opens right away. */
   needsVerification: boolean;
   resendVerification: () => Promise<void>;
   /** Re-checks with Firebase whether the email has been confirmed. */
@@ -110,7 +112,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       async signInWithGoogle() {
         const auth = getFirebaseAuth();
         if (!auth) return demoLogin("demo@google.com", "Demo user");
-        await signInWithPopup(auth, new GoogleAuthProvider());
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        try { await signInWithPopup(auth, provider); }
+        catch (e) {
+          const code = (e as { code?: string }).code || "";
+          // Popups blocked (some phones, in-app browsers, strict settings): use a full-page redirect instead.
+          if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-environment" || code === "auth/web-storage-unsupported") { await signInWithRedirect(auth, provider); return; }
+          throw e;
+        }
       },
       async resetPassword(email) {
         const auth = getFirebaseAuth();
@@ -123,12 +133,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await sendSignInLinkToEmail(auth, email, { url: `${window.location.origin}/login?link=1`, handleCodeInApp: true });
         try { localStorage.setItem(LINK_EMAIL_KEY, email); } catch {}
       },
-      async completeLinkSignIn(url) {
+      async completeLinkSignIn(url, given) {
         const auth = getFirebaseAuth();
         if (!auth || !isSignInWithEmailLink(auth, url)) return false;
-        let email: string | null = null;
-        try { email = localStorage.getItem(LINK_EMAIL_KEY); } catch {}
-        if (!email) email = window.prompt("Please confirm your email to finish signing in") ?? "";
+        let email: string | null = given || null;
+        if (!email) try { email = localStorage.getItem(LINK_EMAIL_KEY); } catch {}
+        if (!email) throw Object.assign(new Error("needs-email"), { code: "needs-email" });
         await signInWithEmailLink(auth, email, url);
         try { localStorage.removeItem(LINK_EMAIL_KEY); } catch {}
         return true;

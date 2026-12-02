@@ -180,7 +180,7 @@ async function findPlace(name: string, title = "", desc = "") {
 }
 
 export type Hints = { name?: string; town?: string; rooms?: string; type?: string };
-export async function autoBuildPage(uid: string, websiteIn: string, opts: { force?: boolean; hints?: Hints } = {}) {
+export async function autoBuildPage(uid: string, websiteIn: string, opts: { force?: boolean; hints?: Hints; publish?: boolean } = {}) {
   const own = await getOwn(uid);
   const cur = own.listing as Partial<Listing>;
   // The studio starts from a sample hotel; never carry its town or address into a real page.
@@ -239,6 +239,6 @@ export async function autoBuildPage(uid: string, websiteIn: string, opts: { forc
   const after = await getOwn(uid);
   const problems = publishProblems(after.listing);
   let published = !!after.listing.published;
-  if (!problems.length && !published) { await setPublished(uid, true); published = true; }
+  if (!problems.length && !published && opts.publish !== false) { await setPublished(uid, true); published = true; }
   return { slug: after.listing.slug, published, photos: added, problems, fromSite: !!s };
 }

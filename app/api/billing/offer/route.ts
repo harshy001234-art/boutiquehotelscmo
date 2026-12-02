@@ -5,7 +5,7 @@ import { BillingError, claimStaysOffer, forgetBilling, verifyFirebaseUser } from
 export async function POST(req: Request) {
   try {
     const { idToken } = (await req.json().catch(() => ({}))) as { idToken?: string };
-    const user = await verifyFirebaseUser(idToken);
+    const user = await verifyFirebaseUser(idToken, { verified: false });
     const ok = await claimStaysOffer(user);
     forgetBilling(user.email);
     return NextResponse.json({ ok });

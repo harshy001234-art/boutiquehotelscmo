@@ -10,7 +10,7 @@ import { useProfile } from "@/lib/profile";
 import { useSeedPhotos } from "@/lib/useSeedPhotos";
 import { BillingBanner, PlanBadge, PlanChip } from "@/components/BillingPanel";
 import { PLAN_INFO, timeLeft, useBilling } from "@/lib/useBilling";
-import { VerifyEmail } from "@/components/auth/VerifyEmail";
+import { VerifyBanner } from "@/components/auth/VerifyBanner";
 import { useDemand } from "@/lib/useDemand";
 import { useGuests, useLeads } from "@/lib/store";
 import { CommandMenu } from "@/components/CommandMenu";
@@ -53,7 +53,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   // A hotel that came from the Stays pages: claim the 30-day, all-features trial once, right after signing up.
   const { billing, refresh: refreshBilling } = useBilling();
   useEffect(() => {
-    if (!user || needsVerification) return;
+    if (!user) return;
     let mark: { at?: number } | null = null;
     try { mark = JSON.parse(localStorage.getItem("bhcmo-offer") || "null"); } catch {}
     if (!mark || Date.now() - (mark.at || 0) > 7 * 864e5) return;
@@ -63,7 +63,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         if (r.ok || r.status === 401 || r.status === 403) { if (r.ok) localStorage.removeItem("bhcmo-offer"); refreshBilling?.(); }
       } catch {}
     })();
-  }, [user, needsVerification, getToken, refreshBilling]);
+  }, [user, getToken, refreshBilling]);
   const [menu, setMenu] = useState(false);
   const [cmd, setCmd] = useState(false);
   const [mac, setMac] = useState(true);
@@ -107,7 +107,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     if (!loading && !user && !leaving.current) router.replace(path && path !== "/dashboard" ? `/login?next=${encodeURIComponent(path)}` : "/login");
   }, [loading, user, router]);
   useEffect(() => {
-    if (user && ready && !profile && !needsVerification) router.replace("/signup");
+    if (user && ready && !profile) router.replace("/signup");
   }, [user, ready, profile, router]);
 
   const base = "/" + path.split("/")[1];
@@ -118,7 +118,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     setMark(el ? { top: el.offsetTop, h: el.offsetHeight } : null);
   }, [path, ready, profile, demand?.eventsCount, rail]);
 
-  if (user && needsVerification) return <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}><VerifyEmail /></div>;
   if (loading || !user || !ready || !profile) {
     if (closing || leaving.current) return <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}><span className="muted">Closing your studio…</span></div>;
     return (
@@ -150,7 +149,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   if (base === "/welcome") return (
     <div className="focus">
       <header className="focus-top"><Logo href="/welcome" size={18} /></header>
-      <main className="focus-main"><div className="page-in">{children}</div></main>
+      <main className="focus-main"><VerifyBanner /><div className="page-in">{children}</div></main>
     </div>
   );
   const avatar = (s: number) => <span className="sb-av" style={{ width: s, height: s, background: profile.color || "var(--forest)", fontSize: s * 0.46 }}>{hotelInitial}</span>;
@@ -255,7 +254,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="shell-main"><div className="dt-only"><BillingBanner billing={billing} /></div><div className="plan-chip-at dt-only"><PlanChip billing={billing} /></div><div key={base} className="page-in">{children}</div></main>
+      <main className="shell-main"><VerifyBanner /><div className="dt-only"><BillingBanner billing={billing} /></div><div className="plan-chip-at dt-only"><PlanChip billing={billing} /></div><div key={base} className="page-in">{children}</div></main>
       <CommandMenu open={cmd} setOpen={setCmd} />
 
       <nav className="mb-tabs" aria-label="App">
