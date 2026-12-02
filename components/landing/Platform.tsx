@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { motion, useReducedMotion as useMotionReducedMotion, useScroll, useTransform } from "motion/react";
 import { EmailLetter } from "../EmailLetter";
 import { AutoReplyCard, CalendarCard, CardHead, EventRadarCard, GuestListCard, InboxCard, JourneyCard, ProposalCard, ResultsCard, StaysCard, ico } from "./PlatformCards";
 import { sampleLetters } from "@/lib/samples";
@@ -31,6 +32,32 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
+// Motion choreography keeps the existing card components intact while adding a precise, lightweight entrance.
+const cardVariants = {
+  hidden: { opacity: 0, y: 22, scale: 0.985 },
+  visible: (index: number) => ({
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { duration: 0.72, delay: index * 0.08, ease: [0.16, 1, 0.3, 1] },
+  }),
+};
+function MotionCard({ children, index, reduced }: { children: React.ReactNode; index: number; reduced: boolean }) {
+  return (
+    <motion.div
+      className="platform-motion-card"
+      custom={index}
+      variants={cardVariants}
+      initial={reduced ? false : "hidden"}
+      whileInView={reduced ? undefined : "visible"}
+      viewport={{ once: true, amount: 0.18, margin: "0px 0px -10% 0px" }}
+      style={{ willChange: reduced ? undefined : "transform, opacity" }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
 export function Platform() {
   const reduced = useReducedMotion();
   const [tab, setTab] = useState<Tab>("all");
@@ -45,6 +72,11 @@ export function Platform() {
   useEffect(() => () => { if (writingTimer.current) clearTimeout(writingTimer.current); }, []);
 
   const root = useRef<HTMLElement>(null);
+  const motionReduced = useMotionReducedMotion();
+  const reduceMotion = reduced || motionReduced;
+  const { scrollYProgress } = useScroll({ target: root, offset: ["start end", "end start"] });
+  const headingY = useTransform(scrollYProgress, [0, 0.38], [24, 0]);
+  const headingOpacity = useTransform(scrollYProgress, [0, 0.24], [0.72, 1]);
   const mailCard = useRef<HTMLElement>(null);
   const reviewCard = useRef<HTMLElement>(null);
   const visible = useInView(mailCard);
@@ -59,39 +91,13 @@ export function Platform() {
     return () => { clearInterval(a); if (writingTimer.current) clearTimeout(writingTimer.current); };
   }, [reduced, visible]);
 
-  // Motion choreography: each existing card enters once as it crosses the viewport.
-  // Only transform/opacity are animated, so card geometry never shifts during scroll.
-  useEffect(() => {
-    const sec = root.current;
-    if (!sec) return;
-    const cards = [...sec.querySelectorAll<HTMLElement>("article.anim-layer")];
-    if (!cards.length) return;
-    cards.forEach((card, index) => {
-      card.dataset.platformMotion = reduced ? "entered" : "waiting";
-      card.style.setProperty("--platform-delay", reduced ? "0ms" : `${index * 80}ms`);
-    });
-    if (reduced || typeof IntersectionObserver === "undefined") {
-      cards.forEach((card) => { card.dataset.platformMotion = "entered"; });
-      return;
-    }
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        const card = entry.target as HTMLElement;
-        card.dataset.platformMotion = "entered";
-        io.unobserve(card);
-      });
-    }, { threshold: 0.14, rootMargin: "0px 0px -10% 0px" });
-    cards.forEach((card) => io.observe(card));
-    return () => io.disconnect();
-  }, [tab, reduced]);
-
   const choose = (i: number) => { setPick(i); setWriting(true); finishWriting(900); };
   const opens = ["54% open", "49% open", "47% open"];
   const checks = ["Spam-checked, unsubscribe added", "Looks right on phones", "Sends 10 AM, guest's time"];
 
   return (
     <section ref={root} id="platform" className="container" style={{ paddingBottom: 116, display: "flex", flexDirection: "column", gap: 20 }}>
+      <motion.div style={reduceMotion ? undefined : { y: headingY, opacity: headingOpacity }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "24px 48px", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 28 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 20, flex: "1 1 460px" }}>
           <a href="#platform" className="badge">What you get<span className="dot">→</span></a>
@@ -102,6 +108,7 @@ export function Platform() {
           <Link href="/signup" style={{ alignSelf: "flex-start", fontWeight: 500, fontSize: 17, textDecoration: "none", borderBottom: "1.5px solid var(--ink)" }}>Try it free for 30 days →</Link>
         </div>
       </div>
+      </motion.div>
 
       <div className="pl-tabs" role="tablist" aria-label="What the platform does">
         {TABS.map((t) => (
@@ -109,7 +116,7 @@ export function Platform() {
         ))}
       </div>
 
-      {show("back") && <article ref={mailCard} className="sh lift anim-layer" style={{ background: "var(--mint)", borderRadius: 29, padding: "32px 32px 0", display: "flex", flexDirection: "column", gap: 22, overflow: "hidden" }}>
+      {show("back") && <MotionCard index={0} reduced={reduceMotion}><article ref={mailCard} className="sh lift anim-layer" style={{ background: "var(--mint)", borderRadius: 29, padding: "32px 32px 0", display: "flex", flexDirection: "column", gap: 22, overflow: "hidden" }}>
         <CardHead title="Email campaigns" desc="Pick a design. We write it in your voice." href="/signup" ink="#003d3d" deep="#bdebf0" icon={ico("M3 5h18v14H3zM3 7l9 6 9-6", "#003d3d")} />
         <div className="sh grid-2" style={{ background: "#fff", borderRadius: "22px 22px 0 0", padding: 24, gridTemplateColumns: "minmax(0,1fr) minmax(0,1.15fr)", gap: 24 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -134,14 +141,14 @@ export function Platform() {
             <div style={{ width: "100%", maxWidth: 430, contain: "content" }}><EmailLetter c={sampleLetters[pick]} writing={writing} compact /></div>
           </div>
         </div>
-      </article>}
+      </article></MotionCard>}
 
       <div className="platform-card-stack" key={tab}>
-        {show("win") && <InboxCard />}
-        {show("win") && <ProposalCard />}
-        {show("win") && <AutoReplyCard />}
-        {show("found") && <EventRadarCard />}
-        {show("found") && <article ref={reviewCard} className="sh lift anim-layer" style={{ background: "var(--blush)", borderRadius: 29, padding: "30px 30px 0", display: "flex", flexDirection: "column", gap: 20, overflow: "hidden" }}>
+        {show("win") && <MotionCard index={1} reduced={reduceMotion}><InboxCard /></MotionCard>}
+        {show("win") && <MotionCard index={2} reduced={reduceMotion}><ProposalCard /></MotionCard>}
+        {show("win") && <MotionCard index={3} reduced={reduceMotion}><AutoReplyCard /></MotionCard>}
+        {show("found") && <MotionCard index={5} reduced={reduceMotion}><EventRadarCard /></MotionCard>}
+        {show("found") && <MotionCard index={7} reduced={reduceMotion}><article ref={reviewCard} className="sh lift anim-layer" style={{ background: "var(--blush)", borderRadius: 29, padding: "30px 30px 0", display: "flex", flexDirection: "column", gap: 20, overflow: "hidden" }}>
           <CardHead title="Review replies" desc="Paste a review. Get a reply in your voice." href="/signup" ink="#652ea3" deep="#efd9f5" icon={<span style={{ fontSize: 15 }}>★</span>} />
           <div className="sh pc-body">
             <div style={{ display: "flex", gap: 10 }}>
@@ -155,11 +162,11 @@ export function Platform() {
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}><span className="pc-status" style={{ minWidth: 64, background: "#fff", color: "var(--ink)", boxShadow: "inset 0 0 0 1.5px var(--ink)" }}>Edit</span><span className="pc-status" style={{ minWidth: 104, background: "var(--ink)", color: "#fff" }}>Copy reply</span></div>
           </div>
         </article>}
-        {show("found") && <StaysCard />}
-        {show("back") && <CalendarCard />}
-        {show("back") && <GuestListCard />}
-        {show("back") && <JourneyCard />}
-        {show("results") && <ResultsCard />}
+        {show("found") && <MotionCard index={6} reduced={reduceMotion}><StaysCard /></MotionCard>}
+        {show("back") && <MotionCard index={8} reduced={reduceMotion}><CalendarCard /></MotionCard>}
+        {show("back") && <MotionCard index={9} reduced={reduceMotion}><GuestListCard /></MotionCard>}
+        {show("back") && <MotionCard index={10} reduced={reduceMotion}><JourneyCard /></MotionCard>}
+        {show("results") && <MotionCard index={11} reduced={reduceMotion}><ResultsCard /></MotionCard>}
       </div>
     </section>
   );

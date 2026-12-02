@@ -3637,3 +3637,12 @@ body[data-motion-hidden] *, body[data-motion-hidden] *::before, body[data-motion
 /* Header stays visually quiet at the top and gains a soft glass layer only after scrolling. */
 .site-header { background: var(--parch); transition: background-color .24s ease, box-shadow .24s ease, backdrop-filter .24s ease; }
 .site-header.is-scrolled { background: color-mix(in srgb, var(--parch) 84%, transparent); backdrop-filter: blur(14px) saturate(1.06); box-shadow: 0 1px 0 rgba(0,31,31,.08); }
+
+/* Motion wrappers keep the rich existing demos compact and scroll-led without changing their internals. */
+.platform-motion-card { width: min(100%, 1040px); margin-inline: auto; }
+.platform-motion-card > article { width: 100%; }
+.platform-card-stack > .platform-motion-card { position: relative; }
+.platform-card-stack > .platform-motion-card::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; z-index: 2; border-radius: 999px; background: linear-gradient(90deg, rgba(0,61,61,.72), rgba(205,250,206,.92), rgba(0,61,61,.12)); opacity: .72; pointer-events: none; }
+.platform-card-stack > .platform-motion-card:nth-child(3n + 2)::before { background: linear-gradient(90deg, rgba(101,46,163,.6), rgba(225,225,250,.95), rgba(101,46,163,.12)); }
+.platform-card-stack > .platform-motion-card:nth-child(3n + 3)::before { background: linear-gradient(90deg, rgba(122,34,81,.58), rgba(252,242,254,.96), rgba(122,34,81,.1)); }
+@media (max-width: 640px) { .platform-motion-card { width: 100%; } }
