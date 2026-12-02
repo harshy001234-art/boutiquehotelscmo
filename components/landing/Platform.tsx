@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion as useMotionReducedMotion, useScroll, useTransform } from "motion/react";
 import { EmailLetter } from "../EmailLetter";
@@ -55,10 +56,11 @@ function MotionCard({ children, index, reduced }: { children: React.ReactNode; i
         // The stack is intentionally sticky; Motion still owns the entrance transform.
         // Keeping the two effects on separate properties avoids layout work while scrolling.
         position: "sticky",
-        top: "clamp(84px, 10vh, 112px)",
+        top: "calc(clamp(84px, 10vh, 112px) + (var(--stack-index) * 5px))",
         zIndex: index + 1,
+        "--stack-index": index,
         willChange: reduced ? undefined : "transform, opacity",
-      }}
+      } as CSSProperties}
     >
       {children}
     </motion.div>
