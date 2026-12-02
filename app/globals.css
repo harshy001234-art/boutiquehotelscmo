@@ -3604,3 +3604,7 @@ body[data-motion-hidden] *, body[data-motion-hidden] *::before, body[data-motion
   .occ-rail { display: block; padding: 0 20px; }
   .occ-kicker { display: block; margin-bottom: 12px; }
 }
+
+/* Header stays visually quiet at the top and gains a soft glass layer only after scrolling. */
+.site-header { background: var(--parch); transition: background-color .24s ease, box-shadow .24s ease, backdrop-filter .24s ease; }
+.site-header.is-scrolled { background: color-mix(in srgb, var(--parch) 84%, transparent); backdrop-filter: blur(14px) saturate(1.06); box-shadow: 0 1px 0 rgba(0,31,31,.08); }

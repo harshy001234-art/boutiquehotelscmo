@@ -13,13 +13,20 @@ export function SiteHeader() {
   const path = usePathname();
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   useEffect(() => setOpen(false), [path]);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   const link = (href: string, label: React.ReactNode, active = false) => (
     <Link href={href} className="nav-pill" aria-current={active ? "page" : undefined}>{label}</Link>
   );
   return (
     <>
-      <header style={{ background: "var(--parch)", position: "sticky", top: 0, zIndex: 20 }}>
+      <header className={`site-header${scrolled ? " is-scrolled" : ""}`} style={{ position: "sticky", top: 0, zIndex: 20 }}>
         <div className="container" style={{ minHeight: 72, display: "flex", flexWrap: "nowrap", alignItems: "center", gap: "12px 40px" }}>
           <Logo />
           <nav aria-label="Main" className="site-nav" style={{ display: "flex", flexWrap: "wrap", gap: 6, flex: 1, justifyContent: "center", alignItems: "center", fontSize: 14, fontWeight: 500 }}>
