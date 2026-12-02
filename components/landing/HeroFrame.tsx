@@ -1,24 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRef } from "react";
+import { useInView } from "@/lib/useInView";
+import { CountUp } from "./CountUp";
 import { WillowArt } from "../WillowArt";
-
-function useCountUp(ms = 1800) {
-  const [t, setT] = useState(0);
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setT(1); return; }
-    let raf = 0;
-    const start = performance.now();
-    const step = (now: number) => {
-      const k = Math.min(1, (now - start) / ms);
-      setT(1 - Math.pow(1 - k, 3));
-      if (k < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [ms]);
-  return t;
-}
 
 const spark = (arr: number[]) => {
   const mx = Math.max(...arr), mn = Math.min(...arr);
@@ -26,12 +11,13 @@ const spark = (arr: number[]) => {
 };
 
 export function HeroFrame() {
-  const t = useCountUp();
+  const root = useRef<HTMLElement>(null);
+  const on = useInView(root);
   const kpis = [
-    { l: "Direct bookings", v: `$${(18.4 * t).toFixed(1)}k`, d: "↑ 22%", bg: "var(--mint)", ink: "#003d3d", s: spark([4, 6, 5, 8, 7, 10, 12, 11, 15, 18]) },
-    { l: "Enquiries answered", v: `${Math.round(96 * t)}%`, d: "↑ 31 pts", bg: "var(--lime)", ink: "#515c0b", s: spark([40, 42, 41, 45, 44, 47, 49, 48, 51]) },
-    { l: "Guests", v: Math.round(2418 * t).toLocaleString("en-US"), d: "+164", bg: "var(--lav)", ink: "#652ea3", s: spark([1800, 1900, 1950, 2050, 2100, 2200, 2260, 2350, 2418]) },
-    { l: "OTA fees saved", v: `$${(3.3 * t).toFixed(1)}k`, d: "↑ 18%", bg: "var(--blush)", ink: "#7a2251", s: spark([1, 1.4, 1.3, 1.9, 2.2, 2.1, 2.7, 3, 3.3]) },
+    { l: "Direct bookings", v: <CountUp to={18.4} on={on} prefix="$" suffix="k" decimals={1} ms={1800} />, d: "↑ 22%", bg: "var(--mint)", ink: "#003d3d", s: spark([4, 6, 5, 8, 7, 10, 12, 11, 15, 18]) },
+    { l: "Enquiries answered", v: <CountUp to={96} on={on} suffix="%" ms={1800} />, d: "↑ 31 pts", bg: "var(--lime)", ink: "#515c0b", s: spark([40, 42, 41, 45, 44, 47, 49, 48, 51]) },
+    { l: "Guests", v: <CountUp to={2418} on={on} ms={1800} />, d: "+164", bg: "var(--lav)", ink: "#652ea3", s: spark([1800, 1900, 1950, 2050, 2100, 2200, 2260, 2350, 2418]) },
+    { l: "OTA fees saved", v: <CountUp to={3.3} on={on} prefix="$" suffix="k" decimals={1} ms={1800} />, d: "↑ 18%", bg: "var(--blush)", ink: "#7a2251", s: spark([1, 1.4, 1.3, 1.9, 2.2, 2.1, 2.7, 3, 3.3]) },
   ];
   const camps = [
     { n: "Thanksgiving by the fire", b: "$7,960", w: "76%", c: "#67e2eb", d: ".4s" },
@@ -39,7 +25,7 @@ export function HeroFrame() {
     { n: "Pre-arrival welcome", b: "$2,180", w: "21%", c: "#dcc2eb", d: ".8s" },
   ];
   return (
-    <section aria-label="Product" className="container" style={{ paddingBottom: 116 }}>
+    <section ref={root} aria-label="Product" className="container" style={{ paddingBottom: 116 }}>
       <div className="anim-layer" style={{ position: "relative", borderRadius: 29, padding: "72px clamp(16px,5vw,80px) 0", background: "linear-gradient(100deg,#fbd5ef 0%,#fde9f6 30%,#e4f7f9 62%,#9fe9e4 100%)", overflow: "hidden" }}>
         <div aria-hidden style={{ position: "absolute", width: 520, height: 520, left: -120, top: -180, borderRadius: "50%", background: "radial-gradient(circle,rgba(250,180,230,.7),rgba(250,180,230,0) 65%)", animation: "blobA 14s ease-in-out infinite" }} />
         <div aria-hidden style={{ position: "absolute", width: 560, height: 560, right: -140, bottom: -220, borderRadius: "50%", background: "radial-gradient(circle,rgba(103,226,235,.65),rgba(103,226,235,0) 65%)", animation: "blobB 16s ease-in-out infinite" }} />
