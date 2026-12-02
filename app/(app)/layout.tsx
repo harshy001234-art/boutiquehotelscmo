@@ -161,7 +161,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <button type="button" className="focus-back" onClick={() => { leaveSetupFocus(); router.push("/welcome"); }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>Back to setup</button>
         </div>}
       </header>
-      <main className="focus-main"><div className="page-in">{children}</div></main>
+      <main className={setupFocus ? "focus-main focus-wide" : "focus-main focus-mid"}><div className="page-in">{children}</div></main>
     </div>
   );
   const avatar = (s: number) => <span className="sb-av" style={{ width: s, height: s, background: profile.color || "var(--forest)", fontSize: s * 0.46 }}>{hotelInitial}</span>;

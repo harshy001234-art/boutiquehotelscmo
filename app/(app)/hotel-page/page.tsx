@@ -10,6 +10,8 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useRouter } from "next/navigation";
 import { inSetupFocus, leaveSetupFocus } from "@/lib/setupFocus";
+import { RoomsSetup } from "@/components/HotelSetup";
+import type { HotelProfile } from "@/lib/profile";
 import { AMENITIES, COLLECTIONS, COUNTRIES, FOCUS_STATES, SECTIONS, STATES, contentWords, photoUrl, publishProblems, type Listing } from "@/lib/stays";
 
 /** Shrink a photo in the browser before upload: max 1600px, WebP (JPEG fallback). */
@@ -29,6 +31,7 @@ async function shrink(file: File): Promise<string> {
 
 export default function HotelPageEditor() {
   const router = useRouter();
+  const [roomsEdit, setRoomsEdit] = useState<HotelProfile | null>(null);
   const { user, getToken } = useAuth();
   const [l, setL0] = useState<Partial<Listing> | null>(null);
   const [savedL, setSavedL] = useState("");
@@ -150,7 +153,7 @@ export default function HotelPageEditor() {
           </div>
           <label className="field">Website<input className={badUrl(l.website) ? "input bad" : "input"} type="url" inputMode="url" autoComplete="url" value={l.website || ""} onChange={(e) => set({ website: e.target.value })} placeholder="https://yourhotel.com" aria-invalid={badUrl(l.website)} />{badUrl(l.website) && <span className="hp-help bad">Start with https://</span>}</label>
           {fromPrice(profile?.kb) > 0
-            ? <div className="field">Rooms from<span className="hp-derived"><b>{fmtMoney(fromPrice(profile?.kb), profile?.kb?.currency)}</b> a night<Link href="/settings#rooms" className="ov-link">From Hotel setup</Link></span></div>
+            ? <div className="field">Rooms from<span className="hp-derived"><b>{fmtMoney(fromPrice(profile?.kb), profile?.kb?.currency)}</b> a night<span className="muted" style={{ fontSize: 12.5, marginLeft: 8 }}>from your room types below</span></span></div>
             : <label className="field">Rooms from <span className="hp-opt">Optional · per night</span><span className="hp-money"><span aria-hidden>$</span><input className="input" inputMode="numeric" value={l.priceFrom ?? ""} onChange={(e) => set({ priceFrom: Number(e.target.value.replace(/\D/g, "")) || null })} placeholder="180" /></span></label>}
           <label className="field hp-wide"><span className="hp-lab">Tagline<span className={(l.tagline || "").length >= 110 ? "hp-count warn" : "hp-count"} aria-live="polite">{(l.tagline || "").length}/120</span></span><input className="input" maxLength={120} value={l.tagline || ""} onChange={(e) => set({ tagline: e.target.value })} placeholder="A 12-room lodge at the foot of Mount Mansfield" /></label>
           <label id="desc" className="field hp-wide"><span className="hp-lab">Description<Strength words={words} /></span>
@@ -199,8 +202,18 @@ export default function HotelPageEditor() {
       </section>
 
       <section className="card hp-card">
-        <div className="hp-h hp-row"><div><h2>Rooms and policies</h2><p>From Hotel setup. Shown on your page and used in replies.</p></div><Link href="/settings#rooms" className="ov-link ov-link-hit">Edit in Hotel setup →</Link></div>
-        {roomList(profile?.kb).length ? <div className="hp-rooms">{roomList(profile?.kb).map((r) => <div key={r.name}><b>{r.name}</b><span>{r.sleeps ? `Sleeps ${r.sleeps}` : ""}</span>{r.price ? <em>from {fmtMoney(r.price, profile?.kb?.currency)}</em> : null}</div>)}</div> : <p className="ov-sub" style={{ margin: 0 }}>No room types yet. <Link href="/settings#rooms" className="ov-link">Add them</Link></p>}
+        <div className="hp-h hp-row"><div><h2>Rooms and policies</h2><p>Shown on your page and used in replies.</p></div>{!roomsEdit && profile && <button type="button" className="btn btn-o btn-sm" onClick={() => setRoomsEdit(profile)}>{roomList(profile?.kb).length ? "Edit rooms" : "Add rooms"}</button>}</div>
+        {roomsEdit ? (
+          // Rooms are edited right here, so nobody has to leave this page.
+          <div className="hp-rooms-edit">
+            <RoomsSetup p={roomsEdit} ready setP={setRoomsEdit as (p: HotelProfile) => void} persist={(np) => saveProfile(np)}
+              setKb={(patch) => setRoomsEdit((x) => (x ? { ...x, kb: { ...(x.kb || {}), ...patch } } : x))} />
+            <div className="hp-rooms-acts">
+              <button type="button" className="btn btn-sm" onClick={() => { if (roomsEdit) saveProfile(roomsEdit); setRoomsEdit(null); }}>Save rooms</button>
+              <button type="button" className="btn btn-o btn-sm" onClick={() => setRoomsEdit(null)}>Cancel</button>
+            </div>
+          </div>
+        ) : roomList(profile?.kb).length ? <div className="hp-rooms">{roomList(profile?.kb).map((r) => <div key={r.name}><b>{r.name}</b><span>{r.sleeps ? `Sleeps ${r.sleeps}` : ""}</span>{r.price ? <em>from {fmtMoney(r.price, profile?.kb?.currency)}</em> : null}</div>)}</div> : <p className="ov-sub" style={{ margin: 0 }}>No room types yet. Add them so your page and replies show real rooms and prices.</p>}
         {[["Check-in", profile?.kb?.checkIn], ["Check-out", profile?.kb?.checkOut], ["Cancellation", profile?.kb?.cancellation]].some(([, v]) => v) && <div className="hp-pols">{[["Check-in", profile?.kb?.checkIn], ["Check-out", profile?.kb?.checkOut], ["Cancellation", profile?.kb?.cancellation]].filter(([, v]) => v).map(([k, v]) => <span key={k}><b>{k}</b>{v}</span>)}</div>}
       </section>
 

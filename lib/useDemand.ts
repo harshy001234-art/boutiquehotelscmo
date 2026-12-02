@@ -19,6 +19,8 @@ export type NearEvent = { slug: string; name: string; date: string; time: string
 let cache: { at: number; uid: string; p: Promise<Demand | null> } | null = null;
 /** Every mounted hook hears a fresh answer, so the sidebar updates when Home or the welcome screen polls. */
 const subs = new Set<(d: Demand) => void>();
+/** Drop the cached answer, so the next screen (e.g. the dashboard after setup) loads fresh numbers. */
+export const forgetDemand = () => { cache = null; };
 const post = async (body: object) => {
   const r = await fetch("/api/stays", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
   return r?.ok ? r.json() : null;

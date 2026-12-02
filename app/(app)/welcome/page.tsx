@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
-import { useDemand } from "@/lib/useDemand";
+import { forgetDemand, useDemand } from "@/lib/useDemand";
 import { useUiFlags } from "@/lib/ui";
 import { distShort } from "@/lib/stays";
 import { leaveSetupFocus } from "@/lib/setupFocus";
@@ -67,6 +67,7 @@ export default function Welcome() {
 
   const finish = async () => {
     await ui.set({ welcomeDone: true });
+    forgetDemand(); // the dashboard opens with fresh numbers (page live, photos, events)
     router.replace("/dashboard");
   };
 
@@ -88,7 +89,7 @@ export default function Welcome() {
       : { key: "live", now: "Putting your page live", ok: built && !d?.building, done: "Almost live", warn: true,
           // Photos are already called out on the line above; list only what else is missing.
           detail: ((o) => (o.length ? o.join(" ") : need > 0 ? "It goes live as soon as your photos are in." : "Finish your page to put it live."))((d?.problems || []).filter((x) => !/photo/i.test(x))),
-          action: <span className="wx-acts"><Link href="/hotel-page?setup=1" className="btn btn-sm">{need > 0 ? `Add ${need} photo${need === 1 ? "" : "s"} and publish →` : "Finish and publish →"}</Link><button type="button" className="wx-later" onClick={finish}>Do this later</button></span> },
+          action: <span className="wx-acts"><Link href="/hotel-page?setup=1" className="btn btn-sm">{need > 0 ? `Add ${need} photo${need === 1 ? "" : "s"} and publish →` : "Finish and publish →"}</Link></span> },
     ...(live ? [{ key: "events", now: "Finding concerts, games and shows near you", ok: eventsSettled,
       done: events.length ? `${d?.eventsCount || events.length} events near you, each with a page` : "Event matching is on",
       detail: events.length ? <>First up: <b>{events[0].name}</b>, {day(events[0].date)}{events[0].miles != null ? ` · ${distShort(events[0].miles, events[0].country)}` : ""}</> : "New events near you get their own page as they're announced." }] : []),
@@ -159,7 +160,6 @@ export default function Welcome() {
           </aside>
         )}
       </div>
-      {!finished && <button type="button" className="auth-link wx-skip" onClick={finish}>Skip to my dashboard →</button>}
     </div>
   );
 }
