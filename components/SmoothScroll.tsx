@@ -23,7 +23,7 @@ export function SmoothScroll() {
     if (typeof window === "undefined") return;
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
     if (!window.location.hash) window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-    return () => { if ("scrollRestoration" in history) history.scrollRestoration = "auto"; };
+    return () => {};
   }, [path]);
   // Pause looping CSS animations in sections that are off screen, so scrolling has the whole frame budget.
   useEffect(() => {

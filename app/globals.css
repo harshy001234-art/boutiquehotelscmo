@@ -173,6 +173,10 @@ textarea.input { padding: 12px 14px; min-height: 96px; resize: vertical; line-he
   .platform-card-stack > article { transition: transform .6s cubic-bezier(.2,.8,.2,1), box-shadow .6s ease; }
   .platform-card-stack > article:hover { transform: translateY(-5px); box-shadow: 0 24px 55px -32px rgba(0,31,31,.34); }
 }
+.platform-card-stack > article { position: relative; border: 1px solid rgba(0,31,31,.08); box-shadow: 0 20px 50px -34px rgba(0,31,31,.42); }
+.platform-card-stack > article::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; z-index: 2; background: linear-gradient(90deg, rgba(0,61,61,.78), rgba(205,250,206,.9), rgba(0,61,61,.18)); opacity: .7; }
+.platform-card-stack > article:nth-child(3n + 2)::before { background: linear-gradient(90deg, rgba(101,46,163,.65), rgba(225,225,250,.9), rgba(101,46,163,.16)); }
+.platform-card-stack > article:nth-child(3n + 3)::before { background: linear-gradient(90deg, rgba(122,34,81,.62), rgba(252,242,254,.92), rgba(122,34,81,.16)); }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .platform-card-stack > article {
