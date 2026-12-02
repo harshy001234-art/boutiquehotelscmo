@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { WillowArt } from "../WillowArt";
 import { useInView } from "@/lib/useInView";
 import { CountUp } from "./CountUp";
+import { Pointer } from "./Pointer";
 
 /* Platform overview cards. Each shows one outcome, in the same words the product uses.
    Every demo runs only while its own card is on screen, and loops without jumps. */
@@ -50,7 +51,7 @@ function Status({ kind, children, w = 104 }: { kind: "wait" | "work" | "done" | 
   return <span className="pc-status" style={{ minWidth: w || undefined, background: s[0], color: s[1] }}>{children}</span>;
 }
 
-/* ---------- Enquiry inbox: found, drafted, you approve, sent. ---------- */
+/* ---------- Enquiry inbox: found, drafted, you click Approve & send, sent. ---------- */
 const ENQ = [
   { n: "Sarah M.", w: "2 rooms · Dec 19–21", v: "$1,374" },
   { n: "James K.", w: "3 nights · pet-friendly?", v: "$960" },
@@ -58,48 +59,54 @@ const ENQ = [
 ];
 export function InboxCard() {
   const ref = useRef<HTMLElement>(null);
-  const { i } = useLoop(ref, 7, 1400);
+  const body = useRef<HTMLDivElement>(null);
+  const btns = useRef<(HTMLSpanElement | null)[]>([]);
+  const { i } = useLoop(ref, 10, 950);
+  const row = Math.floor(i / 3), step = i % 3; // per row: point, click, sent
+  const state = (k: number) => (i === 9 || k < row ? "sent" : k > row ? "new" : step === 2 ? "sent" : "draft");
+  const target = i < 9 && step < 2 ? btns.current[row] ?? null : null;
   return (
     <article ref={ref} className="sh lift anim-layer" style={shell("var(--mint)")}>
       <CardHead title="Enquiry inbox" desc="Every enquiry found. A reply drafted for each." href="/signup" ink="#003d3d" deep="#bdebf0" icon={ico("M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6z", "#003d3d")} />
-      <div className="sh pc-body">
+      <div ref={body} className="sh pc-body">
         {ENQ.map((e, k) => {
-          const st = i >= 2 + k * 2 ? "sent" : i >= 1 + k * 2 ? "draft" : "new";
+          const st = state(k);
           return (
             <div key={e.n} className="pc-row" style={{ background: st === "draft" ? "#e9f8fa" : "#fff" }}>
               <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}><b style={{ fontWeight: 500, fontSize: 14 }}>{e.n} <span className="muted" style={{ fontWeight: 400 }}>· {e.v}</span></b><span className="muted" style={{ fontSize: 12.5 }}>{e.w}</span></span>
-              {st === "new" && <Status kind="wait">New enquiry</Status>}
-              {st === "draft" && <Status kind="work">Approve & send</Status>}
-              {st === "sent" && <Status kind="done">Sent ✓</Status>}
+              <span ref={(el) => { btns.current[k] = el; }} className={`pc-status${st === "draft" && step === 1 && k === row ? " pc-press" : ""}`} style={{ minWidth: 112, background: st === "sent" ? "var(--meadow)" : st === "draft" ? "var(--ink)" : "#f3f1ea", color: st === "sent" ? "var(--forest)" : st === "draft" ? "#fff" : "var(--slate)" }}>{st === "sent" ? "Sent ✓" : st === "draft" ? "Approve & send" : "Reply drafted"}</span>
             </div>
           );
         })}
         <span className="pc-foot" style={{ marginTop: "auto" }}>Sent from your address, only after you approve.</span>
+        <Pointer box={body} target={target} press={i < 9 && step === 1} />
       </div>
     </article>
   );
 }
 
-/* ---------- Instant offers: built with your photos, accepted, booked. ---------- */
-const PSTEPS = ["Sent", "Accepted", "Booked"];
+/* ---------- Instant offers: the guest opens it, accepts, then books and pays on your site. ---------- */
 export function ProposalCard() {
   const ref = useRef<HTMLElement>(null);
-  const { i } = useLoop(ref, 4, 1500);
+  const body = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLSpanElement>(null);
+  const { i } = useLoop(ref, 6, 1000);
+  // 0 point Accept · 1 click · 2 point Book and pay · 3 click · 4 booked · 5 rest
+  const booked = i >= 4, accepted = i >= 2;
   return (
     <article ref={ref} className="sh lift anim-layer" style={shell("var(--leaf)")}>
       <CardHead title="Instant offers" desc="A priced proposal with your photos, in one click." href="/signup" ink="#2a4e1c" deep="#c4efc8" icon={ico("M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4", "#2a4e1c")} />
-      <div className="sh pc-body">
+      <div ref={body} className="sh pc-body">
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
           <div style={{ width: 84, height: 60, borderRadius: 10, overflow: "hidden", background: "#eef6e6", flex: "none" }}><WillowArt color="#2a4e1c" height={60} /></div>
           <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}><b style={{ fontWeight: 500, fontSize: 15 }}>Your December stay, Sarah</b><span className="muted" style={{ fontSize: 12.5 }}>Garden King · Dec 19–21 · breakfast</span></span>
         </div>
         <span style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", borderTop: "1px solid #f0eee8", paddingTop: 10 }}><span className="muted" style={{ fontSize: 13 }}>Total for your stay</span><b style={{ fontWeight: 500, fontSize: 24, letterSpacing: "-0.02em" }}>$1,374</b></span>
-        <div className="pc-steps" aria-hidden>
-          {PSTEPS.map((s, k) => (
-            <span key={s} className="pc-step" style={{ background: i > k ? "var(--meadow)" : "#f3f1ea", color: i > k ? "var(--forest)" : "var(--slate)", transform: i === k + 1 ? "scale(1.04)" : "none", transition: T }}>{i > k ? "✓ " : ""}{s}</span>
-          ))}
-        </div>
-        <span className="pc-foot" style={{ marginTop: "auto" }}>{i === 3 ? "Booked on your site · $0 commission" : "Guest accepts, then books and pays on your site."}</span>
+        <span ref={btn} className={`pc-cta${i === 1 || i === 3 ? " pc-press" : ""}`} style={{ background: booked ? "var(--meadow)" : "var(--ink)", color: booked ? "var(--forest)" : "#fff" }}>
+          <span key={booked ? "b" : accepted ? "a" : "p"} className="fade-up">{booked ? "Booked ✓ · on your site" : accepted ? "Book and pay securely" : "Accept proposal"}</span>
+        </span>
+        <span className="pc-foot" style={{ marginTop: "auto", display: "flex", justifyContent: "space-between" }}><span>{booked ? "You get the booking, not an OTA" : "Guest's view of your proposal"}</span><b style={{ fontWeight: 500, color: "var(--forest)" }}>$0 fee</b></span>
+        <Pointer box={body} target={i <= 3 ? btn.current : null} press={i === 1 || i === 3} />
       </div>
     </article>
   );
@@ -157,24 +164,28 @@ export function EventRadarCard() {
 /* ---------- Free booking page: found on Google, the click goes to your own booking engine. ---------- */
 export function StaysCard() {
   const ref = useRef<HTMLElement>(null);
-  const { i, on } = useLoop(ref, 3, 1700);
+  const body = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLSpanElement>(null);
+  const { i, on } = useLoop(ref, 4, 1100);
+  // 0 rest · 1 point Book now · 2 click · 3 guest sent to your engine
   return (
     <article ref={ref} className="sh lift anim-layer" style={shell("var(--lav)")}>
       <CardHead title="Free booking page" desc="Found on Google. Guests book on your own site." href="/hotel-page" ink="#652ea3" deep="#d3d3f6" icon={ico("M3 11l9-7 9 7v9H3zM9 20v-6h6v6", "#652ea3")} />
-      <div className="sh pc-body">
+      <div ref={body} className="sh pc-body">
         <span style={{ display: "flex", alignItems: "center", gap: 6, background: "#f3f1ea", borderRadius: 999, padding: "6px 12px", fontSize: 12.5, color: "var(--slate)", overflow: "hidden", whiteSpace: "nowrap" }}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>boutique hotel healdsburg</span>
         <div className="pc-hotel">
           <div style={{ width: 84, height: 60, borderRadius: 10, overflow: "hidden", background: "#eef6e6", flex: "none" }}><WillowArt color="#2a4e1c" height={60} /></div>
           <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flex: 1 }}><b style={{ fontWeight: 500, fontSize: 15 }}>The Willow House</b><span className="muted" style={{ fontSize: 12.5 }}>Healdsburg, CA · willowhouse.com</span></span>
-          <span className="pc-status" style={{ minWidth: 96, background: "var(--ink)", color: "#fff", transform: i === 1 ? "scale(.94)" : "none", transition: T }}>Book now →</span>
+          <span ref={btn} className={`pc-status${i === 2 ? " pc-press" : ""}`} style={{ minWidth: 96, background: "var(--ink)", color: "#fff" }}>Book now →</span>
         </div>
-        <span className="pc-row" style={{ borderColor: "transparent", background: i === 2 ? "var(--lav)" : "#faf9f6", color: i === 2 ? "var(--iris)" : "var(--slate)", fontSize: 13, justifyContent: "flex-start" }}>
-          <span style={{ width: 8, height: 8, borderRadius: "50%", flex: "none", background: i === 2 ? "var(--iris)" : "#cfcbc0", transition: "background-color .45s ease" }} />
-          {i === 2 ? "Guest sent to your booking engine · $0 commission" : "A traveller is looking at your page"}
+        <span className="pc-row" style={{ borderColor: "transparent", background: i === 3 ? "var(--lav)" : "#faf9f6", color: i === 3 ? "var(--iris)" : "var(--slate)", fontSize: 13, justifyContent: "flex-start" }}>
+          <span style={{ width: 8, height: 8, borderRadius: "50%", flex: "none", background: i === 3 ? "var(--iris)" : "#cfcbc0", transition: "background-color .45s ease" }} />
+          <span key={i === 3 ? "y" : "n"} className="fade-up">{i === 3 ? "Guest sent to your booking engine · $0 commission" : "A traveller is looking at your page"}</span>
         </span>
         <span className="pc-foot" style={{ marginTop: "auto", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <span>Booking clicks this month</span><b style={{ fontWeight: 500, color: "var(--ink)", fontSize: 18 }}><CountUp to={126} on={on} /></b>
         </span>
+        <Pointer box={body} target={i === 1 || i === 2 ? btn.current : null} press={i === 2} />
       </div>
     </article>
   );

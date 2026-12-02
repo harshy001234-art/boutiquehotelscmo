@@ -8,10 +8,10 @@ import { useInView } from "@/lib/useInView";
 import { CountUp } from "./CountUp";
 
 const steps = [
-  { t: "Tell us about your hotel", d: "Rooms, prices, what guests love and how you like to sound. About five minutes, once.", stat: "5 min" },
-  { t: "Connect your inbox", d: "We find every guest who asked about a stay and draft a reply for each. You check and send.", stat: "1 min" },
-  { t: "Pick an occasion", d: "Choose a holiday from the calendar. The email is written and designed in your colors.", stat: "30 sec" },
-  { t: "Send it. Guests book with you", d: "It goes out from your own address to the right guests. They book with you, not a booking site.", stat: "0% fee" },
+  { t: "Tell us about your hotel", d: "Paste your website. We fill in rooms, prices and your voice.", stat: "5 min" },
+  { t: "Connect your inbox", d: "Every enquiry found, a reply drafted for each.", stat: "1 min" },
+  { t: "Pick an occasion", d: "Choose a holiday. The email is written in your colors.", stat: "30 sec" },
+  { t: "Send. Guests book with you", d: "From your own address, to the right guests. No OTA fee.", stat: "0% fee" },
 ];
 const OCC: [string, string, string][] = [["31", "New Year's Eve", "New Year's"], ["14", "Valentine's", "Valentine's"], ["15", "Presidents' Day", "Presidents' Day"], ["9", "Mother's Day", "Mother's Day"], ["31", "Memorial Day", "Memorial Day"], ["4", "Fourth of July", "Fourth of July"]];
 const ENQ: [string, string, string][] = [["Sarah M.", "2 rooms · Dec 19–21", "$1,374"], ["James K.", "3 nights · asks about pets", "$960"], ["Lee wedding", "12 rooms · June 14", "$8,200"]];
@@ -66,9 +66,9 @@ export function HowItWorks() {
           <span className="badge">How it works<span className="dot">→</span></span>
           <h2 className="h2">Up and running in five minutes</h2>
         </div>
-        <p className="lead" style={{ flex: "1 1 320px", maxWidth: 400 }}>No agency, no designer, no copywriter. Nothing is sent until you say so.</p>
+        <p className="lead" style={{ flex: "1 1 320px", maxWidth: 400 }}>No agency, no designer. Nothing goes out until you say so.</p>
       </div>
-      <div className="grid-2 card-pad" style={{ background: "var(--butter)", borderRadius: 29, padding: 28, gridTemplateColumns: "minmax(0,.9fr) minmax(0,1.1fr)", gap: 28 }}>
+      <div data-rv className="grid-2 card-pad" style={{ background: "var(--butter)", borderRadius: 29, padding: 28, gridTemplateColumns: "minmax(0,.9fr) minmax(0,1.1fr)", gap: 28 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {steps.map((s, i) => (
             <button key={s.t} type="button" onClick={() => go(i)} aria-pressed={i === step} style={{ textAlign: "left", border: 0, cursor: "pointer", borderRadius: 20, padding: "18px 22px", background: i === step ? "#fff" : "transparent", color: "var(--ink)", display: "flex", flexDirection: "column", gap: 8, transition: "background-color .3s ease" }}>
@@ -86,21 +86,21 @@ export function HowItWorks() {
             </button>
           ))}
         </div>
-        <div className="sh card-pad" style={{ background: "#fff", borderRadius: 22, padding: 26, minHeight: 380 }}>
+        <div className="sh card-pad hw-panel">
           {step === 0 && (
             <div key="s0" className="fade-up" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <span className="label">Your hotel</span>
+              <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><span className="label">Your hotel</span><span className="pill" style={{ background: "var(--parch)", color: "var(--slate)", fontSize: 12 }}>Filled from willowhouse.com</span></span>
               <div className="grid-2" style={{ gap: 10 }}>
-                <Field label="Hotel name" value="The Willow House" />
-                <Field label="Town" value="Healdsburg, CA" />
+                <Field label="Hotel name" value="The Willow House" delay={150} />
+                <Field label="Town" value="Healdsburg, CA" delay={700} />
               </div>
               <span style={{ border: "1.5px solid var(--ink)", borderRadius: 12, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 6 }}>
                 <span className="muted" style={{ fontSize: 11 }}>What guests love</span>
                 <span className="chips">{[["Vineyard views", "var(--lime)"], ["Wood-fired dinners", "var(--petal)"], ["Outdoor soaking tubs", "var(--mint)"], ["Fire pit at four", "var(--butter)"]].map(([t, bg], i) => <span key={t} className="pill" style={{ background: bg, fontSize: 13, fontWeight: 400, opacity: 0, animation: `fadeUp .4s ease forwards ${0.2 + i * 0.2}s` }}>{t}</span>)}</span>
               </span>
               <div className="grid-2" style={{ gap: 10 }}>
-                <Field label="Rooms from" value="$420 a night" />
-                <Field label="Voice" value="Warm and personal" />
+                <Field label="Rooms from" value="$420 a night" delay={1700} />
+                <Field label="Voice" value="Warm and personal" delay={2200} />
               </div>
             </div>
           )}
@@ -123,43 +123,93 @@ export function HowItWorks() {
   );
 }
 
-function Field({ label, value }: { label: string; value: string }) {
-  return <span style={{ border: "1px solid #e6e2d8", borderRadius: 12, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 2 }}><span className="muted" style={{ fontSize: 11 }}>{label}</span><span style={{ fontSize: 15 }}>{value}</span></span>;
+/** Types its text in after `delay` ms, like the setup form filling itself from a website. */
+function TypeIn({ text, delay = 0 }: { text: string; delay?: number }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setN(text.length); return; }
+    let id: ReturnType<typeof setInterval> | undefined;
+    const t = setTimeout(() => { id = setInterval(() => setN((x) => (x >= text.length ? x : x + 1)), 34); }, delay);
+    return () => { clearTimeout(t); if (id) clearInterval(id); };
+  }, [text, delay]);
+  return <>{text.slice(0, n)}{n < text.length && n > 0 && <span className="hw-caret" />}</>;
+}
+function Field({ label, value, delay = 0 }: { label: string; value: string; delay?: number }) {
+  return <span className="hw-field"><span className="muted" style={{ fontSize: 11 }}>{label}</span><span style={{ fontSize: 15, minHeight: 20 }}><TypeIn text={value} delay={delay} /></span></span>;
 }
 
-function AuditRow({ label, to, on, k }: { label: string; to: number; on: boolean; k: number }) {
-  return <span style={{ display: "flex", justifyContent: "space-between", padding: "12px 0", borderTop: "1px solid #f0eee8", fontSize: 15, opacity: on ? 1 : 0, transform: on ? "none" : "translateX(-8px)", transition: `opacity .5s ease ${0.3 + k * 0.15}s, transform .5s ease ${0.3 + k * 0.15}s` }}><span>{label}</span><b style={{ fontWeight: 500 }}><CountUp to={to} on={on} ms={1100} /></b></span>;
+/** A number that glides from its last value to the new one. */
+function Tween({ to, prefix = "", ms = 700 }: { to: number; prefix?: string; ms?: number }) {
+  const el = useRef<HTMLSpanElement>(null);
+  const from = useRef(0);
+  useEffect(() => {
+    const node = el.current; if (!node) return;
+    const a = from.current, t0 = performance.now(); let raf = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms), v = Math.round(a + (to - a) * (1 - Math.pow(1 - k, 3)));
+      node.textContent = prefix + v.toLocaleString("en-US");
+      if (k < 1) raf = requestAnimationFrame(step); else from.current = to;
+    };
+    raf = requestAnimationFrame(step);
+    return () => { cancelAnimationFrame(raf); from.current = to; };
+  }, [to, prefix, ms]);
+  return <span ref={el} style={{ fontVariantNumeric: "tabular-nums" }}>{prefix + to.toLocaleString("en-US")}</span>;
 }
-const LIVE: [string, string][] = [["Sarah M. · 2 rooms, Dec 19–21", "$1,374"], ["James K. · 3 nights, pet-friendly?", "$960"], ["Lee wedding · 12 rooms in June", "$8,200"]];
+
+const FOUND = [
+  { n: "Sarah M.", a: "2 rooms · Dec 19–21", t: "No reply · 4 days", v: 1374, c: "var(--butter)" },
+  { n: "Lee wedding", a: "12 rooms · June 14", t: "Quote sent · no follow-up", v: 8200, c: "var(--petal)" },
+  { n: "Ana R.", a: "Anniversary · 2 nights", t: "No reply · 6 days", v: 1916, c: "var(--mint)" },
+  { n: "James K.", a: "3 nights · pet-friendly?", t: "No reply · 2 days", v: 960, c: "var(--lav)" },
+];
 
 export function InboxAudit() {
   const { user } = useAuth();
   const card = useRef<HTMLDivElement>(null);
   const on = useInView(card, "0px");
-  const [k, setK] = useState(0);
-  useEffect(() => { if (!on) return; const id = setInterval(() => setK((x) => (x + 1) % LIVE.length), 2400); return () => clearInterval(id); }, [on]);
-  const rows: [string, number][] = [["Never got a reply", 17], ["Quote sent, no follow-up", 9], ["Weddings and groups", 6]];
+  const [p, setP] = useState(0);
+  const [cycle, setCycle] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setP(6); return; }
+    const id = setInterval(() => setP((x) => { if (x >= 7) { setCycle((c) => c + 1); return 0; } return x + 1; }), 1100);
+    return () => clearInterval(id);
+  }, [on]);
+  const shown = Math.min(p, FOUND.length);
+  const total = FOUND.slice(0, shown).reduce((s, f) => s + f.v, 0);
   return (
     <section id="inbox-audit" className="container" style={{ paddingBottom: 116 }}>
-      <div className="grid-2 audit-grid" style={{ alignItems: "center", gap: 40, background: "var(--ink)", color: "#fff", borderRadius: 32, padding: "clamp(28px,5vw,56px)" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          <span className="badge" style={{ background: "var(--meadow)", color: "var(--ink)", paddingRight: 12 }}>Free inbox audit</span>
+      <div data-rv className="ia-band">
+        <div className="ia-copy">
+          <span className="badge" style={{ background: "var(--meadow)", color: "var(--ink)", paddingRight: 12, alignSelf: "flex-start" }}>Free inbox audit</span>
           <h2 className="h2" style={{ color: "#fff" }}>How many bookings are waiting in your inbox?</h2>
-          <p className="lead" style={{ color: "#b9cbc9" }}>Connect your reservations email. In about a minute you&apos;ll see every guest who asked about a stay and never got a reply, and what those stays are worth. We draft the replies; you check and send.</p>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <Link href={user ? "/inbox" : "/signup?audit=1"} className="btn btn-meadow">See my missed bookings, free</Link>
-          </div>
-          <p style={{ color: "#8fa6a4", fontSize: 13 }}>Read-only. Nothing is sent without you. Works with Gmail, Google Workspace, Outlook and Microsoft 365.</p>
+          <p className="lead" style={{ color: "#b9cbc9" }}>Connect your reservations email. In a minute, see every guest who never got a reply, and what they&apos;re worth.</p>
+          <Link href={user ? "/inbox" : "/signup?audit=1"} className="btn btn-meadow" style={{ alignSelf: "flex-start" }}>See my missed bookings, free</Link>
+          <ul className="ia-trust">
+            {["Read-only access", "Nothing sent without you", "Gmail, Outlook, Microsoft 365"].map((t) => <li key={t}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden><path d="M20 6 9 17l-5-5" /></svg>{t}</li>)}
+          </ul>
         </div>
-        <div ref={card} style={{ background: "#fff", color: "var(--ink)", borderRadius: 24, padding: 26, display: "flex", flexDirection: "column", gap: 14 }}>
-          <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><span className="muted" style={{ fontSize: 13 }}>Example audit report</span><span className="pill" style={{ background: "var(--meadow)", color: "var(--forest)", fontSize: 12, gap: 6 }}><span style={{ position: "relative", width: 7, height: 7 }}><span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--forest)" }} /><span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--forest)", animation: "ping 1.6s ease-out infinite" }} /></span>Checking inbox</span></span>
-          <span style={{ fontSize: 46, fontWeight: 500, letterSpacing: "-0.03em", lineHeight: 1 }}><CountUp to={12450} on={on} ms={1600} prefix="$" /></span>
-          <span style={{ fontSize: 15 }}>in stays still waiting for a reply</span>
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            {rows.map(([l, v], i) => <AuditRow key={l} label={l} to={v} on={on} k={i} />)}
+        <div className="ia-stage">
+          <span className="ia-glow" aria-hidden />
+          <div ref={card} className="ia-card">
+            <div className="ia-top">
+              <span><span className="muted" style={{ fontSize: 13 }}>Inbox audit · example</span></span>
+              <span className={`ia-live${p >= 5 ? " done" : ""}`}><i />{p >= 5 ? "Audit ready" : "Scanning inbox"}</span>
+            </div>
+            <div className="ia-total"><b><Tween to={total} prefix="$" /></b><span>in stays still waiting for a reply</span></div>
+            <div className="ia-bar"><span style={{ transform: `scaleX(${Math.min(1, p / 5)})` }} /></div>
+            <span className="ia-scan muted"><Tween to={Math.round(Math.min(1, p / 5) * 1284)} ms={1000} /> of 1,284 emails checked</span>
+            <div className="ia-list" key={cycle}>
+              {FOUND.map((f, k) => (
+                <div key={f.n} className={`ia-row${k < shown ? " in" : ""}`}>
+                  <span className="ia-av" style={{ background: f.c }}>{f.n[0]}</span>
+                  <span className="ia-who"><b>{f.n}</b><span>{f.a}</span></span>
+                  <span className="ia-val"><b>${f.v.toLocaleString("en-US")}</b><span>{f.t}</span></span>
+                </div>
+              ))}
+            </div>
+            <span className={`ia-foot${p >= 5 ? " in" : ""}`}>✓ 4 replies drafted in your voice · you check and send</span>
           </div>
-          <span key={k} className="fade-up" style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", background: "var(--lav)", color: "var(--iris)", borderRadius: 12, padding: "10px 14px", fontSize: 14 }}><span>Reply drafted · {LIVE[k][0]}</span><b style={{ fontWeight: 500 }}>{LIVE[k][1]}</b></span>
-          <span className="muted" style={{ fontSize: 12 }}>Example numbers. Your audit uses your own inbox.</span>
         </div>
       </div>
     </section>
@@ -185,7 +235,7 @@ export function EventRadar() {
   const e = RADAR_EVENTS[k];
   return (
     <section id="event-radar" className="container" style={{ paddingBottom: 116 }}>
-      <div className="sh lr-band">
+      <div data-rv className="sh lr-band">
         <div ref={card} className="lr-panel">
           <div className="lr-head"><span>Near The Willow House</span><span className="lr-live"><i />Checked today</span></div>
           <div className="lr-scope" aria-hidden>
@@ -210,9 +260,9 @@ export function EventRadar() {
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <span className="badge" style={{ alignSelf: "flex-start", paddingRight: 12 }}>Event Radar</span>
           <h2 className="h2">Big nights near you fill rooms. Be the hotel they find.</h2>
-          <p className="lead">Every day we check concerts, games, shows and festivals near your hotel. Each one gets its own Google page, &ldquo;where to stay for&hellip;&rdquo;, with your hotel on it and a Book now button to your own booking engine.</p>
+          <p className="lead">We find concerts, games and festivals near you every day. Each gets its own Google page with your hotel and a Book now button.</p>
           <div className="lr-steps">
-            {[["1", "Your hotel page", "Built from your website in about a minute"], ["2", "Events nearby", "Matched daily, each with its own page"], ["3", "Booking clicks", "Straight to your engine, no commission"]].map(([n, b, t]) => (
+            {[["1", "Your hotel page", "Built from your website in a minute"], ["2", "Events nearby", "Matched daily, each with a page"], ["3", "Booking clicks", "Straight to your engine, $0 fee"]].map(([n, b, t]) => (
               <div key={n} className="lr-step"><span>{n}</span><b>{b}</b><p>{t}</p></div>
             ))}
           </div>
@@ -239,7 +289,7 @@ export function Calculator() {
   );
   return (
     <section id="calc" className="container" style={{ paddingBottom: 116 }}>
-      <div className="sh" style={{ background: "#fff", borderRadius: 29, padding: "clamp(24px,4vw,48px)", display: "flex", flexWrap: "wrap", gap: 48 }}>
+      <div data-rv className="sh" style={{ background: "#fff", borderRadius: 29, padding: "clamp(24px,4vw,48px)", display: "flex", flexWrap: "wrap", gap: 48 }}>
         <div style={{ flex: "1 1 400px", display: "flex", flexDirection: "column", gap: 24 }}>
           <span className="badge">OTA calculator<span className="dot">→</span></span>
           <h2 className="h2">What do booking sites cost you each year?</h2>
@@ -364,17 +414,43 @@ export function Faq() {
   );
 }
 
+const FEED = [
+  { k: "New enquiry", d: "Sarah M. · 2 rooms, Dec 19–21", v: "$1,374", bg: "var(--butter)", ic: "M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6z" },
+  { k: "Instant reply sent", d: "Within the hour · 11:58 PM", v: "", bg: "var(--lime)", ic: "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" },
+  { k: "Proposal accepted", d: "Lee wedding · 12 rooms", v: "$8,200", bg: "var(--leaf)", ic: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h6" },
+  { k: "Booked direct", d: "On your own site · $0 commission", v: "$1,374", bg: "var(--meadow)", ic: "M20 6 9 17l-5-5" },
+];
+
+/** The last band: the ask, with a live feed of what happens after you start. */
 export function FinalCta() {
+  const box = useRef<HTMLDivElement>(null);
+  const on = useInView(box, "0px");
+  const [n, setN] = useState(3);
+  useEffect(() => {
+    if (!on || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = setInterval(() => setN((x) => x + 1), 2200);
+    return () => clearInterval(id);
+  }, [on]);
+  const items = [n - 2, n - 1, n].map((x) => ({ id: x, ...FEED[((x % FEED.length) + FEED.length) % FEED.length] }));
   return (
     <section className="container" style={{ paddingBottom: 72 }}>
-      <div style={{ background: "var(--ink)", borderRadius: 29, padding: "72px clamp(24px,4vw,48px)", display: "flex", flexWrap: "wrap", gap: 28, alignItems: "center", justifyContent: "space-between" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-          <h2 style={{ fontSize: "clamp(40px,4.6vw,64px)", lineHeight: 0.95, color: "#fff" }}>Your next booking might already be in your inbox</h2>
-          <p style={{ fontSize: 18, color: "#b9cbc9" }}>Free for 30 days, no card needed. See who is waiting and reply in minutes.</p>
+      <div data-rv className="fx-band">
+        <div className="fx-copy">
+          <h2 className="fx-h">Your next booking might already be in your inbox</h2>
+          <p className="fx-sub">30 days free. No credit card required.</p>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <Link href="/signup" className="btn btn-meadow">Start free trial</Link>
+            <Link href="/signup?audit=1" className="btn btn-o" style={{ color: "#fff", borderColor: "rgba(255,255,255,.7)", background: "transparent" }}>See my missed bookings</Link>
+          </div>
         </div>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <Link href="/signup" className="btn btn-meadow">Start my 30-day free trial</Link>
-          <Link href="/signup?audit=1" className="btn btn-o" style={{ color: "#fff", borderColor: "#fff", background: "transparent" }}>See my missed bookings</Link>
+        <div ref={box} className="fx-feed" aria-hidden>
+          {items.map((it, k) => (
+            <div key={it.id} className="fx-item" style={{ transform: `translateY(${(2 - k) * 84}px) scale(${1 - (2 - k) * 0.035})`, zIndex: k }}>
+              <span className="fx-ic" style={{ background: it.bg }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#001f1f" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={it.ic} /></svg></span>
+              <span className="fx-t"><b>{it.k}</b><span>{it.d}</span></span>
+              {it.v && <b className="fx-v">{it.v}</b>}
+            </div>
+          ))}
         </div>
       </div>
     </section>

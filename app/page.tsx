@@ -3,6 +3,7 @@ import Link from "next/link";
 import { DESCRIPTION, homeJsonLd, jsonLdScript } from "@/lib/seo";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { HeroFrame } from "@/components/landing/HeroFrame";
+import { ScrollReveal } from "@/components/landing/ScrollReveal";
 import { Platform } from "@/components/landing/Platform";
 import { Designs } from "@/components/landing/SampleGallery";
 import { Calculator, EventRadar, Faq, FinalCta, HowItWorks, InboxAudit, Occasions, Pricing, Tools } from "@/components/landing/Sections";
@@ -41,6 +42,7 @@ export default function Home() {
         <Pricing />
         <Faq />
         <FinalCta />
+        <ScrollReveal />
       </main>
       <SiteFooter />
     </>

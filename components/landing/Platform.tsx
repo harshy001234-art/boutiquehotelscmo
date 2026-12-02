@@ -75,7 +75,7 @@ export function Platform() {
         const r = el.getBoundingClientRect();
         const full = r.width > box.width * 0.7;
         const left = r.left - box.left < box.width / 3;
-        el.style.setProperty("--rv-d", full || left ? "0s" : ".2s");
+        el.style.setProperty("--rv-d", full || left ? "0s" : ".28s");
         const cls = full ? "rv-up" : left ? "rv-l" : "rv-r";
         el.classList.add(cls);
         el.classList.remove("rv-wait");
