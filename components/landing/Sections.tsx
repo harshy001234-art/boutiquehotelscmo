@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
-import { useInView } from "@/lib/useInView";
+import { useInView, useReducedMotion } from "@/lib/useInView";
 import { CountUp } from "./CountUp";
 
 const steps = [
@@ -53,11 +53,12 @@ export function HowItWorks() {
   const [tick, setTick] = useState(0);
   const root = useRef<HTMLElement>(null);
   const on = useInView(root);
+  const reduced = useReducedMotion();
   useEffect(() => {
-    if (!on || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!on || reduced) return;
     const id = setInterval(() => setStep((s) => (s + 1) % steps.length), 6000);
     return () => clearInterval(id);
-  }, [tick, on]);
+  }, [tick, on, reduced]);
   const go = (i: number) => { setStep(i); setTick((x) => x + 1); };
   return (
     <section ref={root} id="how" className="container" style={{ paddingBottom: 116, display: "flex", flexDirection: "column", gap: 36 }}>
@@ -91,21 +92,21 @@ export function HowItWorks() {
             <div key="s0" className="fade-up" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><span className="label">Your hotel</span><span className="pill" style={{ background: "var(--parch)", color: "var(--slate)", fontSize: 12 }}>Filled from willowhouse.com</span></span>
               <div className="grid-2" style={{ gap: 10 }}>
-                <Field label="Hotel name" value="The Willow House" delay={150} />
-                <Field label="Town" value="Healdsburg, CA" delay={700} />
+                <Field label="Hotel name" value="The Willow House" delay={150} run={on} />
+                <Field label="Town" value="Healdsburg, CA" delay={700} run={on} />
               </div>
               <span style={{ border: "1.5px solid var(--ink)", borderRadius: 12, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 6 }}>
                 <span className="muted" style={{ fontSize: 11 }}>What guests love</span>
                 <span className="chips">{[["Vineyard views", "var(--lime)"], ["Wood-fired dinners", "var(--petal)"], ["Outdoor soaking tubs", "var(--mint)"], ["Fire pit at four", "var(--butter)"]].map(([t, bg], i) => <span key={t} className="pill" style={{ background: bg, fontSize: 13, fontWeight: 400, opacity: 0, animation: `fadeUp .4s ease forwards ${0.2 + i * 0.2}s` }}>{t}</span>)}</span>
               </span>
               <div className="grid-2" style={{ gap: 10 }}>
-                <Field label="Rooms from" value="$420 a night" delay={1700} />
-                <Field label="Voice" value="Warm and personal" delay={2200} />
+                <Field label="Rooms from" value="$420 a night" delay={1700} run={on} />
+                <Field label="Voice" value="Warm and personal" delay={2200} run={on} />
               </div>
             </div>
           )}
           {step === 1 && <InboxFinder />}
-          {step === 2 && <OccasionPicker run={on} />}
+          {step === 2 && <OccasionPicker run={on && !reduced} />}
           {step === 3 && (
             <div key="s3" className="fade-up" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <span className="label">Send to the right guests</span>
@@ -124,26 +125,39 @@ export function HowItWorks() {
 }
 
 /** Types its text in after `delay` ms, like the setup form filling itself from a website. */
-function TypeIn({ text, delay = 0 }: { text: string; delay?: number }) {
-  const [n, setN] = useState(0);
+function TypeIn({ text, delay = 0, run }: { text: string; delay?: number; run: boolean }) {
+  const node = useRef<HTMLSpanElement>(null);
+  const reduced = useReducedMotion();
+  const finished = useRef(false);
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setN(text.length); return; }
-    let id: ReturnType<typeof setInterval> | undefined;
-    const t = setTimeout(() => { id = setInterval(() => setN((x) => (x >= text.length ? x : x + 1)), 34); }, delay);
-    return () => { clearTimeout(t); if (id) clearInterval(id); };
-  }, [text, delay]);
-  return <>{text.slice(0, n)}{n < text.length && n > 0 && <span className="hw-caret" />}</>;
+    const el = node.current;
+    if (!el) return;
+    if (reduced || finished.current) { el.textContent = text; return; }
+    if (!run) return;
+    let index = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const type = () => {
+      el.textContent = text.slice(0, ++index);
+      if (index < text.length) timer = setTimeout(type, 45);
+      else finished.current = true;
+    };
+    timer = setTimeout(type, delay);
+    return () => clearTimeout(timer);
+  }, [text, delay, run, reduced]);
+  return <span ref={node}>{text}</span>;
 }
-function Field({ label, value, delay = 0 }: { label: string; value: string; delay?: number }) {
-  return <span className="hw-field"><span className="muted" style={{ fontSize: 11 }}>{label}</span><span style={{ fontSize: 15, minHeight: 20 }}><TypeIn text={value} delay={delay} /></span></span>;
+function Field({ label, value, delay = 0, run }: { label: string; value: string; delay?: number; run: boolean }) {
+  return <span className="hw-field"><span className="muted" style={{ fontSize: 11 }}>{label}</span><span style={{ fontSize: 15, minHeight: 20 }}><TypeIn text={value} delay={delay} run={run} /></span></span>;
 }
 
 /** A number that glides from its last value to the new one. */
 function Tween({ to, prefix = "", ms = 700 }: { to: number; prefix?: string; ms?: number }) {
   const el = useRef<HTMLSpanElement>(null);
   const from = useRef(0);
+  const reduced = useReducedMotion();
   useEffect(() => {
     const node = el.current; if (!node) return;
+    if (reduced) { node.textContent = prefix + to.toLocaleString("en-US"); from.current = to; return; }
     const a = from.current, t0 = performance.now(); let raf = 0;
     const step = (t: number) => {
       const k = Math.min(1, (t - t0) / ms), v = Math.round(a + (to - a) * (1 - Math.pow(1 - k, 3)));
@@ -152,7 +166,7 @@ function Tween({ to, prefix = "", ms = 700 }: { to: number; prefix?: string; ms?
     };
     raf = requestAnimationFrame(step);
     return () => { cancelAnimationFrame(raf); from.current = to; };
-  }, [to, prefix, ms]);
+  }, [to, prefix, ms, reduced]);
   return <span ref={el} style={{ fontVariantNumeric: "tabular-nums" }}>{prefix + to.toLocaleString("en-US")}</span>;
 }
 
@@ -167,14 +181,15 @@ export function InboxAudit() {
   const { user } = useAuth();
   const card = useRef<HTMLDivElement>(null);
   const on = useInView(card, "0px");
+  const reduced = useReducedMotion();
   const [p, setP] = useState(0);
   const [cycle, setCycle] = useState(0);
   useEffect(() => {
     if (!on) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setP(6); return; }
+    if (reduced) { setP(6); return; }
     const id = setInterval(() => setP((x) => { if (x >= 7) { setCycle((c) => c + 1); return 0; } return x + 1; }), 1100);
     return () => clearInterval(id);
-  }, [on]);
+  }, [on, reduced]);
   const shown = Math.min(p, FOUND.length);
   const total = FOUND.slice(0, shown).reduce((s, f) => s + f.v, 0);
   return (
@@ -230,8 +245,9 @@ export function EventRadar() {
   const { user } = useAuth();
   const card = useRef<HTMLDivElement>(null);
   const on = useInView(card, "0px");
+  const reduced = useReducedMotion();
   const [k, setK] = useState(0);
-  useEffect(() => { if (!on) return; const id = setInterval(() => setK((x) => (x + 1) % RADAR_EVENTS.length), 2400); return () => clearInterval(id); }, [on]);
+  useEffect(() => { if (!on || reduced) return; const id = setInterval(() => setK((x) => (x + 1) % RADAR_EVENTS.length), 2400); return () => clearInterval(id); }, [on, reduced]);
   const e = RADAR_EVENTS[k];
   return (
     <section id="event-radar" className="container" style={{ paddingBottom: 116 }}>
@@ -425,12 +441,13 @@ const FEED = [
 export function FinalCta() {
   const box = useRef<HTMLDivElement>(null);
   const on = useInView(box, "0px");
+  const reduced = useReducedMotion();
   const [n, setN] = useState(3);
   useEffect(() => {
-    if (!on || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!on || reduced) return;
     const id = setInterval(() => setN((x) => x + 1), 2200);
     return () => clearInterval(id);
-  }, [on]);
+  }, [on, reduced]);
   const items = [n - 2, n - 1, n].map((x) => ({ id: x, ...FEED[((x % FEED.length) + FEED.length) % FEED.length] }));
   return (
     <section className="container" style={{ paddingBottom: 72 }}>

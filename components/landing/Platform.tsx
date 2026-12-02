@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { EmailLetter } from "../EmailLetter";
 import { AutoReplyCard, CalendarCard, CardHead, EventRadarCard, GuestListCard, InboxCard, JourneyCard, ProposalCard, ResultsCard, StaysCard, ico } from "./PlatformCards";
 import { sampleLetters } from "@/lib/samples";
-import { useInView } from "@/lib/useInView";
+import { useInView, useReducedMotion } from "@/lib/useInView";
+import { observeReveals } from "@/lib/reveal";
 
 /* Small self-updating pieces, so the ticking numbers and typing don't re-render the whole section. */
 const TOTAL = 2418;
@@ -21,12 +22,6 @@ function Typer({ run }: { run: boolean }) { const n = useTick(run, 38, nextTy, r
 
 const reply = "Thank you, Jordan! So glad you loved the tubs. You're right about Saturday dinner; we've added a second cook. Hope to see you again. Maya";
 
-function useReduced() {
-  const [r, setR] = useState(false);
-  useEffect(() => setR(window.matchMedia("(prefers-reduced-motion: reduce)").matches), []);
-  return r;
-}
-
 /** The four things a hotel owner wants, each with the products that do it. */
 const TABS = [
   { id: "all", label: "Everything" },
@@ -38,12 +33,17 @@ const TABS = [
 type Tab = (typeof TABS)[number]["id"];
 
 export function Platform() {
-  const reduced = useReduced();
+  const reduced = useReducedMotion();
   const [tab, setTab] = useState<Tab>("all");
   const show = (g: Tab) => tab === "all" || tab === g;
   const [pick, setPick] = useState(0);
   const [writing, setWriting] = useState(false);
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const writingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const finishWriting = (ms: number) => {
+    if (writingTimer.current) clearTimeout(writingTimer.current);
+    writingTimer.current = setTimeout(() => { setWriting(false); writingTimer.current = null; }, ms);
+  };
+  useEffect(() => () => { if (writingTimer.current) clearTimeout(writingTimer.current); }, []);
 
   const root = useRef<HTMLElement>(null);
   const mailCard = useRef<HTMLElement>(null);
@@ -51,43 +51,23 @@ export function Platform() {
   const visible = useInView(mailCard);
   const reviewVisible = useInView(reviewCard);
   useEffect(() => {
-    if (reduced || !visible) return;
+    if (reduced || !visible) { setWriting(false); return; }
     const a = setInterval(() => {
       setPick((p) => (p + 1) % 3);
       setWriting(true);
-      timers.current.push(setTimeout(() => setWriting(false), 1100));
+      finishWriting(1100);
     }, 4200);
-    return () => { clearInterval(a); timers.current.forEach(clearTimeout); };
+    return () => { clearInterval(a); if (writingTimer.current) clearTimeout(writingTimer.current); };
   }, [reduced, visible]);
 
-  // Cards arrive one by one as you scroll: left column from the left, right column a beat later from the right.
+  // Each card is revealed once, without a second animation on its parent or body.
   useEffect(() => {
     const sec = root.current;
-    if (!sec || reduced || typeof IntersectionObserver === "undefined") return;
-    const cards = [...sec.querySelectorAll<HTMLElement>("article.anim-layer")].filter((c) => c.dataset.rv !== "done");
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((en) => {
-        if (!en.isIntersecting) return;
-        const el = en.target as HTMLElement;
-        io.unobserve(el);
-        el.dataset.rv = "done";
-        const box = el.parentElement!.getBoundingClientRect();
-        const r = el.getBoundingClientRect();
-        const full = r.width > box.width * 0.7;
-        const left = r.left - box.left < box.width / 3;
-        el.style.setProperty("--rv-d", full || left ? "0s" : ".28s");
-        const cls = full ? "rv-up" : left ? "rv-l" : "rv-r";
-        el.classList.add(cls);
-        el.classList.remove("rv-wait");
-        const done = (ev: AnimationEvent) => { if (ev.target !== el) return; el.classList.remove(cls); el.removeEventListener("animationend", done); };
-        el.addEventListener("animationend", done);
-      });
-    }, { rootMargin: "0px 0px -14% 0px", threshold: 0.08 });
-    cards.forEach((c) => { c.classList.add("rv-wait"); io.observe(c); });
-    return () => io.disconnect();
+    if (!sec || reduced) return;
+    return observeReveals([...sec.querySelectorAll<HTMLElement>("article.anim-layer")], true);
   }, [tab, reduced]);
 
-  const choose = (i: number) => { setPick(i); setWriting(true); timers.current.push(setTimeout(() => setWriting(false), 900)); };
+  const choose = (i: number) => { setPick(i); setWriting(true); finishWriting(900); };
   const opens = ["54% open", "49% open", "47% open"];
   const checks = ["Spam-checked, unsubscribe added", "Looks right on phones", "Sends 10 AM, guest's time"];
 

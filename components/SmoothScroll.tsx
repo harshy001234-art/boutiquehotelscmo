@@ -11,18 +11,23 @@ export function SmoothScroll() {
   const path = usePathname();
   // Inside the studio, forms, lists and dropdowns feel best with the browser's own scrolling.
   const inApp = APP.some((p) => path === p || path?.startsWith(p + "/"));
-  // New page: start at the top without a long glide.
-  useEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); }, [path]);
+  // Next owns navigation scroll and history restoration; do not reset restored positions.
+  useEffect(() => {
+    const update = () => document.body.toggleAttribute("data-motion-hidden", document.hidden);
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => { document.removeEventListener("visibilitychange", update); document.body.removeAttribute("data-motion-hidden"); };
+  }, []);
   // Pause looping CSS animations in sections that are off screen, so scrolling has the whole frame budget.
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver((es) => es.forEach((e) => e.target.toggleAttribute("data-off", !e.isIntersecting)), { rootMargin: "200px 0px" });
-    const t = setTimeout(() => document.querySelectorAll("main > *, body > div > header, footer.site-footer").forEach((el) => io.observe(el)), 50);
+    const t = setTimeout(() => document.querySelectorAll("main > *, main .anim-layer, footer.site-footer").forEach((el) => io.observe(el)), 50);
     return () => { clearTimeout(t); io.disconnect(); };
   }, [path]);
   // Blocks below the fold rise into place the first time they scroll into view.
   useEffect(() => {
-    if (inApp || typeof IntersectionObserver === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (path === "/" || inApp || typeof IntersectionObserver === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const io = new IntersectionObserver((es) => es.forEach((e) => {
       if (!e.isIntersecting) return;
       const el = e.target as HTMLElement;
