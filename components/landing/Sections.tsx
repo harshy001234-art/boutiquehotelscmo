@@ -327,8 +327,6 @@ export function Calculator() {
 
 /* Holidays and big events, in date order. Event dates follow each event's yearly rule for 2027. */
 const occasions: [string, string, "h" | "e"][] = [["Mardi Gras", "Feb 9", "e"], ["Valentine's Day", "Feb 14", "h"], ["St. Patrick's Day parades", "Mar 17", "e"], ["Holi", "Mar 22", "h"], ["Easter weekend", "Mar 26", "h"], ["Boston Marathon", "Apr 19", "e"], ["Kentucky Derby", "May 1", "e"], ["Mother's Day", "May 9", "h"], ["Father's Day", "Jun 20", "h"], ["Fourth of July", "Jul 4", "h"], ["Oktoberfest", "Sep 18", "e"], ["Autumn getaways", "Oct 1", "h"], ["Chicago Marathon", "Oct 10", "e"], ["Diwali", "Oct 29", "h"], ["NYC Marathon", "Nov 7", "e"], ["Thanksgiving", "Nov 25", "h"], ["Black Friday", "Nov 26", "h"], ["Holiday gift cards", "Dec 10", "h"], ["Christmas", "Dec 25", "h"], ["New Year's Eve", "Dec 31", "h"]];
-const pal = [["#e4f7f9", "#003d3d"], ["#f8fbe7", "#515c0b"], ["#e1e1fa", "#652ea3"], ["#fde5ff", "#7a2251"], ["#fff3c2", "#a36a14"], ["#cdface", "#2a4e1c"]];
-
 export function Occasions() {
   const row = [...occasions, ...occasions];
   return (
