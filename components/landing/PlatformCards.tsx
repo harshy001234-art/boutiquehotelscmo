@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { WillowArt } from "../WillowArt";
-import { useInView } from "@/lib/useInView";
+import { useInView, useReducedMotion } from "@/lib/useInView";
 import { CountUp } from "./CountUp";
 import { Pointer } from "./Pointer";
 
@@ -23,19 +23,13 @@ export function CardHead({ title, desc, href, ink, deep, icon }: { title: string
   );
 }
 
-function useReduced() {
-  const [r, setR] = useState(false);
-  useEffect(() => setR(window.matchMedia("(prefers-reduced-motion: reduce)").matches), []);
-  return r;
-}
-
 /** Steps through 0..count-1 every `ms` while the card is visible. Reduced motion shows the finished state. */
 function useLoop(ref: React.RefObject<HTMLElement | null>, count: number, ms: number) {
   const on = useInView(ref);
-  const reduced = useReduced();
+  const reduced = useReducedMotion();
   const [i, setI] = useState(0);
   useEffect(() => {
-    if (!on || reduced) return;
+    if (!on || reduced || count < 2) return;
     const id = setInterval(() => setI((x) => (x + 1) % count), ms);
     return () => clearInterval(id);
   }, [on, reduced, count, ms]);
