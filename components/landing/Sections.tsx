@@ -332,22 +332,23 @@ const pal = [["#e4f7f9", "#003d3d"], ["#f8fbe7", "#515c0b"], ["#e1e1fa", "#652ea
 export function Occasions() {
   const row = [...occasions, ...occasions];
   return (
-    <section aria-label="Holidays and events to plan for" className="marquee-mask" style={{ padding: "44px 0 52px" }}>
-      <div className="marquee">
-        {row.map(([n, d, kind], i) => (
-          <span key={i} className={`lift occ-chip${kind === "e" ? " occ-ev" : ""}`} aria-hidden={i >= occasions.length}>
-            {kind === "e"
-              ? <span className="occ-tag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><path d="M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM5 12a7 7 0 0 1 7-7M2 12A10 10 0 0 1 12 2" /></svg>Event</span>
-              : <span style={{ width: 10, height: 10, borderRadius: "50%", background: pal[i % 6][1], boxShadow: `0 0 0 4px ${pal[i % 6][0]}` }} />}
-            <span style={{ fontSize: 16, fontWeight: 500 }}>{n}</span>
-            <span className="occ-d" style={{ fontSize: 14 }}>{d}</span>
-          </span>
-        ))}
+    <section aria-label="Holidays and events to plan for" className="marquee-mask occ-strip">
+      <div className="occ-rail">
+        <span className="occ-kicker">Upcoming events</span>
+        <div className="occ-viewport">
+          <div className="marquee occ-marquee">
+            {row.map(([n, d, kind], i) => (
+              <span key={i} className={`occ-item${kind === "e" ? " occ-feature" : ""}`} aria-hidden={i >= occasions.length}>
+                <span className="occ-name">{n}</span>
+                <span className="occ-d">{d}</span>
+              </span>
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   );
 }
-
 const tools = [["Gmail", "gmail"], ["Mailchimp", "mailchimp"], ["Klaviyo", "klaviyo"], ["Brevo", "brevo"], ["Google Business", "google"], ["Tripadvisor", "tripadvisor"], ["Cloudbeds", "cloudbeds", "soon"], ["Mews", "mews", "soon"]];
 
 export function Tools() {
