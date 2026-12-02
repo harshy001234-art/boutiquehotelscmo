@@ -18,6 +18,13 @@ export function SmoothScroll() {
     document.addEventListener("visibilitychange", update);
     return () => { document.removeEventListener("visibilitychange", update); document.body.removeAttribute("data-motion-hidden"); };
   }, []);
+  // Start every document and route at the top; hash links retain their intended anchor position.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    if (!window.location.hash) window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    return () => { if ("scrollRestoration" in history) history.scrollRestoration = "auto"; };
+  }, [path]);
   // Pause looping CSS animations in sections that are off screen, so scrolling has the whole frame budget.
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
