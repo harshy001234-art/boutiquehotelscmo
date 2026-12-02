@@ -108,7 +108,7 @@ export default function GuidePage() {
       <main className="container" style={{ padding: "56px 24px 104px", maxWidth: 1160, margin: "0 auto" }}>
         <header className="guide-head">
           <span className="label">Studio guide</span>
-          <h1 style={{ fontSize: "clamp(36px,4.4vw,52px)", lineHeight: 1.05, letterSpacing: "-0.04em", fontWeight: 700, margin: 0 }}>How to use the studio</h1>
+          <h1 style={{ fontSize: "clamp(36px,4.4vw,52px)", lineHeight: 1.05, letterSpacing: "-0.03em", fontWeight: 652, margin: 0 }}>How to use the studio</h1>
           <p className="lead" style={{ margin: 0 }}>Every feature, step by step, with screenshots of a sample hotel. Start with signing up, then connect your inbox.</p>
         </header>
         <div className="guide-grid">
@@ -125,7 +125,7 @@ export default function GuidePage() {
               </section>
             ))}
             <section style={{ background: "var(--ink)", color: "#fff", borderRadius: 24, padding: "clamp(26px,3.5vw,40px)", display: "flex", flexWrap: "wrap", gap: 20, alignItems: "center", justifyContent: "space-between" }}>
-              <span style={{ display: "flex", flexDirection: "column", gap: 6 }}><b style={{ fontFamily: "var(--display)", fontSize: 24, fontWeight: 700, letterSpacing: "-.02em" }}>Need a hand?</b><span style={{ color: "#b9cbc9" }}>Send us a message and a real person will reply.</span></span>
+              <span style={{ display: "flex", flexDirection: "column", gap: 6 }}><b style={{ fontFamily: "var(--display)", fontSize: 24, fontWeight: 652, letterSpacing: "-.02em" }}>Need a hand?</b><span style={{ color: "#b9cbc9" }}>Send us a message and a real person will reply.</span></span>
               <Link href="/contact" className="btn btn-meadow">Contact us</Link>
             </section>
           </div>

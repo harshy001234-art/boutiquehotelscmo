@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { OfferMark } from "@/components/OfferMark";
 import { Clarity } from "@/components/Clarity";
 import { BRAND, DESCRIPTION, KEYWORDS, SITE, TAGLINE } from "@/lib/seo";
+import "@fontsource-variable/geist";
 import "./globals.css";
 import { googleFontsHref } from "@/lib/templates";
 import { AuthProvider } from "@/lib/auth";

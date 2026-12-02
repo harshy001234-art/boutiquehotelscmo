@@ -36,7 +36,7 @@ export default async function StatePage({ params }: { params: Promise<{ state: s
       <section className="container st-hero" style={{ paddingTop: 36, paddingBottom: 36 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <nav aria-label="Breadcrumb" className="muted" style={{ fontSize: 13 }}><Link href="/stays">Stays</Link> / {name}</nav>
-          <h1 style={{ fontFamily: "var(--display)", fontWeight: 600, letterSpacing: "-0.028em", fontSize: "clamp(40px,5.4vw,68px)", lineHeight: 1 }}>Boutique hotels in {name}</h1>
+          <h1 style={{ fontFamily: "var(--display)", fontWeight: 652, letterSpacing: "-0.03em", fontSize: "clamp(40px,5.4vw,68px)", lineHeight: 1 }}>Boutique hotels in {name}</h1>
           <p className="lead" style={{ maxWidth: 620 }}>{stateIntro(code, name)}</p>
           <span className="st-kicker">{listings.length ? `${listings.length} hotel${listings.length === 1 ? "" : "s"} · book direct` : "Hotels joining soon"}{areas.length > 1 ? ` · ${areas.join(" · ")}` : ""}</span>
         </div>

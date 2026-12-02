@@ -34,7 +34,7 @@ export default async function CountryPage({ params }: { params: Promise<{ countr
     <>
       <section className="container" style={{ padding: "40px 24px 26px", display: "flex", flexDirection: "column", gap: 14 }}>
         <nav aria-label="Breadcrumb" className="muted" style={{ fontSize: 13 }}><Link href="/stays">Stays</Link> / {name}</nav>
-        <h1 style={{ fontFamily: "var(--display)", fontWeight: 600, letterSpacing: "-0.028em", fontSize: "clamp(40px,5.4vw,68px)", lineHeight: 1 }}>Boutique hotels in {name}</h1>
+        <h1 style={{ fontFamily: "var(--display)", fontWeight: 652, letterSpacing: "-0.03em", fontSize: "clamp(40px,5.4vw,68px)", lineHeight: 1 }}>Boutique hotels in {name}</h1>
         <p className="lead" style={{ maxWidth: 620 }}>Small, independent places to stay in {name}, each page written by the hotel itself. Book on the hotel&apos;s own website, with no booking fees.</p>
         <span className="st-kicker">{listings.length ? `${listings.length} hotel${listings.length === 1 ? "" : "s"} · book direct` : "Hotels joining soon"}{towns.length > 1 ? ` · ${towns.slice(0, 6).join(" · ")}` : ""}</span>
       </section>

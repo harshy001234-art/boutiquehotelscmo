@@ -3,7 +3,6 @@ import { isWaiting } from "@/lib/inbox/waiting";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import "@fontsource-variable/inter";
 import { Logo, LogoMark, Wordmark } from "@/components/Logo";
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";

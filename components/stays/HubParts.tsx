@@ -4,7 +4,7 @@ import { reach } from "@/lib/eventHubs";
 import type { StayEvent } from "@/lib/eventsServer";
 import { fmtDay, fmtTime, segColor } from "./EventStays";
 
-export const serif = { fontFamily: "var(--display)", fontWeight: 600, letterSpacing: "-0.028em" } as const;
+export const serif = { fontFamily: "var(--display)", fontWeight: 652, letterSpacing: "-0.03em" } as const;
 
 export function HotelsByDistance({ hotels, from, from2, track }: { hotels: { h: Listing; mi: number }[]; from: string; from2?: string; track: string }) {
   return (

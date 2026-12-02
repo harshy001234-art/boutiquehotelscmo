@@ -80,7 +80,7 @@ export function SiteFooter() {
       <div className="container" style={{ position: "relative", display: "flex", flexDirection: "column", gap: 56, padding: "72px 24px 32px" }}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 24, justifyContent: "space-between", alignItems: "flex-end", paddingBottom: 48, borderBottom: "1px solid rgba(255,255,255,.12)" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 560 }}>
-            <span style={{ fontFamily: "var(--display)", fontSize: "clamp(34px,4.4vw,56px)", lineHeight: 1, letterSpacing: "-0.04em", fontWeight: 700 }}>Fill your rooms <span style={{ color: "var(--meadow)" }}>direct.</span></span>
+            <span style={{ fontFamily: "var(--display)", fontSize: "clamp(34px,4.4vw,56px)", lineHeight: 1, letterSpacing: "-0.03em", fontWeight: 652 }}>Fill your rooms <span style={{ color: "var(--meadow)" }}>direct.</span></span>
             <span style={{ fontSize: 17, color: "#b9cbc9" }}>Answer every enquiry, bring past guests back and keep the commission.</span>
           </div>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
