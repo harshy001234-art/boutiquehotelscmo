@@ -1,3 +1,8 @@
+/* Woday display face: exact Latin Inter Display assets used by Woday.app. */
+@font-face { font-family: "Inter Display"; src: url("https://framerusercontent.com/assets/bHYNJqzTyl2lqvmMiRRS6Y16Es.woff2") format("woff2"); font-display: swap; font-style: normal; font-weight: 400; }
+@font-face { font-family: "Inter Display"; src: url("https://framerusercontent.com/assets/PfdOpgzFf7N2Uye9JX7xRKYTgSc.woff2") format("woff2"); font-display: swap; font-style: normal; font-weight: 600; }
+@font-face { font-family: "Inter Display"; src: url("https://framerusercontent.com/assets/qITWJ2WdG0wrgQPDb8lvnYnTXDg.woff2") format("woff2"); font-display: swap; font-style: normal; font-weight: 700; }
+
 :root {
   --parch: #f7f6f2;
   --paper: #ffffff;
@@ -25,7 +30,7 @@
   --shadow: rgba(0, 31, 31, .04) 0 12px 12px -6px, rgba(0, 31, 31, .04) 0 6px 6px -3px, rgba(0, 31, 31, .04) 0 3px 3px -1.5px, rgba(0, 31, 31, .08) 0 1px 1px -.5px, rgba(0, 31, 31, .04) 0 0 0 1px;
   /* Woday-inspired type: Inter for UI/body and display headings. */
   --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --display: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: "Inter Display", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --hw: 652;
   --text: var(--sans);
   --serif: "Cormorant Garamond", Georgia, serif;
