@@ -19,11 +19,6 @@ export function SiteHeader() {
   );
   return (
     <>
-      <div style={{ background: "var(--mint)", padding: "10px 16px", display: "flex", justifyContent: "center", gap: 14, fontSize: 13, flexWrap: "wrap" }}>
-        <span>Your 2027 holiday and event calendar is ready</span>
-        <span style={{ width: 1, height: 14, background: "var(--lichen)" }} className="hide-sm" />
-        <Link href="/signup" style={{ fontWeight: 500, textDecoration: "none" }}>See every date →</Link>
-      </div>
       <header style={{ background: "var(--parch)", position: "sticky", top: 0, zIndex: 20 }}>
         <div className="container" style={{ minHeight: 72, display: "flex", flexWrap: "nowrap", alignItems: "center", gap: "12px 40px" }}>
           <Logo />
