@@ -452,7 +452,7 @@ function Reply({ l, profile, api, onUpdate, onQuick, can, box: mbox }: { l: Lead
         </select>}
         {l.type !== "cancellation" && (can.proposals > 0 || l.proposalId
           ? <a className="btn btn-o rp-prop" href={`/inbox/proposal?lead=${encodeURIComponent(l.id)}`}>{l.proposalId ? "Open proposal" : "Create a proposal →"}</a>
-          : <a className="btn btn-o rp-prop" href="/billing" title="Proposals are part of Pro">Create a proposal · Pro</a>)}
+          : <a className="btn btn-o rp-prop" href="/billing" title="Choose a plan to send proposals">Create a proposal · choose a plan</a>)}
         <div className="rp-links">
           {l.state !== "replied" && <button type="button" onClick={() => onQuick({ state: "replied" }, `${l.guestName} marked as handled`)}>Mark as handled</button>}
           <button type="button" onClick={() => onQuick({ ignored: true }, `${l.guestName} hidden. It stays hidden on future checks.`)} title="Hide this and keep it hidden on future checks">Not a booking</button>

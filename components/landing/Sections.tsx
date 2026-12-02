@@ -359,10 +359,10 @@ export function Tools() {
 }
 
 const plans = [
-  { name: "Free trial", price: "$0", per: "for 30 days", for: "Try everything with your own guests and inbox.", guests: "Up to 200 guests", feat: ["100 Emails / 12 hrs|The limit resets every 12 hours", "Lost Revenue Audit|See what your inbox left unanswered, open 5 enquiries", "Try Replies & Proposal|3 replies and 1 proposal", "30 Email Designs|Every hotel template", "Review Replies + Holiday Calendar|Answer reviews, plan around US holidays"], cta: "Start free trial", pop: false, tint: "var(--meadow)" },
-  { name: "Essential", price: "$39", per: "/ month", for: "For inns and B&Bs getting organized.", guests: "Up to 1,000 guests", feat: ["Campaigns|Email up to 1,000 guests", "Your Voice|Every email written the way your hotel speaks", "Revenue Recovery Inbox|Every enquiry, replies from your own address", "Review Replies|Thoughtful answers to guest reviews", "Results|Enquiries, bookings and reply time"], cta: "Choose Essential", pop: false, tint: "" },
-  { name: "Pro", price: "$89", per: "/ month", for: "One direct booking a month pays for it.", guests: "Up to 10,000 guests", feat: ["Everything in Essential|For up to 10,000 guests", "Auto Reply & Follow-up|Guests hear back in minutes, quiet quotes get a nudge", "1-Click Proposals|The guest presses Accept and the booking is confirmed", "Guest Journey|Welcome, review request and come-back emails", "Morning Briefing + Monthly Report|Who is waiting today, what you recovered each month"], cta: "Choose Pro", pop: true, tint: "" },
-  { name: "Group", price: "Custom", per: "", for: "For several hotels or more than 10,000 guests.", guests: "10,000+ guests", feat: ["Everything in Pro|For more than 10,000 guests", "Multi-Hotel Pricing|One price for several hotels", "Outlook / Microsoft 365|We help connect your mailbox", "Done-for-You Setup|We set it up with you", "Dedicated Support|Talk to a real person"], cta: "Talk to sales", pop: false, tint: "" },
+  { name: "Free pilot", price: "$0", per: "for 30 days", for: "Full access to every feature for a 30-day pilot on your real enquiries.", guests: "Up to 200 guests", feat: ["Unified Enquiry Inbox (Your Voice)|Every guest enquiry in one place, a reply drafted in your voice", "Instant Online Offers|A priced proposal with your photos, booked on your own site", "Free Hotel Page|A page on Google with a Book now button to your booking engine", "Event Radar|Concerts, games and festivals near you, each with a page for your hotel", "Repeat-Guest Emails|Welcome, thank-you and come-back emails, plus holiday campaigns"], cta: "Start free", note: "No card needed", pop: false, tint: "var(--meadow)" },
+  { name: "Essential", price: "$39", per: "/ month", for: "For boutique hotels, inns and B&Bs getting organized direct.", guests: "Up to 1,000 guests", feat: ["Unified Enquiry Inbox (Your Voice)|Every enquiry in one place, replies sent from your own address", "Free Hotel Page|Found on Google, guests book on your own site", "Instant Online Offers|Priced proposals with your photos, as many as you need", "Event Radar|Nearby events, each with a page that sends guests to you", "Top Spot on Event Pages|Your hotel is shown first on the event pages near you", "Repeat-Guest Emails|Automatic emails around every stay, plus holiday campaigns"], cta: "Choose Essential", note: "", pop: false, tint: "" },
+  { name: "Pro", price: "$89", per: "/ month", for: "One direct booking a month pays for it.", guests: "Up to 10,000 guests", feat: ["Everything in Essential|For up to 10,000 guests", "Priority Unified Enquiry Inbox & Auto Follow-ups|Instant replies within the hour, polite nudges on quiet quotes", "Instant Online Offers + Direct Checkout Flow|Guests accept, then book and pay on your engine; we remind anyone who hasn't", "Event Radar + Peak Demand Alerts|Your morning briefing flags busy nights near you in the next 14 days", "Repeat-Guest Emails + Direct vs. OTA Report|A monthly report of what you booked direct and the OTA fees you kept"], cta: "Choose Pro", note: "", pop: true, tint: "" },
+  { name: "Group", price: "Custom", per: "", for: "For multiple properties or larger guest volumes.", guests: "10,000+ guests", feat: ["Everything in Pro|For more than 10,000 guests", "Unified Enquiry Inbox Across Properties|Every property's inbox connected and set up with you", "Multi-Property Free Hotel Pages & Instant Offers|A page and priced offers for each property", "Multi-Location Event Radar|Events matched to every property's address", "Repeat-Guest Emails + Dedicated Onboarding|We set it up with you and stay on call"], cta: "Talk to sales", note: "", pop: false, tint: "" },
 ];
 
 export function Pricing() {
@@ -370,7 +370,7 @@ export function Pricing() {
   // Paid plans go straight to checkout: through Billing if signed in, after signup if not.
   const planHref = (name: string) => {
     if (name === "Group") return "/contact";
-    if (name === "Free trial") return user ? "/dashboard" : "/signup";
+    if (name === "Free pilot") return user ? "/dashboard" : "/signup";
     const id = name === "Pro" ? "pro" : "essential";
     return user ? `/billing?start=${id}` : `/signup?plan=${id}`;
   };
@@ -379,7 +379,7 @@ export function Pricing() {
       <div style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: "center", textAlign: "center" }}>
         <span className="badge" style={{ alignSelf: "center" }}>Pricing<span className="dot">→</span></span>
         <h2 className="h2">Less than one OTA booking a month</h2>
-        <p className="lead" style={{ maxWidth: 560 }}>Start with a 30-day free trial, then pick a plan by the size of your guest list. No setup fee, no commission, cancel anytime.</p>
+        <p className="lead" style={{ maxWidth: 560 }}>Start with a 30-day free pilot, then pick a plan by the size of your guest list. No setup fee, no commission, cancel anytime.</p>
         <span className="pill" style={{ alignSelf: "center", background: "#fff", fontSize: 13 }}>Tip: point at or tap any feature to see what it does</span>
       </div>
       <div className="grid-4 pricing-grid">
@@ -390,7 +390,7 @@ export function Pricing() {
             <span className="muted" style={{ fontSize: 15, minHeight: 42 }}>{p.for}</span>
             <span style={{ alignSelf: "flex-start", fontSize: 14, fontWeight: 500, background: p.pop ? "#fff" : p.tint || "var(--mint)", borderRadius: 12, padding: "7px 11px" }}>{p.guests}</span>
             <FeatureList items={p.feat} pop={p.pop} />
-            <Link href={planHref(p.name)} className={p.pop ? "btn" : "btn btn-o"} style={{ marginTop: "auto" }}>{p.cta}</Link>
+            <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 8 }}><Link href={planHref(p.name)} className={p.pop ? "btn" : "btn btn-o"}>{p.cta}</Link><span className="muted" style={{ fontSize: 13, textAlign: "center", minHeight: 18 }}>{p.note}</span></div>
           </div>
         ))}
       </div>

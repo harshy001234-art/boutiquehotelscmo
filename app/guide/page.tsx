@@ -32,7 +32,7 @@ const SECTIONS: Section[] = [
   { id: "automations", title: "Inbox automations", href: "/inbox",
     what: "Optional helpers at the bottom of the Inbox page. Each one is off until you switch it on.",
     steps: ["Instant reply: new guests get a short reply from your address within the hour. It never promises a room, and you still answer them yourself.", "Follow-up: one friendly nudge when a guest goes quiet after your quote. Once per guest.", "Morning briefing: an email at the time you choose listing guests still waiting. Only sent on days someone is.", "Monthly results: on the 1st, last month's enquiries, bookings, reply time and reasons enquiries were lost."],
-    tip: "Instant replies, follow-ups and the monthly report are part of Pro. The trial lets you try them." },
+    tip: "Instant replies, follow-ups, the morning briefing and the monthly report are part of Pro. The 30-day trial includes everything." },
   { id: "proposals", title: "Proposals", href: "/inbox",
     what: "A priced offer the guest opens in their browser and accepts with one click.",
     steps: ["In an open enquiry, press Create proposal. Guest name, dates and rooms are filled in from their email.", "Choose the rooms, nights and price per night, and write a short message.", "Set how long the offer is held, then send it. The guest gets a link to a page with an Accept button.", "When the guest accepts, the enquiry moves to Confirmed, the stay is added and you get an email."],

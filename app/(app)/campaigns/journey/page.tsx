@@ -61,7 +61,7 @@ export default function JourneyPage() {
       {guard}
       <PageHeader kicker="Emails" title="Automatic guest emails" status="Three emails that go out by themselves around every stay."><CampaignTabs /></PageHeader>
 
-      {(plan === "essential" || plan === "expired") && <Notice tone="info" action={{ href: "/billing", label: "Upgrade to Pro" }}>Automatic guest emails are part of Pro. You can set them up now.</Notice>}
+      {plan === "expired" && <Notice tone="info" action={{ href: "/billing", label: "Choose a plan" }}>Your trial has ended. Choose a plan to keep these emails going.</Notice>}
       <section style={{ display: "grid", gap: 12 }}>
         {STEPS.map((id) => {
           const st = j[id], info = STEP_INFO[id];

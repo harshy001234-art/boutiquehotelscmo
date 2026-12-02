@@ -10,6 +10,7 @@ import { safeRead } from "./staysServer";
 import { unstable_cache, revalidateTag } from "next/cache";
 import { pubDb } from "./sqlDb";
 import { publishedListingsStrict } from "./staysServer";
+import { planOf } from "./planServer";
 import tzlookup from "@photostructure/tz-lookup";
 import { COUNTRIES, countryName, isUS, parseCountry, slugify, type Listing } from "./stays";
 
@@ -18,8 +19,8 @@ export type StayEvent = {
   id: string; slug: string; name: string; date: string; time?: string; at: number;
   venue: string; venueAddress?: string; city: string; state: string; country?: string; lat: number; lng: number;
   segment: string; genre?: string; ticketUrl: string; priceMin?: number | null; source?: string;
-  /** Hotels within reach, nearest first. */
-  hotels: { slug: string; miles: number }[];
+  /** Hotels within reach: hotels on an active plan (trial, Essential, Pro) first, then nearest first. */
+  hotels: { slug: string; miles: number; featured?: boolean }[];
   updatedAt: number;
 };
 type Geo = { lat: number; lng: number; key?: string; at?: number; city?: string; state?: string; country?: string };
@@ -241,6 +242,9 @@ export async function runEventRadar(force = false) {
   const listings = await publishedListingsStrict();
   const hotels: (Geo & { slug: string; city: string; state: string; country: string })[] = [];
   for (const l of listings) { const g = await geoFor(l).catch(() => null); if (g) hotels.push({ ...g, slug: l.slug, city: l.town, state: l.state, country: l.country || "US" }); }
+  // Hotels on an active plan get the top spot on their nearby event pages.
+  const featured = new Set<string>();
+  for (const l of listings) { const p = await planOf(l.uid).catch(() => "expired"); if (p !== "expired") featured.add(l.slug); }
   if (!hotels.length) { // nothing published: clear old event pages; no lock, so it runs again as soon as a hotel publishes
     const all = await d.collection("events").select().get();
     for (let i = 0; i < all.docs.length; i += 400) { const b = d.batch(); all.docs.slice(i, i + 400).forEach((x) => b.delete(x.ref)); await b.commit(); }
@@ -277,12 +281,12 @@ export async function runEventRadar(force = false) {
   let batch = d.batch(), inBatch = 0, n = 0;
   const all: StayEvent[] = [];
   for (const [slug, e] of sorted) {
-    const near = [...e.near].sort((a, b) => a[1] - b[1]).filter(([s]) => (perHotel.get(s) || 0) < 300).slice(0, MAX_HOTELS_PER_EVENT);
+    const near = [...e.near].sort((a, b) => Number(featured.has(b[0])) - Number(featured.has(a[0])) || a[1] - b[1]).filter(([s]) => (perHotel.get(s) || 0) < 300).slice(0, MAX_HOTELS_PER_EVENT);
     if (!near.length) continue;
     near.forEach(([s]) => perHotel.set(s, (perHotel.get(s) || 0) + 1));
     const doc: StayEvent = { id: e.id, slug, name: e.name, date: e.date, time: e.time, at: e.at, venue: e.venue, venueAddress: e.venueAddress, city: e.city, state: e.state, country: e.country || "US",
       lat: e.lat!, lng: e.lng!, segment: e.segment, genre: e.genre, ticketUrl: e.ticketUrl, priceMin: e.priceMin ?? null, source: e.source,
-      hotels: near.map(([s, mi]) => ({ slug: s, miles: mi })), updatedAt: Date.now() };
+      hotels: near.map(([s, mi]) => ({ slug: s, miles: mi, ...(featured.has(s) ? { featured: true } : {}) })), updatedAt: Date.now() };
     batch.set(d.collection("events").doc(slug), JSON.parse(JSON.stringify(doc)));
     all.push(doc);
     n++;

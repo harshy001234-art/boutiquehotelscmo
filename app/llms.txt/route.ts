@@ -9,7 +9,7 @@ export async function GET() {
   const posts = await publishedPosts().catch(() => []);
   const text = `# boutiquehotelscmo
 
-> Software that helps US boutique hotels, inns and B&Bs win more direct bookings. It finds guest enquiries in the hotel's inbox that never got a reply, drafts replies in the hotel's voice, sends proposals guests accept in one click, emails past guests, and writes review replies. Free 3-day trial; Essential $39/month; Pro $89/month.
+> Software that helps US boutique hotels, inns and B&Bs win more direct bookings. It finds guest enquiries in the hotel's inbox that never got a reply, drafts replies in the hotel's voice, sends proposals guests accept in one click, emails past guests, and writes review replies. Free 30-day pilot; Essential $39/month; Pro $89/month.
 
 ## What it does
 - Revenue Recovery Inbox: connects Gmail, Google Workspace, Outlook or Microsoft 365 (read-only), lists every booking enquiry with its estimated value, and drafts replies sent from the hotel's own address.
@@ -20,9 +20,9 @@ export async function GET() {
 - Stays: a free hotel page that travelers find on Google; enquiries go to the hotel's inbox, with no booking commission.
 
 ## Plans
-- Free trial: 30 days, up to 200 guests and 100 emails every 12 hours, 5 open enquiries, 3 replies, 1 proposal.
-- Essential ($39/month): Inbox recovery, campaigns to 1,000 guests, review replies and results.
-- Pro ($89/month): everything in Essential for 10,000 guests, plus instant replies, follow-ups, proposals, automatic guest emails, morning briefing and monthly report.
+- Free pilot: 30 days, every feature with no usage limits, up to 200 guests. No card needed.
+- Essential ($39/month): enquiry inbox, instant online offers, free hotel page, Event Radar with the top spot on nearby event pages, and repeat-guest emails, for 1,000 guests.
+- Pro ($89/month): everything in Essential for 10,000 guests, plus instant replies and follow-ups, reminders for accepted offers not yet booked, peak demand alerts in a morning briefing, and a monthly direct vs. OTA report.
 - Group: custom pricing for several hotels.
 - The hotel page on Stays is free on every plan.
 

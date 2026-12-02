@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { PLAN_INFO, timeLeft, useBilling, type ClientBilling } from "@/lib/useBilling";
 
 const plans = [
-  { id: "essential" as const, for: "For inns and B&Bs getting organized", feat: ["Email campaigns to 1,000 guests", "Every enquiry in your Inbox, replies from your address", "Review replies and results"] },
-  { id: "pro" as const, for: "One direct booking a month pays for it", feat: ["Everything in Essential, for 10,000 guests", "Instant replies, follow-ups and proposals", "Automatic guest emails and a monthly report"] },
+  { id: "essential" as const, for: "For boutique hotels, inns and B&Bs getting organized direct", feat: ["Enquiry inbox and instant offers, for 1,000 guests", "Event Radar, with your hotel first on nearby event pages", "Repeat-guest emails and holiday campaigns"] },
+  { id: "pro" as const, for: "One direct booking a month pays for it", feat: ["Everything in Essential, for 10,000 guests", "Instant replies and follow-ups", "Peak demand alerts and a monthly direct vs. OTA report"] },
 ];
 
 /** Hotel profile → Billing: current plan, choose a plan, manage the subscription. */

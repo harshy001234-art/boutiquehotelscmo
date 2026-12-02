@@ -39,7 +39,9 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const day = fmtDay(e.date);
   const venue = noCity(e.venue, e.city), evName = noCity(e.name, e.city);
   const more = (await upcomingEvents()).filter((x) => x.slug !== e.slug && x.at > Date.now() && x.hotels.some((h) => hotels.some((y) => y.slug === h.slug))).slice(0, 6);
-  const nearest = hotels[0];
+  const top = hotels[0]; // featured hotels lead, then nearest
+  const nearest = [...hotels].sort((a, b) => a.miles - b.miles)[0];
+  const anyFeatured = hotels.some((h) => h.featured);
   const team = homeTeam(e);
   const teamPage = team ? (await eventHubs().catch(() => ({ teams: [] as { slug: string; name: string }[] }))).teams.find((t) => t.name === team) : undefined;
   const checkIn = new Date(`${e.date}T12:00:00Z`), checkOut = new Date(checkIn.getTime() + 864e5);
@@ -80,7 +82,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         <nav aria-label="Breadcrumb" className="hx-crumbs"><Link href="/stays">Stays</Link><span>/</span><Link href="/stays/events">Events</Link><span>/</span>{e.state && (!e.country || e.country === "US") && <><Link href={`/stays/${stateSlug(e.state)}`}>{stateName(e.state)}</Link><span>/</span></>}<span aria-current="page">{evName}</span></nav>
       </div>
 
-      <header className={nearest.l.photos[0] ? "container ex-hero has-pic" : "container ex-hero"}>
+      <header className={top.l.photos[0] ? "container ex-hero has-pic" : "container ex-hero"}>
         <div className="ex-head">
           <span className="ex-kick"><i style={{ background: c }} />{e.genre && e.genre.toLowerCase() !== e.segment.toLowerCase() ? e.genre : e.segment} · {fmtDay(e.date)}{e.time ? `, ${fmtTime(e.time)}` : ""}</span>
           <h1>{evName}</h1>
@@ -89,21 +91,21 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             <p className="ex-lead">{hotels.length === 1 ? "One independent hotel" : `${hotels.length} independent hotels`} near {venue}. The closest, <Link href={`/stays/hotel/${nearest.slug}`}>{nearest.l.name}</Link>, is {dist(nearest.miles, e.country)} away, {howFar(nearest.miles)}.</p>
           )}
           <div className="ex-ctas">
-            {!past && <a className="ex-btn" href={`/go/${nearest.slug}?from=event&e=${e.slug}&in=${inISO}&out=${outISO}`} target="_blank" rel="noopener nofollow">Book {nearest.l.name}</a>}
+            {!past && <a className="ex-btn" href={`/go/${top.slug}?from=event&e=${e.slug}&in=${inISO}&out=${outISO}`} target="_blank" rel="noopener nofollow">Book {top.l.name}</a>}
             {e.ticketUrl && <a className="ex-btn ghost" href={e.ticketUrl} target="_blank" rel="noopener nofollow">{e.source === "espn" ? "Game details" : "Tickets"} ↗</a>}
           </div>
         </div>
-        {nearest.l.photos[0] && (
-          <Link href={`/stays/hotel/${nearest.slug}`} className="ex-pic">
+        {top.l.photos[0] && (
+          <Link href={`/stays/hotel/${top.slug}`} className="ex-pic">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photoUrl(nearest.slug, nearest.l.photos[0])} alt={nearest.l.photos[0].alt || nearest.l.name} fetchPriority="high" />
-            <span><b>{nearest.l.name}</b>{distShort(nearest.miles, e.country)} from {venue}{nearest.l.priceFrom ? ` · from ${money(nearest.l.priceFrom)}` : ""}</span>
+            <img src={photoUrl(top.slug, top.l.photos[0])} alt={top.l.photos[0].alt || top.l.name} fetchPriority="high" />
+            <span><b>{top.l.name}</b>{distShort(top.miles, e.country)} from {venue}{top.l.priceFrom ? ` · from ${money(top.l.priceFrom)}` : ""}</span>
           </Link>
         )}
       </header>
 
       <section className="container ex-sec">
-        <div className="ex-sec-h"><h2>Hotels near {venue}</h2><span>Nearest first</span></div>
+        <div className="ex-sec-h"><h2>Hotels near {venue}</h2><span>{anyFeatured ? "Featured first, then nearest" : "Nearest first"}</span></div>
         <div className="ex-hotels">
           {hotels.map((h, i) => {
             const cover = h.l.photos[0];
@@ -112,7 +114,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                 <Link href={`/stays/hotel/${h.slug}`} className="ex-img">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {cover && <img src={photoUrl(h.slug, cover)} alt={cover.alt || h.l.name} loading={i ? "lazy" : "eager"} />}
-                  {i === 0 && <span className="ex-badge">Closest</span>}
+                  {h.featured ? <span className="ex-badge">Featured</span> : h.slug === nearest.slug ? <span className="ex-badge">Closest</span> : null}
                 </Link>
                 <div className="ex-body">
                   <div className="ex-row"><Link href={`/stays/hotel/${h.slug}`} className="ex-name">{h.l.name}</Link>{h.l.priceFrom ? <span className="ex-from"><small>from</small> {money(h.l.priceFrom)}</span> : null}</div>
@@ -145,8 +147,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
       </section>
 
       {!past && <div className="hx-bar ex-bar">
-        <div><b>{nearest.l.name}</b><small>{distShort(nearest.miles, e.country)} from {venue}{nearest.l.priceFrom ? ` · from ${money(nearest.l.priceFrom)}` : ""}</small></div>
-        <a href={`/go/${nearest.slug}?from=event&e=${e.slug}&in=${inISO}&out=${outISO}`} target="_blank" rel="noopener nofollow">Book now</a>
+        <div><b>{top.l.name}</b><small>{distShort(top.miles, e.country)} from {venue}{top.l.priceFrom ? ` · from ${money(top.l.priceFrom)}` : ""}</small></div>
+        <a href={`/go/${top.slug}?from=event&e=${e.slug}&in=${inISO}&out=${outISO}`} target="_blank" rel="noopener nofollow">Book now</a>
       </div>}
 
       {more.length > 0 && <section className="container ex-sec">

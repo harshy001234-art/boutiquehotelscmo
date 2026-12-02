@@ -11,8 +11,9 @@ export type Access = {
 };
 const ALL = Number.POSITIVE_INFINITY;
 export const ACCESS: Record<PlanKey, Access> = {
-  trial: { inboxVisible: 5, inboxSends: 3, autoReplies: true, proposals: 1, journeyEmails: 3, briefing: true, monthly: false },
-  essential: { inboxVisible: ALL, inboxSends: ALL, autoReplies: false, proposals: 0, journeyEmails: 0, briefing: false, monthly: false },
+  // The 30-day trial has every feature with no allowances; only the guest list is capped (200).
+  trial: { inboxVisible: ALL, inboxSends: ALL, autoReplies: true, proposals: ALL, journeyEmails: ALL, briefing: true, monthly: true },
+  essential: { inboxVisible: ALL, inboxSends: ALL, autoReplies: false, proposals: ALL, journeyEmails: ALL, briefing: false, monthly: false },
   pro: { inboxVisible: ALL, inboxSends: ALL, autoReplies: true, proposals: ALL, journeyEmails: ALL, briefing: true, monthly: true },
   expired: { inboxVisible: 5, inboxSends: 0, autoReplies: false, proposals: 0, journeyEmails: 0, briefing: false, monthly: false },
 };

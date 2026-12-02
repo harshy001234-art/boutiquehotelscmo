@@ -19,6 +19,17 @@ import { accessFor } from "../plan";
 import type { HotelKB } from "../profile";
 import { adminDocs, inboxCreds, scanInbox, sendFromHotel, sendToGuest } from "./server";
 import { dueSteps, fillStep, mergeJourney, type Stay, type StepId } from "../journey";
+import { upcomingEvents } from "../eventsServer";
+
+type Peak = { name: string; date: string; venue: string; miles: number | null };
+/** Big nights near the hotel in the next 14 days (Event Radar), for the Pro morning briefing. */
+async function peaksNear(uid: string): Promise<Peak[]> {
+  const slug = ((await adminDocs().collection("hotels").doc(uid).collection("meta").doc("listing").get()).data() as { slug?: string } | undefined)?.slug;
+  if (!slug) return [];
+  const soon = Date.now() + 14 * 864e5;
+  return (await upcomingEvents()).filter((e) => e.at > Date.now() && e.at < soon && e.hotels.some((h) => h.slug === slug))
+    .slice(0, 5).map((e) => ({ name: e.name, date: e.date, venue: e.venue, miles: e.hotels.find((h) => h.slug === slug)?.miles ?? null }));
+}
 
 export type Automation = {
   briefing?: boolean;
@@ -57,7 +68,9 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&
 const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 const ago = (t: number) => { const h = (Date.now() - t) / 36e5; return h < 48 ? `${Math.max(1, Math.round(h))}h` : `${Math.round(h / 24)} days`; };
 
-function briefingHtml(hotel: string, waiting: Lead[], autoSent: { ack: number; follow: number }, site: string) {
+function briefingHtml(hotel: string, waiting: Lead[], autoSent: { ack: number; follow: number }, site: string, peaks: Peak[] = []) {
+  const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  const peakHtml = peaks.length ? `<p style="font-size:14px;color:#22383a;margin:22px 0 6px;font-weight:600">Busy nights coming up near you</p>${peaks.map((e) => `<div style="font-size:14px;color:#5c7070;padding:5px 0;border-top:1px solid #f0eee8"><b style="color:#001f1f;font-weight:600">${esc(day(e.date))}</b> · ${esc(e.name)} · ${esc(e.venue)}${e.miles != null ? ` · ${e.miles} mi` : ""}</div>`).join("")}<p style="font-size:13px;color:#5c7070;margin:8px 0 0">Demand rises on these dates. A good time to check your rates and send an offer.</p>` : "";
   const unanswered = waiting.filter(needsReply), follow = waiting.filter((l) => l.state === "follow-up");
   const value = waiting.filter((l) => l.stage !== "confirmed" && l.stage !== "lost").reduce((t, l) => t + (l.value || 0), 0);
   const rows = waiting.slice(0, 8).map((l) => `<tr><td style="padding:12px 0;border-top:1px solid #f0eee8"><b style="font-weight:600;color:#001f1f">${esc(l.guestName)}</b><br><span style="color:#5c7070;font-size:13px">${TYPE_LABEL[l.type]} · ${l.state === "follow-up" ? `quote quiet for ${ago(l.lastOutAt || l.lastInAt)}` : `waiting ${ago(l.lastInAt)}`}${l.rooms ? ` · ${l.rooms} room${l.rooms === 1 ? "" : "s"}` : ""}${l.arrival ? ` · ${l.arrival}` : ""}</span></td><td style="padding:12px 0;border-top:1px solid #f0eee8;text-align:right;font-weight:600;color:#001f1f;white-space:nowrap">${l.value ? money(l.value) : ""}</td></tr>`).join("");
@@ -65,11 +78,11 @@ function briefingHtml(hotel: string, waiting: Lead[], autoSent: { ack: number; f
   return `<!DOCTYPE html><html><body style="margin:0;background:#f7f6f2"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f6f2;padding:28px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:20px;padding:32px;font-family:Helvetica,Arial,sans-serif;color:#22383a">
 <tr><td style="font-size:13px;color:#5c7070">Morning briefing · ${esc(hotel)}</td></tr>
-<tr><td style="padding-top:10px;font-size:26px;font-weight:500;color:#001f1f;line-height:1.2">${waiting.length} guest${waiting.length === 1 ? " is" : "s are"} waiting on you${value ? `, about ${money(value)} in bookings` : ""}</td></tr>
-<tr><td style="padding-top:8px;font-size:15px;color:#5c7070">${unanswered.length} unanswered · ${follow.length} quote${follow.length === 1 ? "" : "s"} to follow up. Replies are drafted and ready.</td></tr>
-<tr><td style="padding-top:14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px">${rows}</table>${auto}</td></tr>
+${waiting.length ? `<tr><td style="padding-top:10px;font-size:26px;font-weight:500;color:#001f1f;line-height:1.2">${waiting.length} guest${waiting.length === 1 ? " is" : "s are"} waiting on you${value ? `, about ${money(value)} in bookings` : ""}</td></tr>
+<tr><td style="padding-top:8px;font-size:15px;color:#5c7070">${unanswered.length} unanswered · ${follow.length} quote${follow.length === 1 ? "" : "s"} to follow up. Replies are drafted and ready.</td></tr>` : `<tr><td style="padding-top:10px;font-size:26px;font-weight:500;color:#001f1f;line-height:1.2">No one is waiting. ${peaks.length} busy night${peaks.length === 1 ? "" : "s"} coming up near you.</td></tr>`}
+<tr><td style="padding-top:14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px">${rows}</table>${auto}${peakHtml}</td></tr>
 <tr><td style="padding-top:22px"><a href="${site}/inbox" style="display:inline-block;background:#001f1f;color:#fff;text-decoration:none;padding:13px 22px;border-radius:999px;font-weight:600">Open your inbox</a></td></tr>
-<tr><td style="padding-top:24px;font-size:12px;color:#8a9a99">You get this when guests are waiting. Turn it off in Inbox → Automations.</td></tr>
+<tr><td style="padding-top:24px;font-size:12px;color:#8a9a99">You get this when guests are waiting or a busy night is near. Turn it off in Inbox → Automations.</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
@@ -81,7 +94,7 @@ function reportHtml(hotel: string, label: string, r: ReturnType<typeof results>,
 <tr><td style="font-size:13px;color:#5c7070">Monthly results · ${esc(hotel)}</td></tr>
 <tr><td style="padding-top:10px;font-size:26px;font-weight:500;color:#001f1f;line-height:1.2">${esc(label)}: ${usd(r.bookedValue)} booked from your inbox</td></tr>
 <tr><td style="padding-top:16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${tile(String(r.enquiries), "Enquiries")}${tile(`${r.confirmed} (${pct(r.conversion)})`, "Confirmed")}</tr><tr>${tile(usd(r.recoveredValue), "Recovered after a late reply or follow-up")}${tile(fmtHours(r.medianReplyHours), "Typical reply time")}</tr></table></td></tr>
-<tr><td>${reasons}${r.open ? `<p style="font-size:14px;color:#5c7070;margin-top:16px">${r.open} enquiries are still open${r.openValue ? `, about ${usd(r.openValue)}` : ""}.</p>` : ""}</td></tr>
+<tr><td>${r.bookedValue ? `<div style="margin-top:16px;background:#eef8ee;border-radius:14px;padding:14px 16px;font-size:14px;color:#22383a"><b style="font-weight:600">Direct vs. OTA:</b> ${usd(r.bookedValue)} booked direct. Through a booking site at a typical 18% commission, about ${usd(Math.round(r.bookedValue * 0.18))} of that would have gone in fees.</div>` : ""}${reasons}${r.open ? `<p style="font-size:14px;color:#5c7070;margin-top:16px">${r.open} enquiries are still open${r.openValue ? `, about ${usd(r.openValue)}` : ""}.</p>` : ""}</td></tr>
 <tr><td style="padding-top:20px"><a href="${site}/inbox" style="display:inline-block;background:#001f1f;color:#fff;text-decoration:none;padding:13px 22px;border-radius:999px;font-weight:600">See full results</a></td></tr>
 <tr><td style="padding-top:22px;font-size:12px;color:#8a9a99">Values are estimates from each enquiry or the amount you set. Turn this email off in Inbox → Automations.</td></tr>
 </table></td></tr></table></body></html>`;
@@ -151,9 +164,11 @@ export async function runForHotel(uid: string, site: string) {
       const fresh = (await hotelRef.collection("leads").get()).docs.map((d) => d.data() as Lead).filter((l) => !l.ignored && isWaiting(l));
       const dayAgo = now - 864e5;
       const sent = { ack: leads.filter((l) => (l.ackSentAt || 0) > dayAgo).length + acks, follow: leads.filter((l) => (l.followUpSentAt || 0) > dayAgo).length + follows };
-      if (fresh.length) {
+      const peaks = await peaksNear(uid).catch(() => [] as Peak[]);
+      if (fresh.length || peaks.length) {
         fresh.sort((x, y) => (y.value || 0) - (x.value || 0));
-        try { await brevoSend(a.briefingTo, `${fresh.length} guest${fresh.length === 1 ? "" : "s"} waiting on ${profile.name || "you"}`, briefingHtml(profile.name || "Your hotel", fresh, sent, site)); log.push("briefing sent"); }
+        const subject = fresh.length ? `${fresh.length} guest${fresh.length === 1 ? "" : "s"} waiting on ${profile.name || "you"}` : `Busy nights near ${profile.name || "you"}: ${peaks[0].name}`;
+        try { await brevoSend(a.briefingTo, subject, briefingHtml(profile.name || "Your hotel", fresh, sent, site, peaks)); log.push("briefing sent"); }
         catch (e) { log.push(`briefing: ${(e as Error).message}`); }
       }
       await hotelRef.collection("meta").doc("inbox").set({ lastBriefingDate: date }, { merge: true });
