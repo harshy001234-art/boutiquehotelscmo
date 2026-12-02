@@ -51,7 +51,14 @@ function MotionCard({ children, index, reduced }: { children: React.ReactNode; i
       initial={reduced ? false : "hidden"}
       whileInView={reduced ? undefined : "visible"}
       viewport={{ once: true, amount: 0.18, margin: "0px 0px -10% 0px" }}
-      style={{ willChange: reduced ? undefined : "transform, opacity" }}
+      style={{
+        // The stack is intentionally sticky; Motion still owns the entrance transform.
+        // Keeping the two effects on separate properties avoids layout work while scrolling.
+        position: "sticky",
+        top: "clamp(84px, 10vh, 112px)",
+        zIndex: index + 1,
+        willChange: reduced ? undefined : "transform, opacity",
+      }}
     >
       {children}
     </motion.div>
@@ -116,9 +123,9 @@ export function Platform() {
         ))}
       </div>
 
-      {show("back") && <MotionCard index={0} reduced={reduceMotion}><article ref={mailCard} className="sh lift anim-layer" style={{ background: "var(--mint)", borderRadius: 29, padding: "32px 32px 0", display: "flex", flexDirection: "column", gap: 22, overflow: "hidden" }}>
+      {show("back") && <MotionCard index={0} reduced={reduceMotion}><article ref={mailCard} className="sh lift anim-layer platform-card-shell" style={{ background: "var(--mint)", borderRadius: 29, padding: "24px 24px 0", display: "flex", flexDirection: "column", gap: 18, overflow: "hidden" }}>
         <CardHead title="Email campaigns" desc="Pick a design. We write it in your voice." href="/signup" ink="#003d3d" deep="#bdebf0" icon={ico("M3 5h18v14H3zM3 7l9 6 9-6", "#003d3d")} />
-        <div className="sh grid-2" style={{ background: "#fff", borderRadius: "22px 22px 0 0", padding: 24, gridTemplateColumns: "minmax(0,1fr) minmax(0,1.15fr)", gap: 24 }}>
+        <div className="sh grid-2 platform-mail-body" style={{ background: "#fff", borderRadius: "20px 20px 0 0", padding: 20, gridTemplateColumns: "minmax(0,1fr) minmax(0,1.15fr)", gap: 20 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}><span className="label">Pick a subject line</span><span className="pill" style={{ background: "var(--lav)", color: "var(--iris)" }}>Warm and intimate</span></span>
             {sampleLetters.map((l, i) => (

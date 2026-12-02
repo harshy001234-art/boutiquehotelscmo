@@ -36,7 +36,7 @@ function useLoop(ref: React.RefObject<HTMLElement | null>, count: number, ms: nu
   return { i: reduced ? count - 1 : i, on };
 }
 
-const shell = (bg: string): React.CSSProperties => ({ background: bg, borderRadius: 29, padding: "28px 28px 0", display: "flex", flexDirection: "column", gap: 20, overflow: "hidden" });
+const shell = (bg: string): React.CSSProperties => ({ background: bg, borderRadius: 24, padding: "22px 22px 0", display: "flex", flexDirection: "column", gap: 16, overflow: "hidden" });
 const T = "background-color .45s ease, color .45s ease, opacity .45s ease, transform .45s cubic-bezier(.2,.8,.2,1)";
 
 /** Fixed-width status pill so labels can change without the row jumping. */
