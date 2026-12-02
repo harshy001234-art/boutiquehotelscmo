@@ -7,6 +7,7 @@
 import { createHash, randomInt, timingSafeEqual } from "crypto";
 import { adminAuth, adminDb } from "./firebaseAdmin";
 import { firebaseConfig } from "./firebaseConfig";
+import { isDisposable } from "./emailHints";
 
 export class OtpError extends Error { constructor(msg: string, public status = 400) { super(msg); } }
 
@@ -64,6 +65,7 @@ export async function sendOtp(user: { uid: string; email: string; name: string }
   const db = adminDb();
   if (!db || !otpEnabled()) throw new OtpError("Email codes aren't switched on yet.", 503);
   if (!user.email) throw new OtpError("Your account has no email address.");
+  if (isDisposable(user.email)) throw new OtpError("Please use your hotel or personal email. Temporary inboxes can't start a free trial.", 400);
   const ref = db.collection("otp").doc(user.uid);
   const snap = await ref.get();
   const prev = snap.exists ? (snap.data() as { sentAt?: number; sends?: number[] }) : {};

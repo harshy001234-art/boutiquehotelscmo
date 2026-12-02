@@ -29,7 +29,7 @@ function Step({ state, title, detail, children }: { state: State; title: React.R
 /** First screen after sign-up, one line after another: website read, page live, events found (in the background), then two optional steps. */
 export default function Welcome() {
   const router = useRouter();
-  const { user, needsVerification } = useAuth();
+  const { user } = useAuth();
   const { profile } = useProfile(user?.uid);
   const ui = useUiFlags(user?.uid);
   const { value: inboxMeta } = useHotelDoc<{ email?: string }>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
@@ -45,8 +45,6 @@ export default function Welcome() {
   // Still building, or the build hasn't started reporting yet. Never wait more than three minutes.
   const reading = secs < 180 && (!d || d.building || (!d.published && !d.buildError && secs < 25));
   const live = !!d?.published;
-  // Built and ready, waiting only for the email to be confirmed (new password accounts).
-  const waitsForEmail = !live && needsVerification && !!d && !d.building && !d.buildError && !(d.problems || []).length && !!d.slug;
   const events = d?.events || [];
   const looking = live && !events.length && secs < 300;
   const ready = live || noSite || (d && !reading);
@@ -73,8 +71,7 @@ export default function Welcome() {
           <Step state="warn" title="Add your website" detail={<>We build your page from it. <Link href="/dashboard">Add it on your dashboard →</Link></>} />
         ) : <>
           {reading ? null : <Step state={d?.photos || live ? "done" : "warn"} title={`Read ${site || "your website"}`} detail={d ? `${d.photos} photo${d.photos === 1 ? "" : "s"} and your description` : undefined} />}
-          {!reading && waitsForEmail && <Step state="now" title="Your hotel page is ready" detail="It goes live as soon as you confirm your email. Use the 6-digit code we sent you (Confirm email, at the top)." />}
-          {!reading && !waitsForEmail && <Step state={live ? "done" : "warn"} title={live ? "Your hotel page is live" : "Your page needs one more thing"}
+          {!reading && <Step state={live ? "done" : "warn"} title={live ? "Your hotel page is live" : "Your page needs one more thing"}
             detail={live ? <Link href={`/stays/hotel/${d!.slug}`} target="_blank" className="wl-link">View your page ↗</Link> : <>{d?.buildError || !d?.photos ? `We couldn't read everything from ${site || "your website"} (some large hotel sites block it). ` : ""}{d?.problems.length ? d.problems.join(" ") : "Add a few photos and a short description, then publish."} <Link href="/hotel-page">Finish on Hotel page →</Link></>} />}
           {live && <Step state={events.length ? "done" : looking ? "now" : "skip"} title={events.length ? `${d?.eventsCount || events.length} events near you, each with a page` : looking ? "Finding concerts, games and shows near you…" : "No big events nearby right now"}
             detail={events.length ? <>First up: <b style={{ fontWeight: 600 }}>{events[0].name}</b>, {day(events[0].date)} at {events[0].venue}{events[0].miles != null ? ` (${distShort(events[0].miles, events[0].country)})` : ""}.</>

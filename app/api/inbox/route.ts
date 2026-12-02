@@ -10,14 +10,13 @@ import { aiEnabled, aiProposalIntro, aiReply } from "@/lib/inbox/aiServer";
 export const runtime = "nodejs";
 export const maxDuration = 120;
 
-async function uidFrom(idToken?: string, action?: string) {
+async function uidFrom(idToken?: string) {
   const auth = adminAuth();
   if (!auth) throw new InboxError("Inbox connection isn't switched on yet.", 503);
   if (!idToken) throw new InboxError("Please log in again.", 401);
   try {
     const t = await auth.verifyIdToken(idToken);
-    // Unconfirmed password accounts can connect and read their inbox; sending waits for a confirmed email.
-    if (t.email_verified === false && t.firebase?.sign_in_provider === "password" && action === "send") throw new InboxError("Confirm your email to send replies. We sent you a 6-digit code.", 403);
+    if (t.email_verified === false && t.firebase?.sign_in_provider === "password") throw new InboxError("Confirm your email first.", 403);
     return t.uid;
   } catch (e) { if (e instanceof InboxError) throw e; throw new InboxError("Your session has expired. Please log in again.", 401); }
 }
@@ -27,7 +26,7 @@ export async function POST(req: Request) {
   try {
     const b = (await req.json().catch(() => ({}))) as Record<string, unknown> & { action?: string; idToken?: string };
     if (b.action === "providers") return NextResponse.json({ outlook: msEnabled(), google: gEnabled(), ai: aiEnabled() });
-    const uid = await uidFrom(b.idToken, b.action);
+    const uid = await uidFrom(b.idToken);
     switch (b.action) {
       case "connect": return NextResponse.json(await connectInbox(uid, b as never));
       case "markReplied": await markReplied(uid, String(b.leadId || "")); return NextResponse.json({ ok: true });

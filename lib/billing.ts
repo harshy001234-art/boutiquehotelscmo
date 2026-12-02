@@ -48,14 +48,13 @@ export function dodo(): DodoPayments {
 export class BillingError extends Error { constructor(msg: string, public status = 400) { super(msg); } }
 
 /** Firebase user from an ID token (uid, email, and when the account was created). */
-/** `verified: false` lets a new account read its plan before confirming its email; paying still needs a confirmed email. */
-export async function verifyFirebaseUser(idToken?: string, opts: { verified?: boolean } = {}) {
+export async function verifyFirebaseUser(idToken?: string) {
   if (!idToken) throw new BillingError("Please log in again.", 401);
   const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${firebaseConfig.apiKey}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idToken }) });
   const d = (await r.json().catch(() => ({}))) as { users?: { localId: string; email?: string; emailVerified?: boolean; displayName?: string; createdAt?: string }[] };
   const u = d.users?.[0];
   if (!r.ok || !u?.localId) throw new BillingError("Your session has expired. Please log in again.", 401);
-  if (u.emailVerified === false && opts.verified !== false) throw new BillingError("Please confirm your email address first. We sent you a 6-digit code.", 403);
+  if (u.emailVerified === false) throw new BillingError("Please confirm your email address first. We sent you a 6-digit code.", 403);
   return { uid: u.localId, email: (u.email || "").toLowerCase(), name: u.displayName || "", createdAt: Number(u.createdAt || Date.now()) };
 }
 

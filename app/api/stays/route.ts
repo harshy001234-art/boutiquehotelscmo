@@ -15,14 +15,14 @@ import { eventsForHotel, runEventRadar } from "@/lib/eventsServer";
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-/** New password accounts can build and edit their page before confirming their email; it goes live once they confirm. */
-async function who(idToken?: string) {
+async function uidFrom(idToken?: string) {
   const auth = adminAuth();
   if (!auth) throw new InboxError("Hotel pages aren't switched on yet.", 503);
   try {
     const t = await auth.verifyIdToken(idToken || "");
-    return { uid: t.uid, confirmed: !(t.email_verified === false && t.firebase?.sign_in_provider === "password") };
-  } catch { throw new InboxError("Please log in again.", 401); }
+    if (t.email_verified === false && t.firebase?.sign_in_provider === "password") throw new InboxError("Confirm your email first.", 403);
+    return t.uid;
+  } catch (e) { if (e instanceof InboxError) throw e; throw new InboxError("Please log in again.", 401); }
 }
 const refresh = (slug?: string) => { revalidateTag(STAYS_TAG, "max"); revalidatePath("/stays", "layout"); if (slug) revalidatePath(`/stays/hotel/${slug}`); revalidatePath("/sitemap.xml"); };
 
@@ -34,7 +34,7 @@ export async function POST(req: Request) {
       const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
       return NextResponse.json(await enquire(b as never, ip, siteUrl));
     }
-    const { uid, confirmed } = await who(b.idToken);
+    const uid = await uidFrom(b.idToken);
     switch (b.action) {
       case "get": return NextResponse.json(await getOwn(uid));
       case "findRooms": {
@@ -53,7 +53,7 @@ export async function POST(req: Request) {
         await (await pubDb())?.collection("hotels").doc(uid).collection("stats").doc("demand").set({ building: Date.now() }, { merge: true });
         after(async () => {
           try {
-            const r = await autoBuildPage(uid, site, { force: !!b.force, hints: (b.hints || {}) as never, publish: confirmed }); refresh((r as { slug?: string }).slug);
+            const r = await autoBuildPage(uid, site, { force: !!b.force, hints: (b.hints || {}) as never }); refresh((r as { slug?: string }).slug);
             await (await pubDb())?.collection("hotels").doc(uid).collection("stats").doc("demand").set({ building: 0, built: r, builtAt: Date.now() }, { merge: true });
             // A newly live hotel gets its nearby events today, not tomorrow.
             if ((r as { published?: boolean }).published) await runEventRadar(true).catch((e) => console.error("events after publish", e));
@@ -110,8 +110,7 @@ export async function POST(req: Request) {
       case "save": { const r = await saveOwn(uid, (b.listing || {}) as never); refresh(r.listing.slug); return NextResponse.json(r); }
       case "photo": { const r = await addPhoto(uid, String(b.data || ""), String(b.alt || "")); refresh(); return NextResponse.json(r); }
       case "removePhoto": { const r = await removePhoto(uid, String(b.id || "")); refresh(); return NextResponse.json(r); }
-      case "publish": {
-        if (b.on && !confirmed) throw new InboxError("Confirm your email to put your page live. We sent you a 6-digit code.", 403); const r = await setPublished(uid, !!b.on); refresh(r.slug); after(() => runEventRadar(true).then(() => undefined).catch(() => undefined)); /* add or drop this hotel's events now */ return NextResponse.json(r); }
+      case "publish": { const r = await setPublished(uid, !!b.on); refresh(r.slug); after(() => runEventRadar(true).then(() => undefined).catch(() => undefined)); /* add or drop this hotel's events now */ return NextResponse.json(r); }
       default: return NextResponse.json({ error: "Unknown action" }, { status: 400 });
     }
   } catch (e) {

@@ -30,3 +30,10 @@ export function siteFromEmail(email: string): string {
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain) || FREE.has(domain) || /(^|\.)(gmail|yahoo|hotmail|outlook|icloud|live|aol)\./.test(domain)) return "";
   return domain.replace(/^(mail|email|reservations?|info|frontdesk)\./, "");
 }
+
+/** Throwaway inbox services. Free trials need a real, lasting email. */
+const DISPOSABLE = new Set(["mailinator.com", "guerrillamail.com", "guerrillamail.net", "sharklasers.com", "grr.la", "10minutemail.com", "10minutemail.net", "temp-mail.org", "tempmail.com", "tempmail.net", "tempmailo.com", "temp-mail.io", "tempr.email", "throwawaymail.com", "yopmail.com", "yopmail.net", "getnada.com", "nada.email", "dispostable.com", "maildrop.cc", "mailnesia.com", "trashmail.com", "trashmail.de", "fakeinbox.com", "mohmal.com", "emailondeck.com", "mintemail.com", "mytemp.email", "tmpmail.org", "tmpmail.net", "burnermail.io", "spamgourmet.com", "mailcatch.com", "inboxkitten.com", "minuteinbox.com", "emailfake.com", "fakemail.net", "luxusmail.org", "moakt.com", "tempinbox.com", "discard.email", "spambox.us", "33mail.com", "anonaddy.me", "mail.tm", "mailpoof.com", "dropmail.me", "cock.li", "harakirimail.com", "byom.de"]);
+export function isDisposable(email: string) {
+  const d = (email.trim().toLowerCase().split("@")[1] || "");
+  return DISPOSABLE.has(d) || [...DISPOSABLE].some((x) => d.endsWith(`.${x}`));
+}

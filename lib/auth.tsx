@@ -37,7 +37,7 @@ type AuthCtx = {
   signOut: () => Promise<void>;
   /** Firebase ID token for server calls; null in demo mode. */
   getToken: () => Promise<string | null>;
-  /** Email/password accounts confirm their email before sending to guests, publishing or paying. The studio opens right away. */
+  /** Email/password accounts must confirm their email with a 6-digit code before using the studio. */
   needsVerification: boolean;
   resendVerification: () => Promise<void>;
   /** Re-checks with Firebase whether the email has been confirmed. */
