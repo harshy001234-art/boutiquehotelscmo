@@ -310,7 +310,7 @@ export function Calculator() {
 }
 
 /* Holidays and big events, in date order. Event dates follow each event's yearly rule for 2027. */
-const occasions: [string, string, "h" | "e"][] = [["Mardi Gras", "Feb 9", "e"], ["Valentine's Day", "Feb 14", "h"], ["Presidents' Day", "Feb 15", "h"], ["Spring getaways", "Mar 15", "h"], ["St. Patrick's Day parades", "Mar 17", "e"], ["Boston Marathon", "Apr 19", "e"], ["Kentucky Derby", "May 1", "e"], ["Mother's Day", "May 9", "h"], ["Indianapolis 500", "May 30", "e"], ["Memorial Day", "May 31", "h"], ["Father's Day", "Jun 20", "h"], ["Fourth of July", "Jul 4", "h"], ["US Open tennis", "Aug 30", "e"], ["Labor Day", "Sep 6", "h"], ["Fall foliage", "Oct 1", "h"], ["Chicago Marathon", "Oct 10", "e"], ["NYC Marathon", "Nov 7", "e"], ["Thanksgiving", "Nov 25", "h"], ["Black Friday", "Nov 26", "h"], ["Holiday gift cards", "Dec 10", "h"], ["Christmas", "Dec 25", "h"], ["New Year's Eve", "Dec 31", "h"]];
+const occasions: [string, string, "h" | "e"][] = [["Mardi Gras", "Feb 9", "e"], ["Valentine's Day", "Feb 14", "h"], ["St. Patrick's Day parades", "Mar 17", "e"], ["Holi", "Mar 22", "h"], ["Easter weekend", "Mar 26", "h"], ["Boston Marathon", "Apr 19", "e"], ["Kentucky Derby", "May 1", "e"], ["Mother's Day", "May 9", "h"], ["Father's Day", "Jun 20", "h"], ["Fourth of July", "Jul 4", "h"], ["Oktoberfest", "Sep 18", "e"], ["Autumn getaways", "Oct 1", "h"], ["Chicago Marathon", "Oct 10", "e"], ["Diwali", "Oct 29", "h"], ["NYC Marathon", "Nov 7", "e"], ["Thanksgiving", "Nov 25", "h"], ["Black Friday", "Nov 26", "h"], ["Holiday gift cards", "Dec 10", "h"], ["Christmas", "Dec 25", "h"], ["New Year's Eve", "Dec 31", "h"]];
 const pal = [["#e4f7f9", "#003d3d"], ["#f8fbe7", "#515c0b"], ["#e1e1fa", "#652ea3"], ["#fde5ff", "#7a2251"], ["#fff3c2", "#a36a14"], ["#cdface", "#2a4e1c"]];
 
 export function Occasions() {
@@ -369,7 +369,7 @@ export function Pricing() {
   const { user } = useAuth();
   // Paid plans go straight to checkout: through Billing if signed in, after signup if not.
   const planHref = (name: string) => {
-    if (name === "Group") return "/contact";
+    if (name === "Group") return "/contact?topic=group";
     if (name === "Free pilot") return user ? "/dashboard" : "/signup";
     const id = name === "Pro" ? "pro" : "essential";
     return user ? `/billing?start=${id}` : `/signup?plan=${id}`;
@@ -394,7 +394,7 @@ export function Pricing() {
           </div>
         ))}
       </div>
-      <p className="muted" style={{ textAlign: "center", fontSize: 14 }}>Prices in US dollars. Cancel anytime · No setup fee · No booking commission. Every email includes an unsubscribe link and your address, as US law requires.</p>
+      <p className="muted" style={{ textAlign: "center", fontSize: 14 }}>Prices in USD · Cancel anytime · No setup fee · No booking commission. Every email carries an unsubscribe link and your address, as anti-spam laws require.</p>
     </section>
   );
 }

@@ -9,13 +9,13 @@ export async function GET() {
   const posts = await publishedPosts().catch(() => []);
   const text = `# boutiquehotelscmo
 
-> Software that helps US boutique hotels, inns and B&Bs win more direct bookings. It finds guest enquiries in the hotel's inbox that never got a reply, drafts replies in the hotel's voice, sends proposals guests accept in one click, emails past guests, and writes review replies. Free 30-day pilot; Essential $39/month; Pro $89/month.
+> Software that helps boutique hotels, inns and B&Bs, in any country, win more direct bookings. It finds guest enquiries in the hotel's inbox that never got a reply, drafts replies in the hotel's voice, sends proposals guests accept in one click, emails past guests, and writes review replies. Free 30-day pilot; Essential $39/month; Pro $89/month.
 
 ## What it does
 - Revenue Recovery Inbox: connects Gmail, Google Workspace, Outlook or Microsoft 365 (read-only), lists every booking enquiry with its estimated value, and drafts replies sent from the hotel's own address.
 - Proposals: a priced offer with an Accept button; accepting marks the stay as booked and emails the owner.
 - Guest journey: automatic welcome (3 days before arrival), thank-you with review request (1 day after check-out) and come-back emails (90 days after).
-- Email campaigns: 30 hotel email designs and a US holiday calendar with send dates.
+- Email campaigns: 30 hotel email designs and a holiday calendar for the hotel's country, with send dates.
 - Review replies for Google and Tripadvisor.
 - Stays: a free hotel page that travelers find on Google; enquiries go to the hotel's inbox, with no booking commission.
 
@@ -29,7 +29,7 @@ export async function GET() {
 ## Key pages
 - [Home](${siteUrl}/): product overview, pricing and FAQ
 - [Studio guide](${siteUrl}/guide): how to use every feature, step by step
-- [Find a boutique hotel](${siteUrl}/stays): boutique hotels by US state
+- [Find a boutique hotel](${siteUrl}/stays): boutique hotels by destination
 - [Blog](${siteUrl}/blog): direct-booking and guest email guides
 - [Contact](${siteUrl}/contact): send@boutiquehotelscmo.com
 

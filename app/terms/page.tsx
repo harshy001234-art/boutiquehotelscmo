@@ -24,7 +24,7 @@ const sections: LegalSection[] = [
     "Current prices are shown on our pricing page in US dollars. Plans renew each month until cancelled. You can cancel at any time and your plan stays active until the end of the period you paid for. Except where the law requires, payments are not refundable. We will give at least 30 days’ notice before changing the price of an existing plan.",
   ] },
   { h: "Sending rules", p: [
-    "You are the sender of the emails you create, and you are responsible for complying with email and privacy laws, including the US CAN-SPAM Act. In particular you agree that:",
+    "You are the sender of the emails you create, and you are responsible for complying with email and privacy laws, including anti-spam laws such as the US CAN-SPAM Act, Canada's CASL and the UK and EU GDPR and ePrivacy rules. In particular you agree that:",
     ["You only email guests who stayed with you or agreed to receive your emails.", "You will not upload bought, rented or scraped lists.", "Your hotel profile includes your real physical mailing address and a working reply-to email.", "You will not remove or hide the unsubscribe link, and you will not email people who have unsubscribed.", "Your emails will be truthful and not misleading, including subject lines and offers."],
     "We may limit, pause or stop sending from an account that causes high complaint, bounce or unsubscribe rates, or that breaks these rules, to protect our sending reputation and other customers.",
   ] },

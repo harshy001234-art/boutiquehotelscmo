@@ -10,7 +10,7 @@ import { useCampaigns, useGuests, useLeads, useReviews, type Campaign } from "@/
 import { useHotelDoc } from "@/lib/db";
 import { PageHeader } from "@/components/PageHeader";
 import { DemandEngine } from "@/components/DemandEngine";
-import { useDemand, useNearEvents } from "@/lib/useDemand";
+import { useDemand, useNearEvents, useCalendarRegion } from "@/lib/useDemand";
 import { ClicksChart, ComingUp, DemandTable, KpiStrip, MetricDrawer, SetupCard, Sources, type Metric, type Step, type Upcoming } from "@/components/home/Overview";
 
 const dayMs = 86_400_000;
@@ -19,6 +19,7 @@ const n = (v: number) => v.toLocaleString("en-US");
 export default function Dashboard() {
   const router = useRouter();
   const { user } = useAuth();
+  const region = useCalendarRegion();
   const { profile } = useProfile(user?.uid);
   const [guests] = useGuests(user?.uid);
   const [campaigns] = useCampaigns(user?.uid);
@@ -46,7 +47,7 @@ export default function Dashboard() {
   }, [router, drawer]);
   const waiting = leads.filter((l) => !l.ignored && isWaiting(l));
   const waitingValue = waiting.filter((l) => l.stage !== "confirmed" && l.stage !== "lost").reduce((t, l) => t + (l.value || 0), 0);
-  const occ = useMemo(() => upcoming(new Date(), profile?.leadDays, profile?.customOccasions, profile?.hiddenOccasions), [profile?.leadDays, profile?.customOccasions, profile?.hiddenOccasions]);
+  const occ = useMemo(() => upcoming(new Date(), profile?.leadDays, profile?.customOccasions, profile?.hiddenOccasions, region), [profile?.leadDays, profile?.customOccasions, profile?.hiddenOccasions, region]);
   const today = new Date(); today.setHours(0, 0, 0, 0);
 
   const sentList = campaigns.filter((c) => c.status === "sent" || c.status === "scheduled");

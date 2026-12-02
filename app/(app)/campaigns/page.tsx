@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
 import { fmtDate, upcoming } from "@/lib/calendar";
 import { useCampaigns, useGuests, type Campaign } from "@/lib/store";
+import { useCalendarRegion } from "@/lib/useDemand";
 
 type Stat = { status: string; sent: number; delivered: number; opens: number; clicks: number; unsubscribes: number; bounces: number };
 type Filter = "all" | "sent" | "scheduled" | "draft";
@@ -23,6 +24,7 @@ const LABEL: Record<St, string> = { sent: "Sent", scheduled: "Scheduled", draft:
 export default function CampaignsPage() {
   const router = useRouter();
   const { user, getToken } = useAuth();
+  const region = useCalendarRegion();
   const { profile } = useProfile(user?.uid);
   const [campaigns, save, { ready }] = useCampaigns(user?.uid);
   const [guests] = useGuests(user?.uid);
@@ -79,7 +81,7 @@ export default function CampaignsPage() {
 
   // What to write next: dates whose send day is near and that have no email yet.
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  const next = useMemo(() => upcoming(new Date(), profile?.leadDays, profile?.customOccasions, profile?.hiddenOccasions)
+  const next = useMemo(() => upcoming(new Date(), profile?.leadDays, profile?.customOccasions, profile?.hiddenOccasions, region)
     .filter((o) => +o.sendBy <= +today + 45 * DAY && !campaigns.some((c) => c.occasion === o.name && (c.status === "sent" || c.status === "scheduled" || !c.status || c.status === "draft") && +new Date(c.sentAt || c.savedAt) >= +o.sendBy - 60 * DAY))
     .slice(0, 3), [profile, campaigns]); // eslint-disable-line react-hooks/exhaustive-deps
 

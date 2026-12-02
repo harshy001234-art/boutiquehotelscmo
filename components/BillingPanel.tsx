@@ -92,7 +92,7 @@ export function BillingPanel() {
         {paid && (
           <div className="bl-acts">
             <Button size="sm" disabled={!!busy && busy !== "portal"} onClick={() => act("portal", portal)} loadingLabel="Opening…" errorText={(e) => `${(e as Error).message} Try again, or email us.`}>Manage billing</Button>
-            <a href="/contact" className="bl-ghost">Change plan</a>
+            <a href="/contact?topic=account" className="bl-ghost">Change plan</a>
           </div>
         )}
       </section>

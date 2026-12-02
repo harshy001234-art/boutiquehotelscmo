@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
 import { upcoming } from "@/lib/calendar";
 import { distShort } from "@/lib/stays";
-import { eventEmailHref, useDemand, useNearEvents, type NearEvent } from "@/lib/useDemand";
+import { eventEmailHref, useDemand, useNearEvents, type NearEvent, useCalendarRegion } from "@/lib/useDemand";
 import { PageHeader } from "@/components/PageHeader";
 import { clock, dayLabel } from "@/components/home/HomeBits";
 
@@ -27,6 +27,7 @@ const PAGE = 40;
 /** Every event near the hotel, as a month calendar or a searchable list, with an email for each one. */
 export default function EventsPage() {
   const { user } = useAuth();
+  const region = useCalendarRegion();
   const { profile } = useProfile(user?.uid);
   const { d } = useDemand();
   const near = useNearEvents();
@@ -60,7 +61,7 @@ export default function EventsPage() {
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, []);
 
-  const holidays: Holiday[] = useMemo(() => upcoming(new Date(), profile?.leadDays, profile?.customOccasions, profile?.hiddenOccasions).map((o) => ({ name: o.name, date: iso(o.date) })), [profile?.leadDays, profile?.customOccasions, profile?.hiddenOccasions]);
+  const holidays: Holiday[] = useMemo(() => upcoming(new Date(), profile?.leadDays, profile?.customOccasions, profile?.hiddenOccasions, region).map((o) => ({ name: o.name, date: iso(o.date) })), [profile?.leadDays, profile?.customOccasions, profile?.hiddenOccasions, region]);
   const needle = q.trim().toLowerCase();
   const match = useCallback((s: string) => !needle || s.toLowerCase().includes(needle), [needle]);
   const events = useMemo(() => (near?.events || []).filter((e) => (kind === "All" || (kind !== "Holidays" && kindOf(e) === kind)) && (match(e.name) || match(e.venue))), [near, kind, match]);

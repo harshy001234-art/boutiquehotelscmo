@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "./auth";
+import { regionFor, regionFromTimeZone, type CalendarRegion } from "./calendar";
 
 export type Demand = {
   building: boolean; problems: string[]; website: string; published: boolean; slug: string | null; bookingUrl: boolean; photos: number;
@@ -8,7 +9,7 @@ export type Demand = {
   months?: { month: string; clicks: number; event: number }[];
   sources?: { event: number; page: number; other: number };
   lastMonth?: number;
-  cover?: string | null; town?: string; buildError?: string | null;
+  cover?: string | null; town?: string; country?: string; buildError?: string | null;
   /** Steps the current page build has really finished. */
   stage?: { read: boolean; write: boolean; photos: boolean }; descOk?: boolean;
   events: { slug: string; name: string; date: string; venue: string; country?: string; miles: number | null }[];
@@ -61,3 +62,10 @@ export function useNearEvents(again?: unknown) {
 /** A link that opens the email writer for one event. */
 export const eventEmailHref = (e: { name: string; date: string; venue: string }) =>
   `/campaigns/new?event=${encodeURIComponent(e.name)}&when=${encodeURIComponent(e.date)}&venue=${encodeURIComponent(e.venue)}`;
+
+/** The holiday calendar for this hotel: its listing's country once known, else a guess from the device's time zone. */
+export function useCalendarRegion(): CalendarRegion {
+  const { d } = useDemand();
+  if (d?.country) return regionFor(d.country);
+  return (typeof window !== "undefined" && regionFromTimeZone()) || "US";
+}

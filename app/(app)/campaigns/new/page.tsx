@@ -20,6 +20,7 @@ import { writeEmail } from "@/lib/writer";
 import { getDefaultDesign, useCampaigns, useGuests } from "@/lib/store";
 import { exportTemplateHtml } from "@/lib/templateExport";
 import { fonts, photoSlots, templateById, type Design } from "@/lib/templates";
+import { useCalendarRegion } from "@/lib/useDemand";
 
 const audiences = ["Past guests", "VIP and repeat guests", "Guests who booked via OTAs", "Lapsed guests (12+ months)", "Newsletter subscribers"];
 const voices = ["Warm and intimate", "Refined and formal", "Relaxed and modern", "Adventurous and outdoorsy"];
@@ -27,6 +28,7 @@ const voices = ["Warm and intimate", "Refined and formal", "Relaxed and modern",
 function Composer() {
   const params = useSearchParams();
   const { user, getToken } = useAuth();
+  const region = useCalendarRegion();
   const { profile } = useProfile(user?.uid);
   const [guests] = useGuests(user?.uid);
   const [campaigns, saveCampaigns] = useCampaigns(user?.uid);
@@ -34,7 +36,7 @@ function Composer() {
   const evName = params.get("event") || "";
   const evWhen = params.get("when") || "";
   const evInfo = useMemo(() => (evName ? { when: evWhen ? new Date(`${evWhen}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" }) : "", venue: params.get("venue") || "" } : undefined), [evName, evWhen, params]);
-  const occasions = useMemo(() => [...new Set([...(evName ? [evName] : []), ...upcoming(new Date(), undefined, profile?.customOccasions).map((o) => o.name), ...evergreen])], [profile?.customOccasions, evName]);
+  const occasions = useMemo(() => [...new Set([...(evName ? [evName] : []), ...upcoming(new Date(), undefined, profile?.customOccasions, [], region).map((o) => o.name), ...evergreen])], [profile?.customOccasions, evName, region]);
 
   const [occasion, setOccasion] = useState(params.get("occasion") || evName || occasions[0]);
   const [audience, setAudience] = useState(audiences[0]);

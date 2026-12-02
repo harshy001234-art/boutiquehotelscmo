@@ -6,7 +6,6 @@ import "./globals.css";
 import { googleFontsHref } from "@/lib/templates";
 import { AuthProvider } from "@/lib/auth";
 import { SmoothScroll } from "@/components/SmoothScroll";
-import "lenis/dist/lenis.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),

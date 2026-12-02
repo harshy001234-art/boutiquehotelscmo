@@ -8,7 +8,7 @@ import { eventHubs } from "@/lib/eventHubs";
 export const revalidate = 1800;
 export const metadata: Metadata = {
   title: "Upcoming Concerts, Games and Shows: Where to Stay Nearby",
-  description: "Concerts, games, shows and festivals coming up across the US, each with independent boutique hotels nearby that you can book direct.",
+  description: "Concerts, games, shows and festivals coming up, each with independent boutique hotels nearby that you can book direct.",
   alternates: { canonical: "/stays/events" },
 };
 const serif = { fontFamily: "var(--display)", fontWeight: 600, letterSpacing: "-0.028em" } as const;

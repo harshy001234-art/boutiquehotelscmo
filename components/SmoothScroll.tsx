@@ -1,41 +1,18 @@
 "use client";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import Lenis from "lenis";
 
-/** Soft, weighted page scrolling (Lenis). Off for people who ask their device for less motion. */
+/** Page helpers for the public site: start new pages at the top, pause animations that are off screen,
+ *  and let blocks rise into view. Scrolling itself is the browser's own: it runs off the main thread,
+ *  so it never catches on a busy frame (a JS scroller such as Lenis does). */
 const APP = ["/dashboard", "/inbox", "/campaigns", "/templates", "/guests", "/reviews", "/settings", "/billing", "/calendar", "/hotel-page", "/google", "/welcome", "/events", "/email-template"];
 
 export function SmoothScroll() {
   const path = usePathname();
   // Inside the studio, forms, lists and dropdowns feel best with the browser's own scrolling.
   const inApp = APP.some((p) => path === p || path?.startsWith(p + "/"));
-  useEffect(() => {
-    if (inApp || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const lenis = new Lenis({
-      // Frame-rate independent easing: stays smooth even if a frame is late.
-      lerp: 0.11,
-      smoothWheel: true,
-      wheelMultiplier: 1,
-      touchMultiplier: 1,
-      anchors: { offset: -84 },
-      // Let modals, text boxes and side-scrolling strips scroll on their own.
-      prevent: (node) => !!node.closest?.(".gallery-overlay, textarea, select, [data-lenis-prevent], .thumb-strip"),
-    });
-    document.documentElement.classList.add("lenis");
-    // While gliding, card hover effects hold still (see .is-scrolling in globals.css). Animations keep running.
-    const root = document.documentElement;
-    let idle: ReturnType<typeof setTimeout> | undefined;
-    lenis.on("scroll", () => {
-      if (!root.classList.contains("is-scrolling")) root.classList.add("is-scrolling");
-      clearTimeout(idle);
-      idle = setTimeout(() => root.classList.remove("is-scrolling"), 180);
-    });
-    let raf = requestAnimationFrame(function loop(t) { lenis.raf(t); raf = requestAnimationFrame(loop); });
-    return () => { cancelAnimationFrame(raf); clearTimeout(idle); lenis.destroy(); root.classList.remove("lenis", "is-scrolling"); };
-  }, [inApp]);
   // New page: start at the top without a long glide.
-  useEffect(() => { window.scrollTo(0, 0); }, [path]);
+  useEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); }, [path]);
   // Pause looping CSS animations in sections that are off screen, so scrolling has the whole frame budget.
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;

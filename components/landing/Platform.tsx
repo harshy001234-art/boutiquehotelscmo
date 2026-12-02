@@ -14,7 +14,7 @@ function useTick(run: boolean, ms: number, next: (n: number) => number, still: n
   return run ? n : still;
 }
 const nextSent = (s: number) => (s >= TOTAL ? 0 : Math.min(TOTAL, s + 53));
-function SendCounter({ run }: { run: boolean }) { const n = useTick(run, 90, nextSent, TOTAL); return <b style={{ fontWeight: 500 }}>{n.toLocaleString("en-US")} / 2,418</b>; }
+function SendCounter({ run }: { run: boolean }) { const n = useTick(run, 90, nextSent, TOTAL); return <b style={{ fontWeight: 500, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", minWidth: "12ch", textAlign: "right" }}>{n.toLocaleString("en-US")} / 2,418</b>; }
 function SendBar({ run }: { run: boolean }) { return <span style={{ height: 6, borderRadius: 3, background: "#e6e2d8", overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: "100%", transformOrigin: "left", animation: run ? "barx 4.2s linear infinite" : "none", borderRadius: 3, background: "linear-gradient(90deg,#67e2eb,#a9eba9)" }} /></span>; }
 const nextTy = (n: number) => (n > reply.length + 70 ? 0 : n + 1);
 function Typer({ run }: { run: boolean }) { const n = useTick(run, 38, nextTy, reply.length); return <>{reply.slice(0, n)}</>; }
@@ -117,7 +117,7 @@ export function Platform() {
             <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}><span className="label">Pick a subject line</span><span className="pill" style={{ background: "var(--lav)", color: "var(--iris)" }}>Warm and intimate</span></span>
             {sampleLetters.map((l, i) => (
               <button key={i} type="button" onClick={() => choose(i)} aria-pressed={i === pick} style={{ textAlign: "left", border: `1.5px solid ${i === pick ? "var(--ink)" : "#ece9e1"}`, background: i === pick ? "var(--meadow)" : "#fff", borderRadius: 12, padding: "12px 14px", font: "15px var(--sans)", color: "var(--ink)", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, transition: "background-color .35s ease, border-color .35s ease" }}>
-                <span>{l.subject}{i === pick && writing && <span style={{ display: "inline-block", width: 1.5, height: 15, background: "var(--ink)", marginLeft: 3, verticalAlign: -2, animation: "blink 1s steps(1) infinite" }} />}</span>
+                <span style={{ position: "relative" }}>{l.subject}{i === pick && writing && <span aria-hidden style={{ position: "absolute", right: -5, bottom: 2, width: 1.5, height: 15, background: "var(--ink)", animation: "blink 1s steps(1) infinite" }} />}</span>
                 <span className="muted" style={{ fontSize: 12, flexShrink: 0 }}>{opens[i].replace(" open", "")}</span>
               </button>
             ))}
@@ -127,11 +127,11 @@ export function Platform() {
               ))}
             </div>
             <div style={{ marginTop: "auto", background: "var(--parch)", borderRadius: 14, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 8 }}>
-              <span style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}><span style={{ color: "var(--slate)" }}>Past guests · Tue 10:00 AM</span><SendCounter run={visible && !reduced} /></span>
+              <span style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13 }}><span style={{ color: "var(--slate)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Sending to past guests</span><SendCounter run={visible && !reduced} /></span>
               <SendBar run={visible && !reduced} />
             </div>
           </div>
-          <div style={{ background: "#efe9df", borderRadius: 16, padding: 18, display: "flex", justifyContent: "center" }}>
+          <div className="pc-mailview">
             <div style={{ width: "100%", maxWidth: 430, contain: "content" }}><EmailLetter c={sampleLetters[pick]} writing={writing} compact /></div>
           </div>
         </div>

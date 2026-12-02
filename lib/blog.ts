@@ -42,7 +42,7 @@ export const featured: Post = {
     { h: "What to say", p: "Write like a letter, not an advert. Open with one specific detail of the season at your hotel (the fire lit at four, frost on the vines, the town square lights) and then make one simple offer. A value-add, like dinner on the first night, almost always outperforms a discount for boutique properties." },
     { h: "Three subject lines that work", p: "Keep them under 50 characters and make them feel personal: \"Firelight, frost and a table set for you\", \"December slows down in [your town]\", \"Three quiet nights in [your region]\". Avoid words like FREE or SALE in capitals, which push emails toward spam folders." },
     { h: "Who to send it to", p: "Start with guests who stayed in the last two years and booked direct. Then send a slightly different version to guests who came through an OTA, reminding them they can book with you directly and enjoy the same offer." },
-    { h: "Don't forget the rules", p: "Every US marketing email needs your physical mailing address and a working unsubscribe link. Only email guests who stayed with you or agreed to hear from you." },
+    { h: "Don't forget the rules", p: "Every marketing email needs your physical mailing address and a working unsubscribe link; anti-spam laws in the US, Canada, the UK and the EU all expect them. Only email guests who stayed with you or agreed to hear from you." },
   ],
 };
 

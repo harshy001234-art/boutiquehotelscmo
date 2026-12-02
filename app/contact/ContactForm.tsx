@@ -1,45 +1,81 @@
 "use client";
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { emailTypo } from "@/lib/emailHints";
 
-const TOPICS = ["Help with my account", "Pricing for a hotel group", "Partnership", "Something else"];
+/** Must match the topics the /api/contact route accepts. */
+const TOPICS = [
+  { id: "account", label: "Help with my account", hint: "What were you trying to do, and what happened?" },
+  { id: "group", label: "Pricing for a hotel group", hint: "How many properties, and roughly how many guests on your lists?" },
+  { id: "partner", label: "Partnership", hint: "Tell us about your booking engine, PMS or agency, and what you have in mind." },
+  { id: "other", label: "Something else", hint: "How can we help?" },
+] as const;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export function ContactForm() {
-  const [topic, setTopic] = useState(TOPICS[0]);
+  const [topic, setTopic] = useState<(typeof TOPICS)[number]>(TOPICS[0]);
   const [f, setF] = useState({ name: "", email: "", hotel: "", message: "", website: "" });
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [tried, setTried] = useState(false);
   const [err, setErr] = useState("");
+  const msgRef = useRef<HTMLTextAreaElement>(null);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF((o) => ({ ...o, [k]: e.target.value }));
 
+  // A link such as /contact?topic=group opens with that topic chosen.
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("topic");
+    const hit = TOPICS.find((x) => x.id === t);
+    if (hit) setTopic(hit);
+  }, []);
+
+  const bad = { email: !EMAIL_RE.test(f.email.trim()), message: f.message.trim().length < 10 };
+  const typo = emailTypo(f.email);
+
   const send = async (e: React.FormEvent) => {
-    e.preventDefault(); setErr(""); setState("sending");
-    const r = await fetch("/api/contact", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...f, topic }) }).catch(() => null);
+    e.preventDefault(); setTried(true); setErr("");
+    if (bad.email || bad.message) { (document.getElementById(bad.email ? "ct-email" : "ct-msg") as HTMLElement | null)?.focus(); return; }
+    setState("sending");
+    const r = await fetch("/api/contact", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...f, topic: topic.label }) }).catch(() => null);
     const d = (await r?.json().catch(() => ({}))) as { ok?: boolean; error?: string } | undefined;
     if (r?.ok && d?.ok) setState("sent"); else { setErr(d?.error || "Your message didn't send. Please try again."); setState("idle"); }
   };
 
   if (state === "sent") return (
-    <div className="card fade-up" style={{ padding: 32, display: "flex", flexDirection: "column", gap: 10 }}>
-      <span aria-hidden style={{ width: 44, height: 44, borderRadius: "50%", background: "var(--meadow)", color: "var(--forest)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>✓</span>
-      <b style={{ fontSize: 22, fontWeight: 500 }}>Message sent</b>
-      <span className="muted">Thank you{f.name ? `, ${f.name.split(" ")[0]}` : ""}. We&apos;ll reply to {f.email}.</span>
+    <div className="ct-card ct-sent" role="status">
+      <span aria-hidden className="ct-tick"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
+      <h2>Message sent</h2>
+      <p>Thank you{f.name.trim() ? `, ${f.name.trim().split(/\s+/)[0]}` : ""}. A person on our team will reply to <b>{f.email.trim()}</b>.</p>
+      <div className="ct-sent-row"><Link href="/guide" className="btn btn-o btn-sm">Read the studio guide</Link><Link href="/" className="ct-link">Back to home</Link></div>
     </div>
   );
 
   return (
-    <form onSubmit={send} className="card" style={{ padding: "clamp(22px,3vw,32px)", display: "flex", flexDirection: "column", gap: 18 }}>
-      <fieldset style={{ border: 0, padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 10 }}>
-        <legend className="label" style={{ marginBottom: 10 }}>What is it about?</legend>
-        <div className="chips">{TOPICS.map((t) => <button key={t} type="button" className="chip-btn" aria-pressed={topic === t} onClick={() => setTopic(t)}>{t}</button>)}</div>
+    <form onSubmit={send} noValidate className="ct-card ct-form">
+      <fieldset className="ct-topics">
+        <legend>What is it about?</legend>
+        <div className="ct-chips" role="radiogroup">
+          {TOPICS.map((t) => <button key={t.id} type="button" role="radio" aria-checked={topic.id === t.id} className="ct-chip" onClick={() => { setTopic(t); msgRef.current?.focus({ preventScroll: true }); }}>{t.label}</button>)}
+        </div>
       </fieldset>
-      <div className="grid-2" style={{ gap: 14 }}>
-        <label className="field"><span>Your name</span><input className="input" value={f.name} onChange={set("name")} autoComplete="name" placeholder="Maya Chen" /></label>
-        <label className="field"><span>Email</span><input className="input" value={f.email} onChange={set("email")} type="email" required autoComplete="email" placeholder="maya@yourhotel.com" /></label>
+      <div className="ct-row">
+        <label className="ct-field"><span>Your name</span><input className="input" value={f.name} onChange={set("name")} autoComplete="name" placeholder="Maya Chen" /></label>
+        <label className="ct-field"><span>Email</span>
+          <input id="ct-email" className="input" value={f.email} onChange={set("email")} type="email" inputMode="email" autoComplete="email" placeholder="maya@yourhotel.com" aria-invalid={tried && bad.email} aria-describedby="ct-email-err" />
+          {tried && bad.email ? <em id="ct-email-err" className="ct-err">{f.email.trim() ? "Check this email address." : "Add your email so we can reply."}</em>
+            : typo ? <em className="ct-hint">Did you mean <button type="button" onClick={() => setF((o) => ({ ...o, email: typo }))}>{typo}</button>?</em> : null}
+        </label>
       </div>
-      <label className="field"><span>Hotel <span className="muted" style={{ fontWeight: 400 }}>optional</span></span><input className="input" value={f.hotel} onChange={set("hotel")} placeholder="The Willow House, Healdsburg" /></label>
-      <label className="field"><span>Message</span><textarea className="input" value={f.message} onChange={set("message")} required rows={5} style={{ minHeight: 130, paddingTop: 12, resize: "vertical" }} placeholder="How can we help?" /></label>
+      <label className="ct-field"><span>Hotel <i>optional</i></span><input className="input" value={f.hotel} onChange={set("hotel")} autoComplete="organization" placeholder="The Willow House, Healdsburg" /></label>
+      <label className="ct-field"><span>Message</span>
+        <textarea id="ct-msg" ref={msgRef} className="input" value={f.message} onChange={set("message")} rows={6} placeholder={topic.hint} aria-invalid={tried && bad.message} aria-describedby="ct-msg-err" />
+        {tried && bad.message && <em id="ct-msg-err" className="ct-err">{f.message.trim() ? "Please write a little more so we can help." : "Write your message here."}</em>}
+      </label>
       <input value={f.website} onChange={set("website")} name="website" tabIndex={-1} autoComplete="off" aria-hidden style={{ position: "absolute", left: -9999, width: 1, height: 1, opacity: 0 }} />
-      {err && <p className="error" role="alert">{err}</p>}
-      <button type="submit" className="btn" disabled={state === "sending"} style={{ alignSelf: "flex-start" }}>{state === "sending" ? "Sending…" : "Send message"}</button>
+      {err && <p className="ct-err ct-err-box" role="alert">{err}</p>}
+      <div className="ct-submit">
+        <button type="submit" className="btn ct-btn" disabled={state === "sending"}>{state === "sending" ? "Sending…" : "Send message"}</button>
+        <span>We reply by email, from a person.</span>
+      </div>
     </form>
   );
 }

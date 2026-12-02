@@ -20,7 +20,7 @@ export function SiteHeader() {
   return (
     <>
       <div style={{ background: "var(--mint)", padding: "10px 16px", display: "flex", justifyContent: "center", gap: 14, fontSize: 13, flexWrap: "wrap" }}>
-        <span>The 2027 US campaign calendar is ready</span>
+        <span>Your 2027 holiday and event calendar is ready</span>
         <span style={{ width: 1, height: 14, background: "var(--lichen)" }} className="hide-sm" />
         <Link href="/signup" style={{ fontWeight: 500, textDecoration: "none" }}>See every date →</Link>
       </div>
@@ -66,8 +66,9 @@ export function SiteHeader() {
 }
 
 const FOOT: [string, [string, string][]][] = [
-  ["Product", [["Revenue Recovery Inbox", "/#inbox-audit"], ["Email campaigns", "/#platform"], ["Proposals", "/#platform"], ["Guest journey", "/#platform"], ["Pricing", "/#pricing"]]],
-  ["For hotels", [["Studio guide", "/guide"], ["List your hotel free", "/hotel-page"], ["Find a boutique hotel", "/stays"], ["How it works", "/#how"], ["Questions", "/#faq"]]],
+  ["Product", [["Enquiry inbox", "/#platform"], ["Instant offers", "/#platform"], ["Email campaigns", "/#platform"], ["Event Radar", "/#event-radar"], ["Free inbox audit", "/#inbox-audit"], ["Pricing", "/#pricing"]]],
+  ["For hotels", [["Studio guide", "/guide"], ["Get a free hotel page", "/signup"], ["Savings calculator", "/#calc"], ["How it works", "/#how"], ["Questions", "/#faq"]]],
+  ["For guests", [["Find a boutique hotel", "/stays"], ["Events near hotels", "/stays/events"]]],
   ["Company", [["Blog", "/blog"], ["Contact", "/contact"], ["Privacy", "/privacy"], ["Terms", "/terms"]]],
 ];
 
@@ -79,8 +80,8 @@ export function SiteFooter() {
       <div className="container" style={{ position: "relative", display: "flex", flexDirection: "column", gap: 56, padding: "72px 24px 32px" }}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 24, justifyContent: "space-between", alignItems: "flex-end", paddingBottom: 48, borderBottom: "1px solid rgba(255,255,255,.12)" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 560 }}>
-            <span style={{ fontSize: "clamp(34px,4.4vw,56px)", lineHeight: 1, letterSpacing: "-0.03em", fontWeight: 500 }}>Fill your rooms <span style={{ fontFamily: "var(--serif)", fontStyle: "italic", color: "var(--meadow)" }}>direct.</span></span>
-            <span style={{ fontSize: 17, color: "#b9cbc9" }}>Reply to every enquiry, bring past guests back, keep the commission.</span>
+            <span style={{ fontFamily: "var(--display)", fontSize: "clamp(34px,4.4vw,56px)", lineHeight: 1, letterSpacing: "-0.04em", fontWeight: 700 }}>Fill your rooms <span style={{ color: "var(--meadow)" }}>direct.</span></span>
+            <span style={{ fontSize: 17, color: "#b9cbc9" }}>Answer every enquiry, bring past guests back and keep the commission.</span>
           </div>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             <Link href={user ? "/dashboard" : "/signup"} className="btn btn-meadow ft-cta">{user ? "Open studio" : "Start free trial"} <span aria-hidden className="ft-arrow">→</span></Link>
@@ -90,7 +91,7 @@ export function SiteFooter() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 36 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 14, gridColumn: "span 1", minWidth: 220 }}>
             <Link href="/" aria-label="boutiquehotelscmo home" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}><LogoMark size={32} dark /><Wordmark size={19} dark /></Link>
-            <span style={{ fontSize: 14, lineHeight: 1.5, color: "#9fb3b1", maxWidth: 260 }}>Direct bookings and guest email for US boutique hotels, inns and B&amp;Bs.</span>
+            <span style={{ fontSize: 14, lineHeight: 1.5, color: "#9fb3b1", maxWidth: 260 }}>Direct bookings and guest email for boutique hotels, inns and B&amp;Bs, wherever they are.</span>
             <a href="mailto:send@boutiquehotelscmo.com" className="ft-link" style={{ fontSize: 14 }}>send@boutiquehotelscmo.com</a>
           </div>
           {FOOT.map(([h, links]) => (
@@ -102,8 +103,8 @@ export function SiteFooter() {
         </div>
         <div className="ft-word" aria-hidden>boutiquehotels<span>cmo</span></div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "space-between", fontSize: 13, color: "#7f9896", borderTop: "1px solid rgba(255,255,255,.12)", paddingTop: 20 }}>
-          <span>© 2026 boutiquehotelscmo.com</span>
-          <span>Every email includes an unsubscribe link and your address, as US law requires.</span>
+          <span>© {new Date().getFullYear()} boutiquehotelscmo.com</span>
+          <span>Every email carries an unsubscribe link and your address, as anti-spam laws require.</span>
         </div>
       </div>
     </footer>

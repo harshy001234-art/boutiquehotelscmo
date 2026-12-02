@@ -2,23 +2,27 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { defaultLeads, fmtDate, upcoming, type CustomOccasion, type Occasion } from "@/lib/calendar";
+import { defaultLeads, fmtDate, upcoming, type CustomOccasion, type Occasion, type CalendarRegion } from "@/lib/calendar";
 import { useAuth } from "@/lib/auth";
 import { useProfile, type HotelProfile } from "@/lib/profile";
 import { useCampaigns, type Campaign } from "@/lib/store";
 import { PageHeader } from "@/components/PageHeader";
 import { CustomOccasions } from "@/components/CustomOccasions";
+import { useCalendarRegion } from "@/lib/useDemand";
 
 type Filter = "all" | "todo" | "mine" | "hidden";
 type Toast = { text: string; undo?: () => void } | null;
 const DAY = 86_400_000;
-const DEFAULTS = Object.fromEntries(defaultLeads().map((d) => [d.name, d.lead]));
+const REGION_NAME: Record<string, string> = { US: "US", CA: "Canadian", GB: "UK", IE: "Irish", AU: "Australian", NZ: "New Zealand", IN: "Indian" };
+const defaultsFor = (region: CalendarRegion) => Object.fromEntries(defaultLeads(region).map((d) => [d.name, d.lead])) as Record<string, number>;
 const monthKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}`;
 
 /** Holidays and the hotel's own dates for the next 12 months: when to send, what's done, and one click to write. */
 export default function CalendarPage() {
   const router = useRouter();
   const { user } = useAuth();
+  const region = useCalendarRegion();
+  const DEFAULTS = useMemo(() => defaultsFor(region), [region]);
   const { profile, ready, save } = useProfile(user?.uid);
   const [campaigns] = useCampaigns(user?.uid);
   const [f, setF] = useState<Filter>("all");
@@ -36,8 +40,8 @@ export default function CalendarPage() {
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const soon = new Date(+today + 21 * DAY);
   const hidden = p?.hiddenOccasions || [];
-  const occ = useMemo(() => upcoming(new Date(), p?.leadDays, p?.customOccasions, hidden), [p?.leadDays, p?.customOccasions, hidden]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hiddenOcc = useMemo(() => upcoming(new Date(), p?.leadDays).filter((o) => hidden.includes(o.name)), [p?.leadDays, hidden]); // eslint-disable-line react-hooks/exhaustive-deps
+  const occ = useMemo(() => upcoming(new Date(), p?.leadDays, p?.customOccasions, hidden, region), [p?.leadDays, p?.customOccasions, hidden, region]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hiddenOcc = useMemo(() => upcoming(new Date(), p?.leadDays, [], [], region).filter((o) => hidden.includes(o.name)), [p?.leadDays, hidden, region]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // What already happened for each date: sent, scheduled or a draft waiting.
   const stateOf = (o: Occasion): { c: Campaign; kind: "sent" | "scheduled" | "draft" } | null => {
@@ -217,7 +221,7 @@ export default function CalendarPage() {
           <div className="hd-mine-hd"><h2 id="hd-mine-h" className="ov-h">Your own dates</h2>{p && <span className="ov-sub ov-num" style={{ margin: 0 }}>{(p.customOccasions || []).length}</span>}</div>
           <p className="ov-sub">Anniversaries, local festivals, a harvest weekend. Each one saves as soon as you add it.</p>
           {p ? <CustomOccasions key={addKey} startOpen={addKey > 0} value={p.customOccasions || []} onChange={saveMine} /> : <div className="ov-rows-sk" style={{ padding: 0 }}>{[0, 1].map((i) => <span key={i} className="ov-sk" style={{ height: 44 }} />)}</div>}
-          <p className="hd-note">Holidays follow the US calendar. Open a holiday&apos;s options to change when to send or hide it.</p>
+          <p className="hd-note">{region === "INTL" ? "Holidays follow an international calendar." : `Holidays follow the ${REGION_NAME[region]} calendar, from your hotel's country.`} Open a holiday&apos;s options to change when to send or hide it. Add local festivals above.</p>
         </aside>
       </div>
 
