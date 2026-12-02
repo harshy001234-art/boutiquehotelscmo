@@ -5,16 +5,15 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
 import { useDemand } from "@/lib/useDemand";
-import { useHotelDoc } from "@/lib/db";
 import { useUiFlags } from "@/lib/ui";
 import { distShort } from "@/lib/stays";
 import { leaveSetupFocus } from "@/lib/setupFocus";
 import { WillowArt } from "@/components/WillowArt";
 
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-type Row = { key: string; now: string; done: string; detail?: React.ReactNode; warn?: boolean; action?: React.ReactNode };
+/** A line of the setup run. `ok` says whether the real work behind it has finished. */
+type Row = { key: string; now: string; done: string; ok: boolean; detail?: React.ReactNode; warn?: boolean; action?: React.ReactNode };
 
-/** One line of the setup run: a spinner while it works, a tick when it's done. */
 function Line({ r, state }: { r: Row; state: "now" | "done" }) {
   const warn = state === "done" && r.warn;
   return (
@@ -31,138 +30,136 @@ function Line({ r, state }: { r: Row; state: "now" | "done" }) {
   );
 }
 
-/** First screen after sign-up: the page is built line by line, then two optional steps and the dashboard. */
+/**
+ * First screen after sign-up. The hotel page is built line by line: each line ticks only when the server
+ * says that part is really done. When everything is done, the hotel goes straight to the dashboard.
+ * If the page needs something from the hotel (photos, a longer description), the run stops there and says what.
+ */
 export default function Welcome() {
   const router = useRouter();
   const { user } = useAuth();
   const { profile } = useProfile(user?.uid);
   const ui = useUiFlags(user?.uid);
-  const { value: inboxMeta } = useHotelDoc<{ email?: string }>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
   const [since] = useState(() => Date.now());
   const [now, setNow] = useState(since);
-  const [skipInbox, setSkipInbox] = useState(false);
-  const { d } = useDemand(5000);
+  const { d, reload } = useDemand(4000);
+  // Always fresh on arrival (e.g. back from adding photos), never a cached answer.
+  useEffect(() => { reload(); leaveSetupFocus(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t); }, []);
-  useEffect(() => { leaveSetupFocus(); }, []);
   const secs = (now - since) / 1000;
   const reduced = useRef(false);
   useEffect(() => { reduced.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches; }, []);
 
   const site = d?.website?.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "") || "";
-  const noSite = !!d && !d.website && !d.building && secs > 3;
-  // The build has finished (or never needs to wait more than three minutes).
-  const built = !!d && !d.building && (d.published || !!d.buildError || d.photos > 0 || !!d.slug || secs > 25) || secs > 180;
+  const noSite = !!d && !d.website && !d.building;
+  // The build is over: it reported finishing, or a page exists and nothing is running, or it ran too long.
+  const built = (!!d && !d.building && (!!d.slug || !!d.buildError || !!d.stage?.photos || secs > 20)) || secs > 180;
+  const st = d?.stage || { read: false, write: false, photos: false };
   const live = !!d?.published;
   const events = d?.events || [];
   const photos = d?.photos || 0;
+  const need = Math.max(0, 3 - photos);
   const name = profile?.name || "Your hotel";
+  // Events are matched right after the page goes live; give it a moment, then carry on either way.
+  const [liveAt, setLiveAt] = useState<number | null>(null);
+  useEffect(() => { if (live && liveAt == null) setLiveAt(Date.now()); }, [live, liveAt]);
+  const eventsSettled = events.length > 0 || (liveAt != null && now - liveAt > 40_000);
 
-  const rows: Row[] = noSite ? [
-    { key: "save", now: "Saving your hotel details", done: "Hotel details saved" },
-    { key: "cal", now: "Planning your holiday calendar", done: "A year of holidays planned", detail: "Each one with a send-by date" },
-    { key: "designs", now: "Getting your email designs ready", done: "30 email designs ready", detail: "In your hotel's colors" },
-  ] : [
-    { key: "read", now: `Reading ${site || "your website"}`, done: `Read ${site || "your website"}`, detail: d?.buildError ? "Some of it was blocked; you can add the rest yourself." : "Your rooms, story and contact details" },
-    // Until the site has been read, this line can't know the count yet.
-    built ? { key: "photos", now: "Picking your best photos", done: photos ? `${photos} photo${photos === 1 ? "" : "s"} found` : "No photos we could use", warn: photos < 3, detail: photos < 3 ? "Large hotel sites sometimes block this. You'll add a few of your own." : undefined }
-      : { key: "photos", now: "Picking your best photos", done: "Photos gathered" },
-    { key: "write", now: "Writing your page in your voice", done: "Description written" },
-    { key: "book", now: "Finding your booking link", done: d?.bookingUrl ? "Booking link found" : "No booking link yet", detail: d?.bookingUrl ? "Book now goes straight to your engine" : "Add it later so travellers book you direct" },
-    live ? { key: "live", now: "Putting your page live", done: "Your hotel page is live", detail: d?.slug ? <Link href={`/stays/hotel/${d.slug}`} target="_blank" className="wx-link">View your page ↗</Link> : undefined }
-      : { key: "live", now: "Putting your page live", done: "One thing before it goes live", warn: true, detail: (d?.problems || []).join(" ") || "Add a few photos and a short description.", action: <Link href="/hotel-page?setup=1" className="btn btn-sm">Add photos and publish →</Link> },
-    ...(live ? [{ key: "events", now: "Finding concerts, games and shows near you", done: events.length ? `${d?.eventsCount || events.length} events near you, each with a page` : "No big events nearby yet", detail: events.length ? <>First up: <b>{events[0].name}</b>, {day(events[0].date)}{events[0].miles != null ? ` · ${distShort(events[0].miles, events[0].country)}` : ""}</> : "We check every day and add pages as events are announced." }] : []),
-  ];
-
-  // How many lines are finished. Lines finish one at a time, never faster than a beat apart, and never
-  // ahead of the real work: the first three follow the clock while the site is read, the rest wait for it.
-  const target = (() => {
-    if (!d) return 0;
-    if (noSite) return rows.length;
-    if (!built) return Math.min(3, Math.floor(secs / 9));
-    if (!live) return 5;
-    return events.length || secs > 75 ? 6 : 5;
-  })();
-  const [stage, setStage] = useState(0);
-  const last = useRef(0);
-  useEffect(() => {
-    if (stage >= target) return;
-    const wait = Math.max(0, (reduced.current ? 0 : noSite ? 900 : 750) - (Date.now() - last.current));
-    const t = setTimeout(() => { last.current = Date.now(); setStage((s) => Math.min(s + 1, target)); }, wait);
-    return () => clearTimeout(t);
-  }, [stage, target, noSite, now]);
-  const finished = stage >= rows.length;
-  const shownRows = rows.slice(0, Math.min(rows.length, stage + 1));
-
-  const inboxDone = !!inboxMeta?.email;
-  const inboxSettled = inboxDone || skipInbox || ui.flags.skipped?.includes("inbox");
-  const finish = async (skipEmail = false) => {
-    await ui.set({ gettingStartedHidden: true, welcomeDone: true, skipped: [...new Set([...(ui.flags.skipped || []), ...(skipInbox ? ["inbox"] : []), ...(skipEmail ? ["email"] : [])])] });
-    router.push("/dashboard");
+  const finish = async () => {
+    await ui.set({ welcomeDone: true });
+    router.replace("/dashboard");
   };
 
+  const rows: Row[] = noSite ? [
+    { key: "save", now: "Saving your hotel details", done: "Hotel details saved", ok: true },
+    { key: "cal", now: "Planning your holiday calendar", done: "A year of holidays planned", ok: true, detail: "Each with a send-by date" },
+    { key: "designs", now: "Getting your email designs ready", done: "30 email designs ready", ok: true, detail: "In your hotel's colors" },
+  ] : [
+    { key: "read", now: `Reading ${site || "your website"}`, done: `Read ${site || "your website"}`, ok: st.read || built,
+      detail: d?.buildError ? "Part of the site was blocked. You can fill in the rest yourself." : "Rooms, story, address and contact details" },
+    { key: "write", now: "Writing your description", ok: st.write || built, done: !built || d?.descOk !== false ? "Description written" : "Description is short", warn: built && d?.descOk === false,
+      detail: built && d?.descOk === false ? "Add a few lines in your own words (200+ characters)." : "In your own words, from your website" },
+    { key: "book", now: "Finding your booking link", ok: st.write || built, done: d?.bookingUrl ? "Booking link found" : "No booking link found",
+      detail: d?.bookingUrl ? "Book now goes straight to your engine" : "Add it on your page so travellers book you direct" },
+    { key: "photos", now: "Collecting your photos", ok: st.photos || built, done: photos ? `${photos} photo${photos === 1 ? "" : "s"} added` : "No photos we could use", warn: need > 0,
+      detail: need > 0 ? `Add ${need} more photo${need === 1 ? "" : "s"} of your own. Some hotel sites block this.` : "The first one is your cover" },
+    live
+      ? { key: "live", now: "Putting your page live", ok: true, done: "Your hotel page is live", detail: d?.slug ? <Link href={`/stays/hotel/${d.slug}`} target="_blank" className="wx-link">View your page ↗</Link> : undefined }
+      : { key: "live", now: "Putting your page live", ok: built && !d?.building, done: "Almost live", warn: true,
+          // Photos are already called out on the line above; list only what else is missing.
+          detail: ((o) => (o.length ? o.join(" ") : need > 0 ? "It goes live as soon as your photos are in." : "Finish your page to put it live."))((d?.problems || []).filter((x) => !/photo/i.test(x))),
+          action: <span className="wx-acts"><Link href="/hotel-page?setup=1" className="btn btn-sm">{need > 0 ? `Add ${need} photo${need === 1 ? "" : "s"} and publish →` : "Finish and publish →"}</Link><button type="button" className="wx-later" onClick={finish}>Do this later</button></span> },
+    ...(live ? [{ key: "events", now: "Finding concerts, games and shows near you", ok: eventsSettled,
+      done: events.length ? `${d?.eventsCount || events.length} events near you, each with a page` : "Event matching is on",
+      detail: events.length ? <>First up: <b>{events[0].name}</b>, {day(events[0].date)}{events[0].miles != null ? ` · ${distShort(events[0].miles, events[0].country)}` : ""}</> : "New events near you get their own page as they're announced." }] : []),
+  ];
+
+  // Lines finish one at a time, a beat apart, and only when their work is really done.
+  const [stage, setStage] = useState(0);
+  const last = useRef(0);
+  const nextOk = !!d && stage < rows.length && rows[stage].ok;
+  useEffect(() => {
+    if (!nextOk) return;
+    const wait = Math.max(0, (reduced.current ? 0 : 700) - (Date.now() - last.current));
+    const t = setTimeout(() => { last.current = Date.now(); setStage((s) => s + 1); }, wait);
+    return () => clearTimeout(t);
+  }, [nextOk, stage]);
+  // The page went live after a stop (photos added): re-open the live line instead of keeping the old warning.
+  const prevLive = useRef(live);
+  useEffect(() => { if (live && !prevLive.current) setStage((s) => Math.min(s, 4)); prevLive.current = live; }, [live]);
+
+  const finished = stage >= rows.length;
+  const blocked = finished && !noSite && !live; // waiting on the hotel (photos, description)
+  const going = finished && !blocked;
+  // Everything done: straight to the dashboard.
+  useEffect(() => { if (!going) return; const t = setTimeout(finish, reduced.current ? 300 : 1600); return () => clearTimeout(t); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [going]);
+
+  const shownRows = rows.slice(0, Math.min(rows.length, stage + 1));
   const pct = Math.round((Math.min(stage, rows.length) / rows.length) * 100);
   const slug = (d?.slug || name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  const p = noSite ? 9 : stage; // preview builds with the lines
+  const doneKeys = new Set(rows.slice(0, stage).map((r) => r.key));
 
   return (
     <div className="wx">
       <header className="wx-head">
-        <span className="wx-kick">{finished ? "All set" : "Setting up"} · {name}</span>
-        <h1>{finished ? (live ? "Your hotel is on the map" : "Your studio is ready") : noSite ? "Setting up your studio" : "Building your hotel page"}</h1>
-        <p>{finished ? (live ? "Your page is live and events are being matched every day." : "Everything else is ready. Finish your page whenever you like.") : "About a minute. You can leave this page; it keeps going."}</p>
+        <span className="wx-kick">{going ? "All set" : blocked ? "One step left" : "Setting up"} · {name}</span>
+        <h1>{going ? (live ? "Your hotel is on the map" : "Your studio is ready") : blocked ? "Your page is almost live" : noSite ? "Setting up your studio" : "Building your hotel page"}</h1>
+        <p>{going ? "Opening your dashboard…" : blocked ? "Add what's missing and it goes live. Everything else in your studio is ready." : "About a minute. You can leave this page; it keeps going."}</p>
       </header>
 
       <div className={noSite ? "wx-grid solo" : "wx-grid"}>
         <section className="wx-run" aria-live="polite">
-          <div className="wx-prog"><span style={{ width: `${finished ? 100 : Math.max(6, pct)}%` }} /></div>
+          <div className="wx-prog"><span style={{ width: `${Math.max(6, pct)}%` }} /></div>
           <ol className="wx-lines">
             {shownRows.map((r, i) => <Line key={r.key} r={r} state={i < stage ? "done" : "now"} />)}
+            {going && <li className="wx-line now"><span className="wx-ic" aria-hidden><i className="wx-spin" /></span><span className="wx-txt"><b>Opening your dashboard…</b></span></li>}
           </ol>
         </section>
 
         {!noSite && (
-          <aside className={`wx-prev${live ? " is-live" : ""}`} aria-hidden>
-            <div className="wx-bar"><i /><i /><i /><span className={p >= 1 ? "on" : ""}>boutiquehotelscmo.com/stays/hotel/{slug}</span>{p >= 5 && <em className={live ? "live" : "draft"}>{live ? "Live" : "Draft"}</em>}</div>
-            <div className={`wx-hero${p >= 2 ? " on" : ""}`}>
-              {p >= 2 && (d?.cover
+          <aside className={`wx-prev${live && doneKeys.has("live") ? " is-live" : ""}`} aria-hidden>
+            <div className="wx-bar"><i /><i /><i /><span className={doneKeys.has("read") ? "on" : ""}>boutiquehotelscmo.com/stays/hotel/{slug}</span>{doneKeys.has("live") && <em className={live ? "live" : "draft"}>{live ? "Live" : "Draft"}</em>}</div>
+            <div className={`wx-hero${doneKeys.has("photos") ? " on" : ""}`}>
+              {doneKeys.has("photos") && (d?.cover
                 // eslint-disable-next-line @next/next/no-img-element
                 ? <img src={d.cover} alt="" />
                 : <span className="wx-art"><WillowArt color="#2a4e1c" height={180} /></span>)}
             </div>
             <div className="wx-body">
-              {p >= 3 ? <><b className="wx-in">{name}</b><span className="wx-in wx-town">{d?.town || site}</span></> : <><span className="wx-sk" style={{ width: "46%", height: 16 }} /><span className="wx-sk" style={{ width: "30%" }} /></>}
-              {[88, 94, 70].map((w, i) => <span key={w} className={`wx-sk${p >= 3 ? " filled" : ""}`} style={{ width: `${w}%`, transitionDelay: `${i * 0.12}s` }} />)}
+              {doneKeys.has("read") ? <><b className="wx-in">{name}</b><span className="wx-in wx-town">{d?.town || site}</span></> : <><span className="wx-sk" style={{ width: "46%", height: 16 }} /><span className="wx-sk" style={{ width: "30%" }} /></>}
+              {[88, 94, 70].map((w, i) => <span key={w} className={`wx-sk${doneKeys.has("write") ? " filled" : ""}`} style={{ width: `${w}%`, transitionDelay: `${i * 0.12}s` }} />)}
               <div className="wx-foot">
-                {p >= 4 ? <span className="wx-chip wx-in">{d?.bookingUrl ? "Book direct · no fees" : "Booking link to add"}</span> : <span className="wx-sk" style={{ width: 120, height: 24, borderRadius: 999 }} />}
-                {p >= 4 ? <span className="wx-book wx-pop">Book now →</span> : <span className="wx-sk" style={{ width: 96, height: 34, borderRadius: 10 }} />}
+                {doneKeys.has("book") ? <span className="wx-chip wx-in">{d?.bookingUrl ? "Book direct · no fees" : "Booking link to add"}</span> : <span className="wx-sk" style={{ width: 120, height: 24, borderRadius: 999 }} />}
+                {doneKeys.has("book") ? <span className="wx-book wx-pop">Book now →</span> : <span className="wx-sk" style={{ width: 96, height: 34, borderRadius: 10 }} />}
               </div>
-              {live && events.length > 0 && p >= 6 && (
+              {doneKeys.has("events") && events.length > 0 && (
                 <div className="wx-evs">{events.slice(0, 2).map((e, i) => <span key={e.slug} className="wx-ev wx-in" style={{ animationDelay: `${i * 0.15}s` }}><b>{day(e.date)}</b>{e.name}</span>)}</div>
               )}
             </div>
           </aside>
         )}
       </div>
-
-      {finished && (
-        <section className="wx-next">
-          <h2>Two optional steps <span>Do them now or later</span></h2>
-          <div className="wx-cards">
-            <div className={`wx-card${inboxDone ? " done" : ""}`}>
-              <b>{inboxDone ? "Inbox connected ✓" : "Connect your inbox"}</b>
-              <span>{inboxDone ? "We'll list enquiries that never got a reply." : "See enquiries from the last 30 days that never got a reply, and what each could be worth."}</span>
-              {!inboxDone && <div className="wx-cta">{inboxSettled ? <span className="muted" style={{ fontSize: 13 }}>Saved for later</span> : <><Link href="/inbox?setup=1" className="btn btn-sm btn-o">Connect inbox</Link><button type="button" className="gs-skip" onClick={() => { setSkipInbox(true); ui.set({ skipped: [...new Set([...(ui.flags.skipped || []), "inbox"])] }); }}>Later</button></>}</div>}
-            </div>
-            <div className="wx-card">
-              <b>Write your first email</b>
-              <span>A short, well-designed email to bring past guests back, in your hotel&apos;s voice.</span>
-              <div className="wx-cta"><Link href="/campaigns/new?setup=1" className="btn btn-sm btn-o" onClick={() => ui.set({ gettingStartedHidden: true, welcomeDone: true })}>Write email</Link></div>
-            </div>
-          </div>
-          <div className="wx-go"><span>Everything stays on your dashboard.</span><button type="button" className="btn" onClick={() => finish(false)}>Go to my dashboard →</button></div>
-        </section>
-      )}
-      {!finished && <button type="button" className="auth-link wx-skip" onClick={() => finish(false)}>Skip to my dashboard →</button>}
+      {!finished && <button type="button" className="auth-link wx-skip" onClick={finish}>Skip to my dashboard →</button>}
     </div>
   );
 }

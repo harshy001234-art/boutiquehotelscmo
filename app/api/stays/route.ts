@@ -50,7 +50,7 @@ export async function POST(req: Request) {
       case "autobuild": {
         const site = String(b.website || "").trim();
         if (!/^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(site)) return NextResponse.json({ error: "Enter your hotel's website, like yourhotel.com" }, { status: 400 });
-        await (await pubDb())?.collection("hotels").doc(uid).collection("stats").doc("demand").set({ building: Date.now() }, { merge: true });
+        await (await pubDb())?.collection("hotels").doc(uid).collection("stats").doc("demand").set({ building: Date.now(), buildStart: Date.now() }, { merge: true });
         after(async () => {
           try {
             const r = await autoBuildPage(uid, site, { force: !!b.force, hints: (b.hints || {}) as never }); refresh((r as { slug?: string }).slug);
@@ -75,7 +75,11 @@ export async function POST(req: Request) {
         const cur = stats.months?.[month] || {};
         const sources = { event: cur.event || 0, page: cur.page || 0, other: Math.max(0, (cur.clicks || 0) - (cur.event || 0) - (cur.page || 0)) };
         const ph = (own.listing.photos || [])[0];
-        return NextResponse.json({ buildError: stats.built?.error || null, cover: ph && own.listing.slug ? photoUrl(own.listing.slug, ph) : null, town: own.listing.town || "", months, sources, lastMonth: months[10]?.clicks || 0, eventsCount: allEv.length, building: !!stats.building && Date.now() - stats.building < 3 * 60_000, builtAt: stats.builtAt || null, photos: (own.listing.photos || []).length, problems: own.problems, website: own.listing.website || "", published: !!slug, slug: slug || null, bookingUrl: !!own.listing.bookingUrl, clicksMonth: stats.months?.[month]?.clicks || 0, fromEvents: stats.months?.[month]?.event || 0, clicksTotal: stats.clicks || 0, events });
+        const st = stats as { buildStart?: number; stRead?: number; stWrite?: number; stPhotos?: number };
+        const since = st.buildStart || 0;
+        // What the current build has really finished (empty when no build has run since sign-up).
+        const stage = { read: !!since && (st.stRead || 0) >= since, write: !!since && (st.stWrite || 0) >= since, photos: !!since && (st.stPhotos || 0) >= since };
+        return NextResponse.json({ stage, descOk: (own.listing.description || "").trim().length >= 200, buildError: stats.built?.error || null, cover: ph && own.listing.slug ? photoUrl(own.listing.slug, ph) : null, town: own.listing.town || "", months, sources, lastMonth: months[10]?.clicks || 0, eventsCount: allEv.length, building: !!stats.building && Date.now() - stats.building < 3 * 60_000, builtAt: stats.builtAt || null, photos: (own.listing.photos || []).length, problems: own.problems, website: own.listing.website || "", published: !!slug, slug: slug || null, bookingUrl: !!own.listing.bookingUrl, clicksMonth: stats.months?.[month]?.clicks || 0, fromEvents: stats.months?.[month]?.event || 0, clicksTotal: stats.clicks || 0, events });
       }
       case "events": {
         const own = await getOwn(uid);

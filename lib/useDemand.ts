@@ -9,6 +9,8 @@ export type Demand = {
   sources?: { event: number; page: number; other: number };
   lastMonth?: number;
   cover?: string | null; town?: string; buildError?: string | null;
+  /** Steps the current page build has really finished. */
+  stage?: { read: boolean; write: boolean; photos: boolean }; descOk?: boolean;
   events: { slug: string; name: string; date: string; venue: string; country?: string; miles: number | null }[];
 };
 export type NearEvent = { slug: string; name: string; date: string; time: string | null; venue: string; city: string; country: string; segment: string; miles: number | null };

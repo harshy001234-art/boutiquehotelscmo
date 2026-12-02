@@ -191,7 +191,11 @@ export async function autoBuildPage(uid: string, websiteIn: string, opts: { forc
   let s: Scraped | null = null;
   const profTown = ((t) => (SAMPLE.test(t) ? "" : t))(((await adminDb()?.collection("hotels").doc(uid).get())?.data()?.profile as { town?: string } | undefined)?.town || "");
   const townHint = opts.hints?.town || profTown || cur.town || "";
+  // Each real step is recorded as it finishes, so the setup screen ticks only what has actually happened.
+  const stageRef = (await pubDb())?.collection("hotels").doc(uid).collection("stats").doc("demand");
+  const mark = (k: "stRead" | "stWrite" | "stPhotos") => stageRef?.set({ [k]: Date.now() }, { merge: true }).catch(() => undefined);
   try { s = await scrapeHotelSite(website, townHint); } catch (e) { console.error("autopage scrape", (e as Error).message); }
+  await mark("stRead");
   const prof = { ...(((await adminDb()?.collection("hotels").doc(uid).get())?.data()?.profile || {}) as { name?: string; town?: string; rooms?: string; type?: string; loves?: string }), ...Object.fromEntries(Object.entries(opts.hints || {}).filter(([, v]) => v)) } as { name?: string; town?: string; rooms?: string; type?: string; loves?: string };
   if (prof.town && SAMPLE.test(prof.town)) prof.town = "";
   // People sometimes type a whole address ("Hotel Beacon NYC 2130 Broadway New York"): turn it into the town.
@@ -221,6 +225,7 @@ export async function autoBuildPage(uid: string, websiteIn: string, opts: { forc
     description, collections, amenities: cur.amenities?.length ? cur.amenities : s?.amenities || [], priceFrom: cur.priceFrom ?? s?.priceFrom ?? null,
     bookingUrl: cur.bookingUrl || s?.bookingUrl || "", website,
   });
+  await mark("stWrite");
   const placeLine = [town, state || (country !== "US" ? COUNTRIES.find(([c]) => c === country)?.[1] : "")].filter(Boolean).join(", ");
   await adminDb()?.collection("hotels").doc(uid).set({ profile: { website, ...(s?.bookingUrl ? { bookingUrl: s.bookingUrl } : {}),
     ...(!profTown && placeLine ? { town: placeLine } : {}), ...((s?.address || cur.address) ? { address: [s?.address || cur.address, placeLine].filter(Boolean).join(", ") } : {}) } }, { merge: true });
@@ -235,7 +240,7 @@ export async function autoBuildPage(uid: string, websiteIn: string, opts: { forc
     if (added >= 8) break;
     try { const d = await photoData(u); if (d) { const ph = await addPhoto(uid, d, `${name}${town ? `, ${town}` : ""}`); autoIds.push(ph.id); added++; } } catch { /* skip that image */ }
   }
-  await statsRef?.set({ autoPhotos: autoIds }, { merge: true });
+  await statsRef?.set({ autoPhotos: autoIds, stPhotos: Date.now() }, { merge: true });
   const after = await getOwn(uid);
   const problems = publishProblems(after.listing);
   let published = !!after.listing.published;

@@ -3437,3 +3437,5 @@ article:is(.rv-l, .rv-r, .rv-up) > div:nth-child(2) { animation: rvBody .9s cubi
 .wx-skip { align-self: center; font-size: 14px; }
 @media (max-width: 860px) { .wx-grid { grid-template-columns: 1fr; } .wx-prev { position: static; } .wx-hero { height: 150px; } .wx-cards { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .wx-line, .wx-ic, .wx-tick, .wx-in, .wx-pop, .wx-hero img, .wx-art { animation: none !important; stroke-dashoffset: 0; } }
+.wx-acts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.wx-later { border: 0; background: none; padding: 4px 2px; font: 500 13.5px var(--sans); color: var(--slate); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
