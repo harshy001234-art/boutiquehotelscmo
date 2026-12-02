@@ -120,8 +120,13 @@ export function ProposalCard() {
   const booked = phase >= 2;
   return (
     <article ref={ref} className="sh lift anim-layer" style={shell("var(--leaf)")}>
-      <CardHead title="Proposals" desc="Send a priced offer; the guest accepts and books on your own site." href="/signup" ink="#2a4e1c" deep="#c4efc8" icon={ico("M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4", "#2a4e1c")} />
+      <CardHead title="Proposals" desc="AI writes a priced offer with your hotel photos. The guest accepts and books on your site." href="/signup" ink="#2a4e1c" deep="#c4efc8" icon={ico("M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4", "#2a4e1c")} />
       <div className="sh" style={inner}>
+        <div style={{ position: "relative", height: 76, borderRadius: 12, overflow: "hidden", background: "#eef6e6" }}>
+          <WillowArt color="#2a4e1c" height={76} />
+          <span className="pill" style={{ position: "absolute", left: 10, bottom: 10, background: "rgba(255,255,255,.92)", color: "var(--ink)", fontSize: 11.5 }}>Your hotel photos</span>
+          <span className="pill" style={{ position: "absolute", right: 10, top: 10, background: "var(--ink)", color: "#fff", fontSize: 11.5 }}>Written by AI · you approve</span>
+        </div>
         <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}><span className="label">Proposal for Sarah M.</span><span className="muted" style={{ fontSize: 12 }}>Dec 19–21 · 2 guests</span></span>
         {[["Garden King · 2 nights", "$1,180"], ["Breakfast for two", "Included"], ["Taxes and fees", "$194"]].map(([l, v]) => (
           <span key={l} style={{ display: "flex", justifyContent: "space-between", fontSize: 14, padding: "8px 0", borderTop: "1px solid #f0eee8" }}><span>{l}</span><span>{v}</span></span>
@@ -178,16 +183,19 @@ export function StaysCard() {
   const { i } = useLoop(ref, 3, 1800);
   return (
     <article ref={ref} className="sh lift anim-layer" style={shell("var(--lav)")}>
-      <CardHead title="Free hotel page" desc="A free page that shows up on Google. Bookings go to you, not an OTA." href="/hotel-page" ink="#652ea3" deep="#d3d3f6" icon={ico("M3 11l9-7 9 7v9H3zM9 20v-6h6v6", "#652ea3")} />
+      <CardHead title="Free hotel page" desc="A free page on Google with a Book now button to your own booking engine." href="/hotel-page" ink="#652ea3" deep="#d3d3f6" icon={ico("M3 11l9-7 9 7v9H3zM9 20v-6h6v6", "#652ea3")} />
       <div className="sh" style={inner}>
         <span style={{ display: "flex", alignItems: "center", gap: 6, background: "#f3f1ea", borderRadius: 999, padding: "6px 12px", fontSize: 12, color: "var(--slate)", overflow: "hidden", whiteSpace: "nowrap" }}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>boutique hotel healdsburg</span>
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
           <div style={{ width: 96, height: 72, borderRadius: 10, overflow: "hidden", background: "#eef6e6", flex: "none" }}><WillowArt color="#2a4e1c" height={72} /></div>
           <span style={{ display: "flex", flexDirection: "column", gap: 3 }}><b style={{ fontWeight: 500, fontSize: 16 }}>The Willow House</b><span className="muted" style={{ fontSize: 13 }}>Healdsburg, CA · 12 rooms</span><span style={{ fontSize: 12, color: "var(--forest)" }}>Book direct · no booking fees</span></span>
         </div>
-        <span style={{ alignSelf: "flex-start", border: "1.5px solid var(--ink)", borderRadius: 10, padding: "8px 14px", fontSize: 14, fontWeight: 500, background: i === 1 ? "var(--ink)" : "#fff", color: i === 1 ? "#fff" : "var(--ink)", transition: "background-color .3s ease, color .3s ease" }}>Ask about dates</span>
+        <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <span style={{ borderRadius: 10, padding: "8px 14px", fontSize: 14, fontWeight: 500, background: "var(--ink)", color: "#fff", transform: i === 1 ? "scale(.96)" : "scale(1)", boxShadow: i === 1 ? "0 0 0 4px #d3d3f6" : "none", transition: "transform .2s ease, box-shadow .3s ease" }}>Book now →</span>
+          <span style={{ border: "1.5px solid #e6e2d8", borderRadius: 10, padding: "7px 12px", fontSize: 13, color: "var(--slate)" }}>willowhouse.com</span>
+        </span>
         <span style={{ minHeight: 40 }}>
-          {i === 2 && <span className="fade-up" style={{ display: "flex", gap: 10, alignItems: "center", background: "var(--lav)", color: "var(--iris)", borderRadius: 12, padding: "10px 12px", fontSize: 13 }}><span style={{ position: "relative", width: 8, height: 8, flex: "none" }}><span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--iris)" }} /><span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--iris)", animation: "ping 1.6s ease-out infinite" }} /></span>New enquiry from Emma · now in your Inbox</span>}
+          {i === 2 && <span className="fade-up" style={{ display: "flex", gap: 10, alignItems: "center", background: "var(--lav)", color: "var(--iris)", borderRadius: 12, padding: "10px 12px", fontSize: 13 }}><span style={{ position: "relative", width: 8, height: 8, flex: "none" }}><span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--iris)" }} /><span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--iris)", animation: "ping 1.6s ease-out infinite" }} /></span>Guest sent to your booking engine · $0 commission</span>}
         </span>
       </div>
     </article>

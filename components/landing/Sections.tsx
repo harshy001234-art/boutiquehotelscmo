@@ -166,7 +166,14 @@ export function InboxAudit() {
   );
 }
 
-const RADAR_EVENTS: [string, string, string, string][] = [["MAR", "14", "Jazz & Wine Festival", "0.6 mi"], ["APR", "2", "Spring Food & Wine Classic", "1.1 mi"], ["APR", "19", "Baseball home opener", "2.4 mi"]];
+/* Example events around a hotel. a = angle clockwise from north, r = distance from centre (0–1). */
+const RADAR_EVENTS = [
+  { d: "Mar 14", n: "Jazz & Wine Festival", mi: "0.6 mi", a: 38, r: 0.3 },
+  { d: "Apr 2", n: "Spring Food & Wine Classic", mi: "1.1 mi", a: 128, r: 0.5 },
+  { d: "Apr 19", n: "Baseball home opener", mi: "2.4 mi", a: 212, r: 0.72 },
+  { d: "May 8", n: "Arena concert night", mi: "3.0 mi", a: 300, r: 0.84 },
+];
+const SWEEP = 4.8;
 
 /** Event Radar: the events near a hotel, each turned into a page that sends guests to book with it. */
 export function EventRadar() {
@@ -178,35 +185,41 @@ export function EventRadar() {
   const e = RADAR_EVENTS[k];
   return (
     <section id="event-radar" className="container" style={{ paddingBottom: 116 }}>
-      <div className="grid-2 audit-grid" style={{ alignItems: "center", gap: 40, background: "var(--ink)", color: "#fff", borderRadius: 32, padding: "clamp(28px,5vw,56px)" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          <span className="badge" style={{ background: "var(--meadow)", color: "var(--ink)", paddingRight: 12 }}>Event Radar</span>
-          <h2 className="h2" style={{ color: "#fff" }}>Big nights near you fill rooms. Be the hotel they find.</h2>
-          <p className="lead" style={{ color: "#b9cbc9" }}>Every day we check concerts, games, shows and festivals near your hotel. Each one gets its own page on Google, &ldquo;where to stay for&hellip;&rdquo;, with your hotel on it and a Book now button that goes to your own booking engine.</p>
-          <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
-            {[["Your hotel page", "built from your website in about a minute"], ["Events nearby", "matched every day, each with its own page"], ["Booking clicks", "straight to your engine, no commission"]].map(([b, t], i) => (
-              <li key={b} style={{ display: "flex", gap: 12, alignItems: "center", fontSize: 16, color: "#d7e3e1" }}><span style={{ width: 26, height: 26, flex: "none", borderRadius: "50%", background: "var(--meadow)", color: "var(--ink)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 500 }}>{i + 1}</span><span><b style={{ fontWeight: 500, color: "#fff" }}>{b}</b>, {t}</span></li>
-            ))}
-          </ol>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <Link href={user ? "/events" : "/signup"} className="btn btn-meadow">See events near my hotel</Link>
+      <div className="sh lr-band">
+        <div ref={card} className="lr-panel">
+          <div className="lr-head"><span>Near The Willow House</span><span className="lr-live"><i />Checked today</span></div>
+          <div className="lr-scope" aria-hidden>
+            <svg viewBox="0 0 200 200" className="lr-grid">
+              {[96, 72, 48, 24].map((r) => <circle key={r} cx="100" cy="100" r={r} />)}
+              <path d="M100 4v192M4 100h192" />
+            </svg>
+            <span className="lr-sweep" style={{ animationDuration: `${SWEEP}s` }} />
+            {RADAR_EVENTS.map((x, i) => {
+              const rad = (x.a * Math.PI) / 180;
+              return (
+                <span key={x.n} className={`lr-pin${i === k ? " on" : ""}`} style={{ left: `${50 + Math.sin(rad) * x.r * 48}%`, top: `${50 - Math.cos(rad) * x.r * 48}%`, animationDelay: `${(x.a / 360) * SWEEP}s`, animationDuration: `${SWEEP}s` }}>
+                  <span className="lr-lbl">{x.d}</span>
+                </span>
+              );
+            })}
+            <span className="lr-you">Your hotel</span>
           </div>
-          <p style={{ color: "#8fa6a4", fontSize: 13 }}>Included in the 30-day free trial. Event details from public listings, updated daily.</p>
+          <div className="lr-count"><b><CountUp to={128} on={on} ms={1400} /></b><span>events within 25 miles this season</span></div>
+          <span key={k} className="fade-up lr-page"><span style={{ minWidth: 0 }}><span className="lr-page-k">Page live · {e.mi}</span>Where to stay for {e.n}</span><b>Book now →</b></span>
         </div>
-        <div ref={card} style={{ background: "#fff", color: "var(--ink)", borderRadius: 24, padding: 26, display: "flex", flexDirection: "column", gap: 14 }}>
-          <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><span className="muted" style={{ fontSize: 13 }}>Near The Willow House</span><span className="pill" style={{ background: "var(--meadow)", color: "var(--forest)", fontSize: 12, gap: 6 }}><span style={{ position: "relative", width: 7, height: 7 }}><span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--forest)" }} /><span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--forest)", animation: "ping 1.6s ease-out infinite" }} /></span>Checked today</span></span>
-          <span style={{ fontSize: 46, fontWeight: 500, letterSpacing: "-0.03em", lineHeight: 1 }}><CountUp to={128} on={on} ms={1400} /></span>
-          <span style={{ fontSize: 15 }}>events within 25 miles this season</span>
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            {RADAR_EVENTS.map(([m, d, n, mi], i) => (
-              <span key={n} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "12px 0", borderTop: "1px solid #f0eee8", fontSize: 15, opacity: on ? 1 : 0, transform: on ? "none" : "translateX(-8px)", transition: `opacity .5s ease ${0.3 + i * 0.15}s, transform .5s ease ${0.3 + i * 0.15}s` }}>
-                <span style={{ display: "flex", gap: 12, minWidth: 0 }}><b style={{ fontWeight: 500, width: 52, flex: "none" }}>{m} {d}</b><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{n}</span></span>
-                <span className="muted" style={{ flex: "none" }}>{mi}</span>
-              </span>
+        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+          <span className="badge" style={{ alignSelf: "flex-start", paddingRight: 12 }}>Event Radar</span>
+          <h2 className="h2">Big nights near you fill rooms. Be the hotel they find.</h2>
+          <p className="lead">Every day we check concerts, games, shows and festivals near your hotel. Each one gets its own Google page, &ldquo;where to stay for&hellip;&rdquo;, with your hotel on it and a Book now button to your own booking engine.</p>
+          <div className="lr-steps">
+            {[["1", "Your hotel page", "Built from your website in about a minute"], ["2", "Events nearby", "Matched daily, each with its own page"], ["3", "Booking clicks", "Straight to your engine, no commission"]].map(([n, b, t]) => (
+              <div key={n} className="lr-step"><span>{n}</span><b>{b}</b><p>{t}</p></div>
             ))}
           </div>
-          <span key={k} className="fade-up" style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", background: "var(--lav)", color: "var(--iris)", borderRadius: 12, padding: "10px 14px", fontSize: 14 }}><span style={{ minWidth: 0 }}>Page live · Where to stay for {e[2]}</span><b style={{ fontWeight: 500, flex: "none" }}>Book now →</b></span>
-          <span className="muted" style={{ fontSize: 12 }}>Example hotel and events. Yours are matched to your address.</span>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <Link href={user ? "/events" : "/signup"} className="btn">See events near my hotel</Link>
+          </div>
+          <p className="muted" style={{ fontSize: 13 }}>Included in the 30-day free trial. Event details from public listings, updated daily.</p>
         </div>
       </div>
     </section>
@@ -246,19 +259,22 @@ export function Calculator() {
   );
 }
 
-const occasions = [["Valentine's Day", "Feb 14"], ["Presidents' Day", "Feb 15"], ["Spring getaways", "Mar 15"], ["Mother's Day", "May 9"], ["Memorial Day", "May 31"], ["Father's Day", "Jun 20"], ["Fourth of July", "Jul 4"], ["Labor Day", "Sep 6"], ["Fall foliage", "Oct 1"], ["Thanksgiving", "Nov 25"], ["Black Friday", "Nov 26"], ["Holiday gift cards", "Dec 10"], ["Christmas", "Dec 25"], ["New Year's Eve", "Dec 31"]];
+/* Holidays and big events, in date order. Event dates follow each event's yearly rule for 2027. */
+const occasions: [string, string, "h" | "e"][] = [["Mardi Gras", "Feb 9", "e"], ["Valentine's Day", "Feb 14", "h"], ["Presidents' Day", "Feb 15", "h"], ["Spring getaways", "Mar 15", "h"], ["St. Patrick's Day parades", "Mar 17", "e"], ["Boston Marathon", "Apr 19", "e"], ["Kentucky Derby", "May 1", "e"], ["Mother's Day", "May 9", "h"], ["Indianapolis 500", "May 30", "e"], ["Memorial Day", "May 31", "h"], ["Father's Day", "Jun 20", "h"], ["Fourth of July", "Jul 4", "h"], ["US Open tennis", "Aug 30", "e"], ["Labor Day", "Sep 6", "h"], ["Fall foliage", "Oct 1", "h"], ["Chicago Marathon", "Oct 10", "e"], ["NYC Marathon", "Nov 7", "e"], ["Thanksgiving", "Nov 25", "h"], ["Black Friday", "Nov 26", "h"], ["Holiday gift cards", "Dec 10", "h"], ["Christmas", "Dec 25", "h"], ["New Year's Eve", "Dec 31", "h"]];
 const pal = [["#e4f7f9", "#003d3d"], ["#f8fbe7", "#515c0b"], ["#e1e1fa", "#652ea3"], ["#fde5ff", "#7a2251"], ["#fff3c2", "#a36a14"], ["#cdface", "#2a4e1c"]];
 
 export function Occasions() {
   const row = [...occasions, ...occasions];
   return (
-    <section aria-label="Occasions" className="marquee-mask" style={{ padding: "44px 0 52px" }}>
+    <section aria-label="Holidays and events to plan for" className="marquee-mask" style={{ padding: "44px 0 52px" }}>
       <div className="marquee">
-        {row.map(([n, d], i) => (
-          <span key={i} className="lift" aria-hidden={i >= occasions.length} style={{ flex: "none", display: "inline-flex", alignItems: "center", gap: 10, background: "#fff", borderRadius: 29, padding: "12px 20px 12px 16px", boxShadow: "rgba(0,31,31,.04) 0 3px 3px -1.5px, rgba(0,31,31,.06) 0 0 0 1px", whiteSpace: "nowrap" }}>
-            <span style={{ width: 10, height: 10, borderRadius: "50%", background: pal[i % 6][1], boxShadow: `0 0 0 4px ${pal[i % 6][0]}` }} />
+        {row.map(([n, d, kind], i) => (
+          <span key={i} className={`lift occ-chip${kind === "e" ? " occ-ev" : ""}`} aria-hidden={i >= occasions.length}>
+            {kind === "e"
+              ? <span className="occ-tag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><path d="M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM5 12a7 7 0 0 1 7-7M2 12A10 10 0 0 1 12 2" /></svg>Event</span>
+              : <span style={{ width: 10, height: 10, borderRadius: "50%", background: pal[i % 6][1], boxShadow: `0 0 0 4px ${pal[i % 6][0]}` }} />}
             <span style={{ fontSize: 16, fontWeight: 500 }}>{n}</span>
-            <span style={{ fontSize: 14, color: "var(--mist)" }}>{d}</span>
+            <span className="occ-d" style={{ fontSize: 14 }}>{d}</span>
           </span>
         ))}
       </div>

@@ -60,6 +60,33 @@ export function Platform() {
     return () => { clearInterval(a); timers.current.forEach(clearTimeout); };
   }, [reduced, visible]);
 
+  // Cards arrive one by one as you scroll: left column from the left, right column a beat later from the right.
+  useEffect(() => {
+    const sec = root.current;
+    if (!sec || reduced || typeof IntersectionObserver === "undefined") return;
+    const cards = [...sec.querySelectorAll<HTMLElement>("article.anim-layer")].filter((c) => c.dataset.rv !== "done");
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (!en.isIntersecting) return;
+        const el = en.target as HTMLElement;
+        io.unobserve(el);
+        el.dataset.rv = "done";
+        const box = el.parentElement!.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        const full = r.width > box.width * 0.7;
+        const left = r.left - box.left < box.width / 3;
+        el.style.setProperty("--rv-d", full || left ? "0s" : ".2s");
+        const cls = full ? "rv-up" : left ? "rv-l" : "rv-r";
+        el.classList.add(cls);
+        el.classList.remove("rv-wait");
+        const done = (ev: AnimationEvent) => { if (ev.target !== el) return; el.classList.remove(cls); el.removeEventListener("animationend", done); };
+        el.addEventListener("animationend", done);
+      });
+    }, { rootMargin: "0px 0px -14% 0px", threshold: 0.08 });
+    cards.forEach((c) => { c.classList.add("rv-wait"); io.observe(c); });
+    return () => io.disconnect();
+  }, [tab, reduced]);
+
   const choose = (i: number) => { setPick(i); setWriting(true); timers.current.push(setTimeout(() => setWriting(false), 900)); };
   const opens = ["54% open", "49% open", "47% open"];
   const checks = ["Unsubscribe link and address added", "No spam-trigger words", "Reads well on phones", "Sends at 10 AM in each guest's time zone"];
@@ -84,7 +111,7 @@ export function Platform() {
       </div>
 
       {show("back") && <article ref={mailCard} className="sh lift anim-layer" style={{ background: "var(--mint)", borderRadius: 29, padding: "32px 32px 0", display: "flex", flexDirection: "column", gap: 22, overflow: "hidden" }}>
-        <CardHead title="Email campaigns" desc="Pick a design; the email is written for your hotel and your guests." href="/signup" ink="#003d3d" deep="#bdebf0" icon={ico("M3 5h18v14H3zM3 7l9 6 9-6", "#003d3d")} />
+        <CardHead title="Email campaigns" desc="Pick a design; the email is written for your guests, with your photos and colors." href="/signup" ink="#003d3d" deep="#bdebf0" icon={ico("M3 5h18v14H3zM3 7l9 6 9-6", "#003d3d")} />
         <div className="sh grid-2" style={{ background: "#fff", borderRadius: "22px 22px 0 0", padding: 24, gridTemplateColumns: "minmax(0,1fr) minmax(0,1.15fr)", gap: 24 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}><span className="label">Pick a subject line</span><span className="pill" style={{ background: "var(--lav)", color: "var(--iris)" }}>Warm and intimate</span></span>
