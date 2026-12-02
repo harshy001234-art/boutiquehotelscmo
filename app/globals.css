@@ -3353,3 +3353,14 @@ article:is(.rv-l, .rv-r, .rv-up) > div:nth-child(2) { animation: rvBody .9s cubi
 .sk-shine { background-image: linear-gradient(100deg, rgba(255,255,255,0) 30%, rgba(255,255,255,.65) 50%, rgba(255,255,255,0) 70%); background-size: 220% 100%; background-repeat: no-repeat; animation: skShine 1.6s ease-in-out infinite; }
 @keyframes skShine { from { background-position: 130% 0; } to { background-position: -30% 0; } }
 @media (max-width: 860px) { .wl-build { grid-template-columns: 1fr; } .wl-prev { display: none; } }
+/* Setup focus: one page opened from the setup screen */
+.focus-top-back { justify-content: space-between; align-items: center; max-width: 1200px; width: 100%; margin: 0 auto; padding: 22px 20px 8px; gap: 12px; flex-wrap: nowrap; }
+.focus-acts { display: flex; align-items: center; gap: 8px; }
+.focus-back { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #d9d5ca; background: #fff; color: var(--ink); border-radius: 999px; padding: 9px 16px 9px 12px; font: 500 14px var(--sans); cursor: pointer; box-shadow: 0 1px 2px rgba(0,31,31,.06); transition: background-color .15s ease, border-color .15s ease; }
+.focus-back:hover { background: #f6f5f0; border-color: #c9c4b8; }
+.focus-back:focus-visible, .focus-skip:focus-visible { outline: 3px solid rgba(0,31,31,.25); outline-offset: 2px; }
+.focus-skip { border: 0; background: none; color: var(--slate); font: 500 13.5px var(--sans); cursor: pointer; padding: 8px 6px; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 560px) { .focus-skip { display: none; } }
+.wl-done { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; background: #fff; border-radius: 18px; padding: 16px 18px; box-shadow: 0 0 0 1px rgba(0,31,31,.06); }
+.wl-done .muted { font-size: 14px; flex: 1 1 260px; }
+@media (max-width: 400px) { .focus-top-back .focus-back { padding: 8px 12px 8px 10px; font-size: 13px; } }

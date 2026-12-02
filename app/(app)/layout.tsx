@@ -8,6 +8,7 @@ import { Logo, LogoMark, Wordmark } from "@/components/Logo";
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
 import { useSeedPhotos } from "@/lib/useSeedPhotos";
+import { leaveSetupFocus, markFocusPage, readSetupFocus } from "@/lib/setupFocus";
 import { BillingBanner, PlanBadge, PlanChip } from "@/components/BillingPanel";
 import { PLAN_INFO, timeLeft, useBilling } from "@/lib/useBilling";
 import { VerifyEmail } from "@/components/auth/VerifyEmail";
@@ -64,6 +65,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       } catch {}
     })();
   }, [user, needsVerification, getToken, refreshBilling]);
+  // Opened from the setup screen: show only that page, with a way back.
+  const [setupFocus, setSetupFocus] = useState(false);
+  useEffect(() => { const on = readSetupFocus(path); if (on) markFocusPage(path); else markFocusPage(""); setSetupFocus(on); }, [path]);
   const [menu, setMenu] = useState(false);
   const [cmd, setCmd] = useState(false);
   const [mac, setMac] = useState(true);
@@ -147,9 +151,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const planLine = !billing?.enabled ? "" : billing.plan === "expired" ? "Pilot ended" : billing.plan === "trial" ? timeLeft(billing.trialEndsAt) : billing.subscription?.cancelAtPeriodEnd ? `Ends ${billing.subscription.renewsAt ? new Date(billing.subscription.renewsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "soon"}` : billing.subscription?.renewsAt ? `Renews ${new Date(billing.subscription.renewsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "Monthly";
 
   // The welcome screen is a focused room: no menu to wander off into while the page is being built.
-  if (base === "/welcome") return (
+  // Pages opened from it (Hotel page, Inbox, first email) keep that room, with a way back.
+  if (base === "/welcome" || setupFocus) return (
     <div className="focus">
-      <header className="focus-top"><Logo href="/welcome" size={18} /></header>
+      <header className={setupFocus ? "focus-top focus-top-back" : "focus-top"}>
+        <Logo href="/welcome" size={18} />
+        {setupFocus && <div className="focus-acts">
+          <button type="button" className="focus-skip" onClick={() => { leaveSetupFocus(); router.push("/dashboard"); }}>Open full studio</button>
+          <button type="button" className="focus-back" onClick={() => { leaveSetupFocus(); router.push("/welcome"); }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>Back to setup</button>
+        </div>}
+      </header>
       <main className="focus-main"><div className="page-in">{children}</div></main>
     </div>
   );

@@ -8,6 +8,8 @@ import Link from "next/link";
 import { Notice } from "@/components/Notice";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { useRouter } from "next/navigation";
+import { inSetupFocus, leaveSetupFocus } from "@/lib/setupFocus";
 import { AMENITIES, COLLECTIONS, COUNTRIES, FOCUS_STATES, SECTIONS, STATES, contentWords, photoUrl, publishProblems, type Listing } from "@/lib/stays";
 
 /** Shrink a photo in the browser before upload: max 1600px, WebP (JPEG fallback). */
@@ -26,6 +28,7 @@ async function shrink(file: File): Promise<string> {
 }
 
 export default function HotelPageEditor() {
+  const router = useRouter();
   const { user, getToken } = useAuth();
   const [l, setL0] = useState<Partial<Listing> | null>(null);
   const [savedL, setSavedL] = useState("");
@@ -104,7 +107,10 @@ export default function HotelPageEditor() {
   const makeCover = (id: string) => { const ph = l.photos || []; const p = ph.find((x) => x.id === id)!; set({ photos: [p, ...ph.filter((x) => x.id !== id)] }); };
   const publish = async (on: boolean) => {
     setBusy("publish"); setMsg(null);
-    try { const s = await save(true); if (!s) return false; await api("publish", { on }); setL({ ...s, published: on }); setSavedL(JSON.stringify({ ...s, published: on })); setMsg({ t: on ? "Your page is live." : "Your page is hidden from travelers." }); }
+    try { const s = await save(true); if (!s) return false; await api("publish", { on }); setL({ ...s, published: on }); setSavedL(JSON.stringify({ ...s, published: on }));
+      // Came here from setup: once live, carry on with setup (events are found next).
+      if (on && inSetupFocus()) { setMsg({ t: "Your page is live. Taking you back to setup…" }); setTimeout(() => { leaveSetupFocus(); router.push("/welcome"); }, 1400); }
+      else setMsg({ t: on ? "Your page is live." : "Your page is hidden from travelers." }); }
     finally { setBusy(""); }
   };
 

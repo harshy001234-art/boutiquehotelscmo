@@ -13,6 +13,7 @@ import { LOST_REASONS, STAGES, TYPE_LABEL, type Lead, type Stage } from "@/lib/i
 import { Results } from "@/components/inbox/Results";
 import { Notice } from "@/components/Notice";
 import { effectivePlan, useBilling } from "@/lib/useBilling";
+import { inSetupFocus, leaveSetupFocus } from "@/lib/setupFocus";
 import { accessFor, type Access } from "@/lib/plan";
 import { ackText, autoAnswer, draftFollowUp, draftReply } from "@/lib/inbox/draft";
 import { aiSupported, polishReply } from "@/lib/inbox/localAI";
@@ -51,6 +52,14 @@ export default function InboxPage() {
   const plan = effectivePlan(billing);
   const can = accessFor(plan);
   const { value: meta, ready: metaReady } = useHotelDoc<Meta>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
+  // Came here from setup: once the inbox is connected, go back to setup.
+  const hadInbox = useRef<boolean | null>(null);
+  const [startQ] = useState(() => (typeof window === "undefined" ? "" : window.location.search));
+  useEffect(() => {
+    if (!metaReady) return;
+    if (hadInbox.current === null) { hadInbox.current = !!meta?.email && !/[?&](ms|g)=connected/.test(startQ); if (hadInbox.current) return; }
+    if (meta?.email && inSetupFocus()) { const t = setTimeout(() => { leaveSetupFocus(); window.location.assign("/welcome"); }, 1600); return () => clearTimeout(t); }
+  }, [metaReady, meta?.email, startQ]);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
   const [tab, setTab] = useState<"todo" | "pipeline" | "all" | "results">("todo");

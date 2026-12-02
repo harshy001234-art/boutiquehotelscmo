@@ -9,6 +9,7 @@ import { useDemand } from "@/lib/useDemand";
 import { useHotelDoc } from "@/lib/db";
 import { useUiFlags } from "@/lib/ui";
 import { distShort } from "@/lib/stays";
+import { leaveSetupFocus } from "@/lib/setupFocus";
 
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 type State = "done" | "now" | "wait" | "warn" | "skip" | "ask";
@@ -38,6 +39,7 @@ export default function Welcome() {
   const [skipInbox, setSkipInbox] = useState(false);
   const { d } = useDemand(6000);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  useEffect(() => { leaveSetupFocus(); }, []);
   const secs = Math.round((now - since) / 1000);
 
   const site = d?.website?.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
@@ -84,12 +86,12 @@ export default function Welcome() {
       ) : <ol className="wl-steps">
         {noSite ? (
           <Step state="ask" title={<>Add your website <span className="wl-opt">Recommended</span></>} detail="We build your free hotel page, your photos and your emails from it, so travellers can find and book you.">
-            <Link href="/hotel-page" className="btn btn-sm">Add website</Link>
+            <Link href="/hotel-page?setup=1" className="btn btn-sm">Add website</Link>
           </Step>
         ) : <>
           {reading ? null : <Step state={d?.photos || live ? "done" : "warn"} title={`Read ${site || "your website"}`} detail={d ? `${d.photos} photo${d.photos === 1 ? "" : "s"} and your description` : undefined} />}
           {!reading && <Step state={live ? "done" : "warn"} title={live ? "Your hotel page is live" : "Your page needs one more thing"}
-            detail={live ? <Link href={`/stays/hotel/${d!.slug}`} target="_blank" className="wl-link">View your page ↗</Link> : <>{d?.buildError || !d?.photos ? `We couldn't read everything from ${site || "your website"} (some large hotel sites block it). ` : ""}{d?.problems.length ? d.problems.join(" ") : "Add a few photos and a short description, then publish."} <Link href="/hotel-page">Finish on Hotel page →</Link></>} />}
+            detail={live ? <Link href={`/stays/hotel/${d!.slug}`} target="_blank" className="wl-link">View your page ↗</Link> : <>{d?.buildError || !d?.photos ? `We couldn't read everything from ${site || "your website"} (some large hotel sites block it). ` : ""}{d?.problems.length ? d.problems.join(" ") : "Add a few photos and a short description, then publish."} <Link href="/hotel-page?setup=1" className="btn btn-sm" style={{ marginTop: 8 }}>Add photos and publish →</Link></>} />}
           {live && <Step state={events.length ? "done" : looking ? "now" : "skip"} title={events.length ? `${d?.eventsCount || events.length} events near you, each with a page` : looking ? "Finding concerts, games and shows near you…" : "No big events nearby right now"}
             detail={events.length ? <>First up: <b style={{ fontWeight: 600 }}>{events[0].name}</b>, {day(events[0].date)} at {events[0].venue}{events[0].miles != null ? ` (${distShort(events[0].miles, events[0].country)})` : ""}.</>
               : looking ? "This runs in the background. Carry on below; it keeps going." : "We check every day and add pages as events are announced."} />}
@@ -98,19 +100,20 @@ export default function Welcome() {
         {ready && (
           <Step state={inboxDone ? "done" : inboxSettled ? "skip" : "ask"} title={<>Connect your inbox <span className="wl-opt">Optional</span></>}
             detail={inboxDone ? "Connected. We'll list enquiries that never got a reply." : inboxSettled ? "Skipped. You can connect it any time from Inbox." : "See guest enquiries from the last 30 days that never got a reply, and what each could be worth."}>
-            {!inboxSettled && <><Link href="/inbox" className="btn btn-sm">Connect inbox</Link><button type="button" className="gs-skip" onClick={() => skipStep("inbox")}>Skip</button></>}
+            {!inboxSettled && <><Link href="/inbox?setup=1" className="btn btn-sm btn-o">Connect inbox</Link><button type="button" className="gs-skip" onClick={() => skipStep("inbox")}>Later</button></>}
           </Step>
         )}
 
-        {ready && inboxSettled && (
-          <Step state="ask" title={<>Write your first email <span className="wl-opt">Optional</span></>} detail="A short, well-designed email to bring past guests back, in your hotel's voice.">
-            <Link href="/campaigns/new" className="btn btn-sm" onClick={() => ui.set({ gettingStartedHidden: true, welcomeDone: true })}>Write email</Link>
-            <button type="button" className="gs-skip" onClick={() => finish(true)}>Skip and go to my dashboard</button>
+        {ready && (
+          <Step state="ask" title={<>Write your first email <span className="wl-opt">Optional</span></>} detail="A short, well-designed email to bring past guests back, in your hotel's voice. You can do this later.">
+            <Link href="/campaigns/new?setup=1" className="btn btn-sm btn-o" onClick={() => ui.set({ gettingStartedHidden: true, welcomeDone: true })}>Write email</Link>
           </Step>
         )}
       </ol>}
 
-      <button type="button" className="auth-link" style={{ alignSelf: "center", fontSize: 14 }} onClick={() => finish(false)}>{ready ? "Go to my dashboard →" : "Skip to my dashboard →"}</button>
+      {ready
+        ? <div className="wl-done"><span className="muted">The optional steps can wait. Everything stays on your dashboard.</span><button type="button" className="btn" onClick={() => finish(false)}>Go to my dashboard →</button></div>
+        : <button type="button" className="auth-link" style={{ alignSelf: "center", fontSize: 14 }} onClick={() => finish(false)}>Skip to my dashboard →</button>}
     </div>
   );
 }
