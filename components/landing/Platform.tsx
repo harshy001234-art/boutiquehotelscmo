@@ -161,7 +161,7 @@ export function Platform() {
             </div>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}><span className="pc-status" style={{ minWidth: 64, background: "#fff", color: "var(--ink)", boxShadow: "inset 0 0 0 1.5px var(--ink)" }}>Edit</span><span className="pc-status" style={{ minWidth: 104, background: "var(--ink)", color: "#fff" }}>Copy reply</span></div>
           </div>
-        </article>}
+        </article></MotionCard>}
         {show("found") && <MotionCard index={6} reduced={reduceMotion}><StaysCard /></MotionCard>}
         {show("back") && <MotionCard index={8} reduced={reduceMotion}><CalendarCard /></MotionCard>}
         {show("back") && <MotionCard index={9} reduced={reduceMotion}><GuestListCard /></MotionCard>}
