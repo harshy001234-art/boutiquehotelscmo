@@ -23,9 +23,9 @@
   --saffron: #a36a14;
   --oxblood: #5b1a2b;
   --shadow: rgba(0, 31, 31, .04) 0 12px 12px -6px, rgba(0, 31, 31, .04) 0 6px 6px -3px, rgba(0, 31, 31, .04) 0 3px 3px -1.5px, rgba(0, 31, 31, .08) 0 1px 1px -.5px, rgba(0, 31, 31, .04) 0 0 0 1px;
-  /* Site type: Geist everywhere (closest free match to Saans), headings at a heavy-medium 652. */
-  --sans: "Geist Variable", "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --display: "Geist Variable", "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Woday-inspired type: Inter for UI/body and display headings. */
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --hw: 652;
   --text: var(--sans);
   --serif: "Cormorant Garamond", Georgia, serif;
