@@ -166,9 +166,9 @@ textarea.input { padding: 12px 14px; min-height: 96px; resize: vertical; line-he
 .marquee:hover { animation-play-state: paused; }
 
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-.platform-card-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(28px, 4vw, 56px); }
-.platform-card-stack > article { min-height: clamp(440px, 58vh, 680px); scroll-margin-top: 120px; }
-.platform-card-stack > article .pc-body { min-height: 300px; }
+.platform-card-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); }
+.platform-card-stack > article { min-height: 0; scroll-margin-top: 120px; }
+.platform-card-stack > article .pc-body { min-height: 252px; }
 @media (prefers-reduced-motion: no-preference) {
   .platform-card-stack > article { transition: transform .6s cubic-bezier(.2,.8,.2,1), box-shadow .6s ease; }
   .platform-card-stack > article:hover { transform: translateY(-5px); box-shadow: 0 24px 55px -32px rgba(0,31,31,.34); }
