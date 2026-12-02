@@ -5,7 +5,6 @@ import { EmailLetter } from "../EmailLetter";
 import { AutoReplyCard, CalendarCard, CardHead, EventRadarCard, GuestListCard, InboxCard, JourneyCard, ProposalCard, ResultsCard, StaysCard, ico } from "./PlatformCards";
 import { sampleLetters } from "@/lib/samples";
 import { useInView, useReducedMotion } from "@/lib/useInView";
-import { observeReveals } from "@/lib/reveal";
 
 /* Small self-updating pieces, so the ticking numbers and typing don't re-render the whole section. */
 const TOTAL = 2418;
@@ -60,11 +59,31 @@ export function Platform() {
     return () => { clearInterval(a); if (writingTimer.current) clearTimeout(writingTimer.current); };
   }, [reduced, visible]);
 
-  // Each card is revealed once, without a second animation on its parent or body.
+  // Motion choreography: each existing card enters once as it crosses the viewport.
+  // Only transform/opacity are animated, so card geometry never shifts during scroll.
   useEffect(() => {
     const sec = root.current;
-    if (!sec || reduced) return;
-    return observeReveals([...sec.querySelectorAll<HTMLElement>("article.anim-layer")], true);
+    if (!sec) return;
+    const cards = [...sec.querySelectorAll<HTMLElement>("article.anim-layer")];
+    if (!cards.length) return;
+    cards.forEach((card, index) => {
+      card.dataset.platformMotion = reduced ? "entered" : "waiting";
+      card.style.setProperty("--platform-delay", reduced ? "0ms" : `${index * 80}ms`);
+    });
+    if (reduced || typeof IntersectionObserver === "undefined") {
+      cards.forEach((card) => { card.dataset.platformMotion = "entered"; });
+      return;
+    }
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        const card = entry.target as HTMLElement;
+        card.dataset.platformMotion = "entered";
+        io.unobserve(card);
+      });
+    }, { threshold: 0.14, rootMargin: "0px 0px -10% 0px" });
+    cards.forEach((card) => io.observe(card));
+    return () => io.disconnect();
   }, [tab, reduced]);
 
   const choose = (i: number) => { setPick(i); setWriting(true); finishWriting(900); };
