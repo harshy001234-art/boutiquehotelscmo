@@ -59,16 +59,33 @@ export default function Welcome() {
   const skipStep = (id: "inbox") => { setSkipInbox(true); ui.set({ skipped: [...new Set([...(ui.flags.skipped || []), id])] }); };
 
   return (
-    <div style={{ maxWidth: 720, margin: "0 auto", width: "100%", display: "flex", flexDirection: "column", gap: 24, paddingTop: 8 }}>
+    <div className={reading && !noSite ? "wl-wrap wl-busy" : "wl-wrap"}>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <span className="label">Welcome{profile?.name ? `, ${profile.name}` : ""}</span>
-        <h1 style={{ fontSize: "clamp(34px,4.4vw,50px)", lineHeight: 1.04 }}>{live && events.length ? "You're on the map." : "Setting up your hotel"}</h1>
-        <p className="muted" style={{ fontSize: 16 }}>{live ? "Your page is live. While we finish finding events, two optional steps." : "This takes about a minute."}</p>
+        <h1 style={{ fontSize: "clamp(34px,4.4vw,50px)", lineHeight: 1.04 }}>{live && events.length ? "You're on the map." : reading && !noSite ? "Building your hotel page" : "Your studio is ready"}</h1>
+        <p className="muted" style={{ fontSize: 16 }}>{live ? "Your page is live. While we finish finding events, two optional steps." : reading && !noSite ? "About a minute. You can leave this page; we keep building and it shows on your dashboard." : "Two optional steps, then you're in."}</p>
       </div>
 
-      {reading && !noSite ? <BuildSteps site={site || ""} light /> : <ol className="wl-steps">
+      {reading && !noSite ? (
+        <div className="wl-build">
+          <BuildSteps site={site || ""} light />
+          <div className="wl-prev" aria-hidden>
+            <div className="wl-bar"><i /><i /><i /><span>boutiquehotelscmo.com/stays/hotel/{(profile?.name || "your-hotel").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}</span></div>
+            <div className="wl-hero sk-shine" />
+            <div className="wl-body">
+              <b>{profile?.name || "Your hotel"}</b>
+              <span className="wl-line sk-shine" style={{ width: "62%" }} />
+              <span className="wl-line sk-shine" style={{ width: "88%" }} />
+              <span className="wl-line sk-shine" style={{ width: "74%" }} />
+              <div className="wl-row"><span className="wl-chip sk-shine" /><span className="wl-chip sk-shine" /><span className="wl-book">Book now →</span></div>
+            </div>
+          </div>
+        </div>
+      ) : <ol className="wl-steps">
         {noSite ? (
-          <Step state="warn" title="Add your website" detail={<>We build your page from it. <Link href="/dashboard">Add it on your dashboard →</Link></>} />
+          <Step state="ask" title={<>Add your website <span className="wl-opt">Recommended</span></>} detail="We build your free hotel page, your photos and your emails from it, so travellers can find and book you.">
+            <Link href="/hotel-page" className="btn btn-sm">Add website</Link>
+          </Step>
         ) : <>
           {reading ? null : <Step state={d?.photos || live ? "done" : "warn"} title={`Read ${site || "your website"}`} detail={d ? `${d.photos} photo${d.photos === 1 ? "" : "s"} and your description` : undefined} />}
           {!reading && <Step state={live ? "done" : "warn"} title={live ? "Your hotel page is live" : "Your page needs one more thing"}
@@ -93,7 +110,7 @@ export default function Welcome() {
         )}
       </ol>}
 
-      {ready && <button type="button" className="auth-link" style={{ alignSelf: "center", fontSize: 14 }} onClick={() => finish(false)}>Go to my dashboard →</button>}
+      <button type="button" className="auth-link" style={{ alignSelf: "center", fontSize: 14 }} onClick={() => finish(false)}>{ready ? "Go to my dashboard →" : "Skip to my dashboard →"}</button>
     </div>
   );
 }

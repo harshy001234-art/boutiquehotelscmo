@@ -46,18 +46,24 @@ export async function userFromToken(idToken?: string) {
   return { uid: u.localId, email: u.email || "", name: u.displayName || "", verified: !!u.emailVerified };
 }
 
+const name0 = (n: string) => (n ? `Hi ${n.split(" ")[0]},` : "Hi,");
+
 function emailHtml(code: string, name: string) {
-  const digits = code.split("").map((d) => `<td style="width:44px;height:56px;border:1px solid #d9d5ca;border-radius:10px;background:#ffffff;font:600 28px Georgia,serif;color:#001f1f;text-align:center">${d}</td>`).join('<td style="width:8px"></td>');
-  return `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f7f6f2">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0">Your code is ${code}. It expires in 10 minutes.</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f6f2;padding:32px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:20px;padding:36px 32px;font-family:Helvetica,Arial,sans-serif;color:#22383a">
-<tr><td style="font:500 20px Helvetica,Arial,sans-serif;color:#001f1f;letter-spacing:-0.3px">boutiquehotels<span style="font-family:Georgia,serif;font-style:italic;color:#2a8a7f">cmo</span></td></tr>
-<tr><td style="padding-top:24px;font:500 24px Helvetica,Arial,sans-serif;color:#001f1f">Confirm your email</td></tr>
-<tr><td style="padding-top:10px;font-size:15px;line-height:1.55;color:#5c7070">${name ? `Hi ${name.replace(/[<>&]/g, "")}, enter` : "Enter"} this code to finish setting up your hotel&#8217;s studio:</td></tr>
-<tr><td style="padding:24px 0" align="left"><table role="presentation" cellpadding="0" cellspacing="0"><tr>${digits}</tr></table></td></tr>
-<tr><td style="font-size:13px;line-height:1.55;color:#5c7070">The code expires in 10 minutes. If you didn&#8217;t create an account, you can ignore this email.</td></tr>
-<tr><td style="padding-top:28px;border-top:1px solid #f0eee8;font-size:12px;color:#8a9a99">boutiquehotelscmo.com &middot; Marketing studio for boutique hotels</td></tr>
+  const spaced = `${code.slice(0, 3)}&nbsp;${code.slice(3)}`;
+  const hi = name ? `Hi ${name.replace(/[<>&"]/g, "")},` : "Hi,";
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Your code</title></head>
+<body style="margin:0;padding:0;background:#f4f3ef;-webkit-font-smoothing:antialiased">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">${code} is your code. It expires in 10 minutes.&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f3ef;padding:40px 16px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:460px">
+<tr><td style="padding:0 4px 18px;font:500 17px -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#001f1f;letter-spacing:-0.2px">boutiquehotels<span style="color:#2a8a7f">cmo</span></td></tr>
+<tr><td style="background:#ffffff;border-radius:18px;padding:36px 32px 30px;border:1px solid #e8e5dd;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#22383a">
+<div style="font-size:15px;line-height:1.55;color:#40575a">${hi}</div>
+<div style="padding-top:6px;font-size:15px;line-height:1.55;color:#40575a">Use this code to confirm your email and open your hotel&#8217;s studio.</div>
+<div style="margin:26px 0 22px;background:#f4f8f1;border:1px solid #dcebd5;border-radius:14px;padding:22px 12px;text-align:center;font:600 38px/1 'SF Mono',ui-monospace,Menlo,Consolas,'Courier New',monospace;letter-spacing:8px;color:#001f1f">${spaced}</div>
+<div style="font-size:13.5px;line-height:1.55;color:#5c7070">It expires in 10 minutes and works once. If you didn&#8217;t try to sign up, you can ignore this email; nothing happens without the code.</div>
+</td></tr>
+<tr><td style="padding:18px 4px 0;font:12px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#8a9a99">Sent by boutiquehotelscmo.com because this email was used to start a free pilot. We never ask for this code by phone or email.</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
@@ -85,8 +91,9 @@ export async function sendOtp(user: { uid: string; email: string; name: string }
       sender: { name: "boutiquehotelscmo", email: (process.env.BREVO_SENDER_EMAIL || "").trim() },
       to: [{ email: user.email }],
       subject: `${code} is your boutiquehotelscmo code`,
+      replyTo: { email: (process.env.BREVO_SENDER_EMAIL || "").trim(), name: "boutiquehotelscmo" },
       htmlContent: emailHtml(code, first),
-      textContent: `Your boutiquehotelscmo code is ${code}. It expires in 10 minutes. If you didn't create an account, ignore this email.`,
+      textContent: `${name0(user.name)}\n\nYour boutiquehotelscmo code is ${code}.\n\nIt expires in 10 minutes and works once. If you didn't try to sign up, ignore this email.`,
       tags: ["otp"],
     }),
   });

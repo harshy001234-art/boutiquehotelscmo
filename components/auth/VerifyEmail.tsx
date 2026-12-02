@@ -78,46 +78,58 @@ export function VerifyEmail({ compact, onDone }: { compact?: boolean; onDone?: (
     if (next.every((d) => d)) verify(next.join(""));
   };
 
-  const wrap = { maxWidth: 480, margin: compact ? 0 : "48px auto", padding: compact ? 0 : "36px 32px", display: "flex", flexDirection: "column" as const, gap: 16, textAlign: "center" as const, alignItems: "center" };
+  const [help, setHelp] = useState(false);
+  const full = digits.every((d) => d);
+  const submit = () => { if (!full) { setMsg({ t: "Enter all 6 digits from the email.", bad: true }); boxes.current[digits.findIndex((d) => !d)]?.focus(); return; } verify(digits.join("")); };
+  const sendLink = async () => { try { await resendVerification(); setMode("link"); setWait(60); setMsg({ t: "Link sent. Open it, then come back here." }); } catch { setMsg({ t: "Too many tries. Please wait a few minutes.", bad: true }); } };
+
   return (
-    <div className={compact ? "" : "card"} style={wrap}>
-      <span style={{ width: 64, height: 64, borderRadius: "50%", background: "var(--meadow)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2a4e1c" strokeWidth="1.8" aria-hidden><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></svg>
-      </span>
-      <h1 style={{ fontSize: 32, lineHeight: 1.05 }}>Confirm your email</h1>
-      {mode === "loading" && <p className="muted">One moment…</p>}
+    <div className={compact ? "vf" : "card vf vf-page"}>
+      <span className="vf-ic" aria-hidden><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m3.5 7 8.5 6 8.5-6" /></svg></span>
+      <div className="vf-head">
+        <h1>{mode === "link" ? "Check your inbox" : "Enter your code"}</h1>
+        {mode === "loading" && <p>One moment…</p>}
+        {mode === "code" && <p>We sent a 6-digit code to <b>{user?.email}</b>. It expires in 10 minutes.</p>}
+        {mode === "link" && <p>We sent a confirmation link to <b>{user?.email}</b>. Click it, then come back here. This page updates by itself.</p>}
+      </div>
 
       {mode === "code" && <>
-        <p className="muted" style={{ lineHeight: 1.5 }}>We sent a 6-digit code to <b style={{ color: "var(--ink)", fontWeight: 500 }}>{user?.email}</b>. Enter it below. It expires in 10 minutes.</p>
-        <div style={{ display: "flex", gap: 8, justifyContent: "center" }} onPaste={(e) => { const t = e.clipboardData.getData("text"); if (/\d{6}/.test(t)) { e.preventDefault(); setDigit(0, t); } }}>
-          {digits.map((d, i) => (
-            <input key={i} ref={(el) => { boxes.current[i] = el; }} value={d} inputMode="numeric" autoComplete={i === 0 ? "one-time-code" : "off"} maxLength={6} aria-label={`Digit ${i + 1}`}
-              onChange={(e) => setDigit(i, e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Backspace" && !digits[i] && i > 0) boxes.current[i - 1]?.focus(); }}
-              disabled={busy === "verify"}
-              style={{ width: 48, height: 58, borderRadius: 12, border: "1.5px solid #d9d5ca", background: "#fff", textAlign: "center", font: "500 26px var(--sans)", color: "var(--ink)", outline: "none" }} className="otp-box" />
-          ))}
+        <form className="vf-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+          <div className="vf-otp" onPaste={(e) => { const t = e.clipboardData.getData("text").replace(/\D/g, ""); if (t.length >= 6) { e.preventDefault(); setDigit(0, t); } }}>
+            {digits.map((d, i) => (
+              <input key={i} ref={(el) => { boxes.current[i] = el; }} value={d} inputMode="numeric" pattern="[0-9]*" autoComplete={i === 0 ? "one-time-code" : "off"} maxLength={6} aria-label={`Digit ${i + 1} of 6`}
+                className={`vf-box${d ? " on" : ""}${msg?.bad ? " bad" : ""}`}
+                onChange={(e) => { setMsg(null); setDigit(i, e.target.value); }}
+                onFocus={(e) => e.currentTarget.select()}
+                onKeyDown={(e) => {
+                  if (e.key === "Backspace" && !digits[i] && i > 0) boxes.current[i - 1]?.focus();
+                  if (e.key === "ArrowLeft" && i > 0) boxes.current[i - 1]?.focus();
+                  if (e.key === "ArrowRight" && i < 5) boxes.current[i + 1]?.focus();
+                }}
+                disabled={busy === "verify"} />
+            ))}
+          </div>
+          {msg && <p className={msg.bad ? "vf-msg bad" : "vf-msg"} role={msg.bad ? "alert" : "status"}>{msg.t}</p>}
+          <button type="submit" className="btn vf-btn" aria-busy={busy === "verify"}>{busy === "verify" ? <><span className="vf-spin" aria-hidden />Checking…</> : "Confirm email"}</button>
+        </form>
+        <p className="vf-resend">Didn&apos;t get it?{" "}{wait > 0 ? <span>Send a new code in <b>0:{String(wait).padStart(2, "0")}</b></span> : <button type="button" disabled={!!busy} onClick={() => send()}>{busy === "send" ? "Sending…" : "Send a new code"}</button>}</p>
+        <div className={`vf-help${help ? " open" : ""}`}>
+          <button type="button" className="vf-help-t" aria-expanded={help} onClick={() => setHelp((h) => !h)}><span>Code not arriving?</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><path d="m6 9 6 6 6-6" /></svg></button>
+          {help && <ul>
+            <li>Look in spam, junk or promotions for <b>boutiquehotelscmo</b>.</li>
+            <li>On Microsoft 365, Outlook or a company mail server, check <b>Quarantine</b>, or ask whoever runs your email to allow boutiquehotelscmo.com.</li>
+            <li>Still nothing? <button type="button" disabled={!!busy} onClick={sendLink}>Email me a confirmation link instead</button></li>
+          </ul>}
         </div>
-        <button type="button" className="btn" style={{ minHeight: 50, width: "100%" }} disabled={!!busy || digits.some((d) => !d)} onClick={() => verify(digits.join(""))}>{busy === "verify" ? "Checking…" : "Confirm"}</button>
-        <button type="button" className="auth-link" disabled={!!busy || wait > 0} onClick={() => send()}>{wait > 0 ? `Send a new code in ${wait}s` : busy === "send" ? "Sending…" : "Send a new code"}</button>
-        <details className="vf-help">
-          <summary>Code not arriving?</summary>
-          <ul>
-            <li>Check spam, junk or promotions for an email from <b>boutiquehotelscmo</b>.</li>
-            <li>On Microsoft 365, Outlook or a company mail server, look in <b>Quarantine</b>, or ask whoever runs your email to allow boutiquehotelscmo.com.</li>
-            <li>Or get a one-click confirmation link from our sign-in provider instead: <button type="button" className="auth-link" style={{ padding: 0, fontSize: 13 }} disabled={!!busy} onClick={async () => { try { await resendVerification(); setMode("link"); setWait(60); setMsg({ t: "Link sent. Open it, then come back here." }); } catch { setMsg({ t: "Too many tries. Please wait a few minutes.", bad: true }); } }}>send me a link</button>.</li>
-          </ul>
-        </details>
       </>}
 
       {mode === "link" && <>
-        <p className="muted" style={{ lineHeight: 1.5 }}>We sent a link to <b style={{ color: "var(--ink)", fontWeight: 500 }}>{user?.email}</b>. Click it to confirm it&apos;s you, then come back here. This page updates by itself.</p>
-        <button type="button" className="btn" style={{ minHeight: 50, width: "100%" }} disabled={!!busy} onClick={async () => { setBusy("check"); if (!(await checkVerified())) setMsg({ t: "Not confirmed yet. Open the email and click the link.", bad: true }); else { api("publish").catch(() => undefined); onDone?.(); } setBusy(""); }}>{busy === "check" ? "Checking…" : "I've confirmed my email"}</button>
-        <button type="button" className="auth-link" disabled={!!busy || wait > 0} onClick={async () => { try { await resendVerification(); setMsg({ t: "Sent again." }); setWait(60); } catch { setMsg({ t: "Too many tries. Please wait a few minutes.", bad: true }); } }}>{wait > 0 ? `Send the email again in ${wait}s` : "Send the email again"}</button>
+        {msg && <p className={msg.bad ? "vf-msg bad" : "vf-msg"} role="status">{msg.t}</p>}
+        <button type="button" className="btn vf-btn" onClick={async () => { setBusy("check"); if (!(await checkVerified())) setMsg({ t: "Not confirmed yet. Open the email and click the link.", bad: true }); else { api("publish").catch(() => undefined); onDone?.(); } setBusy(""); }}>{busy === "check" ? <><span className="vf-spin" aria-hidden />Checking…</> : "I've clicked the link"}</button>
+        <p className="vf-resend">Didn&apos;t get it?{" "}{wait > 0 ? <span>Send again in <b>0:{String(wait).padStart(2, "0")}</b></span> : <button type="button" onClick={async () => { try { await resendVerification(); setMsg({ t: "Sent again." }); setWait(60); } catch { setMsg({ t: "Too many tries. Please wait a few minutes.", bad: true }); } }}>Send the email again</button>}</p>
       </>}
 
-      {msg && <p className={msg.bad ? "error" : "notice"} role="status" style={{ width: "100%", ...(msg.bad ? { background: "#fbe9ec", padding: "10px 14px", borderRadius: 12 } : {}) }}>{msg.t}</p>}
-      <span className="muted" style={{ fontSize: 13 }}>Wrong email? <button type="button" className="auth-link" style={{ fontSize: 13, padding: 0 }} onClick={() => signOut().then(() => location.replace("/signup"))}>Sign up again</button></span>
+      <p className="vf-foot">Wrong email? <button type="button" onClick={() => signOut().then(() => location.replace("/signup"))}>Start again with a different one</button></p>
     </div>
   );
 }

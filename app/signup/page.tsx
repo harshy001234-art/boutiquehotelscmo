@@ -47,8 +47,11 @@ export default function SignupPage() {
     const t = q.get("template");
     if (t) { setDefaultDesign({ templateId: t, fontId: q.get("font") || undefined }); setPicked(templateById(t).name); }
   }, []);
-  // Returning hotels (they already have a profile) go straight on.
-  useEffect(() => { if (user && ready && profile) router.replace(after); }, [user, ready, profile, router, after]);
+  // Returning hotels (they already have a profile) go straight on. Not while this page is saving a new one:
+  // that hands over to the setup screen instead.
+  const finishing = useRef(false);
+  useEffect(() => { if (user && ready && profile && !finishing.current) router.replace(after); }, [user, ready, profile, router, after]);
+  const [hErr, setHErr] = useState<{ name?: string; place?: string }>({});
   // A work email on the hotel's own domain fills in the website, once. If they clear it, it stays clear.
   const guessed = useRef(false);
   useEffect(() => {
@@ -80,11 +83,17 @@ export default function SignupPage() {
   const finish = (e: React.FormEvent) => {
     e.preventDefault();
     const site = hotel.website.trim();
+    const okSite = /^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(site);
+    const errs = { name: hotel.name.trim() ? undefined : "Add your hotel's name.", place: site ? (okSite ? undefined : "Enter a website like yourhotel.com") : hotel.town.trim() ? undefined : "Add your website, or your town if you don't have one." };
+    setHErr(errs);
+    if (errs.name || errs.place) { document.getElementById(errs.name ? "su-hotel" : site ? "su-site" : "su-town")?.focus(); return; }
+    finishing.current = true;
     save({ ...defaultProfile, name: hotel.name || defaultProfile.name, town: hotel.town || (site ? "" : defaultProfile.town), rooms: hotel.rooms || defaultProfile.rooms, type: hotel.type, address: hotel.town ? `Your street address, ${hotel.town}` : site ? "" : defaultProfile.address, signer: user?.name?.split(" ")[0] || "The team", ...(site ? { website: /^https?:\/\//i.test(site) ? site : `https://${site}` } : {}) });
     // Build the hotel's free /stays page from its own website, in the background.
     if (site) getToken().then((idToken) => fetch("/api/stays", { method: "POST", keepalive: true, headers: { "content-type": "application/json" },
       body: JSON.stringify({ action: "autobuild", idToken, website: site, hints: { name: hotel.name.trim(), town: hotel.town.trim(), rooms: hotel.rooms, type: hotel.type } }) })).catch(() => undefined);
-    router.push(plan ? `/billing?start=${plan}` : nextPage || (audit ? "/inbox" : site ? "/welcome" : "/dashboard"));
+    // Always through the setup screen, so the hotel sees its page and studio being prepared.
+    router.push(plan ? `/billing?start=${plan}` : nextPage || (audit ? "/inbox" : "/welcome"));
   };
 
   const shownName = hotel.name.trim() || "Your hotel";
@@ -100,7 +109,7 @@ export default function SignupPage() {
         </div>
         <div className="su-form">
           <ol className="su-prog" aria-label={`Step ${step} of 3`}>
-            {["Account", "Confirm email", "Your hotel"].map((t, i) => (
+            {["Account", "Confirm", "Your hotel"].map((t, i) => (
               <li key={t} className={step === i + 1 ? "now" : step > i + 1 ? "done" : ""}><span>{step > i + 1 ? "✓" : i + 1}</span>{t}</li>
             ))}
           </ol>
@@ -131,24 +140,24 @@ export default function SignupPage() {
               <span className="su-legal">By continuing you agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.</span>
             </form>
           ) : (
-            <form key="s3" className="fade-up su-stack" onSubmit={finish}>
+            <form key="s3" className="fade-up su-stack" onSubmit={finish} noValidate>
               <div className="su-head">
                 <span className="su-badge lav">Email confirmed ✓ · last step</span>
                 <h1>Tell us about your hotel</h1>
                 <p>Two details. We fill in the rest from your website.</p>
               </div>
-              <label className="field" htmlFor="su-hotel">Hotel name<input id="su-hotel" className="input" required autoFocus placeholder="The Willow House" value={hotel.name} onChange={(e) => setHotel({ ...hotel, name: e.target.value })} /></label>
-              <label className="field" htmlFor="su-site">Hotel website<input id="su-site" className="input" inputMode="url" autoComplete="url" autoCapitalize="none" spellCheck={false} placeholder="willowhouse.com" value={hotel.website} onChange={(e) => { setHotel({ ...hotel, website: e.target.value }); setSiteGuess(false); }} />
+              <label className="field" htmlFor="su-hotel">Hotel name<input id="su-hotel" className="input" autoFocus autoComplete="organization" placeholder="The Willow House" aria-invalid={!!hErr.name} value={hotel.name} onChange={(e) => { setHotel({ ...hotel, name: e.target.value }); setHErr((x) => ({ ...x, name: undefined })); }} />{hErr.name && <span className="su-ferr" role="alert">{hErr.name}</span>}</label>
+              <label className="field" htmlFor="su-site">Hotel website<input id="su-site" className="input" inputMode="url" autoComplete="url" autoCapitalize="none" spellCheck={false} placeholder="willowhouse.com" aria-invalid={!!hErr.place && !!hotel.website.trim()} value={hotel.website} onChange={(e) => { setHotel({ ...hotel, website: e.target.value }); setSiteGuess(false); setHErr((x) => ({ ...x, place: undefined })); }} />{hErr.place && hotel.website.trim() && <span className="su-ferr" role="alert">{hErr.place}</span>}
                 <span className="muted" style={{ fontSize: 12.5, fontWeight: 400 }}>{siteGuess ? "Filled in from your email. Change it if your website is different." : "We build your free hotel page and emails from it, with your photos and words."}</span></label>
-              <label className="field" htmlFor="su-town">Town, state or country<input id="su-town" className="input" required={!hotel.website.trim()} autoComplete="address-level2" placeholder="Healdsburg, CA · Lisbon, Portugal" value={hotel.town} onChange={(e) => setHotel({ ...hotel, town: e.target.value })} />
-                <span className="muted" style={{ fontSize: 12.5, fontWeight: 400 }}>{hotel.website.trim() ? "Optional: we read it from your website." : "Needed when you have no website."}</span></label>
+              <label className="field" htmlFor="su-town">Town, state or country<input id="su-town" className="input" autoComplete="address-level2" placeholder="Healdsburg, CA · Lisbon, Portugal" aria-invalid={!!hErr.place && !hotel.website.trim()} value={hotel.town} onChange={(e) => { setHotel({ ...hotel, town: e.target.value }); setHErr((x) => ({ ...x, place: undefined })); }} />{hErr.place && !hotel.website.trim() && <span className="su-ferr" role="alert">{hErr.place}</span>}
+                <span className="muted" style={{ fontSize: 12.5, fontWeight: 400 }}>{hotel.website.trim() ? "Optional: we read it from your website." : "Only needed if you don't have a website."}</span></label>
               {!more ? <button type="button" className="auth-link" style={{ alignSelf: "flex-start", fontSize: 13.5 }} onClick={() => setMore(true)}>+ Rooms and type of property (optional)</button> : <>
                 <label className="field" htmlFor="su-rooms">Rooms<input id="su-rooms" className="input" type="number" min={1} inputMode="numeric" placeholder="24" value={hotel.rooms} onChange={(e) => setHotel({ ...hotel, rooms: e.target.value })} /></label>
                 <div className="field"><span>Type of property</span>
                   <div className="chips" role="group" aria-label="Type of property">{types.map((t) => <button key={t} type="button" className="chip-btn" aria-pressed={t === hotel.type} onClick={() => setHotel({ ...hotel, type: t })}>{t}</button>)}</div>
                 </div>
               </>}
-              <button type="submit" className="btn" style={{ minHeight: 52 }}>{hotel.website.trim() ? "Build my hotel page →" : "Open my studio →"}</button>
+              <button type="submit" className="btn" style={{ minHeight: 52 }}>Set up my studio →</button>
               <span className="su-legal">Signed in as {user?.email}. You can change any of this later.</span>
             </form>
           )}

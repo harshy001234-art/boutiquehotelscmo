@@ -65,12 +65,13 @@ export function ClicksChart({ months }: { months: Month[] }) {
   const line = smooth(pts);
   const prev = prevRows ? smooth(prevRows.map((r, i): [number, number] => [(i * W) / Math.max(1, prevRows.length - 1), H - (r.clicks / top) * H])) : "";
   const shown = hover ?? rows.length - 1;
-  const at = pts[shown];
+  const empty = !rows.some((r) => r.clicks) && !(prevRows || []).some((r) => r.clicks);
+  // With no clicks yet, the reading only appears when someone points at the chart.
+  const at = empty && hover == null ? undefined : pts[shown];
   const move = (e: React.PointerEvent) => {
     const r = box.current?.getBoundingClientRect(); if (!r) return;
     setHover(Math.max(0, Math.min(rows.length - 1, Math.round(((e.clientX - r.left) / r.width) * (rows.length - 1)))));
   };
-  const empty = !total;
   return (
     <section className="ov-card ov-chart">
       <div className="ov-head">

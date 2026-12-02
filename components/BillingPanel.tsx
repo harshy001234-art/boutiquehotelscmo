@@ -74,7 +74,7 @@ export function BillingPanel() {
         <span style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap", position: "relative" }}>
           <span style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <span style={{ fontSize: 12, letterSpacing: ".12em", textTransform: "uppercase", color: "#8fa6a4" }}>Current plan</span>
-            <b style={{ fontSize: 26, fontWeight: 500, letterSpacing: "-0.02em" }}>{paid ? PLAN_INFO[billing.plan as "essential" | "pro"].name : billing.plan === "trial" ? "Free trial" : "Trial ended"}</b>
+            <b style={{ fontSize: 26, fontWeight: 500, letterSpacing: "-0.02em" }}>{paid ? PLAN_INFO[billing.plan as "essential" | "pro"].name : billing.plan === "trial" ? "Free pilot" : "Pilot ended"}</b>
             <span style={{ fontSize: 14, color: "#b9cbc9" }}>{status}</span>
           </span>
           <span className="pill" style={{ background: pill[1], color: pill[2], fontSize: 12, fontWeight: 600 }}>{pill[0]}</span>
@@ -131,7 +131,7 @@ export function BillingBanner({ billing }: { billing: ClientBilling | null }) {
 export function PlanChip({ billing }: { billing: ClientBilling | null }) {
   if (!billing?.enabled) return null;
   const left = billing.plan === "trial" ? timeLeft(billing.trialEndsAt) : "";
-  const name = billing.plan === "pro" ? "Pro" : billing.plan === "essential" ? "Essential" : billing.plan === "trial" ? (billing.full ? "Free trial · all features" : "Free trial") : "Trial ended";
+  const name = billing.plan === "pro" ? "Pro" : billing.plan === "essential" ? "Essential" : billing.plan === "trial" ? "Free pilot · every feature" : "Pilot ended";
   return (
     <a href="/billing" className={`plan-chip ${billing.plan}`} title={billing.plan === "pro" ? "Manage plan" : "See plans"}>
       <i aria-hidden />
@@ -146,7 +146,7 @@ export function PlanChip({ billing }: { billing: ClientBilling | null }) {
 export function PlanBadge({ billing, big }: { billing: ClientBilling | null; big?: boolean }) {
   if (!billing?.enabled) return null;
   const paid = billing.plan === "essential" || billing.plan === "pro";
-  const label = paid ? PLAN_INFO[billing.plan as "essential" | "pro"].name : billing.plan === "trial" ? (big ? `Free trial · ${timeLeft(billing.trialEndsAt)}` : `Trial · ${timeLeft(billing.trialEndsAt).replace(/ hours?/, "h").replace(/ days?/, "d").replace(/ minutes?/, "m")}`) : "Trial ended";
+  const label = paid ? PLAN_INFO[billing.plan as "essential" | "pro"].name : billing.plan === "trial" ? (big ? `Free pilot · ${timeLeft(billing.trialEndsAt)}` : `Pilot · ${timeLeft(billing.trialEndsAt).replace(/ hours?/, "h").replace(/ days?/, "d").replace(/ minutes?/, "m")}`) : "Pilot ended";
   const [bg, fg] = billing.plan === "pro" || billing.plan === "trial" ? ["#0b1f1f", "#e6d3a8"] : billing.plan === "essential" ? ["#e8ece9", "#0b1f1f"] : ["#f6e9ea", "#5b1a2b"];
   return <span className="pill" style={{ background: bg, color: fg, fontSize: big ? 12 : 11, padding: big ? "3px 9px" : "2px 8px", fontWeight: 600, letterSpacing: ".02em" }}>{label}</span>;
 }

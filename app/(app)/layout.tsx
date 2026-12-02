@@ -144,7 +144,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const plan = billing?.enabled ? (paid ? PLAN_INFO[billing.plan as "essential" | "pro"] : billing.full ? PLAN_INFO.pro : PLAN_INFO.trial) : null;
   const used = plan ? Math.min(1, guests.length / plan.guests) : 0;
   const daysLeft = billing?.plan === "trial" && billing.trialEndsAt ? Math.max(0, Math.ceil((new Date(billing.trialEndsAt).getTime() - Date.now()) / 864e5)) : null;
-  const planLine = !billing?.enabled ? "" : billing.plan === "expired" ? "Trial ended" : billing.plan === "trial" ? timeLeft(billing.trialEndsAt) : billing.subscription?.cancelAtPeriodEnd ? `Ends ${billing.subscription.renewsAt ? new Date(billing.subscription.renewsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "soon"}` : billing.subscription?.renewsAt ? `Renews ${new Date(billing.subscription.renewsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "Monthly";
+  const planLine = !billing?.enabled ? "" : billing.plan === "expired" ? "Pilot ended" : billing.plan === "trial" ? timeLeft(billing.trialEndsAt) : billing.subscription?.cancelAtPeriodEnd ? `Ends ${billing.subscription.renewsAt ? new Date(billing.subscription.renewsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "soon"}` : billing.subscription?.renewsAt ? `Renews ${new Date(billing.subscription.renewsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "Monthly";
 
   // The welcome screen is a focused room: no menu to wander off into while the page is being built.
   if (base === "/welcome") return (
@@ -219,7 +219,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             {plan && (
               <>
                 <div className="sb-plancard sb-fade">
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}><b>{billing?.plan === "expired" ? "Trial ended" : plan.name}</b>{planLine && billing?.plan !== "expired" && <span className={billing?.plan === "trial" ? "sb-left" : "muted"} style={{ fontSize: 12 }}>{planLine}</span>}</div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}><b>{billing?.plan === "expired" ? "Pilot ended" : plan.name}</b>{planLine && billing?.plan !== "expired" && <span className={billing?.plan === "trial" ? "sb-left" : "muted"} style={{ fontSize: 12 }}>{planLine}</span>}</div>
                   <div className="sb-bar" title={`${guests.length.toLocaleString("en-US")} of ${plan.guests.toLocaleString("en-US")} guests`}><i style={{ width: `${Math.max(2, used * 100)}%` }} /></div>
                   <Link href="/billing" className={billing?.plan === "pro" ? "btn btn-o btn-sm" : "btn btn-teal btn-sm"} style={{ width: "100%" }}>{billing?.plan === "pro" ? "Manage plan" : "Upgrade plan"}</Link>
                 </div>
