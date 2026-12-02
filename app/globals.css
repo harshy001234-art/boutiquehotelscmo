@@ -3108,7 +3108,9 @@ div.sb-mebtn:hover { background: #e9e6de; }
 @media (max-width: 640px) { .pl-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; } .pl-tab { flex: none; } }
 /* Hero headline: exactly two lines on wide screens, each line wraps on its own on phones */
 .hero-badge { box-shadow: 0 8px 24px -18px rgba(0,31,31,.65); }
-.hero-lead { max-width: 820px; font-size: clamp(18px, 1.6vw, 20px); line-height: 1.45; letter-spacing: -.01em; text-wrap: balance; }
+.hero-lead { max-width: 820px; font-size: clamp(18px, 1.6vw, 20px); line-height: 1.45; letter-spacing: -.01em; }
+.hero-lead-line { display: block; }
+@media (max-width: 700px) { .hero-lead-line { display: inline; } .hero-lead-line + .hero-lead-line::before { content: " "; } }
 .hero-2l { max-width: 1120px; font-size: clamp(40px, 5vw, 76px); line-height: .98; letter-spacing: -.045em; font-weight: 650; }
 .hero-2l span { display: block; }
 @media (min-width: 900px) { .hero-2l span { white-space: normal; text-wrap: balance; } }

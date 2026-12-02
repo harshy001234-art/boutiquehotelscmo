@@ -23,7 +23,7 @@ export default function Home() {
         <section className="container" style={{ paddingTop: 72, display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 28 }}>
           <span className="badge fade-up hero-badge" style={{ alignSelf: "center", paddingRight: 12 }}>For boutique hotels, inns and B&amp;Bs</span>
           <h1 className="h1 fade-up hero-2l" style={{ animationDelay: ".08s" }}><span>Grow direct bookings.</span> <span>Keep more revenue.</span> <span>No booking fees.</span></h1>
-          <p className="lead hero-lead fade-up" style={{ animationDelay: ".16s" }}>Stop losing 20% to OTAs. Get one unified inbox for every enquiry, instant online offers, a free hotel booking page, Event Radar, and automated repeat guest emails, all in your voice, zero commission.</p>
+          <p className="lead hero-lead fade-up" style={{ animationDelay: ".16s" }}><span className="hero-lead-line">Stop losing 20% to OTAs. Get one unified inbox for every enquiry,</span> <span className="hero-lead-line">instant online offers, a free hotel booking page, Event Radar, and</span> <span className="hero-lead-line">automated repeat guest emails, all in your voice, zero commission.</span></p>
           <div className="fade-up" style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center", animationDelay: ".24s" }}>
             <Link href="/signup" className="btn">Start free trial</Link>
             <a href="#calc" className="btn btn-o">Calculate savings</a>
