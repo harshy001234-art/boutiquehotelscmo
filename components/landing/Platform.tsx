@@ -117,7 +117,7 @@ export function Platform() {
         </div>
       </article>}
 
-      <div className="grid-2" key={tab}>
+      <div className="platform-card-stack" key={tab}>
         {show("win") && <InboxCard />}
         {show("win") && <ProposalCard />}
         {show("win") && <AutoReplyCard />}
