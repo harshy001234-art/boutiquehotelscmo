@@ -21,12 +21,12 @@ export default function Home() {
       <main>
         <section className="container" style={{ paddingTop: 72, display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 28 }}>
           <span className="badge fade-up" style={{ alignSelf: "center", paddingRight: 12 }}>For boutique hotels, inns and B&amp;Bs</span>
-          <h1 className="h1 fade-up" style={{ maxWidth: 960, animationDelay: ".08s" }}>Turn unanswered enquiries into direct bookings</h1>
-          <p className="lead fade-up" style={{ maxWidth: 660, animationDelay: ".16s" }}>One inbox that answers every enquiry, offers guests accept online, a free hotel page, Event Radar and emails that bring past guests back. All in your voice, all booked direct, no commission.</p>
+          <h1 className="h1 fade-up hero-2l" style={{ animationDelay: ".08s" }}><span>Zero OTA Commission.</span> <span>More Direct Bookings. Full Control.</span></h1>
+          <p className="lead fade-up" style={{ maxWidth: 700, animationDelay: ".16s" }}>Stop losing 20% to OTAs. Get one unified inbox for every enquiry, instant online offers, a free hotel booking page, Event Radar, and automated repeat-guest emails, all in your voice, zero commission.</p>
           <div className="fade-up" style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center", animationDelay: ".24s" }}>
-            <Link href="/signup" className="btn">Start my 30-day free trial</Link>
+            <Link href="/signup" className="btn">Start free</Link>
           </div>
-          <span className="muted fade-up" style={{ fontSize: 14, marginTop: -12, animationDelay: ".3s" }}>No card needed · Nothing is sent without you · <Link href="/signup?audit=1" style={{ color: "var(--ink)", fontWeight: 500, textUnderlineOffset: 3 }}>or see your missed bookings first →</Link></span>
+          <span className="muted fade-up" style={{ fontSize: 14, marginTop: -12, animationDelay: ".3s" }}>No credit card needed</span>
         </section>
         <Occasions />
         <HeroFrame />

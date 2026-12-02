@@ -3099,3 +3099,7 @@ div.sb-mebtn:hover { background: #e9e6de; }
 .pl-tab:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 #platform .grid-2 > article { animation: fadeUp .5s ease both; }
 @media (max-width: 640px) { .pl-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; } .pl-tab { flex: none; } }
+/* Hero headline: exactly two lines on wide screens, each line wraps on its own on phones */
+.hero-2l { max-width: none; font-size: clamp(40px, 5.2vw, 76px); line-height: .98; letter-spacing: -.02em; }
+.hero-2l span { display: block; }
+@media (min-width: 900px) { .hero-2l span { white-space: nowrap; } }
