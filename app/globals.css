@@ -3113,8 +3113,8 @@ div.sb-mebtn:hover { background: #e9e6de; }
 .hero-lead { max-width: 660px; font-size: clamp(18px, 1.6vw, 20px); line-height: 1.45; letter-spacing: -.01em; }
 .hero-2l { max-width: 1120px; font-size: clamp(40px, 5vw, 76px); line-height: .98; letter-spacing: -.045em; font-weight: 650; }
 .hero-2l span { display: block; }
-@media (min-width: 900px) { .hero-2l span { white-space: nowrap; } }
-.hero-2l i { font-style: normal; white-space: nowrap; }
+@media (min-width: 900px) { .hero-2l span { white-space: normal; text-wrap: balance; } }
+.hero-2l i { font-style: normal; white-space: normal; }
 @media (max-width: 899px) { h1.h1.hero-2l { font-size: clamp(34px, 10vw, 52px) !important; line-height: 1.02; } }
 /* Occasions strip: holidays and events */
 .occ-chip { flex: none; display: inline-flex; align-items: center; gap: 10px; background: #fff; border-radius: 29px; padding: 12px 20px 12px 16px; box-shadow: rgba(0,31,31,.04) 0 3px 3px -1.5px, rgba(0,31,31,.06) 0 0 0 1px; white-space: nowrap; }
