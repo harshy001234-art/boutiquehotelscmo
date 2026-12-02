@@ -110,7 +110,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
                   <span style={{ fontSize: 22, fontWeight: 500, lineHeight: 1.2 }}>Write your next guest email in minutes</span>
                   <span style={{ fontSize: 15, color: "var(--forest)" }}>In your hotel&apos;s voice, with a design that looks like your front desk wrote it.</span>
                 </span>
-                <Link href="/signup" className="btn">Start free</Link>
+                <Link href="/signup" className="btn">Start free trial</Link>
               </div>
             </div>
             {toc.length >= 2 && (

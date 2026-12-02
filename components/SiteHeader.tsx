@@ -83,7 +83,7 @@ export function SiteFooter() {
             <span style={{ fontSize: 17, color: "#b9cbc9" }}>Reply to every enquiry, bring past guests back, keep the commission.</span>
           </div>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <Link href={user ? "/dashboard" : "/signup"} className="btn btn-meadow ft-cta">{user ? "Open studio" : "Start free"} <span aria-hidden className="ft-arrow">→</span></Link>
+            <Link href={user ? "/dashboard" : "/signup"} className="btn btn-meadow ft-cta">{user ? "Open studio" : "Start free trial"} <span aria-hidden className="ft-arrow">→</span></Link>
             <Link href="/contact" className="btn btn-o" style={{ color: "#fff", borderColor: "rgba(255,255,255,.5)", background: "transparent" }}>Talk to us</Link>
           </div>
         </div>

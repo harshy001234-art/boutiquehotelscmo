@@ -252,7 +252,7 @@ export function Calculator() {
           <span style={{ fontSize: "clamp(52px,6vw,76px)", fontWeight: 500, lineHeight: 0.95, letterSpacing: "-0.024em" }}>${fmt(cost)}</span>
           <span style={{ fontSize: 17, color: "var(--slate)" }}>Move 1 in 10 of those bookings to direct and you keep <b style={{ color: "var(--ink)", fontWeight: 500 }}>${fmt(Math.round(cost * 0.1))}</b> a year.</span>
           <span className="muted" style={{ fontSize: 13 }}>Assumes 65% occupancy and an 18% average commission.</span>
-          <Link href="/signup" className="btn" style={{ alignSelf: "flex-start" }}>Win back direct bookings, free</Link>
+          <Link href="/signup" className="btn" style={{ alignSelf: "flex-start" }}>Start free trial</Link>
         </div>
       </div>
     </section>

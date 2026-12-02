@@ -19,7 +19,7 @@ function SendBar({ run }: { run: boolean }) { return <span style={{ height: 6, b
 const nextTy = (n: number) => (n > reply.length + 70 ? 0 : n + 1);
 function Typer({ run }: { run: boolean }) { const n = useTick(run, 38, nextTy, reply.length); return <>{reply.slice(0, n)}</>; }
 
-const reply = "Thank you, Jordan. We're so glad the tubs were a highlight. You're right about Saturday dinner, and we've added a second cook on weekends. We'd love to welcome you back. Maya, GM";
+const reply = "Thank you, Jordan! So glad you loved the tubs. You're right about Saturday dinner; we've added a second cook. Hope to see you again. Maya";
 
 function useReduced() {
   const [r, setR] = useState(false);
@@ -89,7 +89,7 @@ export function Platform() {
 
   const choose = (i: number) => { setPick(i); setWriting(true); timers.current.push(setTimeout(() => setWriting(false), 900)); };
   const opens = ["54% open", "49% open", "47% open"];
-  const checks = ["Unsubscribe link and address added", "No spam-trigger words", "Reads well on phones", "Sends at 10 AM in each guest's time zone"];
+  const checks = ["Spam-checked, unsubscribe added", "Looks right on phones", "Sends 10 AM, guest's time"];
 
   return (
     <section ref={root} id="platform" className="container" style={{ paddingBottom: 116, display: "flex", flexDirection: "column", gap: 20 }}>
@@ -111,7 +111,7 @@ export function Platform() {
       </div>
 
       {show("back") && <article ref={mailCard} className="sh lift anim-layer" style={{ background: "var(--mint)", borderRadius: 29, padding: "32px 32px 0", display: "flex", flexDirection: "column", gap: 22, overflow: "hidden" }}>
-        <CardHead title="Email campaigns" desc="Pick a design; the email is written for your guests, with your photos and colors." href="/signup" ink="#003d3d" deep="#bdebf0" icon={ico("M3 5h18v14H3zM3 7l9 6 9-6", "#003d3d")} />
+        <CardHead title="Email campaigns" desc="Pick a design. We write it in your voice." href="/signup" ink="#003d3d" deep="#bdebf0" icon={ico("M3 5h18v14H3zM3 7l9 6 9-6", "#003d3d")} />
         <div className="sh grid-2" style={{ background: "#fff", borderRadius: "22px 22px 0 0", padding: 24, gridTemplateColumns: "minmax(0,1fr) minmax(0,1.15fr)", gap: 24 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}><span className="label">Pick a subject line</span><span className="pill" style={{ background: "var(--lav)", color: "var(--iris)" }}>Warm and intimate</span></span>
@@ -143,17 +143,17 @@ export function Platform() {
         {show("win") && <AutoReplyCard />}
         {show("found") && <EventRadarCard />}
         {show("found") && <article ref={reviewCard} className="sh lift anim-layer" style={{ background: "var(--blush)", borderRadius: 29, padding: "30px 30px 0", display: "flex", flexDirection: "column", gap: 20, overflow: "hidden" }}>
-          <CardHead title="Review replies" desc="Answer every Google and Tripadvisor review in minutes, in your voice." href="/signup" ink="#652ea3" deep="#efd9f5" icon={<span style={{ fontSize: 15 }}>★</span>} />
-          <div className="sh" style={{ background: "#fff", borderRadius: "22px 22px 0 0", padding: "20px 20px 24px", display: "flex", flexDirection: "column", gap: 12, flex: 1 }}>
+          <CardHead title="Review replies" desc="Paste a review. Get a reply in your voice." href="/signup" ink="#652ea3" deep="#efd9f5" icon={<span style={{ fontSize: 15 }}>★</span>} />
+          <div className="sh pc-body">
             <div style={{ display: "flex", gap: 10 }}>
               <span style={{ flex: "none", width: 32, height: 32, borderRadius: "50%", background: "var(--butter)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 500 }}>J</span>
               <div style={{ background: "var(--parch)", borderRadius: "4px 14px 14px 14px", padding: "10px 14px", display: "flex", flexDirection: "column", gap: 4, fontSize: 14 }}><span className="muted" style={{ fontSize: 12 }}><b style={{ fontWeight: 500, color: "var(--ink)" }}>Jordan P.</b> Google · <span style={{ color: "var(--saffron)" }}>★★★★☆</span></span>The soaking tubs were incredible. Dinner on Saturday was slow though.</div>
             </div>
             <div style={{ display: "flex", gap: 10, flexDirection: "row-reverse" }}>
               <span style={{ flex: "none", width: 32, height: 32, borderRadius: "50%", background: "var(--lav)", color: "var(--iris)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13 }}>M</span>
-              <div style={{ background: "var(--lav)", borderRadius: "14px 4px 14px 14px", padding: "10px 14px", fontSize: 14, lineHeight: 1.4, maxWidth: "86%", minHeight: 100, contain: "content" }}><Typer run={reviewVisible && !reduced} /><span style={{ display: "inline-block", width: 1.5, height: 14, background: "var(--iris)", marginLeft: 2, verticalAlign: -2, animation: "blink 1s steps(1) infinite" }} /></div>
+              <div style={{ background: "var(--lav)", borderRadius: "14px 4px 14px 14px", padding: "10px 14px", fontSize: 14, lineHeight: 1.4, width: "86%", minHeight: 82, contain: "content" }}><Typer run={reviewVisible && !reduced} /><span style={{ display: "inline-block", width: 1.5, height: 14, background: "var(--iris)", marginLeft: 2, verticalAlign: -2, animation: "blink 1s steps(1) infinite" }} /></div>
             </div>
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}><span className="pill" style={{ border: "1.5px solid var(--ink)", padding: "6px 12px" }}>Edit</span><span className="pill" style={{ background: "var(--ink)", color: "#fff", padding: "7px 13px" }}>Post reply</span></div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}><span className="pc-status" style={{ minWidth: 64, background: "#fff", color: "var(--ink)", boxShadow: "inset 0 0 0 1.5px var(--ink)" }}>Edit</span><span className="pc-status" style={{ minWidth: 104, background: "var(--ink)", color: "#fff" }}>Copy reply</span></div>
           </div>
         </article>}
         {show("found") && <StaysCard />}
