@@ -94,9 +94,9 @@ export default function SignupPage() {
           {loading ? <span className="skel" style={{ height: 300 }} /> : needsVerification ? <VerifyEmail compact /> : step === 1 ? (
             <form key="s1" className="fade-up" onSubmit={create} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                <span className="pill" style={{ background: "var(--meadow)", border: "1px solid var(--ink)", fontSize: 13, padding: "5px 12px", alignSelf: "flex-start" }}>{fromStays ? "30-day free trial · every feature" : "3-day free trial"}</span>
+                <span className="pill" style={{ background: "var(--meadow)", border: "1px solid var(--ink)", fontSize: 13, padding: "5px 12px", alignSelf: "flex-start" }}>{fromStays ? "30-day free trial · every feature" : "30-day free trial"}</span>
                 <h1 style={{ fontSize: 47, lineHeight: 1 }}>Start your hotel&apos;s studio</h1>
-                <p className="muted" style={{ fontSize: 17 }}>{fromStays ? "Your hotel page, Inbox, proposals and guest emails, all switched on free for 30 days. No card needed." : "Try everything free for 3 days. Your first holiday email is about five minutes away."}</p>
+                <p className="muted" style={{ fontSize: 17 }}>{fromStays ? "Your hotel page, Inbox, proposals and guest emails, all switched on free for 30 days. No card needed." : "Try it free for 30 days, no card needed. Your first holiday email is about five minutes away."}</p>
               </div>
               <GoogleButton onClick={google} busy={busy} />
               <Divider text="or with email" />

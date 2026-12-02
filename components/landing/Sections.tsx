@@ -9,9 +9,9 @@ import { CountUp } from "./CountUp";
 
 const steps = [
   { t: "Tell us about your hotel", d: "Rooms, prices, what guests love and how you like to sound. About five minutes, once.", stat: "5 min" },
-  { t: "Connect your inbox", d: "We find every guest who asked about a stay and write a reply for each one. You check it and press send.", stat: "1 min" },
+  { t: "Connect your inbox", d: "We find every guest who asked about a stay and draft a reply for each. You check and send.", stat: "1 min" },
   { t: "Pick an occasion", d: "Choose a holiday from the calendar. The email is written and designed in your colors.", stat: "30 sec" },
-  { t: "Send it and get booked", d: "It goes out from your own address to the right guests. They book with you, not a booking site.", stat: "0% fee" },
+  { t: "Send it. Guests book with you", d: "It goes out from your own address to the right guests. They book with you, not a booking site.", stat: "0% fee" },
 ];
 const OCC: [string, string, string][] = [["31", "New Year's Eve", "New Year's"], ["14", "Valentine's", "Valentine's"], ["15", "Presidents' Day", "Presidents' Day"], ["9", "Mother's Day", "Mother's Day"], ["31", "Memorial Day", "Memorial Day"], ["4", "Fourth of July", "Fourth of July"]];
 const ENQ: [string, string, string][] = [["Sarah M.", "2 rooms · Dec 19–21", "$1,374"], ["James K.", "3 nights · asks about pets", "$960"], ["Lee wedding", "12 rooms · June 14", "$8,200"]];
@@ -27,7 +27,7 @@ function OccasionPicker({ run }: { run: boolean }) {
           <span key={n} style={{ border: `1.5px solid ${i === k ? "var(--ink)" : "#ece9e1"}`, background: i === k ? "var(--meadow)" : "#fff", borderRadius: 14, padding: "14px 12px", display: "flex", flexDirection: "column", gap: 4, transform: i === k ? "translateY(-3px)" : "none", transition: "background-color .35s ease, border-color .35s ease, transform .35s ease" }}><span style={{ fontSize: 24, fontWeight: 500 }}>{d}</span><span style={{ fontSize: 13 }}>{n}</span></span>
         ))}
       </div>
-      <span key={k} className="btn btn-sm fade-up" style={{ alignSelf: "flex-end" }}>✦ Write the {OCC[k][2]} email</span>
+      <span key={k} className="btn btn-sm fade-up" style={{ alignSelf: "flex-end" }}>Write the {OCC[k][2]} email</span>
     </div>
   );
 }
@@ -145,9 +145,9 @@ export function InboxAudit() {
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           <span className="badge" style={{ background: "var(--meadow)", color: "var(--ink)", paddingRight: 12 }}>Free inbox audit</span>
           <h2 className="h2" style={{ color: "#fff" }}>How many bookings are waiting in your inbox?</h2>
-          <p className="lead" style={{ color: "#b9cbc9" }}>Connect your reservations email. In about a minute you see every guest who asked about a stay and never got an answer, and what those stays are worth. We write the replies. You check them and press send.</p>
+          <p className="lead" style={{ color: "#b9cbc9" }}>Connect your reservations email. In about a minute you&apos;ll see every guest who asked about a stay and never got a reply, and what those stays are worth. We draft the replies; you check and send.</p>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <Link href={user ? "/inbox" : "/signup?audit=1"} className="btn btn-meadow">Get my free inbox audit</Link>
+            <Link href={user ? "/inbox" : "/signup?audit=1"} className="btn btn-meadow">See my missed bookings, free</Link>
           </div>
           <p style={{ color: "#8fa6a4", fontSize: 13 }}>Read-only. Nothing is sent without you. Works with Gmail, Google Workspace, Outlook and Microsoft 365.</p>
         </div>
@@ -158,8 +158,55 @@ export function InboxAudit() {
           <div style={{ display: "flex", flexDirection: "column" }}>
             {rows.map(([l, v], i) => <AuditRow key={l} label={l} to={v} on={on} k={i} />)}
           </div>
-          <span key={k} className="fade-up" style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", background: "var(--lav)", color: "var(--iris)", borderRadius: 12, padding: "10px 14px", fontSize: 14 }}><span>✦ Reply drafted · {LIVE[k][0]}</span><b style={{ fontWeight: 500 }}>{LIVE[k][1]}</b></span>
+          <span key={k} className="fade-up" style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", background: "var(--lav)", color: "var(--iris)", borderRadius: 12, padding: "10px 14px", fontSize: 14 }}><span>Reply drafted · {LIVE[k][0]}</span><b style={{ fontWeight: 500 }}>{LIVE[k][1]}</b></span>
           <span className="muted" style={{ fontSize: 12 }}>Example numbers. Your audit uses your own inbox.</span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const RADAR_EVENTS: [string, string, string, string][] = [["MAR", "14", "Jazz & Wine Festival", "0.6 mi"], ["APR", "2", "Spring Food & Wine Classic", "1.1 mi"], ["APR", "19", "Baseball home opener", "2.4 mi"]];
+
+/** Event Radar: the events near a hotel, each turned into a page that sends guests to book with it. */
+export function EventRadar() {
+  const { user } = useAuth();
+  const card = useRef<HTMLDivElement>(null);
+  const on = useInView(card, "0px");
+  const [k, setK] = useState(0);
+  useEffect(() => { if (!on) return; const id = setInterval(() => setK((x) => (x + 1) % RADAR_EVENTS.length), 2400); return () => clearInterval(id); }, [on]);
+  const e = RADAR_EVENTS[k];
+  return (
+    <section id="event-radar" className="container" style={{ paddingBottom: 116 }}>
+      <div className="grid-2 audit-grid" style={{ alignItems: "center", gap: 40, background: "var(--ink)", color: "#fff", borderRadius: 32, padding: "clamp(28px,5vw,56px)" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <span className="badge" style={{ background: "var(--meadow)", color: "var(--ink)", paddingRight: 12 }}>Event Radar</span>
+          <h2 className="h2" style={{ color: "#fff" }}>Big nights near you fill rooms. Be the hotel they find.</h2>
+          <p className="lead" style={{ color: "#b9cbc9" }}>Every day we check concerts, games, shows and festivals near your hotel. Each one gets its own page on Google, &ldquo;where to stay for&hellip;&rdquo;, with your hotel on it and a Book now button that goes to your own booking engine.</p>
+          <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
+            {[["Your hotel page", "built from your website in about a minute"], ["Events nearby", "matched every day, each with its own page"], ["Booking clicks", "straight to your engine, no commission"]].map(([b, t], i) => (
+              <li key={b} style={{ display: "flex", gap: 12, alignItems: "center", fontSize: 16, color: "#d7e3e1" }}><span style={{ width: 26, height: 26, flex: "none", borderRadius: "50%", background: "var(--meadow)", color: "var(--ink)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 500 }}>{i + 1}</span><span><b style={{ fontWeight: 500, color: "#fff" }}>{b}</b>, {t}</span></li>
+            ))}
+          </ol>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <Link href={user ? "/events" : "/signup"} className="btn btn-meadow">See events near my hotel</Link>
+          </div>
+          <p style={{ color: "#8fa6a4", fontSize: 13 }}>Included in the 30-day free trial. Event details from public listings, updated daily.</p>
+        </div>
+        <div ref={card} style={{ background: "#fff", color: "var(--ink)", borderRadius: 24, padding: 26, display: "flex", flexDirection: "column", gap: 14 }}>
+          <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><span className="muted" style={{ fontSize: 13 }}>Near The Willow House</span><span className="pill" style={{ background: "var(--meadow)", color: "var(--forest)", fontSize: 12, gap: 6 }}><span style={{ position: "relative", width: 7, height: 7 }}><span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--forest)" }} /><span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--forest)", animation: "ping 1.6s ease-out infinite" }} /></span>Checked today</span></span>
+          <span style={{ fontSize: 46, fontWeight: 500, letterSpacing: "-0.03em", lineHeight: 1 }}><CountUp to={128} on={on} ms={1400} /></span>
+          <span style={{ fontSize: 15 }}>events within 25 miles this season</span>
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            {RADAR_EVENTS.map(([m, d, n, mi], i) => (
+              <span key={n} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "12px 0", borderTop: "1px solid #f0eee8", fontSize: 15, opacity: on ? 1 : 0, transform: on ? "none" : "translateX(-8px)", transition: `opacity .5s ease ${0.3 + i * 0.15}s, transform .5s ease ${0.3 + i * 0.15}s` }}>
+                <span style={{ display: "flex", gap: 12, minWidth: 0 }}><b style={{ fontWeight: 500, width: 52, flex: "none" }}>{m} {d}</b><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{n}</span></span>
+                <span className="muted" style={{ flex: "none" }}>{mi}</span>
+              </span>
+            ))}
+          </div>
+          <span key={k} className="fade-up" style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", background: "var(--lav)", color: "var(--iris)", borderRadius: 12, padding: "10px 14px", fontSize: 14 }}><span style={{ minWidth: 0 }}>Page live · Where to stay for {e[2]}</span><b style={{ fontWeight: 500, flex: "none" }}>Book now →</b></span>
+          <span className="muted" style={{ fontSize: 12 }}>Example hotel and events. Yours are matched to your address.</span>
         </div>
       </div>
     </section>
@@ -192,7 +239,7 @@ export function Calculator() {
           <span style={{ fontSize: "clamp(52px,6vw,76px)", fontWeight: 500, lineHeight: 0.95, letterSpacing: "-0.024em" }}>${fmt(cost)}</span>
           <span style={{ fontSize: 17, color: "var(--slate)" }}>Move 1 in 10 of those bookings to direct and you keep <b style={{ color: "var(--ink)", fontWeight: 500 }}>${fmt(Math.round(cost * 0.1))}</b> a year.</span>
           <span className="muted" style={{ fontSize: 13 }}>Assumes 65% occupancy and an 18% average commission.</span>
-          <Link href="/signup" className="btn" style={{ alignSelf: "flex-start" }}>Start winning them back</Link>
+          <Link href="/signup" className="btn" style={{ alignSelf: "flex-start" }}>Win back direct bookings, free</Link>
         </div>
       </div>
     </section>
@@ -246,7 +293,7 @@ export function Tools() {
 }
 
 const plans = [
-  { name: "Free trial", price: "$0", per: "for 3 days", for: "Try everything with your own guests and inbox.", guests: "Up to 200 guests", feat: ["100 Emails / 12 hrs|The limit resets every 12 hours", "Lost Revenue Audit|See what your inbox left unanswered, open 5 enquiries", "Try Replies & Proposal|3 replies and 1 proposal", "30 Email Designs|Every hotel template", "Review Replies + Holiday Calendar|Answer reviews, plan around US holidays"], cta: "Start free trial", pop: false, tint: "var(--meadow)" },
+  { name: "Free trial", price: "$0", per: "for 30 days", for: "Try everything with your own guests and inbox.", guests: "Up to 200 guests", feat: ["100 Emails / 12 hrs|The limit resets every 12 hours", "Lost Revenue Audit|See what your inbox left unanswered, open 5 enquiries", "Try Replies & Proposal|3 replies and 1 proposal", "30 Email Designs|Every hotel template", "Review Replies + Holiday Calendar|Answer reviews, plan around US holidays"], cta: "Start free trial", pop: false, tint: "var(--meadow)" },
   { name: "Essential", price: "$39", per: "/ month", for: "For inns and B&Bs getting organized.", guests: "Up to 1,000 guests", feat: ["Campaigns|Email up to 1,000 guests", "Your Voice|Every email written the way your hotel speaks", "Revenue Recovery Inbox|Every enquiry, replies from your own address", "Review Replies|Thoughtful answers to guest reviews", "Results|Enquiries, bookings and reply time"], cta: "Choose Essential", pop: false, tint: "" },
   { name: "Pro", price: "$89", per: "/ month", for: "One direct booking a month pays for it.", guests: "Up to 10,000 guests", feat: ["Everything in Essential|For up to 10,000 guests", "Auto Reply & Follow-up|Guests hear back in minutes, quiet quotes get a nudge", "1-Click Proposals|The guest presses Accept and the booking is confirmed", "Guest Journey|Welcome, review request and come-back emails", "Morning Briefing + Monthly Report|Who is waiting today, what you recovered each month"], cta: "Choose Pro", pop: true, tint: "" },
   { name: "Group", price: "Custom", per: "", for: "For several hotels or more than 10,000 guests.", guests: "10,000+ guests", feat: ["Everything in Pro|For more than 10,000 guests", "Multi-Hotel Pricing|One price for several hotels", "Outlook / Microsoft 365|We help connect your mailbox", "Done-for-You Setup|We set it up with you", "Dedicated Support|Talk to a real person"], cta: "Talk to sales", pop: false, tint: "" },
@@ -266,7 +313,7 @@ export function Pricing() {
       <div style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: "center", textAlign: "center" }}>
         <span className="badge" style={{ alignSelf: "center" }}>Pricing<span className="dot">→</span></span>
         <h2 className="h2">Less than one OTA booking a month</h2>
-        <p className="lead" style={{ maxWidth: 560 }}>Start with a free 3-day trial, then pick a plan by the size of your guest list. Cancel anytime.</p>
+        <p className="lead" style={{ maxWidth: 560 }}>Start with a 30-day free trial, then pick a plan by the size of your guest list. No setup fee, no commission, cancel anytime.</p>
         <span className="pill" style={{ alignSelf: "center", background: "#fff", fontSize: 13 }}>Tip: point at or tap any feature to see what it does</span>
       </div>
       <div className="grid-4 pricing-grid">
@@ -307,11 +354,11 @@ export function FinalCta() {
       <div style={{ background: "var(--ink)", borderRadius: 29, padding: "72px clamp(24px,4vw,48px)", display: "flex", flexWrap: "wrap", gap: 28, alignItems: "center", justifyContent: "space-between" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
           <h2 style={{ fontSize: "clamp(40px,4.6vw,64px)", lineHeight: 0.95, color: "#fff" }}>Your next booking might already be in your inbox</h2>
-          <p style={{ fontSize: 18, color: "#b9cbc9" }}>Start free for 3 days. See who is waiting, reply in minutes.</p>
+          <p style={{ fontSize: 18, color: "#b9cbc9" }}>Free for 30 days, no card needed. See who is waiting and reply in minutes.</p>
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <Link href="/signup" className="btn btn-meadow">Start free</Link>
-          <Link href="/signup?audit=1" className="btn btn-o" style={{ color: "#fff", borderColor: "#fff", background: "transparent" }}>Get my free inbox audit</Link>
+          <Link href="/signup" className="btn btn-meadow">Start my 30-day free trial</Link>
+          <Link href="/signup?audit=1" className="btn btn-o" style={{ color: "#fff", borderColor: "#fff", background: "transparent" }}>See my missed bookings</Link>
         </div>
       </div>
     </section>

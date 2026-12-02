@@ -55,7 +55,7 @@ export function CalendarCard() {
   const e = EVENTS[i];
   return (
     <article ref={ref} className="sh lift anim-layer" style={shell("var(--lime)")}>
-      <CardHead title="Holiday calendar" desc="Every US holiday, with the email drafted before it's due." href="/signup" ink="#515c0b" deep="#e6efb8" icon={ico("M3 5h18v16H3zM3 10h18M8 3v4M16 3v4", "#515c0b")} />
+      <CardHead title="Holiday calendar" desc="Never miss a busy weekend. Each holiday email is ready before it's due." href="/signup" ink="#515c0b" deep="#e6efb8" icon={ico("M3 5h18v16H3zM3 10h18M8 3v4M16 3v4", "#515c0b")} />
       <div className="sh" style={inner}>
         <div style={{ position: "relative", height: 62 }}>
           <div style={{ position: "absolute", left: 0, right: 0, top: 30, height: 2, background: "#eeeadf" }} />
@@ -98,7 +98,7 @@ export function GuestListCard() {
   const { i, on } = useLoop(ref, SEGS.length, 2200);
   return (
     <article ref={ref} className="sh lift anim-layer" style={shell("var(--petal)")}>
-      <CardHead title="Guest lists" desc="Bring in past guests and email the right group." href="/signup" ink="#7a2251" deep="#f5c7f8" icon={ico("M9 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5", "#7a2251")} />
+      <CardHead title="Guest lists" desc="Past guests, sorted: who came via booking sites, who hasn't been back." href="/signup" ink="#7a2251" deep="#f5c7f8" icon={ico("M9 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5", "#7a2251")} />
       <div className="sh" style={{ ...inner, gap: 8 }}>
         <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 4 }}>
           <span style={{ display: "flex", alignItems: "center", paddingLeft: 8 }}>
@@ -120,7 +120,7 @@ export function ProposalCard() {
   const booked = phase >= 2;
   return (
     <article ref={ref} className="sh lift anim-layer" style={shell("var(--leaf)")}>
-      <CardHead title="Proposals" desc="Send a priced offer. The guest accepts in one click." href="/signup" ink="#2a4e1c" deep="#c4efc8" icon={ico("M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4", "#2a4e1c")} />
+      <CardHead title="Proposals" desc="Send a priced offer; the guest accepts and books on your own site." href="/signup" ink="#2a4e1c" deep="#c4efc8" icon={ico("M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4", "#2a4e1c")} />
       <div className="sh" style={inner}>
         <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}><span className="label">Proposal for Sarah M.</span><span className="muted" style={{ fontSize: 12 }}>Dec 19–21 · 2 guests</span></span>
         {[["Garden King · 2 nights", "$1,180"], ["Breakfast for two", "Included"], ["Taxes and fees", "$194"]].map(([l, v]) => (
@@ -149,7 +149,7 @@ export function JourneyCard() {
   const { i } = useLoop(ref, JOURNEY.length + 1, 1500);
   return (
     <article ref={ref} className="sh lift anim-layer" style={shell("var(--butter)")}>
-      <CardHead title="Guest journey" desc="Welcome, thank-you and come-back emails that send themselves." href="/signup" ink="#a36a14" deep="#f7e29a" icon={ico("M4 12h4l3-8 4 16 3-8h2", "#a36a14")} />
+      <CardHead title="Guest journey" desc="Welcome, thank-you and come-back emails go out on their own, every stay." href="/signup" ink="#a36a14" deep="#f7e29a" icon={ico("M4 12h4l3-8 4 16 3-8h2", "#a36a14")} />
       <div className="sh" style={{ ...inner, gap: 0 }}>
         {JOURNEY.map((s, k) => {
           const done = k < i, now = k === i;
@@ -178,7 +178,7 @@ export function StaysCard() {
   const { i } = useLoop(ref, 3, 1800);
   return (
     <article ref={ref} className="sh lift anim-layer" style={shell("var(--lav)")}>
-      <CardHead title="Free hotel page" desc="Get found on Google. Enquiries come straight to you, no commission." href="/hotel-page" ink="#652ea3" deep="#d3d3f6" icon={ico("M3 11l9-7 9 7v9H3zM9 20v-6h6v6", "#652ea3")} />
+      <CardHead title="Free hotel page" desc="A free page that shows up on Google. Bookings go to you, not an OTA." href="/hotel-page" ink="#652ea3" deep="#d3d3f6" icon={ico("M3 11l9-7 9 7v9H3zM9 20v-6h6v6", "#652ea3")} />
       <div className="sh" style={inner}>
         <span style={{ display: "flex", alignItems: "center", gap: 6, background: "#f3f1ea", borderRadius: 999, padding: "6px 12px", fontSize: 12, color: "var(--slate)", overflow: "hidden", whiteSpace: "nowrap" }}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>boutique hotel healdsburg</span>
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
@@ -189,6 +189,109 @@ export function StaysCard() {
         <span style={{ minHeight: 40 }}>
           {i === 2 && <span className="fade-up" style={{ display: "flex", gap: 10, alignItems: "center", background: "var(--lav)", color: "var(--iris)", borderRadius: 12, padding: "10px 12px", fontSize: 13 }}><span style={{ position: "relative", width: 8, height: 8, flex: "none" }}><span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--iris)" }} /><span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "var(--iris)", animation: "ping 1.6s ease-out infinite" }} /></span>New enquiry from Emma · now in your Inbox</span>}
         </span>
+      </div>
+    </article>
+  );
+}
+
+/* ---------- Inbox: every enquiry found, a reply drafted, then sent. ---------- */
+const ENQ = [
+  { n: "Sarah M.", w: "2 rooms, Dec 19–21", v: "$1,374" },
+  { n: "James K.", w: "3 nights, pet-friendly?", v: "$960" },
+  { n: "Lee wedding", w: "12 rooms in June", v: "$8,200" },
+];
+export function InboxCard() {
+  const ref = useRef<HTMLElement>(null);
+  const { i } = useLoop(ref, ENQ.length + 1, 1600);
+  return (
+    <article ref={ref} className="sh lift anim-layer" style={shell("var(--mint)")}>
+      <CardHead title="Revenue Recovery Inbox" desc="Every guest who asked about a stay, with a reply drafted. You press send." href="/signup" ink="#003d3d" deep="#bdebf0" icon={ico("M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6z", "#003d3d")} />
+      <div className="sh" style={{ ...inner, gap: 8 }}>
+        {ENQ.map((e, k) => {
+          const state = k < i ? "sent" : k === i ? "draft" : "wait";
+          return (
+            <div key={e.n} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 12, background: state === "draft" ? "var(--mint)" : "#fff", border: "1px solid #f0eee8", transition: "background-color .4s ease" }}>
+              <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}><b style={{ fontWeight: 500, fontSize: 14 }}>{e.n} <span className="muted" style={{ fontWeight: 400 }}>· {e.v}</span></b><span className="muted" style={{ fontSize: 12.5 }}>{e.w}</span></span>
+              {state === "sent" && <span className="pill" style={{ background: "var(--meadow)", color: "var(--forest)", fontSize: 11.5 }}>Sent ✓</span>}
+              {state === "draft" && <span key={i} className="pill fade-up" style={{ background: "var(--ink)", color: "#fff", fontSize: 11.5 }}>Reply drafted</span>}
+              {state === "wait" && <span className="pill" style={{ background: "#f3f1ea", color: "var(--slate)", fontSize: 11.5 }}>Waiting 2 days</span>}
+            </div>
+          );
+        })}
+        <span style={{ fontSize: 13, color: "var(--slate)", background: "var(--parch)", borderRadius: 10, padding: "8px 12px" }}>From your own address. Nothing goes out until you say so.</span>
+      </div>
+    </article>
+  );
+}
+
+/* ---------- Auto reply and follow-up: the late-night enquiry gets an answer, the quiet quote a nudge. ---------- */
+const AUTO = [
+  { t: "11:42 PM", l: "New enquiry from Priya", s: "Anniversary, 2 nights in May" },
+  { t: "11:43 PM", l: "Instant reply sent", s: "Dates noted, a person replies in the morning" },
+  { t: "Day 3", l: "Gentle follow-up sent", s: "Quote still open, no answer yet" },
+];
+export function AutoReplyCard() {
+  const ref = useRef<HTMLElement>(null);
+  const { i } = useLoop(ref, AUTO.length + 1, 1500);
+  return (
+    <article ref={ref} className="sh lift anim-layer" style={shell("var(--lime)")}>
+      <CardHead title="Auto reply and follow-up" desc="Guests hear back in minutes, even at night. Quiet quotes get a polite nudge." href="/signup" ink="#515c0b" deep="#e6efb8" icon={ico("M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "#515c0b")} />
+      <div className="sh" style={{ ...inner, gap: 8 }}>
+        {AUTO.map((a, k) => (
+          <div key={a.l} style={{ display: "flex", gap: 12, alignItems: "flex-start", padding: "10px 12px", borderRadius: 12, background: k === i ? "var(--lime)" : "#fff", opacity: k <= i ? 1 : 0.45, transition: "background-color .4s ease, opacity .4s ease" }}>
+            <b style={{ fontWeight: 500, fontSize: 12.5, color: "#515c0b", width: 58, flex: "none", paddingTop: 1 }}>{a.t}</b>
+            <span style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: 14 }}><span style={{ fontWeight: 500 }}>{a.l}{k < i && k > 0 && <span style={{ color: "var(--forest)" }}> ✓</span>}</span><span className="muted" style={{ fontSize: 12.5 }}>{a.s}</span></span>
+          </div>
+        ))}
+      </div>
+    </article>
+  );
+}
+
+/* ---------- Event Radar: events near the hotel, each with its own page that sends guests to book. ---------- */
+const RADAR = [
+  { d: "Mar 14", n: "Jazz & Wine Festival", m: "0.6 mi", k: "Music" },
+  { d: "Apr 2", n: "Spring Food & Wine Classic", m: "1.1 mi", k: "Food" },
+  { d: "Apr 19", n: "Baseball home opener", m: "2.4 mi", k: "Sports" },
+];
+export function EventRadarCard() {
+  const ref = useRef<HTMLElement>(null);
+  const { i } = useLoop(ref, RADAR.length, 2200);
+  const e = RADAR[i];
+  return (
+    <article ref={ref} className="sh lift anim-layer" style={shell("var(--blush)")}>
+      <CardHead title="Event Radar" desc="Concerts, games and shows near you, found daily. Each gets a page that sends guests to you." href="/signup" ink="#7a2251" deep="#f5c7f8" icon={ico("M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM5 12a7 7 0 0 1 7-7M2 12A10 10 0 0 1 12 2M12 12l5-5", "#7a2251")} />
+      <div className="sh" style={{ ...inner, gap: 8 }}>
+        {RADAR.map((x, k) => (
+          <div key={x.n} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "9px 12px", borderRadius: 12, background: k === i ? "var(--blush)" : "#fff", transition: "background-color .4s ease" }}>
+            <span style={{ display: "flex", gap: 12, alignItems: "center", fontSize: 14, minWidth: 0 }}><b style={{ fontWeight: 500, width: 46, flex: "none", color: "#7a2251" }}>{x.d}</b><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{x.n}</span></span>
+            <span className="muted" style={{ fontSize: 12.5, flex: "none" }}>{x.m}</span>
+          </div>
+        ))}
+        <span key={i} className="fade-up" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, background: "var(--parch)", borderRadius: 12, padding: "10px 12px", fontSize: 13 }}>
+          <span style={{ minWidth: 0 }}><span className="muted">Page live · </span>Where to stay for {e.n}</span>
+          <span className="pill" style={{ background: "var(--ink)", color: "#fff", fontSize: 11.5, flex: "none" }}>Book now</span>
+        </span>
+      </div>
+    </article>
+  );
+}
+
+/* ---------- Results: the morning list and the month's recovered bookings. ---------- */
+export function ResultsCard() {
+  const ref = useRef<HTMLElement>(null);
+  const { on } = useLoop(ref, 1, 9999);
+  const bars = [38, 52, 46, 70, 64, 88];
+  return (
+    <article ref={ref} className="sh lift anim-layer" style={shell("var(--leaf)")}>
+      <CardHead title="Results and morning briefing" desc="Who is waiting today, and what you won back this month." href="/signup" ink="#2a4e1c" deep="#c4efc8" icon={ico("M4 20V10M10 20V4M16 20v-7M22 20H2", "#2a4e1c")} />
+      <div className="sh" style={{ ...inner, gap: 10 }}>
+        <span style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}><span className="label">Booked direct this month</span><span className="muted" style={{ fontSize: 12 }}>example</span></span>
+        <span style={{ fontSize: 34, fontWeight: 500, letterSpacing: "-0.03em", lineHeight: 1 }}><CountUp to={8420} on={on} prefix="$" /></span>
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 8, height: 64 }}>
+          {bars.map((h, k) => <span key={k} style={{ flex: 1, height: `${h}%`, borderRadius: 6, background: k === bars.length - 1 ? "#2a4e1c" : "#c4efc8", transformOrigin: "bottom", animation: on ? `growY 1s cubic-bezier(.2,.8,.2,1) both ${k * 0.08}s` : "none" }} />)}
+        </div>
+        <span style={{ fontSize: 13, color: "var(--slate)", background: "var(--parch)", borderRadius: 10, padding: "8px 12px" }}>7:00 AM · 3 guests waiting, 1 quote gone quiet</span>
       </div>
     </article>
   );

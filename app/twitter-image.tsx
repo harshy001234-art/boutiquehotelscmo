@@ -13,7 +13,7 @@ export default function OgImage() {
           <div style={{ display: "flex", alignSelf: "flex-start", background: "#c9f7c9", border: "2px solid #001f1f", borderRadius: 40, padding: "10px 22px", fontSize: 26, color: "#001f1f" }}>Email marketing for boutique hotels</div>
           <div style={{ display: "flex", fontSize: 84, lineHeight: 1.02, color: "#001f1f", letterSpacing: -3, maxWidth: 980 }}>Marketing that fills your rooms direct</div>
         </div>
-        <div style={{ display: "flex", fontSize: 28, color: "#5c7070" }}>Guest emails · Holiday campaigns · Review replies · Free 3-day trial</div>
+        <div style={{ display: "flex", fontSize: 28, color: "#5c7070" }}>Guest emails · Holiday campaigns · Review replies · Free 30-day trial</div>
       </div>
     ),
     size,

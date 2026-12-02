@@ -49,7 +49,7 @@ export function Designs() {
     <section id="designs" style={{ paddingBottom: 116, display: "flex", flexDirection: "column", gap: 36 }}>
       <div className="container" style={{ display: "flex", flexWrap: "wrap", gap: "20px 48px", justifyContent: "space-between", alignItems: "flex-end" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 20, flex: "1 1 460px" }}>
-          <span className="badge">{templates.length} email designs<span className="dot">✦</span></span>
+          <span className="badge">{templates.length} email designs<span className="dot">→</span></span>
           <h2 className="h2">Designed like a hotel, not a template</h2>
         </div>
         <div style={{ flex: "1 1 320px", maxWidth: 420, display: "flex", flexDirection: "column", gap: 18, alignItems: "flex-start" }}>

@@ -24,7 +24,7 @@ export function homeJsonLd() {
         featureList: ["Revenue Recovery Inbox: finds unanswered booking enquiries in Gmail, Google Workspace, Outlook and Microsoft 365", "Replies drafted in the hotel's voice, sent from its own address", "Proposals guests accept in one click", "Automatic welcome, thank-you and come-back emails", "30 hotel email designs and a US holiday calendar", "Google and Tripadvisor review replies", "Free hotel page on Stays with enquiries sent to the inbox"],
         description: DESCRIPTION, publisher: { "@id": `${SITE}/#org` }, audience: { "@type": "BusinessAudience", audienceType: "Boutique and independent hotels" },
         offers: [
-          { "@type": "Offer", name: "Free trial", price: "0", priceCurrency: "USD", description: "3 days, up to 200 guests and 100 emails every 12 hours" },
+          { "@type": "Offer", name: "Free trial", price: "0", priceCurrency: "USD", description: "30 days, up to 200 guests and 100 emails every 12 hours" },
           { "@type": "Offer", name: "Essential", price: "39", priceCurrency: "USD", description: "Inbox recovery, campaigns to 1,000 guests, review replies and results; billed monthly", priceSpecification: { "@type": "UnitPriceSpecification", price: "39", priceCurrency: "USD", billingDuration: "P1M" } },
           { "@type": "Offer", name: "Pro", price: "89", priceCurrency: "USD", description: "Everything in Essential for 10,000 guests, plus instant replies, follow-ups, proposals and automatic guest emails; billed monthly", priceSpecification: { "@type": "UnitPriceSpecification", price: "89", priceCurrency: "USD", billingDuration: "P1M" } },
         ] },

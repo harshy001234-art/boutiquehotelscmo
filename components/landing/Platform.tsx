@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { EmailLetter } from "../EmailLetter";
-import { CalendarCard, CardHead, GuestListCard, JourneyCard, ProposalCard, StaysCard, ico } from "./PlatformCards";
+import { AutoReplyCard, CalendarCard, CardHead, EventRadarCard, GuestListCard, InboxCard, JourneyCard, ProposalCard, ResultsCard, StaysCard, ico } from "./PlatformCards";
 import { sampleLetters } from "@/lib/samples";
 import { useInView } from "@/lib/useInView";
 
@@ -27,8 +27,20 @@ function useReduced() {
   return r;
 }
 
+/** The four things a hotel owner wants, each with the products that do it. */
+const TABS = [
+  { id: "all", label: "Everything" },
+  { id: "win", label: "Win the enquiry" },
+  { id: "found", label: "Get found" },
+  { id: "back", label: "Bring guests back" },
+  { id: "results", label: "See what worked" },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
+
 export function Platform() {
   const reduced = useReduced();
+  const [tab, setTab] = useState<Tab>("all");
+  const show = (g: Tab) => tab === "all" || tab === g;
   const [pick, setPick] = useState(0);
   const [writing, setWriting] = useState(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -56,20 +68,26 @@ export function Platform() {
     <section ref={root} id="platform" className="container" style={{ paddingBottom: 116, display: "flex", flexDirection: "column", gap: 20 }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "24px 48px", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 28 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 20, flex: "1 1 460px" }}>
-          <a href="#platform" className="badge">Platform overview<span className="dot">→</span></a>
-          <h2 className="h2">Everything that brings guests back, in one place</h2>
+          <a href="#platform" className="badge">What you get<span className="dot">→</span></a>
+          <h2 className="h2">More bookings from guests you already have</h2>
         </div>
         <div style={{ flex: "1 1 360px", maxWidth: 440, display: "flex", flexDirection: "column", gap: 14 }}>
-          <p className="lead">Tell us about your hotel once. Then reply to enquiries, send offers, email past guests and answer reviews, all in your own words.</p>
-          <Link href="/signup" style={{ alignSelf: "flex-start", fontWeight: 500, fontSize: 17, textDecoration: "none", borderBottom: "1.5px solid var(--ink)" }}>Take a tour →</Link>
+          <p className="lead">Set up your hotel once, in about five minutes. Every reply, offer, guest email and review answer is then written in your voice, ready to send.</p>
+          <Link href="/signup" style={{ alignSelf: "flex-start", fontWeight: 500, fontSize: 17, textDecoration: "none", borderBottom: "1.5px solid var(--ink)" }}>Try it free for 30 days →</Link>
         </div>
       </div>
 
-      <article ref={mailCard} className="sh lift anim-layer" style={{ background: "var(--mint)", borderRadius: 29, padding: "32px 32px 0", display: "flex", flexDirection: "column", gap: 22, overflow: "hidden" }}>
-        <CardHead title="Email campaigns" desc="Pick a design, and the email is written for your hotel. Send it to past guests." href="/signup" ink="#003d3d" deep="#bdebf0" icon={ico("M3 5h18v14H3zM3 7l9 6 9-6", "#003d3d")} />
+      <div className="pl-tabs" role="tablist" aria-label="What the platform does">
+        {TABS.map((t) => (
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className="pl-tab" onClick={() => setTab(t.id)}>{t.label}</button>
+        ))}
+      </div>
+
+      {show("back") && <article ref={mailCard} className="sh lift anim-layer" style={{ background: "var(--mint)", borderRadius: 29, padding: "32px 32px 0", display: "flex", flexDirection: "column", gap: 22, overflow: "hidden" }}>
+        <CardHead title="Email campaigns" desc="Pick a design; the email is written for your hotel and your guests." href="/signup" ink="#003d3d" deep="#bdebf0" icon={ico("M3 5h18v14H3zM3 7l9 6 9-6", "#003d3d")} />
         <div className="sh grid-2" style={{ background: "#fff", borderRadius: "22px 22px 0 0", padding: 24, gridTemplateColumns: "minmax(0,1fr) minmax(0,1.15fr)", gap: 24 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}><span className="label">Pick a subject line</span><span className="pill" style={{ background: "var(--lav)", color: "var(--iris)" }}>✦ Warm and intimate</span></span>
+            <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}><span className="label">Pick a subject line</span><span className="pill" style={{ background: "var(--lav)", color: "var(--iris)" }}>Warm and intimate</span></span>
             {sampleLetters.map((l, i) => (
               <button key={i} type="button" onClick={() => choose(i)} aria-pressed={i === pick} style={{ textAlign: "left", border: `1.5px solid ${i === pick ? "var(--ink)" : "#ece9e1"}`, background: i === pick ? "var(--meadow)" : "#fff", borderRadius: 12, padding: "12px 14px", font: "15px var(--sans)", color: "var(--ink)", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, transition: "background-color .35s ease, border-color .35s ease" }}>
                 <span>{l.subject}{i === pick && writing && <span style={{ display: "inline-block", width: 1.5, height: 15, background: "var(--ink)", marginLeft: 3, verticalAlign: -2, animation: "blink 1s steps(1) infinite" }} />}</span>
@@ -90,30 +108,32 @@ export function Platform() {
             <div style={{ width: "100%", maxWidth: 430, contain: "content" }}><EmailLetter c={sampleLetters[pick]} writing={writing} compact /></div>
           </div>
         </div>
-      </article>
+      </article>}
 
-      <div className="grid-2">
-        <CalendarCard />
-        <GuestListCard />
-
-        <article ref={reviewCard} className="sh lift anim-layer" style={{ background: "var(--blush)", borderRadius: 29, padding: "30px 30px 0", display: "flex", flexDirection: "column", gap: 20, overflow: "hidden" }}>
-          <CardHead title="Review replies" desc="A kind, personal answer to every Google and Tripadvisor review." href="/signup" ink="#652ea3" deep="#efd9f5" icon={<span style={{ fontSize: 15 }}>★</span>} />
+      <div className="grid-2" key={tab}>
+        {show("win") && <InboxCard />}
+        {show("win") && <ProposalCard />}
+        {show("win") && <AutoReplyCard />}
+        {show("found") && <EventRadarCard />}
+        {show("found") && <article ref={reviewCard} className="sh lift anim-layer" style={{ background: "var(--blush)", borderRadius: 29, padding: "30px 30px 0", display: "flex", flexDirection: "column", gap: 20, overflow: "hidden" }}>
+          <CardHead title="Review replies" desc="Answer every Google and Tripadvisor review in minutes, in your voice." href="/signup" ink="#652ea3" deep="#efd9f5" icon={<span style={{ fontSize: 15 }}>★</span>} />
           <div className="sh" style={{ background: "#fff", borderRadius: "22px 22px 0 0", padding: "20px 20px 24px", display: "flex", flexDirection: "column", gap: 12, flex: 1 }}>
             <div style={{ display: "flex", gap: 10 }}>
               <span style={{ flex: "none", width: 32, height: 32, borderRadius: "50%", background: "var(--butter)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 500 }}>J</span>
               <div style={{ background: "var(--parch)", borderRadius: "4px 14px 14px 14px", padding: "10px 14px", display: "flex", flexDirection: "column", gap: 4, fontSize: 14 }}><span className="muted" style={{ fontSize: 12 }}><b style={{ fontWeight: 500, color: "var(--ink)" }}>Jordan P.</b> Google · <span style={{ color: "var(--saffron)" }}>★★★★☆</span></span>The soaking tubs were incredible. Dinner on Saturday was slow though.</div>
             </div>
             <div style={{ display: "flex", gap: 10, flexDirection: "row-reverse" }}>
-              <span style={{ flex: "none", width: 32, height: 32, borderRadius: "50%", background: "var(--lav)", color: "var(--iris)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13 }}>✦</span>
+              <span style={{ flex: "none", width: 32, height: 32, borderRadius: "50%", background: "var(--lav)", color: "var(--iris)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13 }}>M</span>
               <div style={{ background: "var(--lav)", borderRadius: "14px 4px 14px 14px", padding: "10px 14px", fontSize: 14, lineHeight: 1.4, maxWidth: "86%", minHeight: 100, contain: "content" }}><Typer run={reviewVisible && !reduced} /><span style={{ display: "inline-block", width: 1.5, height: 14, background: "var(--iris)", marginLeft: 2, verticalAlign: -2, animation: "blink 1s steps(1) infinite" }} /></div>
             </div>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}><span className="pill" style={{ border: "1.5px solid var(--ink)", padding: "6px 12px" }}>Edit</span><span className="pill" style={{ background: "var(--ink)", color: "#fff", padding: "7px 13px" }}>Post reply</span></div>
           </div>
-        </article>
-
-        <ProposalCard />
-        <JourneyCard />
-        <StaysCard />
+        </article>}
+        {show("found") && <StaysCard />}
+        {show("back") && <CalendarCard />}
+        {show("back") && <GuestListCard />}
+        {show("back") && <JourneyCard />}
+        {show("results") && <ResultsCard />}
       </div>
     </section>
   );

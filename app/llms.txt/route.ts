@@ -20,7 +20,7 @@ export async function GET() {
 - Stays: a free hotel page that travelers find on Google; enquiries go to the hotel's inbox, with no booking commission.
 
 ## Plans
-- Free trial: 3 days, up to 200 guests and 100 emails every 12 hours, 5 open enquiries, 3 replies, 1 proposal.
+- Free trial: 30 days, up to 200 guests and 100 emails every 12 hours, 5 open enquiries, 3 replies, 1 proposal.
 - Essential ($39/month): Inbox recovery, campaigns to 1,000 guests, review replies and results.
 - Pro ($89/month): everything in Essential for 10,000 guests, plus instant replies, follow-ups, proposals, automatic guest emails, morning briefing and monthly report.
 - Group: custom pricing for several hotels.

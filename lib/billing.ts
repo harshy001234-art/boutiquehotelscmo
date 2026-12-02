@@ -16,7 +16,7 @@ export const PLAN_LIMITS: Record<PlanId, { guests: number; emailsPer12h: number 
   essential: { guests: 1000, emailsPer12h: null, name: "Essential", price: "$39" },
   pro: { guests: 10000, emailsPer12h: null, name: "Pro", price: "$89" },
 };
-export const TRIAL_DAYS = 3;
+export const TRIAL_DAYS = 30;
 
 export type BillingStatus = {
   enabled: boolean;
@@ -65,7 +65,7 @@ export const forgetBilling = (email?: string) => { if (email) cache.delete(email
 
 const LIVE = new Set(["active", "past_due"]);
 
-/** The hotel's current plan. Paid subscription wins; otherwise the 3-day trial; otherwise expired. */
+/** The hotel's current plan. Paid subscription wins; otherwise the 30-day trial; otherwise expired. */
 /** Hotels that joined from the Stays pages: a 30-day trial with every feature. Kept in offers/{uid}. */
 export const STAYS_TRIAL_DAYS = 30;
 export async function offerFor(uid?: string): Promise<{ trialDays: number; full: boolean } | null> {

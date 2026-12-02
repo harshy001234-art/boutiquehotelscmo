@@ -37,7 +37,7 @@ export default async function StaysHome({ searchParams }: { searchParams: Promis
     mainEntity: { "@type": "ItemList", itemListElement: listings.slice(0, 30).map((l, i) => ({ "@type": "ListItem", position: i + 1, url: `https://boutiquehotelscmo.com/stays/hotel/${l.slug}`, name: l.name })) } };
 
   return (
-    <div className="sh">
+    <div className="shm">
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(ld)} />
 
       <section className="container sh-hero">

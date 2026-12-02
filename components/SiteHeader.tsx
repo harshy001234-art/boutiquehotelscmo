@@ -40,7 +40,7 @@ export function SiteHeader() {
             ) : (
               <>
                 <Link href="/login" style={{ textDecoration: "none" }}>Log in</Link>
-                <Link href="/signup" className="btn btn-sm" style={{ borderRadius: 11.5 }}>Start free</Link>
+                <Link href="/signup" className="btn btn-sm" style={{ borderRadius: 11.5 }}>Start free trial</Link>
               </>
             )}
           </div>
@@ -56,7 +56,7 @@ export function SiteHeader() {
             <Link href="/blog">Blogs</Link>
             <Link href="/#faq">FAQ</Link>
             <div style={{ display: "flex", gap: 10, paddingTop: 14 }}>
-              {user ? <Link href="/dashboard" className="btn" style={{ flex: 1, border: 0 }}>Open studio</Link> : <><Link href="/login" className="btn btn-o" style={{ flex: 1, border: "1.5px solid var(--ink)" }}>Log in</Link><Link href="/signup" className="btn" style={{ flex: 1, border: 0 }}>Start free</Link></>}
+              {user ? <Link href="/dashboard" className="btn" style={{ flex: 1, border: 0 }}>Open studio</Link> : <><Link href="/login" className="btn btn-o" style={{ flex: 1, border: "1.5px solid var(--ink)" }}>Log in</Link><Link href="/signup" className="btn" style={{ flex: 1, border: 0 }}>Start free trial</Link></>}
             </div>
           </nav>
         )}
