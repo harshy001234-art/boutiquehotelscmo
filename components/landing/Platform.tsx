@@ -39,7 +39,7 @@ const cardVariants = {
     opacity: 1,
     y: 0,
     scale: 1,
-    transition: { duration: 0.72, delay: index * 0.08, ease: [0.16, 1, 0.3, 1] },
+    transition: { duration: 0.72, delay: index * 0.08, ease: [0.16, 1, 0.3, 1] as const },
   }),
 };
 function MotionCard({ children, index, reduced }: { children: React.ReactNode; index: number; reduced: boolean }) {
@@ -73,7 +73,7 @@ export function Platform() {
 
   const root = useRef<HTMLElement>(null);
   const motionReduced = useMotionReducedMotion();
-  const reduceMotion = reduced || motionReduced;
+  const reduceMotion = reduced || motionReduced === true;
   const { scrollYProgress } = useScroll({ target: root, offset: ["start end", "end start"] });
   const headingY = useTransform(scrollYProgress, [0, 0.38], [24, 0]);
   const headingOpacity = useTransform(scrollYProgress, [0, 0.24], [0.72, 1]);
