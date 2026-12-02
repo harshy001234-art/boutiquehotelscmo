@@ -3,33 +3,19 @@ import { useId } from "react";
 
 export function LogoMark({ size = 34, dark = false }: { size?: number; dark?: boolean }) {
   const id = useId().replace(/:/g, "");
+  const line = dark ? "#cdface" : "#003d3d";
+  const growth = dark ? "#67e2eb" : "#a9eba9";
+  const star = dark ? "#a9eba9" : "#67e2eb";
   return (
-    <span style={{ position: "relative", display: "inline-flex", flex: "none", width: size, height: size }} aria-hidden="true">
-    <svg width={size} height={size} viewBox="0 0 48 48">
-      <defs>
-        <linearGradient id={`ink${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#0d4542" />
-          <stop offset="1" stopColor="#001f1f" />
-        </linearGradient>
-        <radialGradient id={`glow${id}`} cx="0.5" cy="1" r="0.8">
-          <stop offset="0" stopColor="#e8b96a" stopOpacity=".55" />
-          <stop offset="1" stopColor="#e8b96a" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <path d="M9.5 43V22.5a14.5 14.5 0 0 1 29 0V43z" fill={dark ? "#cdface" : `url(#ink${id})`} />
-      {!dark && <path d="M15 43V23.5a9 9 0 0 1 18 0V43z" fill={`url(#glow${id})`} />}
-      <path d="M15 43V23.5a9 9 0 0 1 18 0V43" fill="none" stroke={dark ? "#001f1f" : "#cdface"} strokeWidth="1.5" />
-      <path d="M15.6 27.5L24 33.6l8.4-6.1" fill="none" stroke={dark ? "#001f1f" : "#cdface"} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M6 43.2h36" stroke={dark ? "#cdface" : "#001f1f"} strokeWidth="2.4" strokeLinecap="round" />
-      <circle cx="32.5" cy="6.5" r="1.1" fill="#a9eba9" />
-    </svg>
-    {/* The sparkle is its own little picture, animated with a GPU transform so it never makes the page re-layout. */}
-    <span className="spk" style={{ position: "absolute", left: (size * 20) / 48, top: (size * 1.8) / 48, width: (size * 8) / 48, height: (size * 8) / 48 }}>
-      <svg width="100%" height="100%" viewBox="20 1.8 8 8" style={{ display: "block" }}>
-        <defs><linearGradient id={`spk${id}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#67e2eb" /><stop offset=".55" stopColor="#a9eba9" /><stop offset="1" stopColor="#dcc2eb" /></linearGradient></defs>
-        <path d="M24 1.8c.5 2.4 1.6 3.5 4 4-2.4.5-3.5 1.6-4 4-.5-2.4-1.6-3.5-4-4 2.4-.5 3.5-1.6 4-4z" fill={`url(#spk${id})`} />
+    <span style={{ display: "inline-flex", flex: "none", width: size, height: size }} aria-hidden="true">
+      <svg width={size} height={size} viewBox="0 0 48 48">
+        <path d="M6 42V23a18 18 0 0 1 36 0v19" fill="none" stroke={line} strokeWidth="2.4" strokeLinecap="round" />
+        <path d="M11 42V24a13 13 0 0 1 26 0v18" fill="none" stroke={line} strokeWidth="1.4" opacity=".85" />
+        <path d="M9 28v14M39 28v14M4 43h40" fill="none" stroke={line} strokeWidth="2.2" strokeLinecap="round" />
+        <path d="M20 42V27a4 4 0 0 1 8 0v15" fill="none" stroke={line} strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M13 40c4-5 9-8 13-12 4-4 7-8 9-13" fill="none" stroke={growth} strokeWidth="2.8" strokeLinecap="round" />
+        <path d="M32 8c.45 2.2 1.45 3.25 3.7 3.7-2.25.45-3.25 1.5-3.7 3.7-.45-2.2-1.45-3.25-3.7-3.7 2.25-.45 3.25-1.5 3.7-3.7z" fill={star} />
       </svg>
-    </span>
     </span>
   );
 }
