@@ -19,7 +19,7 @@ export type StayEvent = {
   id: string; slug: string; name: string; date: string; time?: string; at: number;
   venue: string; venueAddress?: string; city: string; state: string; country?: string; lat: number; lng: number;
   segment: string; genre?: string; ticketUrl: string; priceMin?: number | null; source?: string;
-  /** Hotels within reach: hotels on an active plan (trial, Essential, Pro) first, then nearest first. */
+  /** Hotels within reach: Pro hotels (and hotels on the free pilot, which has every feature) first, then nearest first. */
   hotels: { slug: string; miles: number; featured?: boolean }[];
   updatedAt: number;
 };
@@ -242,9 +242,9 @@ export async function runEventRadar(force = false) {
   const listings = await publishedListingsStrict();
   const hotels: (Geo & { slug: string; city: string; state: string; country: string })[] = [];
   for (const l of listings) { const g = await geoFor(l).catch(() => null); if (g) hotels.push({ ...g, slug: l.slug, city: l.town, state: l.state, country: l.country || "US" }); }
-  // Hotels on an active plan get the top spot on their nearby event pages.
+  // Top spot on nearby event pages is a Pro feature (the free pilot includes every feature).
   const featured = new Set<string>();
-  for (const l of listings) { const p = await planOf(l.uid).catch(() => "expired"); if (p !== "expired") featured.add(l.slug); }
+  for (const l of listings) { const p = await planOf(l.uid).catch(() => "expired"); if (p === "pro" || p === "trial") featured.add(l.slug); }
   if (!hotels.length) { // nothing published: clear old event pages; no lock, so it runs again as soon as a hotel publishes
     const all = await d.collection("events").select().get();
     for (let i = 0; i < all.docs.length; i += 400) { const b = d.batch(); all.docs.slice(i, i + 400).forEach((x) => b.delete(x.ref)); await b.commit(); }

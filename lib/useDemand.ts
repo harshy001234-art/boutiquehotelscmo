@@ -45,8 +45,8 @@ export function useDemand(pollMs = 0) {
   return { d, reload: () => setTick((x) => x + 1) };
 }
 
-/** Every upcoming event near the hotel (for the Events calendar and Home). */
-export function useNearEvents() {
+/** Every upcoming event near the hotel (for the Events calendar and Home). Loads again when `again` changes. */
+export function useNearEvents(again?: unknown) {
   const { user, getToken } = useAuth();
   const [v, setV] = useState<{ town: string; events: NearEvent[] } | null>(null);
   useEffect(() => {
@@ -54,7 +54,7 @@ export function useNearEvents() {
     let live = true;
     (async () => { const r = await post({ action: "events", idToken: await getToken() }); if (live) setV(r || { town: "", events: [] }); })();
     return () => { live = false; };
-  }, [user, getToken]);
+  }, [user, getToken, again]);
   return v;
 }
 

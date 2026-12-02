@@ -25,8 +25,8 @@ export function homeJsonLd() {
         description: DESCRIPTION, publisher: { "@id": `${SITE}/#org` }, audience: { "@type": "BusinessAudience", audienceType: "Boutique and independent hotels" },
         offers: [
           { "@type": "Offer", name: "Free trial", price: "0", priceCurrency: "USD", description: "30 days, every feature, up to 200 guests" },
-          { "@type": "Offer", name: "Essential", price: "39", priceCurrency: "USD", description: "Enquiry inbox, instant offers, Event Radar with top spot on event pages and repeat-guest emails for 1,000 guests; billed monthly", priceSpecification: { "@type": "UnitPriceSpecification", price: "39", priceCurrency: "USD", billingDuration: "P1M" } },
-          { "@type": "Offer", name: "Pro", price: "89", priceCurrency: "USD", description: "Everything in Essential for 10,000 guests, plus instant replies, follow-ups, peak demand alerts and a monthly direct vs. OTA report; billed monthly", priceSpecification: { "@type": "UnitPriceSpecification", price: "89", priceCurrency: "USD", billingDuration: "P1M" } },
+          { "@type": "Offer", name: "Essential", price: "39", priceCurrency: "USD", description: "Enquiry inbox, instant offers, Event Radar and repeat-guest emails for 1,000 guests; billed monthly", priceSpecification: { "@type": "UnitPriceSpecification", price: "39", priceCurrency: "USD", billingDuration: "P1M" } },
+          { "@type": "Offer", name: "Pro", price: "89", priceCurrency: "USD", description: "Everything in Essential for 10,000 guests, plus instant replies, follow-ups, peak demand alerts, the top spot on event pages and a monthly direct vs. OTA report; billed monthly", priceSpecification: { "@type": "UnitPriceSpecification", price: "89", priceCurrency: "USD", billingDuration: "P1M" } },
         ] },
       { "@type": "FAQPage", "@id": `${SITE}/#faq`, mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
     ],

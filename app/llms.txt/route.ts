@@ -21,8 +21,8 @@ export async function GET() {
 
 ## Plans
 - Free pilot: 30 days, every feature with no usage limits, up to 200 guests. No card needed.
-- Essential ($39/month): enquiry inbox, instant online offers, free hotel page, Event Radar with the top spot on nearby event pages, and repeat-guest emails, for 1,000 guests.
-- Pro ($89/month): everything in Essential for 10,000 guests, plus instant replies and follow-ups, reminders for accepted offers not yet booked, peak demand alerts in a morning briefing, and a monthly direct vs. OTA report.
+- Essential ($39/month): enquiry inbox, instant online offers, free hotel page, Event Radar, and repeat-guest emails, for 1,000 guests.
+- Pro ($89/month): everything in Essential for 10,000 guests, plus instant replies and follow-ups, reminders for accepted offers not yet booked, peak demand alerts in a morning briefing, the top spot on nearby event pages, and a monthly direct vs. OTA report.
 - Group: custom pricing for several hotels.
 - The hotel page on Stays is free on every plan.
 

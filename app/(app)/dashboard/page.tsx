@@ -25,8 +25,14 @@ export default function Dashboard() {
   const [reviews] = useReviews(user?.uid);
   const [leads] = useLeads(user?.uid);
   const { value: inbox, ready: inboxReady } = useHotelDoc<{ email?: string }>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
-  const { d: demand } = useDemand();
-  const near = useNearEvents();
+  // Right after a page goes live, events are still being matched: keep asking until they arrive
+  // (every 5 seconds, for up to 3 minutes), so they appear without a refresh.
+  const [poll, setPoll] = useState(0);
+  const { d: demand } = useDemand(poll);
+  const waitingForEvents = !!demand?.published && !demand?.eventsCount;
+  const [pollSince] = useState(() => Date.now());
+  useEffect(() => { setPoll(waitingForEvents && Date.now() - pollSince < 180_000 ? 5000 : 0); }, [waitingForEvents, pollSince, demand]);
+  const near = useNearEvents(demand?.eventsCount || 0);
   const [drawer, setDrawer] = useState<"clicks" | "events" | null>(null);
   // "N" starts a new email from anywhere on the dashboard (not while typing).
   useEffect(() => {
