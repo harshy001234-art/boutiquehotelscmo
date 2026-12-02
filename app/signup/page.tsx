@@ -8,7 +8,7 @@ import { Divider, GoogleButton, PasswordField } from "@/components/auth/Password
 import { VerifyEmail } from "@/components/auth/VerifyEmail";
 import { useAuth } from "@/lib/auth";
 import { authMessage } from "@/lib/firebase";
-import { emailTypo, isDisposable, siteFromEmail } from "@/lib/emailHints";
+import { emailTypo, isDisposable } from "@/lib/emailHints";
 import { defaultProfile, useProfile } from "@/lib/profile";
 import { setDefaultDesign } from "@/lib/store";
 import { templateById } from "@/lib/templates";
@@ -28,7 +28,6 @@ export default function SignupPage() {
   const [err, setErr] = useState("");
   const [exists, setExists] = useState(false);
   const [hotel, setHotel] = useState({ name: "", town: "", rooms: "", type: "Boutique hotel", website: "" });
-  const [siteGuess, setSiteGuess] = useState(false);
 
   const [picked, setPicked] = useState<string | null>(null);
   const [plan, setPlan] = useState<"essential" | "pro" | null>(null);
@@ -52,14 +51,6 @@ export default function SignupPage() {
   const finishing = useRef(false);
   useEffect(() => { if (user && ready && profile && !finishing.current) router.replace(after); }, [user, ready, profile, router, after]);
   const [hErr, setHErr] = useState<{ name?: string; place?: string }>({});
-  // A work email on the hotel's own domain fills in the website, once. If they clear it, it stays clear.
-  const guessed = useRef(false);
-  useEffect(() => {
-    if (!user?.email || guessed.current) return;
-    guessed.current = true;
-    const s = siteFromEmail(user.email);
-    if (s) { setHotel((h) => (h.website ? h : { ...h, website: s })); setSiteGuess(true); }
-  }, [user?.email]);
 
   // 1 account · 2 confirm email (6-digit code; Google accounts are already confirmed) · 3 hotel
   const step = !user ? 1 : needsVerification ? 2 : 3;
@@ -84,9 +75,9 @@ export default function SignupPage() {
     e.preventDefault();
     const site = hotel.website.trim();
     const okSite = /^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(site);
-    const errs = { name: hotel.name.trim() ? undefined : "Add your hotel's name.", place: site ? (okSite ? undefined : "Enter a website like yourhotel.com") : hotel.town.trim() ? undefined : "Add your website, or your town if you don't have one." };
+    const errs = { name: hotel.name.trim() ? undefined : "Enter your hotel's name.", place: !site ? "Enter your hotel's website." : okSite ? undefined : "Enter a website like yourhotel.com" };
     setHErr(errs);
-    if (errs.name || errs.place) { document.getElementById(errs.name ? "su-hotel" : site ? "su-site" : "su-town")?.focus(); return; }
+    if (errs.name || errs.place) { document.getElementById(errs.name ? "su-hotel" : "su-site")?.focus(); return; }
     finishing.current = true;
     save({ ...defaultProfile, name: hotel.name || defaultProfile.name, town: hotel.town || (site ? "" : defaultProfile.town), rooms: hotel.rooms || defaultProfile.rooms, type: hotel.type, address: hotel.town ? `Your street address, ${hotel.town}` : site ? "" : defaultProfile.address, signer: user?.name?.split(" ")[0] || "The team", ...(site ? { website: /^https?:\/\//i.test(site) ? site : `https://${site}` } : {}) });
     // Build the hotel's free /stays page from its own website, in the background.
@@ -144,13 +135,13 @@ export default function SignupPage() {
               <div className="su-head">
                 <span className="su-badge lav">Email confirmed ✓ · last step</span>
                 <h1>Tell us about your hotel</h1>
-                <p>Two details. We fill in the rest from your website.</p>
+                <p>Your hotel&apos;s name and website. We fill in the rest.</p>
               </div>
               <label className="field" htmlFor="su-hotel">Hotel name<input id="su-hotel" className="input" autoFocus autoComplete="organization" placeholder="The Willow House" aria-invalid={!!hErr.name} value={hotel.name} onChange={(e) => { setHotel({ ...hotel, name: e.target.value }); setHErr((x) => ({ ...x, name: undefined })); }} />{hErr.name && <span className="su-ferr" role="alert">{hErr.name}</span>}</label>
-              <label className="field" htmlFor="su-site">Hotel website<input id="su-site" className="input" inputMode="url" autoComplete="url" autoCapitalize="none" spellCheck={false} placeholder="willowhouse.com" aria-invalid={!!hErr.place && !!hotel.website.trim()} value={hotel.website} onChange={(e) => { setHotel({ ...hotel, website: e.target.value }); setSiteGuess(false); setHErr((x) => ({ ...x, place: undefined })); }} />{hErr.place && hotel.website.trim() && <span className="su-ferr" role="alert">{hErr.place}</span>}
-                <span className="muted" style={{ fontSize: 12.5, fontWeight: 400 }}>{siteGuess ? "Filled in from your email. Change it if your website is different." : "We build your free hotel page and emails from it, with your photos and words."}</span></label>
-              <label className="field" htmlFor="su-town">Town, state or country<input id="su-town" className="input" autoComplete="address-level2" placeholder="Healdsburg, CA · Lisbon, Portugal" aria-invalid={!!hErr.place && !hotel.website.trim()} value={hotel.town} onChange={(e) => { setHotel({ ...hotel, town: e.target.value }); setHErr((x) => ({ ...x, place: undefined })); }} />{hErr.place && !hotel.website.trim() && <span className="su-ferr" role="alert">{hErr.place}</span>}
-                <span className="muted" style={{ fontSize: 12.5, fontWeight: 400 }}>{hotel.website.trim() ? "Optional: we read it from your website." : "Only needed if you don't have a website."}</span></label>
+              <label className="field" htmlFor="su-site">Hotel website<input id="su-site" className="input" inputMode="url" autoComplete="url" autoCapitalize="none" spellCheck={false} placeholder="willowhouse.com" aria-invalid={!!hErr.place} value={hotel.website} onChange={(e) => { setHotel({ ...hotel, website: e.target.value }); setHErr((x) => ({ ...x, place: undefined })); }} />{hErr.place && <span className="su-ferr" role="alert">{hErr.place}</span>}
+                {!hErr.place && <span className="muted" style={{ fontSize: 12.5, fontWeight: 400 }}>We build your free hotel page and emails from it, with your photos and words.</span>}</label>
+              <label className="field" htmlFor="su-town"><span>Town, state or country <span className="su-opt">Optional</span></span><input id="su-town" className="input" autoComplete="address-level2" placeholder="Healdsburg, CA · Lisbon, Portugal" value={hotel.town} onChange={(e) => setHotel({ ...hotel, town: e.target.value })} />
+                <span className="muted" style={{ fontSize: 12.5, fontWeight: 400 }}>We read it from your website if you leave it blank.</span></label>
               {!more ? <button type="button" className="auth-link" style={{ alignSelf: "flex-start", fontSize: 13.5 }} onClick={() => setMore(true)}>+ Rooms and type of property (optional)</button> : <>
                 <label className="field" htmlFor="su-rooms">Rooms<input id="su-rooms" className="input" type="number" min={1} inputMode="numeric" placeholder="24" value={hotel.rooms} onChange={(e) => setHotel({ ...hotel, rooms: e.target.value })} /></label>
                 <div className="field"><span>Type of property</span>

@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { PLAN_INFO, timeLeft, useBilling, type ClientBilling } from "@/lib/useBilling";
 
 const plans = [
-  { id: "essential" as const, for: "For boutique hotels, inns and B&Bs getting organized direct", feat: ["Enquiry inbox and instant offers, for 1,000 guests", "Event Radar, with your hotel first on nearby event pages", "Repeat-guest emails and holiday campaigns"] },
-  { id: "pro" as const, for: "One direct booking a month pays for it", feat: ["Everything in Essential, for 10,000 guests", "Instant replies and follow-ups", "Peak demand alerts and a monthly direct vs. OTA report"] },
+  { id: "essential" as const, for: "For boutique hotels, inns and B&Bs getting organized direct.", guests: "Up to 1,000 guests", feat: ["Enquiry inbox, replies in your voice", "Instant online offers", "Free hotel page", "Event Radar, with your hotel first on nearby event pages", "Repeat-guest emails and holiday campaigns"] },
+  { id: "pro" as const, for: "One direct booking a month pays for it.", guests: "Up to 10,000 guests", feat: ["Everything in Essential", "Instant replies and automatic follow-ups", "Offers with a direct checkout flow", "Peak demand alerts in a morning briefing", "Monthly direct vs. OTA report"] },
 ];
 
 /** Hotel profile → Billing: current plan, choose a plan, manage the subscription. */
@@ -67,50 +67,60 @@ export function BillingPanel() {
     : billing.plan === "trial" ? `Ends in ${timeLeft(billing.trialEndsAt).replace(/ left$/, "")}` : "Your guests, designs and drafts are saved";
   const pill = paid ? (sub?.status === "past_due" ? ["Action needed", "#fbe9ec", "var(--oxblood)"] : ["Active", "var(--meadow)", "var(--forest)"]) : billing.plan === "trial" ? ["Trial", "rgba(205,250,206,.16)", "var(--meadow)"] : ["Ended", "#fbe9ec", "var(--oxblood)"];
 
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-      <div style={{ background: "var(--ink)", color: "#fff", borderRadius: 20, padding: "22px 24px", display: "flex", flexDirection: "column", gap: 16, position: "relative", overflow: "hidden" }}>
-        <span aria-hidden style={{ position: "absolute", width: 320, height: 320, right: -120, top: -170, borderRadius: "50%", background: "radial-gradient(circle, rgba(169,235,169,.22), rgba(169,235,169,0) 65%)" }} />
-        <span style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap", position: "relative" }}>
-          <span style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <span style={{ fontSize: 12, letterSpacing: ".12em", textTransform: "uppercase", color: "#8fa6a4" }}>Current plan</span>
-            <b style={{ fontSize: 26, fontWeight: 500, letterSpacing: "-0.02em" }}>{paid ? PLAN_INFO[billing.plan as "essential" | "pro"].name : billing.plan === "trial" ? "Free pilot" : "Pilot ended"}</b>
-            <span style={{ fontSize: 14, color: "#b9cbc9" }}>{status}</span>
-          </span>
-          <span className="pill" style={{ background: pill[1], color: pill[2], fontSize: 12, fontWeight: 600 }}>{pill[0]}</span>
-        </span>
-        {billing.plan === "trial" && billing.trialEndsAt && (
-          <span style={{ height: 6, borderRadius: 3, background: "rgba(255,255,255,.14)", overflow: "hidden", position: "relative" }}>
-            <span style={{ display: "block", height: "100%", borderRadius: 3, background: "var(--meadow)", width: `${Math.min(100, Math.max(4, 100 - ((new Date(billing.trialEndsAt).getTime() - Date.now()) / (72 * 3600e3)) * 100))}%` }} />
-          </span>
-        )}
-      </div>
+  const total = billing.trialDays || 30;
+  const left = billing.trialEndsAt ? Math.max(0, Math.ceil((new Date(billing.trialEndsAt).getTime() - Date.now()) / 864e5)) : 0;
+  const usedPct = Math.min(100, Math.max(3, ((total - left) / total) * 100));
+  const name = paid ? PLAN_INFO[billing.plan as "essential" | "pro"].name : billing.plan === "trial" ? "Free pilot" : "Pilot ended";
+  const check = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12l5 5 9-10" /></svg>;
 
-      {paid ? (
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <Button size="sm" disabled={!!busy && busy !== "portal"} onClick={() => act("portal", portal)} loadingLabel="Opening…" errorText={(e) => `${(e as Error).message} Try again, or email us.`}>Manage billing</Button>
-          <a href="/contact" className="btn btn-o btn-sm">Change plan</a>
+  return (
+    <div className="bl">
+      <section className="bl-hero">
+        <span className="bl-glow" aria-hidden />
+        <div className="bl-hero-main">
+          <span className="bl-kick">Current plan</span>
+          <span className="bl-name">{name}<em style={{ background: pill[1], color: pill[2] }}>{pill[0]}</em></span>
+          <span className="bl-status">{status}</span>
         </div>
-      ) : (
-        <div className="grid-2" style={{ gap: 14 }}>
-          {plans.map((p) => {
-            const pro = p.id === "pro";
-            return (
-              <div key={p.id} style={{ border: pro ? "1.5px solid var(--teal)" : "1px solid #e6e3dc", borderRadius: 14, padding: 20, display: "flex", flexDirection: "column", gap: 10, background: "#fff", boxShadow: pro ? "0 18px 40px -28px rgba(0,61,61,.45)" : "none" }}>
-                <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}><b style={{ fontWeight: 600, fontSize: 15 }}>{PLAN_INFO[p.id].name}</b>{pro && <span className="pill" style={{ background: "var(--teal)", color: "#fff", fontSize: 11 }}>Recommended</span>}</span>
-                <span><b style={{ fontWeight: 600, fontSize: 30, letterSpacing: "-0.02em" }}>{PLAN_INFO[p.id].price}</b><span className="muted" style={{ fontSize: 14 }}> / month</span></span>
-                <span className="muted" style={{ fontSize: 14 }}>{p.for}</span>
-                <span style={{ display: "flex", flexDirection: "column", gap: 8, margin: "4px 0 6px" }}>
-                  {p.feat.map((f) => <span key={f} style={{ display: "flex", gap: 8, fontSize: 14, lineHeight: 1.35 }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2.4" aria-hidden style={{ flex: "none", marginTop: 1 }}><path d="M5 12l5 5 9-10" /></svg>{f}</span>)}
-                </span>
-                <Button size="sm" variant={pro ? "primary" : "outline"} style={{ marginTop: "auto" }} disabled={!!busy && busy !== p.id} disabledReason={busy && busy !== p.id ? "Opening the other plan's checkout…" : undefined} onClick={() => act(p.id, () => checkout(p.id))} loadingLabel="Opening checkout…" errorText={(e) => `${(e as Error).message} Try again in a moment.`}>{`Choose ${PLAN_INFO[p.id].name}`}</Button>
-              </div>
-            );
-          })}
-        </div>
+        {billing.plan === "trial" && billing.trialEndsAt && (
+          <div className="bl-days">
+            <span className="bl-big">{left}<small> day{left === 1 ? "" : "s"} left</small></span>
+            <span className="bl-bar" aria-hidden><i style={{ width: `${usedPct}%` }} /></span>
+            <span className="bl-sub">Every feature until {fmt(billing.trialEndsAt)}. No card on file.</span>
+          </div>
+        )}
+        {paid && (
+          <div className="bl-acts">
+            <Button size="sm" disabled={!!busy && busy !== "portal"} onClick={() => act("portal", portal)} loadingLabel="Opening…" errorText={(e) => `${(e as Error).message} Try again, or email us.`}>Manage billing</Button>
+            <a href="/contact" className="bl-ghost">Change plan</a>
+          </div>
+        )}
+      </section>
+
+      {!paid && (
+        <>
+          <div className="bl-h"><h2>{billing.plan === "trial" ? "Keep going after your pilot" : "Choose a plan"}</h2><span>Pick by the size of your guest list. Change or cancel anytime.</span></div>
+          <div className="bl-plans">
+            {plans.map((p) => {
+              const pro = p.id === "pro";
+              return (
+                <div key={p.id} className={pro ? "bl-plan pro" : "bl-plan"}>
+                  <span className="bl-ptop"><b>{PLAN_INFO[p.id].name}</b>{pro && <span className="bl-tag">Most chosen</span>}</span>
+                  <span className="bl-price"><b>{PLAN_INFO[p.id].price}</b><span> / month</span></span>
+                  <span className="bl-for">{p.for}</span>
+                  <span className="bl-guests">{p.guests}</span>
+                  <ul>{p.feat.map((f) => <li key={f}>{check}{f}</li>)}</ul>
+                  <Button block variant={pro ? "primary" : "outline"} className="bl-btn" disabled={!!busy && busy !== p.id} disabledReason={busy && busy !== p.id ? "Opening the other plan's checkout…" : undefined} onClick={() => act(p.id, () => checkout(p.id))} loadingLabel="Opening checkout…" errorText={(e) => `${(e as Error).message} Try again.`}>Choose {PLAN_INFO[p.id].name}</Button>
+                </div>
+              );
+            })}
+          </div>
+        </>
       )}
       {msg && <p className="notice" role="status">{msg}</p>}
-      <span className="muted" style={{ fontSize: 12 }}>Secure checkout by Dodo Payments, who also handle sales tax. Cancel anytime.</span>
+      <ul className="bl-trust">
+        {["Secure checkout by Dodo Payments", "Sales tax handled for you", "Cancel anytime, no fees", "Your guests and drafts stay saved"].map((t) => <li key={t}>{check}{t}</li>)}
+      </ul>
     </div>
   );
 }
@@ -121,7 +131,7 @@ export function BillingBanner({ billing }: { billing: ClientBilling | null }) {
   if (!billing?.enabled || billing.plan !== "expired") return null;
   return (
     <div className="trialbar ended" role="status">
-      <span>Your free trial has ended. Your guests, designs and drafts are safe.</span>
+      <span>Your free pilot has ended. Your guests, designs and drafts are safe.</span>
       <a href="/billing">Choose a plan<span aria-hidden> →</span></a>
     </div>
   );

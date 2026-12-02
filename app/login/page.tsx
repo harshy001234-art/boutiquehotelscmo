@@ -52,7 +52,7 @@ function LoginInner() {
         <span className="muted" style={{ fontSize: 14 }}>New here? <Link href={`/signup?${new URLSearchParams({ ...(email.trim() ? { email: email.trim() } : {}), ...(next !== "/dashboard" ? { next } : {}) })}`} style={{ fontWeight: 500, color: "var(--ink)" }}>Start free trial</Link></span>
       </header>
       <main style={{ position: "relative", flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 20, padding: "24px 24px 72px" }}>
-        <div className="card" style={{ width: "100%", maxWidth: 440, borderRadius: 29, padding: "40px 36px", animation: "rise .8s cubic-bezier(.2,.8,.2,1) both" }}>
+        <div className="card li-card" style={{ width: "100%", maxWidth: 440, borderRadius: 29, padding: "40px 36px", animation: "rise .8s cubic-bezier(.2,.8,.2,1) both" }}>
           {demo && <p className="notice" style={{ marginBottom: 16 }}>Demo mode: Firebase keys aren&apos;t set, so any email and password will sign you in.</p>}
           {view === "signin" && (
             <form key="in" className="fade-up" onSubmit={(e) => { e.preventDefault(); run(() => signIn(email.trim(), pw, remember)); }} style={{ display: "flex", flexDirection: "column", gap: 18 }}>

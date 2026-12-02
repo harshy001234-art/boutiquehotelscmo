@@ -145,7 +145,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   };
   const live = !!demand?.published;
   const paid = billing?.plan === "essential" || billing?.plan === "pro";
-  const plan = billing?.enabled ? (paid ? PLAN_INFO[billing.plan as "essential" | "pro"] : billing.full ? PLAN_INFO.pro : PLAN_INFO.trial) : null;
+  const plan = billing?.enabled ? (paid ? PLAN_INFO[billing.plan as "essential" | "pro"] : PLAN_INFO.trial) : null;
   const used = plan ? Math.min(1, guests.length / plan.guests) : 0;
   const daysLeft = billing?.plan === "trial" && billing.trialEndsAt ? Math.max(0, Math.ceil((new Date(billing.trialEndsAt).getTime() - Date.now()) / 864e5)) : null;
   const planLine = !billing?.enabled ? "" : billing.plan === "expired" ? "Pilot ended" : billing.plan === "trial" ? timeLeft(billing.trialEndsAt) : billing.subscription?.cancelAtPeriodEnd ? `Ends ${billing.subscription.renewsAt ? new Date(billing.subscription.renewsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "soon"}` : billing.subscription?.renewsAt ? `Renews ${new Date(billing.subscription.renewsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "Monthly";
@@ -157,7 +157,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <header className={setupFocus ? "focus-top focus-top-back" : "focus-top"}>
         <Logo href="/welcome" size={18} />
         {setupFocus && <div className="focus-acts">
-          <button type="button" className="focus-skip" onClick={() => { leaveSetupFocus(); router.push("/dashboard"); }}>Open full studio</button>
           <button type="button" className="focus-back" onClick={() => { leaveSetupFocus(); router.push("/welcome"); }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>Back to setup</button>
         </div>}
       </header>
