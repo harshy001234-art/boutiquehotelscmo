@@ -3159,7 +3159,34 @@ div.sb-mebtn:hover { background: #e9e6de; }
 .hero-lead-line { display: block; }
 @media (max-width: 700px) { .hero-lead-line { display: inline; } .hero-lead-line + .hero-lead-line::before { content: " "; } }
 .hero-2l { max-width: 1120px; font-size: clamp(40px, 5vw, 76px); line-height: .98; letter-spacing: -.045em; font-weight: 650; }
+.hero-2l { overflow: clip; }
 .hero-2l span { display: block; }
+.hero-2l .hero-line {
+  --line-index: 0;
+  opacity: 0;
+  transform: translate3d(0, 0.72em, 0);
+  clip-path: inset(0 0 100% 0);
+  animation: heroLineReveal .9s cubic-bezier(.16, 1, .3, 1) both;
+  animation-delay: calc(var(--line-index) * 110ms + 70ms);
+  will-change: transform, opacity, clip-path;
+}
+@keyframes heroLineReveal {
+  0% { opacity: 0; transform: translate3d(0, .72em, 0); clip-path: inset(0 0 100% 0); }
+  55% { opacity: 1; }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); clip-path: inset(0); }
+}
+@supports (animation-timeline: view()) {
+  .hero-2l .hero-line {
+    animation-name: heroLineRevealOnScroll;
+    animation-timeline: view(block 0% 55%);
+    animation-range: entry 0% cover 38%;
+    animation-delay: 0s;
+  }
+}
+@keyframes heroLineRevealOnScroll {
+  0% { opacity: 0; transform: translate3d(0, .72em, 0); clip-path: inset(0 0 100% 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); clip-path: inset(0); }
+}
 @media (min-width: 900px) { .hero-2l span { white-space: normal; text-wrap: balance; } }
 .hero-2l i { font-style: normal; white-space: normal; }
 @media (max-width: 899px) { h1.h1.hero-2l { font-size: clamp(30px, 9.4vw, 42px) !important; line-height: 1.02; } .hero-2l span { white-space: nowrap; } }
