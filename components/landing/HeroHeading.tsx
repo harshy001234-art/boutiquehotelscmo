@@ -12,12 +12,12 @@ export function HeroHeading() {
     // Absolute scroll progress makes the zoom fully reversible, without timers.
     const render = () => {
       frame = 0;
-      const range = Math.max(320, window.innerHeight * .72);
+      const range = Math.max(240, window.innerHeight * .42);
       const progress = Math.min(1, Math.max(0, window.scrollY / range));
       const mobile = window.innerWidth < 800;
       // Counter the page's upward travel so the headline advances straight toward the viewer.
-      element.style.transform = `translate3d(0,${window.scrollY * progress}px,0) scale(${1 + progress * (mobile ? 1.45 : 2.2)})`;
-      element.style.opacity = String(1 - Math.min(1, Math.max(0, (progress - .4) / .5)));
+      element.style.transform = `translate3d(0,${window.scrollY * progress * .6}px,0) scale(${1 + progress * (mobile ? 1.4 : 1.9)})`;
+      element.style.opacity = String(1 - Math.min(1, Math.max(0, (progress - .15) / .55)));
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(render); };
     render();
