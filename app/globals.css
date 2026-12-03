@@ -167,15 +167,15 @@ textarea.input { padding: 12px 14px; min-height: 96px; resize: vertical; line-he
 
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .platform-card-stack { display: flex; flex-direction: column; align-items: center; gap: clamp(16px, 2.2vw, 28px); }
-#platform > article, #platform .platform-card-stack > article, #platform .platform-motion-card { width: min(100%, 820px) !important; margin-inline: auto; }
+#platform > article, #platform .platform-card-stack > article, #platform .platform-motion-card { width: min(100%, 760px) !important; margin-inline: auto; }
 @media (max-width: 640px) {
   #platform > article, #platform .platform-card-stack > article, #platform .platform-motion-card { width: 100%; }
 }
 .platform-card-shell,
-.platform-card-stack > .platform-motion-card > article { border-radius: 22px !important; padding: 18px 18px 0 !important; gap: 13px !important; }
-.platform-mail-body { border-radius: 18px 18px 0 0 !important; padding: 16px !important; gap: 16px !important; }
-.platform-card-stack > .platform-motion-card > article .pc-body { min-height: 210px; padding: 14px 14px 18px; border-radius: 18px 18px 0 0; }
-.platform-card-stack > .platform-motion-card > article .pc-row { padding: 8px 10px; }
+.platform-card-stack > .platform-motion-card > article { border-radius: 20px !important; padding: 14px 14px 0 !important; gap: 10px !important; }
+.platform-mail-body { border-radius: 16px 16px 0 0 !important; padding: 13px !important; gap: 13px !important; }
+.platform-card-stack > .platform-motion-card > article .pc-body { min-height: 180px; padding: 11px 11px 14px; border-radius: 16px 16px 0 0; }
+.platform-card-stack > .platform-motion-card > article .pc-row { padding: 7px 9px; }
 .platform-card-stack > .platform-motion-card > article { position: relative; border: 1px solid rgba(0,31,31,.08); box-shadow: 0 20px 50px -34px rgba(0,31,31,.42); }
 .platform-card-stack > .platform-motion-card > article::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; z-index: 2; background: linear-gradient(90deg, rgba(0,61,61,.78), rgba(205,250,206,.9), rgba(0,61,61,.18)); opacity: .7; }
 .platform-card-stack > .platform-motion-card:nth-child(3n + 2) > article::before { background: linear-gradient(90deg, rgba(101,46,163,.65), rgba(225,225,250,.9), rgba(101,46,163,.16)); }
