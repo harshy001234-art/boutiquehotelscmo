@@ -22,9 +22,8 @@ export function SmoothScroll() {
         if (instance) instance.scrollTo(y, { immediate: true, force: true });
         else window.scrollTo(0, y);
       }
-      instance?.stop();
     };
-    const resume = () => { scrollLocked = false; instance?.start(); };
+    const resume = () => { scrollLocked = false; };
     const jump = (event: Event) => {
       const y = (event as CustomEvent<{ y: number }>).detail?.y;
       if (typeof y !== "number") return;
@@ -36,8 +35,10 @@ export function SmoothScroll() {
     window.addEventListener("platform-scroll-jump", jump);
     import("lenis").then(({ default: Lenis }) => {
       if (disposed) return;
-      instance = new Lenis({ autoRaf: true, lerp: .16, anchors: true });
-      if (scrollLocked) instance.stop();
+      // Observer owns gestures while the platform workspace is pinned. Keep
+      // Lenis running so its stop/start overflow toggle cannot jerk the page.
+      instance = new Lenis({ autoRaf: true, lerp: .16, anchors: true,
+        virtualScroll: () => !scrollLocked });
     });
     return () => {
       disposed = true;

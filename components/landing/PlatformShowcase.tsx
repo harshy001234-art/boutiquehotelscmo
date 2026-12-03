@@ -75,7 +75,7 @@ export function PlatformShowcase() {
 
     const unlockAfterMomentum = () => {
       clearTimeout(unlockTimer);
-      const remaining = Math.max(unlockAt - performance.now(), 140 - (performance.now() - lastInput));
+      const remaining = Math.max(unlockAt - performance.now(), 100 - (performance.now() - lastInput));
       if (remaining > 0) unlockTimer = setTimeout(unlockAfterMomentum, remaining);
       else inputLocked = false;
     };
@@ -105,7 +105,7 @@ export function PlatformShowcase() {
         }
         // One gesture starts one step, even when it produces many wheel events.
         inputLocked = true;
-        unlockAt = lastInput + 420; // Short enough for a deliberate next gesture; long enough for the card transition.
+        unlockAt = lastInput + 350; // Match the transition, then wait for a brief quiet gap in trackpad input.
         unlockAfterMomentum();
         const next = activeRef.current + direction;
         if (next < 0 || next >= features.length) release(direction);
