@@ -37,7 +37,7 @@ export function PlatformShowcase() {
     <section id="platform" className="container showcase" aria-labelledby="showcase-title">
       <div className="showcase-intro">
         <div>
-          <span className="showcase-label">Platform overview</span>
+          <span className="badge showcase-badge">Platform overview<span className="dot" aria-hidden="true">→</span></span>
           <h2 className="h2" id="showcase-title">More bookings from guests you already have.</h2>
         </div>
         <p className="lead">Set up your hotel once, in about five minutes. Every reply, offer, guest email and review answer is then written in your voice, ready to send.</p>
