@@ -3180,6 +3180,11 @@ div.sb-mebtn:hover { background: #e9e6de; }
 @media (prefers-reduced-motion: reduce) { .lr-sweep, .lr-pin { animation: none; } }
 /* Interactive platform workspace */
 .showcase { padding-bottom: 110px; scroll-margin-top: 100px; }
+.showcase-track.is-scroll-sequence { height: calc(100svh - 120px + var(--showcase-travel, 4320px)); }
+.is-scroll-sequence .showcase-workspace { position: sticky; top: 96px; height: calc(100svh - 120px); }
+.is-scroll-sequence .showcase-preview { overflow-y: auto; min-height: 0; }
+.is-scroll-sequence .showcase-nav { overflow-y: auto; min-height: 0; }
+@media (prefers-reduced-motion: reduce) { .showcase-track.is-scroll-sequence { height:auto; } .is-scroll-sequence .showcase-workspace { position:static; height:auto; } }
 .showcase-intro { display:grid; grid-template-columns:1.3fr 1fr; align-items:end; gap:60px; margin-bottom:36px; }
 .showcase-label { font-size:12px; letter-spacing:.13em; color:var(--slate); font-weight:600; }
 .showcase-intro h2 { margin-top:16px; }
