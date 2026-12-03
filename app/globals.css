@@ -456,30 +456,14 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 .lift:hover .card-go { transform: translateX(3px) rotate(-8deg); }
 
 /* Footer */
-.site-footer { position: relative; overflow: hidden; background: #062424; color: #fff; margin-top: 24px; border-radius: 28px 28px 0 0; }
-.ft-glow { position: absolute; inset: 0; background: radial-gradient(ellipse at 86% 0%, #9ee3ab24, transparent 56%); pointer-events: none; }
-.site-footer .ft-inner { position: relative; display: grid; gap: clamp(24px, 4vw, 50px); max-width: 1480px; padding: clamp(32px, 5vw, 68px) clamp(20px, 4vw, 52px) 24px; }
-.ft-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.ft-actions .btn { min-height: 46px; padding: 0 18px; font-size: 14px; }
-.ft-actions .ft-secondary { --b-bg: transparent; --b-fg: #fff; --b-bd: #e0f7e85c; --b-hover: #ffffff14; }
-.ft-links { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(12px, 2vw, 24px); }
-.ft-group { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.ft-group > span { padding: 9px 12px; margin-bottom: 5px; border-radius: 5px; background: #cdface; color: #123631; font-size: 11px; font-weight: 650; letter-spacing: .13em; text-transform: uppercase; }
-.ft-utility { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px 24px; padding-block: 14px; border-block: 1px solid #d8f6e334; }
-.ft-utility > .ft-link { align-self: center; color: #cdface; overflow-wrap: anywhere; }
-.ft-lockup { display: flex; align-items: center; justify-content: space-between; gap: 2%; container-type: inline-size; text-decoration: none; width: 100%; }
-.ft-lockup > span:first-child { width: 11% !important; height: auto !important; }
-.ft-lockup svg { width: 100%; height: auto; }
-.ft-lockup > span:last-child { font-size: 9.4cqw !important; line-height: 1.13; white-space: nowrap; }
-.ft-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; padding-top: 18px; border-top: 1px solid #ffffff20; color: #a1b9b6; font-size: 12px; line-height: 1.5; }
-.site-footer a:focus-visible { outline: 2px solid var(--meadow); outline-offset: 4px; }
-@media (max-width: 600px) {
-  .ft-links { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
-}
+.site-footer { position: relative; overflow: hidden; background: var(--ink); color: #fff; margin-top: 24px; border-radius: 32px 32px 0 0; }
+.ft-glow { position: absolute; width: 640px; height: 640px; right: -200px; top: -260px; border-radius: 50%; background: radial-gradient(circle, rgba(169,235,169,.18), rgba(169,235,169,0) 65%); animation: blobB 18s ease-in-out infinite; pointer-events: none; }
 .ft-link { color: #d6e0de; text-decoration: none; background-image: linear-gradient(currentColor, currentColor); background-size: 0% 1px; background-repeat: no-repeat; background-position: 0 100%; transition: background-size .3s ease, color .2s ease; align-self: flex-start; padding-bottom: 2px; }
 .ft-link:hover { color: #fff; background-size: 100% 1px; }
 .ft-arrow { display: inline-block; transition: transform .25s ease; }
 .ft-cta:hover .ft-arrow { transform: translateX(4px); }
+.ft-word { font-size: min(9.2vw, 128px); line-height: .8; letter-spacing: -0.05em; font-weight: 500; white-space: nowrap; color: rgba(255,255,255,.06); user-select: none; margin-bottom: -8px; overflow: hidden; }
+.ft-word span { font-family: var(--serif); font-style: italic; color: rgba(205,250,206,.12); }
 
 /* The sample letter redraws its sketch each time it changes; keep that stroke-by-stroke drawing short so scrolling stays light. */
 #platform .ink path, #platform .ink circle { animation-duration: 1.4s; animation-delay: .1s; }

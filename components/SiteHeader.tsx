@@ -78,27 +78,32 @@ export function SiteFooter() {
   return (
     <footer className="site-footer">
       <div aria-hidden className="ft-glow" />
-      <div className="container ft-inner">
-        <div className="ft-links">
+      <div className="container" style={{ position: "relative", display: "flex", flexDirection: "column", gap: 56, padding: "72px 24px 32px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 24, justifyContent: "space-between", alignItems: "flex-end", paddingBottom: 48, borderBottom: "1px solid rgba(255,255,255,.12)" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 560 }}>
+            <span style={{ fontFamily: "var(--display)", fontSize: "clamp(34px,4.4vw,56px)", lineHeight: 1, letterSpacing: "-0.03em", fontWeight: 652 }}>Fill your rooms <span style={{ color: "var(--meadow)" }}>direct.</span></span>
+            <span style={{ fontSize: 17, color: "#b9cbc9" }}>Answer every enquiry, bring past guests back and keep the commission.</span>
+          </div>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <Link href={user ? "/dashboard" : "/signup"} className="btn btn-meadow ft-cta">{user ? "Open studio" : "Start free trial"} <span aria-hidden className="ft-arrow">→</span></Link>
+            <Link href="/contact" className="btn btn-o" style={{ color: "#fff", borderColor: "rgba(255,255,255,.5)", background: "transparent" }}>Talk to us</Link>
+          </div>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 36 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 14, gridColumn: "span 1", minWidth: 220 }}>
+            <Link href="/" aria-label="boutiquehotelscmo home" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}><LogoMark size={32} dark /><Wordmark size={19} dark /></Link>
+            <span style={{ fontSize: 14, lineHeight: 1.5, color: "#9fb3b1", maxWidth: 260 }}>Direct bookings and guest email for boutique hotels, inns and B&amp;Bs, wherever they are.</span>
+            <a href="mailto:send@boutiquehotelscmo.com" className="ft-link" style={{ fontSize: 14 }}>send@boutiquehotelscmo.com</a>
+          </div>
           {FOOT.map(([h, links]) => (
-            <nav key={h} aria-label={h} className="ft-group">
-              <span>{h}</span>
+            <nav key={h} aria-label={h} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <span style={{ fontSize: 12, letterSpacing: ".12em", textTransform: "uppercase", color: "#7f9896" }}>{h}</span>
               {links.map(([l, href]) => <Link key={l} href={href} className="ft-link" style={{ fontSize: 15 }}>{l}</Link>)}
             </nav>
           ))}
         </div>
-        <div className="ft-utility">
-          <a href="mailto:send@boutiquehotelscmo.com" className="ft-link">send@boutiquehotelscmo.com</a>
-          <div className="ft-actions">
-            <Link href={user ? "/dashboard" : "/signup"} className="btn btn-meadow ft-cta">{user ? "Open studio" : "Start free trial"} <span aria-hidden className="ft-arrow">→</span></Link>
-            <Link href="/contact" className="btn btn-o ft-secondary">Talk to us</Link>
-          </div>
-        </div>
-        <Link href="/" aria-label="boutiquehotelscmo home" className="ft-lockup">
-          <LogoMark size={96} dark />
-          <Wordmark size="inherit" dark />
-        </Link>
-        <div className="ft-bottom">
+        <div className="ft-word" aria-hidden>boutiquehotels<span>cmo</span></div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "space-between", fontSize: 13, color: "#7f9896", borderTop: "1px solid rgba(255,255,255,.12)", paddingTop: 20 }}>
           <span>© {new Date().getFullYear()} boutiquehotelscmo.com</span>
           <span>Every email carries an unsubscribe link and your address, as anti-spam laws require.</span>
         </div>
