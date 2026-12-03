@@ -1,6 +1,7 @@
 "use client";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
+import "lenis/dist/lenis.css";
 
 /** Page helpers for the public site: start new pages at the top, pause animations that are off screen,
  *  and let blocks rise into view. Scrolling itself is the browser's own: it runs off the main thread,
@@ -11,6 +12,17 @@ export function SmoothScroll() {
   const path = usePathname();
   // Inside the studio, forms, lists and dropdowns feel best with the browser's own scrolling.
   const inApp = APP.some((p) => path === p || path?.startsWith(p + "/"));
+  useEffect(() => {
+    if (inApp || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let disposed = false;
+    let instance: import("lenis").default | undefined;
+    import("lenis").then(({ default: Lenis }) => {
+      if (disposed) return;
+      instance = new Lenis({ autoRaf: true, lerp: .085, anchors: true,
+        prevent: (node) => Boolean(node.closest("[data-lenis-prevent]")) });
+    });
+    return () => { disposed = true; instance?.destroy(); };
+  }, [inApp]);
   // Next owns navigation scroll and history restoration; do not reset restored positions.
   useEffect(() => {
     const update = () => document.body.toggleAttribute("data-motion-hidden", document.hidden);
