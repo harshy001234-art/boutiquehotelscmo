@@ -1,7 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { templates } from "@/lib/templates";
 
@@ -12,33 +12,47 @@ const Studio = dynamic(() => import("@/components/email/TemplateStudio").then((m
 
 function useGallery() {
   const [open, setOpen] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const router = useRouter();
   useEffect(() => {
-    if (!open) return;
+    const dialog = dialogRef.current;
+    if (!open || !dialog) return;
+    dialog.showModal();
+    closeRef.current?.focus();
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = prev; };
+    return () => {
+      dialog.close();
+      document.body.style.overflow = prev;
+      triggerRef.current?.focus({ preventScroll: true });
+    };
   }, [open]);
   const node = open && (
-    <div className="gallery-overlay" role="dialog" aria-modal="true" aria-label="Email designs">
+    <dialog ref={dialogRef} className="gallery-overlay landing-gallery-dialog" aria-label="Email designs"
+      onCancel={(event) => { event.preventDefault(); setOpen(null); }}>
       <div style={{ position: "sticky", top: 0, zIndex: 5, background: "var(--parch)", borderBottom: "1px solid rgba(0,31,31,.06)" }}>
         <div className="container" style={{ minHeight: 64, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
           <span onClickCapture={() => { setOpen(null); window.scrollTo({ top: 0 }); }}><Logo href="/" size={19} /></span>
-          <button type="button" className="btn btn-o btn-sm" onClick={() => setOpen(null)} style={{ border: "1.5px solid var(--ink)" }}>Close ✕</button>
+          <button ref={closeRef} type="button" className="btn btn-o btn-sm" onClick={() => setOpen(null)} style={{ border: "1.5px solid var(--ink)" }}>Close ✕</button>
         </div>
       </div>
       <div className="container" style={{ padding: "28px 24px 60px" }}>
         <Studio variant="landing" initialId={open} onClose={() => setOpen(null)} onUse={(t, f) => router.push(`/signup?template=${t.id}${f ? `&font=${f}` : ""}`)} />
       </div>
-    </div>
+    </dialog>
   );
-  return { show: (id?: string) => setOpen(id ?? templates[0].id), node };
+  return { show: (trigger: HTMLButtonElement, id?: string) => {
+    triggerRef.current = trigger;
+    setOpen(id ?? templates[0].id);
+  }, node };
 }
 
 /** "See a sample email" button that opens the full gallery of designs. */
 export function SampleButton({ className = "btn btn-o", style, children = "See a sample email" }: { className?: string; style?: React.CSSProperties; children?: React.ReactNode }) {
   const g = useGallery();
-  return <><button type="button" className={className} style={style} onClick={() => g.show()}>{children}</button>{g.node}</>;
+  return <><button type="button" className={className} style={style} onClick={(event) => g.show(event.currentTarget)}>{children}</button>{g.node}</>;
 }
 
 /** Landing section: a moving shelf of designs, each opens the gallery. */
@@ -54,13 +68,13 @@ export function Designs() {
         </div>
         <div style={{ flex: "1 1 320px", maxWidth: 420, display: "flex", flexDirection: "column", gap: 18, alignItems: "flex-start" }}>
           <p className="lead">Letters, postcards, menus, invitations and magazines. Add your photo, choose a font, and it looks like it came from your front desk.</p>
-          <button type="button" className="btn" onClick={() => g.show()}>Browse all {templates.length} designs</button>
+          <button type="button" className="btn" onClick={(event) => g.show(event.currentTarget)}>Browse all {templates.length} designs</button>
         </div>
       </div>
       <div className="marquee-mask" style={{ overflow: "hidden" }}>
         <div className="marquee" style={{ display: "flex", gap: 22, width: "max-content", animationDuration: "90s", padding: "10px 0 18px" }}>
           {[...row, ...row].map((t, i) => (
-            <button key={i} type="button" onClick={() => g.show(t.id)} aria-label={`${t.name} design`} tabIndex={i >= row.length ? -1 : 0} aria-hidden={i >= row.length || undefined}
+            <button key={i} type="button" onClick={(event) => g.show(event.currentTarget, t.id)} aria-label={`${t.name} design`} tabIndex={i >= row.length ? -1 : 0} aria-hidden={i >= row.length || undefined}
               style={{ flex: "none", width: 200, border: 0, background: "none", padding: 0, cursor: "pointer", display: "flex", flexDirection: "column", gap: 8, textAlign: "left", font: "inherit", color: "var(--ink)" }}>
               {/* Pre-rendered picture of the design: looks the same, far lighter to scroll past than 20 live emails. */}
               <img src={`/thumbs/${t.id}.webp`} alt="" width={200} height={284} loading="lazy" decoding="async" draggable={false}

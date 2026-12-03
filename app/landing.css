@@ -138,6 +138,7 @@
   background: #eff2eb;
 }
 .showcase-tabs button {
+  scroll-margin-top: 90px;
   flex: 0 0 auto;
   border: 1px solid transparent;
   border-radius: 99px;

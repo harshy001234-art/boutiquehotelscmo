@@ -67,7 +67,7 @@ export function SiteHeader() {
 }
 
 const FOOT: [string, [string, string][]][] = [
-  ["Product", [["Enquiry inbox", "/#platform"], ["Instant offers", "/#platform"], ["Email campaigns", "/#platform"], ["Event Radar", "/#event-radar"], ["Free inbox audit", "/#inbox-audit"], ["Pricing", "/#pricing"]]],
+  ["Product", [["Enquiry inbox", "/#enquiry-inbox"], ["Instant offers", "/#instant-offers"], ["Email campaigns", "/#designs"], ["Event Radar", "/#event-radar"], ["Free inbox audit", "/#inbox-audit"], ["Pricing", "/#pricing"]]],
   ["For hotels", [["Studio guide", "/guide"], ["Get a free hotel page", "/signup"], ["Savings calculator", "/#calc"], ["How it works", "/#how"], ["Questions", "/#faq"]]],
   ["For guests", [["Find a boutique hotel", "/stays"], ["Events near hotels", "/stays/events"]]],
   ["Company", [["Blog", "/blog"], ["Contact", "/contact"], ["Privacy", "/privacy"], ["Terms", "/terms"]]],
@@ -98,7 +98,9 @@ export function SiteFooter() {
           {FOOT.map(([h, links]) => (
             <nav key={h} aria-label={h} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               <span className="ft-label">{h}</span>
-              {links.map(([l, href]) => <Link key={l} href={href} className="ft-link">{l}</Link>)}
+              {links.map(([l, href]) => href === "/#enquiry-inbox" || href === "/#instant-offers"
+                ? <a key={l} href={href} className="ft-link">{l}</a>
+                : <Link key={l} href={href} className="ft-link">{l}</Link>)}
             </nav>
           ))}
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { InboxCard, ProposalCard, EventRadarCard, GuestListCard, ResultsCard, CalendarCard, AutoReplyCard, StaysCard, JourneyCard } from "./PlatformCards";
 
@@ -18,6 +18,15 @@ const features = [
 
 export function PlatformShowcase() {
   const [active, setActive] = useState(0);
+  useEffect(() => {
+    const syncFeature = () => {
+      if (window.location.hash === "#enquiry-inbox") setActive(0);
+      if (window.location.hash === "#instant-offers") setActive(1);
+    };
+    syncFeature();
+    window.addEventListener("hashchange", syncFeature);
+    return () => window.removeEventListener("hashchange", syncFeature);
+  }, []);
   const { title, Component } = features[active];
 
   function onTabKey(event: KeyboardEvent<HTMLDivElement>) {
@@ -45,14 +54,14 @@ export function PlatformShowcase() {
       <div className="showcase-workspace">
         <div className="showcase-tabs" role="tablist" aria-label="Explore platform features" onKeyDown={onTabKey}>
           {features.map(({ label }, i) => (
-            <button key={label} type="button" role="tab" id={`showcase-tab-${i}`}
+            <button key={label} type="button" role="tab" id={["enquiry-inbox", "instant-offers"][i] ?? `showcase-tab-${i}`}
               aria-selected={active === i} aria-controls="showcase-preview"
               tabIndex={active === i ? 0 : -1} onClick={() => setActive(i)}>
               {label}
             </button>
           ))}
         </div>
-        <div className="showcase-preview" id="showcase-preview" role="tabpanel" aria-labelledby={`showcase-tab-${active}`} tabIndex={0}>
+        <div className="showcase-preview" id="showcase-preview" role="tabpanel" aria-labelledby={["enquiry-inbox", "instant-offers"][active] ?? `showcase-tab-${active}`} tabIndex={0}>
           <div className="showcase-content" key={active}>
             <h3>{title}</h3>
             <div className="showcase-demo"><Component /></div>

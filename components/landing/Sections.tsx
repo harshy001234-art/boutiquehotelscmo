@@ -436,9 +436,9 @@ export function Pricing() {
           <h3>Try every feature free for 30 days</h3>
           <p>Up to 200 guests. No credit card required.</p>
         </div>
-        <Link className="btn" href={user ? "/dashboard" : "/signup"}>
+        <a className="btn" href={user ? "/dashboard" : "/signup"}>
           {user ? "Open studio" : "Start free trial"} <span aria-hidden="true">→</span>
-        </Link>
+        </a>
       </div>
       <div className="plan-grid">
         {plans.map((plan) => {
@@ -451,7 +451,7 @@ export function Pricing() {
               <p className="plan-price"><strong>{plan.price}</strong>{plan.id !== "group" && <span> / month</span>}</p>
               <p className="plan-description">{plan.description}</p>
               <p className="plan-limit">{plan.guests}</p>
-              <Link className={isPro ? "btn" : "btn btn-o"} href={href}>{plan.cta}</Link>
+              <a className={isPro ? "btn" : "btn btn-o"} href={href}>{plan.cta}</a>
               <div className="plan-features">
                 <h4>{plan.includes ?? "Included features"}</h4>
                 <FeatureList items={plan.features} />
