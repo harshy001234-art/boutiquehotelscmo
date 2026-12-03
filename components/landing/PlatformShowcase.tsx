@@ -122,16 +122,17 @@ export function PlatformShowcase() {
         pin: true,
         anticipatePin: 1,
         invalidateOnRefresh: true,
-        onEnter: () => {
+        onEnter: (self) => {
           pinned = true;
           select(0);
-          window.dispatchEvent(new CustomEvent("platform-scroll-lock", { detail: { y: pin.start + 2 } }));
+          // ScrollTrigger may call onEnter during create(), before `pin` is assigned.
+          window.dispatchEvent(new CustomEvent("platform-scroll-lock", { detail: { y: self.start + 2 } }));
           observer.enable();
         },
-        onEnterBack: () => {
+        onEnterBack: (self) => {
           pinned = true;
           select(features.length - 1);
-          window.dispatchEvent(new CustomEvent("platform-scroll-lock", { detail: { y: pin.end - 2 } }));
+          window.dispatchEvent(new CustomEvent("platform-scroll-lock", { detail: { y: self.end - 2 } }));
           observer.enable();
         },
         onLeave: () => { pinned = false; observer.disable(); window.dispatchEvent(new Event("platform-scroll-resume")); },
