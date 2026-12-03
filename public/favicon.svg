@@ -1,1 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><linearGradient id="i" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d4542"/><stop offset="1" stop-color="#001f1f"/></linearGradient><linearGradient id="s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#67e2eb"/><stop offset=".55" stop-color="#a9eba9"/><stop offset="1" stop-color="#dcc2eb"/></linearGradient></defs><path d="M9.5 43V22.5a14.5 14.5 0 0 1 29 0V43z" fill="url(#i)"/><path d="M15 43V23.5a9 9 0 0 1 18 0V43" fill="none" stroke="#cdface" stroke-width="1.8"/><path d="M15.6 27.5L24 33.6l8.4-6.1" fill="none" stroke="#cdface" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 43.2h36" stroke="#001f1f" stroke-width="2.6" stroke-linecap="round"/><path d="M24 1.8c.5 2.4 1.6 3.5 4 4-2.4.5-3.5 1.6-4 4-.5-2.4-1.6-3.5-4-4 2.4-.5 3.5-1.6 4-4z" fill="url(#s)"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <rect width="48" height="48" rx="10" fill="#062424"/>
+  <g transform="translate(4 3) scale(.8333)">
+    <path d="M24 1c.6 2.3 1.7 3.4 4 4-2.3.6-3.4 1.7-4 4-.6-2.3-1.7-3.4-4-4 2.3-.6 3.4-1.7 4-4Z" fill="#45d9a1"/>
+    <path d="M8 44V28a16 16 0 0 1 32 0v16M4 45h40" stroke="#cdface" stroke-width="2.3"/>
+    <path d="M14 44V29a10 10 0 0 1 20 0v15" stroke="#cdface" stroke-width="1.5"/>
+    <path d="M18 45V33a6 6 0 0 1 12 0v12H18Zm6-15-3.5 5h2l-1 9h5l-1-9h2L24 30Z" fill="#cdface" fill-rule="evenodd"/>
+  </g>
+</svg>
