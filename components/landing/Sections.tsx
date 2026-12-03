@@ -183,13 +183,13 @@ export function InboxAudit() {
   const on = useInView(card, "0px");
   const reduced = useReducedMotion();
   const [p, setP] = useState(0);
-  const [cycle, setCycle] = useState(0);
   useEffect(() => {
     if (!on) return;
-    if (reduced) { setP(6); return; }
-    const id = setInterval(() => setP((x) => { if (x >= 7) { setCycle((c) => c + 1); return 0; } return x + 1; }), 1100);
-    return () => clearInterval(id);
-  }, [on, reduced]);
+    if (reduced) { setP(5); return; }
+    if (p >= 5) return;
+    const id = setTimeout(() => setP(p + 1), 1050);
+    return () => clearTimeout(id);
+  }, [on, reduced, p]);
   const shown = Math.min(p, FOUND.length);
   const total = FOUND.slice(0, shown).reduce((s, f) => s + f.v, 0);
   return (
@@ -214,7 +214,7 @@ export function InboxAudit() {
             <div className="ia-total"><b><Tween to={total} prefix="$" /></b><span>in stays still waiting for a reply</span></div>
             <div className="ia-bar"><span style={{ transform: `scaleX(${Math.min(1, p / 5)})` }} /></div>
             <span className="ia-scan muted"><Tween to={Math.round(Math.min(1, p / 5) * 1284)} ms={1000} /> of 1,284 emails checked</span>
-            <div className="ia-list" key={cycle}>
+            <div className="ia-list">
               {FOUND.map((f, k) => (
                 <div key={f.n} className={`ia-row${k < shown ? " in" : ""}`}>
                   <span className="ia-av" style={{ background: f.c }}>{f.n[0]}</span>
@@ -247,8 +247,7 @@ export function EventRadar() {
   const on = useInView(card, "0px");
   const reduced = useReducedMotion();
   const [k, setK] = useState(0);
-  useEffect(() => { if (!on || reduced) return; const id = setInterval(() => setK((x) => (x + 1) % RADAR_EVENTS.length), 2400); return () => clearInterval(id); }, [on, reduced]);
-  const e = RADAR_EVENTS[k];
+  useEffect(() => { if (!on || reduced) return; const id = setInterval(() => setK((x) => (x + 1) % RADAR_EVENTS.length), 3600); return () => clearInterval(id); }, [on, reduced]);
   return (
     <section id="event-radar" data-snap-card="2" className="container" style={{ paddingBottom: 116 }}>
       <div data-rv className="sh lr-band">
@@ -263,7 +262,7 @@ export function EventRadar() {
             {RADAR_EVENTS.map((x, i) => {
               const rad = (x.a * Math.PI) / 180;
               return (
-                <span key={x.n} className={`lr-pin${i === k ? " on" : ""}`} style={{ left: `${50 + Math.sin(rad) * x.r * 48}%`, top: `${50 - Math.cos(rad) * x.r * 48}%`, animationDelay: `${(x.a / 360) * SWEEP}s`, animationDuration: `${SWEEP}s` }}>
+                <span key={x.n} className={`lr-pin${i === k ? " on" : ""}`} style={{ left: `${50 + Math.sin(rad) * x.r * 48}%`, top: `${50 - Math.cos(rad) * x.r * 48}%` }}>
                   <span className="lr-lbl">{x.d}</span>
                 </span>
               );
@@ -272,11 +271,21 @@ export function EventRadar() {
           </div>
           <div className="lr-results">
             <div className="lr-count"><b><CountUp to={128} on={on} ms={1400} /></b><span>events within 25 miles this season</span></div>
-            <span key={k} className="fade-up lr-page"><span><span className="lr-page-k">Page live · {e.mi}</span>Where to stay for {e.n}</span><b>Book now →</b></span>
+            <div className="lr-page">
+              <div className="lr-event-stack">
+                {RADAR_EVENTS.map((event, index) => (
+                  <span key={event.n} className="lr-event" data-active={index === k} aria-hidden={index !== k}>
+                    <span className="lr-page-k">Page live · {event.mi}</span>
+                    Where to stay for {event.n}
+                  </span>
+                ))}
+              </div>
+              <b>Book now →</b>
+            </div>
           </div>
         </div>
         <div className="lr-copy">
-          <span className="badge" style={{ alignSelf: "flex-start", paddingRight: 12 }}>Event Radar</span>
+          <span className="badge showcase-badge">Event Radar<span className="dot" aria-hidden="true">→</span></span>
           <h2 className="h2">Big nights near you fill rooms. Be the hotel they find.</h2>
           <p className="lead">We find concerts, games and festivals near you every day. Each gets its own Google page with your hotel and a Book now button.</p>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
@@ -449,10 +458,9 @@ export function FinalCta() {
   const [n, setN] = useState(3);
   useEffect(() => {
     if (!on || reduced) return;
-    const id = setInterval(() => setN((x) => x + 1), 2200);
+    const id = setInterval(() => setN((x) => (x + 1) % FEED.length), 3600);
     return () => clearInterval(id);
   }, [on, reduced]);
-  const items = [n - 2, n - 1, n].map((x) => ({ id: x, ...FEED[((x % FEED.length) + FEED.length) % FEED.length] }));
   return (
     <section className="container" style={{ paddingBottom: 72 }}>
       <div data-rv className="fx-band">
@@ -465,11 +473,15 @@ export function FinalCta() {
           </div>
         </div>
         <div ref={box} className="fx-feed" aria-hidden>
-          {[...items].reverse().map((it) => (
-            <div key={it.id} className="fx-item">
-              <span className="fx-ic" style={{ background: it.bg }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#001f1f" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={it.ic} /></svg></span>
-              <span className="fx-t"><b>{it.k}</b><span>{it.d}</span></span>
-              {it.v && <b className="fx-v">{it.v}</b>}
+          {[0, 1, 2].map((slot) => (
+            <div key={slot} className="fx-slot">
+              {FEED.map((it, index) => (
+                <div key={it.k} className="fx-item" data-active={index === (n + FEED.length - slot) % FEED.length}>
+                  <span className="fx-ic" style={{ background: it.bg }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#001f1f" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={it.ic} /></svg></span>
+                  <span className="fx-t"><b>{it.k}</b><span>{it.d}</span></span>
+                  {it.v && <b className="fx-v">{it.v}</b>}
+                </div>
+              ))}
             </div>
           ))}
         </div>
