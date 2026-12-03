@@ -3,7 +3,6 @@ import Link from "next/link";
 import { DESCRIPTION, homeJsonLd, jsonLdScript } from "@/lib/seo";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { HeroFrame } from "@/components/landing/HeroFrame";
-import { HeroHeading } from "@/components/landing/HeroHeading";
 import { ScrollReveal } from "@/components/landing/ScrollReveal";
 import { PlatformShowcase } from "@/components/landing/PlatformShowcase";
 import { Designs } from "@/components/landing/SampleGallery";
@@ -23,7 +22,7 @@ export default function Home() {
       <main>
         <section className="container" style={{ paddingTop: 72, display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 28 }}>
           <span className="badge fade-up hero-badge" style={{ alignSelf: "center", paddingRight: 12 }}>For boutique hotels, inns and B&amp;Bs</span>
-          <HeroHeading />
+          <h1 className="h1 hero-2l"><span>Grow direct bookings.</span> <span>Keep more revenue.</span> <span>No booking fees.</span></h1>
           <p className="lead hero-lead fade-up" style={{ animationDelay: ".16s" }}><span className="hero-lead-line">Stop losing 20% to OTAs. Get one unified inbox for every enquiry,</span> <span className="hero-lead-line">instant online offers, a free hotel booking page, Event Radar, and</span> <span className="hero-lead-line">automated repeat guest emails, all in your voice, zero commission.</span></p>
           <div className="fade-up" style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center", animationDelay: ".24s" }}>
             <Link href="/signup" className="btn">Start free trial</Link>

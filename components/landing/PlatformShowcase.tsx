@@ -38,7 +38,7 @@ export function PlatformShowcase() {
       const direction = Math.sign(event.deltaY);
       const now = performance.now();
       const current = gesture.current;
-      if (now - current.last > 180 || current.direction !== direction) current.consumed = false;
+      if (now - current.last > 260 || current.direction !== direction) current.consumed = false;
       current.last = now;
       current.direction = direction;
       if ((direction < 0 && activeRef.current === 0) || (direction > 0 && activeRef.current === features.length - 1)) return;
