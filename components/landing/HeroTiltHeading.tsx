@@ -84,10 +84,10 @@ export function HeroTiltHeading() {
           timeline.to(line, { rotateX: -90, opacity: 0, duration: 0.13, ease: "none" }, at + 0.42);
         });
         timeline.to(reveal, { rotateX: 0, opacity: 1, duration: 0.34, ease: "none" }, 0.48);
-        timeline.to(leftCard, { x: -45, autoAlpha: 0, duration: .5, ease: "none" }, 0);
-        timeline.to(rightCard, { x: 45, autoAlpha: 0, duration: .5, ease: "none" }, 0);
-        timeline.to(leftArt, { x: -35, autoAlpha: .16, duration: .5, ease: "none" }, 0);
-        timeline.to(rightArt, { x: 35, autoAlpha: .16, duration: .5, ease: "none" }, 0);
+        timeline.fromTo(leftCard, { x: 0, autoAlpha: 1 }, { x: -45, autoAlpha: 0, duration: .5, ease: "none" }, 0);
+        timeline.fromTo(rightCard, { x: 0, autoAlpha: 1 }, { x: 45, autoAlpha: 0, duration: .5, ease: "none" }, 0);
+        timeline.fromTo(leftArt, { x: 0, autoAlpha: .42 }, { x: -35, autoAlpha: .16, duration: .5, ease: "none" }, 0);
+        timeline.fromTo(rightArt, { x: 0, autoAlpha: .42 }, { x: 35, autoAlpha: .16, duration: .5, ease: "none" }, 0);
         return () => frame.removeEventListener("pointermove", onPointerMove);
       });
       media.add("(prefers-reduced-motion: reduce)", () => {
