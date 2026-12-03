@@ -3136,9 +3136,9 @@ div.sb-mebtn:hover { background: #e9e6de; }
 .hero-lead-line { display: block; }
 @media (max-width: 700px) { .hero-lead-line { display: inline; } .hero-lead-line + .hero-lead-line::before { content: " "; } }
 .hero-2l { max-width: 1120px; font-size: clamp(40px, 5vw, 76px); line-height: .98; letter-spacing: -.045em; font-weight: 650; }
-.hero-heading-frame { width:100%; display:flex; justify-content:center; perspective:1200px; overflow:visible; }
+.hero-heading-frame { position:sticky; top:clamp(88px, 15vh, 140px); z-index:1; width:100%; display:flex; justify-content:center; perspective:1200px; overflow:visible; }
 .hero-line { display:block; transform-origin:bottom center; transform-style:preserve-3d; backface-visibility:hidden; will-change:transform,opacity; }
-@media(prefers-reduced-motion:reduce) { .hero-line { will-change:auto; } }
+@media(prefers-reduced-motion:reduce) { .hero-heading-frame { position:static; } .hero-line { will-change:auto; } }
 @media (min-width: 900px) { .hero-2l span { white-space: normal; text-wrap: balance; } }
 .hero-2l i { font-style: normal; white-space: normal; }
 @media (max-width: 899px) { h1.h1.hero-2l { font-size: clamp(24px, 7vw, 42px) !important; line-height: 1.02; } .hero-line { white-space: nowrap; } }
