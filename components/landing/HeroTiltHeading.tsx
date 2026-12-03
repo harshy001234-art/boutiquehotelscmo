@@ -90,7 +90,7 @@ export function HeroTiltHeading() {
         return () => frame.removeEventListener("pointermove", onPointerMove);
       });
       media.add("(prefers-reduced-motion: reduce)", () => {
-        gsap.set([...allVisuals, ...paths, ...lines, reveal], { clearProps: "all", autoAlpha: 1 });
+        gsap.set([...allVisuals, ...paths, ...lines, reveal], { clearProps: "transform,visibility", autoAlpha: 1 });
       });
     }, frame);
 
