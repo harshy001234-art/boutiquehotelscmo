@@ -18,7 +18,7 @@ export function SmoothScroll() {
     let instance: import("lenis").default | undefined;
     import("lenis").then(({ default: Lenis }) => {
       if (disposed) return;
-      instance = new Lenis({ autoRaf: true, lerp: .085, anchors: true,
+      instance = new Lenis({ autoRaf: true, lerp: .16, anchors: true,
         prevent: (node) => Boolean(node.closest("[data-lenis-prevent]")) });
     });
     return () => { disposed = true; instance?.destroy(); };

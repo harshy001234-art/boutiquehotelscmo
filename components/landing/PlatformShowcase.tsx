@@ -19,37 +19,15 @@ export function PlatformShowcase() {
   const track = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
   const [scrollEnabled, setScrollEnabled] = useState(false);
-  const step = useRef(480);
   const activeRef = useRef(0);
-  const lockUntil = useRef(0);
-  // Native page scrolling drives the sequence; no wheel cancellation or scroll lock.
+  const gesture = useRef({ last: 0, direction: 0, consumed: false });
   useEffect(() => {
-    const query = window.matchMedia("(min-height: 480px)");
+    const query = window.matchMedia("(min-width: 801px) and (min-height: 600px)");
     const update = () => setScrollEnabled(query.matches && !reduced);
     update();
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, [reduced]);
-  useEffect(() => {
-    if (!scrollEnabled || !track.current) return;
-    let frame = 0;
-    const measure = () => {
-      frame = 0;
-      const node = track.current;
-      if (!node) return;
-      step.current = Math.max(360, window.innerHeight * .65);
-      node.style.setProperty("--showcase-travel", `${step.current * features.length}px`);
-      const distance = 96 - node.getBoundingClientRect().top;
-      const index = Math.max(0, Math.min(features.length - 1, Math.floor(distance / step.current)));
-      activeRef.current = index;
-      setActive(index);
-    };
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
-    measure();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    return () => { cancelAnimationFrame(frame); window.removeEventListener("scroll", schedule); window.removeEventListener("resize", schedule); };
-  }, [scrollEnabled]);
   useEffect(() => {
     if (!scrollEnabled) return;
     const onWheel = (event: WheelEvent) => {
@@ -58,15 +36,18 @@ export function PlatformShowcase() {
       const rect = node.getBoundingClientRect();
       if (rect.top > 100 || rect.bottom < window.innerHeight - 24) return;
       const direction = Math.sign(event.deltaY);
+      const now = performance.now();
+      const current = gesture.current;
+      if (now - current.last > 420 || current.direction !== direction) current.consumed = false;
+      current.last = now;
+      current.direction = direction;
       if ((direction < 0 && activeRef.current === 0) || (direction > 0 && activeRef.current === features.length - 1)) return;
       event.preventDefault();
-      if (performance.now() < lockUntil.current) return;
-      lockUntil.current = performance.now() + 750;
+      if (current.consumed) return;
+      current.consumed = true;
       const next = Math.max(0, Math.min(features.length - 1, activeRef.current + direction));
       activeRef.current = next;
       setActive(next);
-      const top = window.scrollY + rect.top - 96;
-      window.scrollTo({ top: top + (next + .12) * step.current, behavior: "instant" });
     };
     window.addEventListener("wheel", onWheel, { passive: false, capture: true });
     return () => window.removeEventListener("wheel", onWheel, true);
@@ -74,10 +55,6 @@ export function PlatformShowcase() {
   const select = (index: number) => {
     activeRef.current = index;
     setActive(index);
-    if (scrollEnabled && track.current) {
-      const top = window.scrollY + track.current.getBoundingClientRect().top - 96;
-      window.scrollTo({ top: top + (index + .1) * step.current, behavior: "instant" });
-    }
   };
   const { title, Component } = features[active];
   return <section id="platform" className="container showcase" aria-labelledby="showcase-title">

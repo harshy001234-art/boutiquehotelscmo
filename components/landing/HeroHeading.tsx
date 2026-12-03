@@ -15,8 +15,9 @@ export function HeroHeading() {
       const range = Math.max(320, window.innerHeight * .72);
       const progress = Math.min(1, Math.max(0, window.scrollY / range));
       const mobile = window.innerWidth < 800;
-      element.style.transform = `translate3d(0,${progress * (mobile ? 20 : 42)}px,0) scale(${1 + progress * (mobile ? .18 : .38)})`;
-      element.style.opacity = String(1 - Math.min(1, Math.max(0, (progress - .12) / .72)));
+      // Counter the page's upward travel so the headline advances straight toward the viewer.
+      element.style.transform = `translate3d(0,${window.scrollY * progress}px,0) scale(${1 + progress * (mobile ? 1.45 : 2.2)})`;
+      element.style.opacity = String(1 - Math.min(1, Math.max(0, (progress - .4) / .5)));
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(render); };
     render();
