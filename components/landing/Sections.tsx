@@ -431,14 +431,19 @@ export function Pricing() {
 
 export function Faq() {
   return (
-    <section id="faq" style={{ maxWidth: 860, margin: "0 auto", padding: "0 24px 116px" }}>
-      <h2 className="h2" style={{ marginBottom: 24 }}>Questions</h2>
-      {faq.map(([q, a]) => (
-        <details key={q} style={{ borderTop: "1px solid rgba(0,31,31,.12)", padding: "6px 0 18px" }}>
-          <summary style={{ display: "flex", justifyContent: "space-between", gap: 16, fontSize: 19, fontWeight: 500, minHeight: 52, alignItems: "center", cursor: "pointer", listStyle: "none" }}>{q}<span aria-hidden style={{ width: 28, height: 28, borderRadius: "50%", background: "var(--meadow)", display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>+</span></summary>
-          <p style={{ marginTop: 4, lineHeight: 1.45, color: "var(--lichen)", fontSize: 17 }}>{a}</p>
-        </details>
-      ))}
+    <section id="faq" className="container landing-faq" aria-labelledby="landing-faq-heading">
+      <div className="landing-faq-intro">
+        <h2 id="landing-faq-heading" className="h2">Frequently asked questions</h2>
+        <Link href="/contact" className="btn btn-o">Talk to us <span aria-hidden="true">→</span></Link>
+      </div>
+      <div className="landing-faq-list">
+        {faq.map(([q, a]) => (
+          <details key={q} name="landing-questions">
+            <summary><span>{q}</span><span className="landing-faq-icon" aria-hidden="true" /></summary>
+            <p>{a}</p>
+          </details>
+        ))}
+      </div>
     </section>
   );
 }

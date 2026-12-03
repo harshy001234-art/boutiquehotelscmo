@@ -457,9 +457,25 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 
 /* Footer */
 .site-footer { position: relative; overflow: hidden; background: var(--ink); color: #fff; margin-top: 24px; border-radius: 32px 32px 0 0; }
-.ft-glow { position: absolute; width: 640px; height: 640px; right: -200px; top: -260px; border-radius: 50%; background: radial-gradient(circle, rgba(169,235,169,.18), rgba(169,235,169,0) 65%); animation: blobB 18s ease-in-out infinite; pointer-events: none; }
+.ft-glow { position: absolute; inset: 0; background: radial-gradient(ellipse at 88% 0%, #a9eba923, transparent 53%); pointer-events: none; }
+.ft-inner { position: relative; display: grid; gap: clamp(30px, 4vw, 56px); padding: clamp(38px, 6vw, 72px) 24px 30px; }
+.ft-intro { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 24px; padding-bottom: clamp(24px, 4vw, 44px); border-bottom: 1px solid #cdface38; }
+.ft-grid { display: grid; grid-template-columns: minmax(210px, 1.35fr) repeat(4, minmax(0, 1fr)); gap: clamp(18px, 3vw, 34px); }
+.ft-brand { min-width: 0; display: flex; flex-direction: column; gap: 14px; overflow-wrap: anywhere; }
+.ft-description { color: #c1d6d2; font-size: 15px; line-height: 1.55; }
+.ft-intro .ft-description { font-size: 17px; }
+.ft-label { color: #cdface; font-size: 11px; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; }
+.ft-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; border-top: 1px solid #cdface38; padding-top: 18px; color: #b4cbc5; font-size: 13px; }
+.site-footer a:focus-visible { outline: 2px solid var(--meadow); outline-offset: 4px; }
+@media (max-width: 900px) {
+  .ft-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ft-brand { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .ft-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
+}
 .ft-link { color: #d6e0de; text-decoration: none; background-image: linear-gradient(currentColor, currentColor); background-size: 0% 1px; background-repeat: no-repeat; background-position: 0 100%; transition: background-size .3s ease, color .2s ease; align-self: flex-start; padding-bottom: 2px; }
-.ft-link:hover { color: #fff; background-size: 100% 1px; }
+.ft-link:hover { color: #cdface; background-size: 100% 1px; }
 .ft-arrow { display: inline-block; transition: transform .25s ease; }
 .ft-cta:hover .ft-arrow { transform: translateX(4px); }
 .ft-word { font-size: min(9.2vw, 128px); line-height: .8; letter-spacing: -0.05em; font-weight: 500; white-space: nowrap; color: rgba(255,255,255,.06); user-select: none; margin-bottom: -8px; overflow: hidden; }
