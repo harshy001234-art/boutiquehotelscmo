@@ -31,20 +31,25 @@ export function HeroTiltHeading() {
           },
         });
 
-        // Rotate the whole three-line plane toward the viewer, without scale or zoom.
+        // The top edge comes toward the viewer. No scale or translateZ is used.
         timeline.to(heading, {
-          rotateX: -75,
+          rotateX: -55,
           transformOrigin: "bottom center",
           force3D: true,
-          duration: 0.83,
+          duration: 0.7,
           ease: "none",
         });
-        // Fade only as the plane becomes edge-on, avoiding a thin flickering line.
+        // Fade before the plane looks paper-thin, then finish the hidden rotation.
         timeline.to(heading, {
-          rotateX: -90,
+          rotateX: -70,
           opacity: 0,
           force3D: true,
-          duration: 0.17,
+          duration: 0.25,
+          ease: "none",
+        });
+        timeline.to(heading, {
+          rotateX: -90,
+          duration: 0.05,
           ease: "none",
         });
       });

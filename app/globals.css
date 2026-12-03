@@ -3139,7 +3139,7 @@ div.sb-mebtn:hover { background: #e9e6de; }
 .hero-scroll-stage { --hero-tilt-distance: 550px; position:relative; }
 .hero-scroll-stage::after { content:""; display:block; height:var(--hero-tilt-distance); }
 .hero-section { position:sticky; top:0; z-index:1; background:var(--parch); }
-.hero-heading-frame { width:100%; display:flex; justify-content:center; perspective:1200px; overflow:visible; }
+.hero-heading-frame { width:100%; display:flex; justify-content:center; perspective:650px; overflow:visible; }
 .hero-line { display:block; }
 @media(prefers-reduced-motion:reduce) { .hero-scroll-stage::after { display:none; } .hero-section { position:static; } .hero-2l { will-change:auto; } }
 @media (min-width: 900px) { .hero-2l span { white-space: normal; text-wrap: balance; } }
