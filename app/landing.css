@@ -187,6 +187,12 @@
   background: linear-gradient(#fff, #f7faf6);
   box-shadow: 0 20px 46px -24px #001d1bd9;
 }
+.landing-shell .ia-stage {
+  padding: clamp(8px, 1.4vw, 18px);
+  border: 1px solid #d7ffdf28;
+  border-radius: 29px;
+  background: #b3efcb10;
+}
 .landing-shell .ia-total b { color: #123d34; font-variant-numeric: tabular-nums; }
 .landing-shell .ia-top { padding-bottom: 11px; border-bottom: 1px solid #dce7df; }
 .landing-shell .ia-row { border: 1px solid #e6ebe4; background: #fff; }
@@ -202,13 +208,42 @@
 }
 .landing-shell .lr-scope { width: min(100%, 292px); }
 .landing-shell .lr-page { background: #f1f8ef; }
-.landing-shell .lr-step { background: #ffffffb8; border: 1px solid #dbe7da; border-radius: 15px; }
+.landing-shell .lr-copy { display: flex; flex-direction: column; gap: 18px; }
+.landing-shell .lr-steps {
+  grid-column: 1 / -1;
+  order: 3;
+  list-style: none;
+  margin: 0;
+  padding: 16px 0 0;
+  border-top: 1px solid #d3e2d7;
+}
+.landing-shell .lr-step { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; background: #ffffffb8; border: 1px solid #dbe7da; border-radius: 15px; }
+.landing-shell .lr-step p { margin-top: 4px; padding: 0; }
 .landing-shell .lr-step span { background: #e0f1e3; }
 .landing-shell .fx-band { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); }
+.landing-shell .fx-feed {
+  display: grid;
+  min-width: 0;
+  height: auto;
+  gap: 9px;
+  padding: clamp(10px, 1.7vw, 18px);
+  border: 1px solid #d7ffdf28;
+  border-radius: 23px;
+  background: #b3efcb10;
+}
 .landing-shell .fx-item {
+  position: relative;
+  min-width: 0;
+  padding: 11px 12px;
+  gap: 10px;
   border: 1px solid #e2ebe2;
-  border-radius: 15px;
-  background: linear-gradient(110deg, #fff, #f1f7f1);
+  border-radius: 12px;
+  background: #f3f9f2;
+  box-shadow: none;
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .landing-shell .fx-item { animation: landing-arrive .35s ease-out both; }
 }
 .landing-shell .fx-v { color: #24564a; font-variant-numeric: tabular-nums; }
 @media (max-width: 900px) {

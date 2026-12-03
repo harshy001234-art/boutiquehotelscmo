@@ -273,20 +273,23 @@ export function EventRadar() {
           <div className="lr-count"><b><CountUp to={128} on={on} ms={1400} /></b><span>events within 25 miles this season</span></div>
           <span key={k} className="fade-up lr-page"><span style={{ minWidth: 0 }}><span className="lr-page-k">Page live · {e.mi}</span>Where to stay for {e.n}</span><b>Book now →</b></span>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+        <div className="lr-copy">
           <span className="badge" style={{ alignSelf: "flex-start", paddingRight: 12 }}>Event Radar</span>
           <h2 className="h2">Big nights near you fill rooms. Be the hotel they find.</h2>
           <p className="lead">We find concerts, games and festivals near you every day. Each gets its own Google page with your hotel and a Book now button.</p>
-          <div className="lr-steps">
-            {[["1", "Your hotel page", "Built from your website in a minute"], ["2", "Events nearby", "Matched daily, each with a page"], ["3", "Booking clicks", "Straight to your engine, $0 fee"]].map(([n, b, t]) => (
-              <div key={n} className="lr-step"><span>{n}</span><b>{b}</b><p>{t}</p></div>
-            ))}
-          </div>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             <Link href={user ? "/events" : "/signup"} className="btn">See events near my hotel</Link>
           </div>
           <p className="muted" style={{ fontSize: 13 }}>Included in the 30-day free trial. Event details from public listings, updated daily.</p>
         </div>
+        <ol className="lr-steps">
+          {[["Your hotel page", "Built from your website in a minute"], ["Events nearby", "Matched daily, each with a page"], ["Booking clicks", "Straight to your engine, $0 fee"]].map(([title, detail], index) => (
+            <li key={title} className="lr-step">
+              <span aria-hidden="true">{index + 1}</span>
+              <div><b>{title}</b><p>{detail}</p></div>
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
   );
@@ -460,8 +463,8 @@ export function FinalCta() {
           </div>
         </div>
         <div ref={box} className="fx-feed" aria-hidden>
-          {items.map((it, k) => (
-            <div key={it.id} className="fx-item" style={{ transform: `translateY(${(2 - k) * 84}px) scale(${1 - (2 - k) * 0.035})`, zIndex: k }}>
+          {[...items].reverse().map((it) => (
+            <div key={it.id} className="fx-item">
               <span className="fx-ic" style={{ background: it.bg }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#001f1f" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={it.ic} /></svg></span>
               <span className="fx-t"><b>{it.k}</b><span>{it.d}</span></span>
               {it.v && <b className="fx-v">{it.v}</b>}

@@ -79,7 +79,13 @@ export function SiteFooter() {
     <footer className="site-footer">
       <div aria-hidden className="ft-glow" />
       <div className="container ft-inner">
-        <div className="ft-intro">
+        <div className="ft-grid">
+          <div className="ft-brand">
+            <Link href="/" aria-label="boutiquehotelscmo home" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}><LogoMark size={32} dark /><Wordmark size={19} dark /></Link>
+            <p>Direct bookings and guest email for boutique hotels, inns and B&amp;Bs, wherever they are.</p>
+            <a href="mailto:send@boutiquehotelscmo.com" className="ft-link">send@boutiquehotelscmo.com</a>
+          </div>
+          <div className="ft-intro">
           <div className="ft-copy">
             <h2>Fill your rooms <span>direct.</span></h2>
             <p>Answer every enquiry, bring past guests back and keep the commission.</p>
@@ -88,13 +94,9 @@ export function SiteFooter() {
             <Link href={user ? "/dashboard" : "/signup"} className="btn btn-meadow ft-cta">{user ? "Open studio" : "Start free trial"} <span aria-hidden className="ft-arrow">→</span></Link>
             <Link href="/contact" className="btn btn-o ft-secondary">Talk to us</Link>
           </div>
-        </div>
-        <div className="ft-grid">
-          <div className="ft-brand">
-            <Link href="/" aria-label="boutiquehotelscmo home" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}><LogoMark size={32} dark /><Wordmark size={19} dark /></Link>
-            <span style={{ fontSize: 14, lineHeight: 1.5, color: "#9fb3b1", maxWidth: 260 }}>Direct bookings and guest email for boutique hotels, inns and B&amp;Bs, wherever they are.</span>
-            <a href="mailto:send@boutiquehotelscmo.com" className="ft-link" style={{ fontSize: 14 }}>send@boutiquehotelscmo.com</a>
           </div>
+        </div>
+        <div className="ft-links">
           {FOOT.map(([h, links]) => (
             <nav key={h} aria-label={h} className="ft-group">
               <span>{h}</span>
@@ -102,7 +104,6 @@ export function SiteFooter() {
             </nav>
           ))}
         </div>
-        <div className="ft-word" aria-hidden>boutiquehotels<span>cmo</span></div>
         <div className="ft-bottom">
           <span>© {new Date().getFullYear()} boutiquehotelscmo.com</span>
           <span>Every email carries an unsubscribe link and your address, as anti-spam laws require.</span>
