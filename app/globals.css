@@ -3712,6 +3712,47 @@ body[data-motion-hidden] *, body[data-motion-hidden] *::before, body[data-motion
 .site-header { background: var(--parch); transition: background-color .24s ease, box-shadow .24s ease, backdrop-filter .24s ease; }
 .site-header.is-scrolled { background: color-mix(in srgb, var(--parch) 84%, transparent); backdrop-filter: blur(14px) saturate(1.06); box-shadow: 0 1px 0 rgba(0,31,31,.08); }
 
+.journal { background: var(--color-background-body, var(--parch)); }
+.journal-search { flex: 0 1 var(--journal-search-width, 360px); min-width: 0; }
+.journal-featured, .journal-card { overflow: hidden; border-radius: inherit; }
+.journal-card { display: flex; flex-direction: column; height: 100%; text-decoration: none; }
+.journal-arrow {
+  display: grid;
+  place-items: center;
+  margin-inline-start: auto;
+  padding: var(--spacing-3, .75rem);
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-accent-muted);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .journal-arrow { transition: translate var(--duration-fast) var(--ease-move); }
+  .journal-featured:is(:hover, :focus-visible) .journal-arrow { translate: .25rem 0; }
+  :is(.shell-main, .focus-main, .journal, .sb, .landing-shell) :is(button, .btn, a.journal-card, a.journal-featured):not(:disabled, [aria-disabled="true"]) {
+    transition: translate var(--duration-fast) var(--ease-move), scale var(--duration-fast) var(--ease-move), background-color var(--duration-fast);
+  }
+  @media (hover: hover) {
+    :is(.shell-main, .focus-main, .journal, .sb, .landing-shell) :is(button, .btn, a.journal-card, a.journal-featured):not(:disabled, [aria-disabled="true"]):hover { translate: 0 -.125rem; }
+  }
+  :is(.shell-main, .focus-main, .journal, .sb, .landing-shell) :is(button, .btn, a.journal-card, a.journal-featured):not(:disabled, [aria-disabled="true"]):active { scale: .97; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.xds-button, .site-header a, .site-footer a, .landing-shell .btn, .showcase-tabs button):not(:disabled, [aria-disabled="true"]) {
+    transition-property: translate, scale, color, background-color, box-shadow;
+    transition-duration: .18s;
+    transition-timing-function: ease-out;
+  }
+  @media (hover: hover) {
+    :is(.xds-button, .site-header a, .site-footer a, .landing-shell .btn, .showcase-tabs button):not(:disabled, [aria-disabled="true"]):hover { translate: 0 -2px; }
+  }
+  :is(.xds-button, .site-header a, .site-footer a, .landing-shell .btn, .showcase-tabs button):not(:disabled, [aria-disabled="true"]):active { scale: .97; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-header, .ft-arrow { transition: none; }
+  .ft-cta:hover .ft-arrow { transform: none; }
+}
+
 /* Motion wrappers keep the rich existing demos compact and scroll-led without changing their internals. */
 .platform-motion-card { width: min(100%, 1040px); margin-inline: auto; }
 .platform-motion-card > article { width: 100%; }

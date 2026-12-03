@@ -1,6 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Card } from "@astryxdesign/core/Card";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { WillowArt } from "@/components/WillowArt";
 import { colorsFor, fmtPostDate, imageUrl, type PostCard } from "@/lib/blogCms";
 
@@ -14,22 +18,41 @@ export function BlogIndex({ posts }: { posts: PostCard[] }) {
   const cats = useMemo(() => ["All", ...[...new Set(posts.map((p) => p.category).filter(Boolean))]], [posts]);
   const [cat, setCat] = useState("All");
   const [q, setQ] = useState("");
+  const journal = useRef<HTMLElement>(null);
   const match = (p: PostCard) => (cat === "All" || p.category === cat) && (!q || (p.title + p.excerpt + (p.tags || []).join(" ")).toLowerCase().includes(q.toLowerCase()));
   const list = posts.filter(match);
   const [featured, ...rest] = list;
 
+  useEffect(() => {
+    const main = journal.current;
+    if (!main) return;
+    gsap.registerPlugin(ScrollTrigger);
+    const media = gsap.matchMedia(main);
+    media.add("(prefers-reduced-motion: no-preference)", () => {
+      const cards = main.querySelectorAll(".journal-featured, .journal-card");
+      if (!cards.length) return;
+      gsap.from(cards, {
+        y: 28,
+        opacity: 0,
+        duration: .55,
+        stagger: .08,
+        ease: "power3.out",
+        clearProps: "transform,opacity",
+        scrollTrigger: { trigger: cards[0], start: "top 95%", once: true },
+      });
+    });
+    return () => media.revert();
+  }, [cat, q, posts]);
+
   return (
-    <main>
+    <main ref={journal} className="journal">
       <section className="container" style={{ padding: "56px 24px 40px", display: "flex", flexWrap: "wrap", gap: "24px 48px", justifyContent: "space-between", alignItems: "flex-end" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 18, flex: "1 1 560px" }}>
           <span className="badge">The journal</span>
           <h1 className="h1" style={{ fontSize: "clamp(44px,5.6vw,72px)" }}>Marketing ideas for boutique hotels</h1>
           <p className="lead" style={{ maxWidth: 560 }}>Email templates, holiday playbooks and plain-spoken advice on winning more direct bookings.</p>
         </div>
-        <label className="input-wrap" style={{ flex: "0 1 360px", borderRadius: 29, paddingLeft: 14 }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5c7070" strokeWidth="1.8" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
-          <input type="search" aria-label="Search articles" placeholder="Search articles" value={q} onChange={(e) => setQ(e.target.value)} />
-        </label>
+        <TextInput type="search" label="Search articles" isLabelHidden placeholder="Search articles" startIcon="search" containerClassName="journal-search" width="100%" value={q} onChange={setQ} />
       </section>
 
       {cats.length > 2 && (
@@ -42,7 +65,8 @@ export function BlogIndex({ posts }: { posts: PostCard[] }) {
 
       {featured && (
         <section className="container" style={{ paddingBottom: 40 }}>
-          <Link href={`/blog/${featured.slug}`} className="card lift grid-2 fade-up" style={{ borderRadius: 29, overflow: "hidden", textDecoration: "none", gap: 0, gridTemplateColumns: "minmax(0,1.1fr) minmax(0,1fr)" }}>
+          <Card padding={0} width="100%">
+          <Link href={`/blog/${featured.slug}`} className="journal-featured grid-2" style={{ textDecoration: "none", gap: 0, gridTemplateColumns: "minmax(0,1.1fr) minmax(0,1fr)" }}>
             <Cover p={featured} h={360} big />
             <div style={{ padding: "44px 40px", display: "flex", flexDirection: "column", gap: 16, justifyContent: "center" }}>
               <span style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}><span className="pill" style={{ background: colorsFor(featured.category)[0], color: colorsFor(featured.category)[1] }}>{featured.category}</span><span style={{ color: "var(--mist)" }}>Latest · {featured.readMins} min read</span></span>
@@ -51,19 +75,21 @@ export function BlogIndex({ posts }: { posts: PostCard[] }) {
               <span style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 6 }}>
                 <span style={{ width: 34, height: 34, borderRadius: "50%", background: "var(--mint)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 500 }}>{(featured.author || "B").charAt(0).toUpperCase()}</span>
                 <span style={{ display: "flex", flexDirection: "column" }}><span style={{ fontSize: 14, fontWeight: 500 }}>{featured.author || "boutiquehotelscmo team"}</span><span style={{ fontSize: 13, color: "var(--mist)" }}>{fmtPostDate(featured.publishedAt)}</span></span>
-                <span style={{ marginLeft: "auto", width: 40, height: 40, borderRadius: "50%", background: "var(--ink)", color: "var(--meadow)", display: "flex", alignItems: "center", justifyContent: "center" }}>→</span>
+                <span aria-hidden className="journal-arrow">→</span>
               </span>
             </div>
           </Link>
+          </Card>
         </section>
       )}
 
       <section className="container" style={{ paddingBottom: 72 }}>
         <div className="grid-3">
-          {rest.map((p, i) => {
+          {rest.map((p) => {
             const [bg, ink] = colorsFor(p.category);
             return (
-              <Link key={p.id} href={`/blog/${p.slug}`} className="card lift" style={{ display: "flex", flexDirection: "column", overflow: "hidden", textDecoration: "none", animation: `fadeUp .5s ease both ${Math.min(i, 6) * 0.06}s` }}>
+              <Card key={p.id} padding={0} width="100%" height="100%">
+              <Link href={`/blog/${p.slug}`} className="journal-card">
                 <Cover p={p} h={190} />
                 <span style={{ padding: "20px 22px 22px", display: "flex", flexDirection: "column", gap: 10, flex: 1 }}>
                   <span style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12 }}><span className="pill" style={{ background: bg, color: ink }}>{p.category}</span><span style={{ color: "var(--mist)" }}>{p.readMins} min read</span></span>
@@ -72,6 +98,7 @@ export function BlogIndex({ posts }: { posts: PostCard[] }) {
                   <span style={{ marginTop: "auto", paddingTop: 8, fontSize: 13, color: "var(--mist)" }}>{fmtPostDate(p.publishedAt)}</span>
                 </span>
               </Link>
+              </Card>
             );
           })}
         </div>

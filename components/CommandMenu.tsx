@@ -1,6 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useEntryAnimation } from "@astryxdesign/core/hooks";
+import { props as styleProps } from "@stylexjs/stylex";
 
 type Cmd = { label: string; hint: string; href: string; group: string; keys?: string };
 const CMDS: Cmd[] = [
@@ -21,6 +23,11 @@ const CMDS: Cmd[] = [
   { group: "Account", label: "Help & support", hint: "Talk to us", href: "/contact" },
 ];
 
+function SearchDialog({ children }: { children: React.ReactNode }) {
+  const motion = styleProps(useEntryAnimation("scaleIn"));
+  return <section className={`cmd ${motion.className ?? ""}`} style={motion.style} role="dialog" aria-label="Search">{children}</section>;
+}
+
 /** ⌘K / Ctrl+K: jump to any page or start any task from the keyboard. */
 export function CommandMenu({ open, setOpen }: { open: boolean; setOpen: (v: boolean) => void }) {
   const router = useRouter();
@@ -32,14 +39,20 @@ export function CommandMenu({ open, setOpen }: { open: boolean; setOpen: (v: boo
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [open, setOpen]);
-  useEffect(() => { if (open) { setQ(""); setI(0); setTimeout(() => input.current?.focus(), 20); } }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    setQ("");
+    setI(0);
+    const timer = setTimeout(() => input.current?.focus(), 20);
+    return () => clearTimeout(timer);
+  }, [open]);
   const list = useMemo(() => { const t = q.trim().toLowerCase(); return t ? CMDS.filter((c) => `${c.label} ${c.hint}`.toLowerCase().includes(t)) : CMDS; }, [q]);
   if (!open) return null;
   const go = (c?: Cmd) => { if (!c) return; setOpen(false); router.push(c.href); };
   let last = "";
   return (
     <div className="cmd-back" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-      <div className="cmd" role="dialog" aria-label="Search">
+      <SearchDialog>
         <div className="cmd-in">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input ref={input} value={q} placeholder="Search or jump to…" onChange={(e) => { setQ(e.target.value); setI(0); }}
@@ -61,7 +74,7 @@ export function CommandMenu({ open, setOpen }: { open: boolean; setOpen: (v: boo
             );
           })}
         </div>
-      </div>
+      </SearchDialog>
     </div>
   );
 }
