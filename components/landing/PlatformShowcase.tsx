@@ -1,8 +1,13 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { useReducedMotion } from "@/lib/useInView";
+
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
+import gsap from "gsap";
+import { Observer } from "gsap/Observer";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useReducedMotion } from "@/lib/useInView";
 import { InboxCard, ProposalCard, EventRadarCard, GuestListCard, ResultsCard, CalendarCard, AutoReplyCard, StaysCard, JourneyCard } from "./PlatformCards";
+
 const features = [
   { label: "Enquiry inbox", title: "Win the enquiry.", Component: InboxCard },
   { label: "Instant offers", title: "Make every offer personal.", Component: ProposalCard },
@@ -14,53 +19,144 @@ const features = [
   { label: "Hotel page", title: "Welcome direct bookings.", Component: StaysCard },
   { label: "Guest journeys", title: "Bring guests back.", Component: JourneyCard },
 ];
+
 export function PlatformShowcase() {
   const [active, setActive] = useState(0);
-  const track = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion();
   const [scrollEnabled, setScrollEnabled] = useState(false);
+  const reduced = useReducedMotion();
+  const track = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const demoRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef(0);
-  const gesture = useRef({ last: 0, direction: 0, consumed: false });
+  const mountedRef = useRef(false);
+
+  // The sidebar, keyboard and scroll observer all write through one index.
+  const select = (index: number) => {
+    const next = Math.max(0, Math.min(features.length - 1, index));
+    if (next === activeRef.current) return;
+    activeRef.current = next;
+    setActive(next);
+  };
+
+  useLayoutEffect(() => {
+    if (!mountedRef.current) {
+      mountedRef.current = true;
+      return;
+    }
+    if (reduced || !titleRef.current || !demoRef.current) return;
+    // Animate only the changing content. The workspace and its height never move.
+    const tween = gsap.fromTo(
+      [titleRef.current, demoRef.current],
+      { autoAlpha: 0, y: 18 },
+      { autoAlpha: 1, y: 0, duration: 0.4, stagger: 0.06, ease: "power3.out", clearProps: "transform,opacity,visibility" },
+    );
+    return () => { tween.kill(); gsap.set([titleRef.current, demoRef.current].filter(Boolean), { clearProps: "transform,opacity,visibility" }); };
+  }, [active, reduced]);
+
   useEffect(() => {
-    const query = window.matchMedia("(min-width: 801px) and (min-height: 600px)");
-    const update = () => setScrollEnabled(query.matches && !reduced);
+    const query = window.matchMedia("(min-width: 801px) and (min-height: 600px) and (prefers-reduced-motion: no-preference)");
+    const update = () => setScrollEnabled(query.matches);
     update();
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
-  }, [reduced]);
+  }, []);
+
   useEffect(() => {
-    if (!scrollEnabled) return;
-    const onWheel = (event: WheelEvent) => {
-      const node = track.current;
-      if (!node || event.ctrlKey || Math.abs(event.deltaY) < 5) return;
-      const rect = node.getBoundingClientRect();
-      if (rect.top > 100 || rect.bottom < window.innerHeight - 24) return;
-      const direction = Math.sign(event.deltaY);
-      const now = performance.now();
-      const current = gesture.current;
-      if (now - current.last > 260 || current.direction !== direction) current.consumed = false;
-      current.last = now;
-      current.direction = direction;
-      if ((direction < 0 && activeRef.current === 0) || (direction > 0 && activeRef.current === features.length - 1)) return;
-      event.preventDefault();
-      if (current.consumed) return;
-      current.consumed = true;
-      const next = Math.max(0, Math.min(features.length - 1, activeRef.current + direction));
-      activeRef.current = next;
-      setActive(next);
+    const node = track.current;
+    if (!node || !scrollEnabled) return;
+    gsap.registerPlugin(ScrollTrigger, Observer);
+
+    let inputLocked = false;
+    let lastInput = 0;
+    let unlockAt = 0;
+    let unlockTimer: ReturnType<typeof setTimeout> | undefined;
+    let pinned = false;
+    let pin: ScrollTrigger;
+
+    const unlockAfterMomentum = () => {
+      clearTimeout(unlockTimer);
+      const remaining = Math.max(unlockAt - performance.now(), 180 - (performance.now() - lastInput));
+      if (remaining > 0) unlockTimer = setTimeout(unlockAfterMomentum, remaining);
+      else inputLocked = false;
     };
-    window.addEventListener("wheel", onWheel, { passive: false, capture: true });
-    return () => window.removeEventListener("wheel", onWheel, true);
+
+    const release = (direction: number) => {
+      pinned = false;
+      observer.disable();
+      window.dispatchEvent(new Event("platform-scroll-resume"));
+      // Cross the pin boundary ourselves: the boundary gesture was prevented by Observer.
+      const y = direction > 0 ? pin.end + 2 : pin.start - 2;
+      window.dispatchEvent(new CustomEvent("platform-scroll-jump", { detail: { y } }));
+    };
+
+    const observer = Observer.create({
+      type: "wheel,touch",
+      preventDefault: true,
+      allowClicks: true,
+      tolerance: 15,
+      onChangeY: (self) => {
+        if (!pinned) return;
+        const direction = Math.sign(self.deltaY);
+        if (!direction) return;
+        lastInput = performance.now();
+        if (inputLocked) {
+          unlockAfterMomentum();
+          return;
+        }
+        // One gesture starts one step, even when it produces many wheel events.
+        inputLocked = true;
+        unlockAt = lastInput + 950; // 400ms transition + about 550ms inertia guard.
+        unlockAfterMomentum();
+        const next = activeRef.current + direction;
+        if (next < 0 || next >= features.length) release(direction);
+        else select(next);
+      },
+    });
+    observer.disable();
+
+    const context = gsap.context(() => {
+      pin = ScrollTrigger.create({
+        trigger: node,
+        start: "top 96px",
+        end: "+=500",
+        pin: true,
+        anticipatePin: 1,
+        invalidateOnRefresh: true,
+        onEnter: () => {
+          pinned = true;
+          select(0);
+          window.dispatchEvent(new CustomEvent("platform-scroll-lock", { detail: { y: pin.start + 2 } }));
+          observer.enable();
+        },
+        onEnterBack: () => {
+          pinned = true;
+          select(features.length - 1);
+          window.dispatchEvent(new CustomEvent("platform-scroll-lock", { detail: { y: pin.end - 2 } }));
+          observer.enable();
+        },
+        onLeave: () => { pinned = false; observer.disable(); window.dispatchEvent(new Event("platform-scroll-resume")); },
+        onLeaveBack: () => { pinned = false; observer.disable(); window.dispatchEvent(new Event("platform-scroll-resume")); },
+      });
+    }, node);
+
+    return () => {
+      clearTimeout(unlockTimer);
+      observer.kill();
+      context.revert();
+      window.dispatchEvent(new Event("platform-scroll-resume"));
+    };
   }, [scrollEnabled]);
-  const select = (index: number) => {
-    activeRef.current = index;
-    setActive(index);
-  };
+
   const { title, Component } = features[active];
-  return <section id="platform" className="container showcase" aria-labelledby="showcase-title">
+  return <section id="platform" className="container showcase" aria-labelledby="showcase-title"
+    onKeyDown={(event) => {
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      event.preventDefault();
+      select(activeRef.current + (event.key === "ArrowDown" ? 1 : -1));
+    }}>
     <div className="showcase-intro"><div><span className="showcase-label">BUILT AROUND YOUR HOTEL</span><h2 className="h2" id="showcase-title">More bookings from guests you already have.</h2></div><p className="lead">Set up your hotel once, in about five minutes. Every reply, offer, guest email and review answer is then written in your voice, ready to send.</p></div>
-    <div ref={track} data-lenis-prevent className={`showcase-track${scrollEnabled ? " is-scroll-sequence" : ""}`}><div className="showcase-workspace"><nav className="showcase-nav" aria-label="Explore platform features">{features.map((f,i) => <button type="button" key={f.label} aria-pressed={active === i} aria-controls="showcase-preview" onClick={() => select(i)}>{f.label}<span aria-hidden="true">↗</span></button>)}<Link href="/signup">Explore with a free trial</Link></nav>
-    <div className="showcase-preview" id="showcase-preview" role="region" aria-label={features[active].label}><span className="showcase-label">PLATFORM OVERVIEW</span><h3>{title}</h3><div className="showcase-demo" key={active}><Component /></div><div className="showcase-footer"><span>Made for independent hospitality.</span><Link href="/signup">Start free trial</Link></div></div></div>
+    <div ref={track} className={`showcase-track${scrollEnabled ? " is-scroll-sequence" : ""}`}><div className="showcase-workspace"><nav className="showcase-nav" aria-label="Explore platform features">{features.map((f, i) => <button type="button" key={f.label} aria-pressed={active === i} aria-controls="showcase-preview" onClick={() => select(i)}>{f.label}<span aria-hidden="true">↗</span></button>)}<Link href="/signup">Explore with a free trial</Link></nav>
+    <div className="showcase-preview" id="showcase-preview" role="region" aria-label={features[active].label} aria-live="polite"><span className="showcase-label">PLATFORM OVERVIEW</span><h3 ref={titleRef}>{title}</h3><div ref={demoRef} className="showcase-demo" key={active}><Component /></div><div className="showcase-footer"><span>Made for independent hospitality.</span><Link href="/signup">Start free trial</Link></div></div></div>
     </div>
   </section>;
 }

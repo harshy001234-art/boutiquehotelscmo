@@ -3,9 +3,7 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import "lenis/dist/lenis.css";
 
-/** Page helpers for the public site: start new pages at the top, pause animations that are off screen,
- *  and let blocks rise into view. Scrolling itself is the browser's own: it runs off the main thread,
- *  so it never catches on a busy frame (a JS scroller such as Lenis does). */
+/** Page helpers and Lenis scrolling for the public site. */
 const APP = ["/dashboard", "/inbox", "/campaigns", "/templates", "/guests", "/reviews", "/settings", "/billing", "/calendar", "/hotel-page", "/google", "/welcome", "/events", "/email-template"];
 
 export function SmoothScroll() {
@@ -15,13 +13,39 @@ export function SmoothScroll() {
   useEffect(() => {
     if (inApp || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let disposed = false;
+    let scrollLocked = false;
     let instance: import("lenis").default | undefined;
+    const lock = (event: Event) => {
+      scrollLocked = true;
+      const y = (event as CustomEvent<{ y: number }>).detail?.y;
+      if (typeof y === "number") {
+        if (instance) instance.scrollTo(y, { immediate: true, force: true });
+        else window.scrollTo(0, y);
+      }
+      instance?.stop();
+    };
+    const resume = () => { scrollLocked = false; instance?.start(); };
+    const jump = (event: Event) => {
+      const y = (event as CustomEvent<{ y: number }>).detail?.y;
+      if (typeof y !== "number") return;
+      if (instance) instance.scrollTo(y, { immediate: true, force: true });
+      else window.scrollTo(0, y);
+    };
+    window.addEventListener("platform-scroll-lock", lock);
+    window.addEventListener("platform-scroll-resume", resume);
+    window.addEventListener("platform-scroll-jump", jump);
     import("lenis").then(({ default: Lenis }) => {
       if (disposed) return;
-      instance = new Lenis({ autoRaf: true, lerp: .16, anchors: true,
-        prevent: (node) => Boolean(node.closest("[data-lenis-prevent]")) });
+      instance = new Lenis({ autoRaf: true, lerp: .16, anchors: true });
+      if (scrollLocked) instance.stop();
     });
-    return () => { disposed = true; instance?.destroy(); };
+    return () => {
+      disposed = true;
+      window.removeEventListener("platform-scroll-lock", lock);
+      window.removeEventListener("platform-scroll-resume", resume);
+      window.removeEventListener("platform-scroll-jump", jump);
+      instance?.destroy();
+    };
   }, [inApp]);
   // Next owns navigation scroll and history restoration; do not reset restored positions.
   useEffect(() => {
