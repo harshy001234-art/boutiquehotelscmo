@@ -11,8 +11,8 @@ export function HeroTiltHeading() {
 
   useEffect(() => {
     const frame = frameRef.current;
-    const hero = frame?.closest("section");
-    if (!frame || !hero) return;
+    const stage = frame?.closest<HTMLElement>(".hero-scroll-stage");
+    if (!frame || !stage) return;
 
     gsap.registerPlugin(ScrollTrigger);
     const media = gsap.matchMedia();
@@ -22,9 +22,9 @@ export function HeroTiltHeading() {
         const headingLines = gsap.utils.toArray<HTMLElement>(".hero-line");
         const timeline = gsap.timeline({
           scrollTrigger: {
-            trigger: hero,
+            trigger: stage,
             start: "top top",
-            end: "bottom 40%",
+            end: () => `+=${parseFloat(getComputedStyle(stage).getPropertyValue("--hero-tilt-distance"))}`,
             scrub: 0.8,
             invalidateOnRefresh: true,
           },
