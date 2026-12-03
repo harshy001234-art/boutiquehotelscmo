@@ -193,7 +193,7 @@ export function InboxAudit() {
   const shown = Math.min(p, FOUND.length);
   const total = FOUND.slice(0, shown).reduce((s, f) => s + f.v, 0);
   return (
-    <section id="inbox-audit" className="container" style={{ paddingBottom: 116 }}>
+    <section id="inbox-audit" data-snap-card="1" className="container" style={{ paddingBottom: 116 }}>
       <div data-rv className="ia-band">
         <div className="ia-copy">
           <span className="badge" style={{ background: "var(--meadow)", color: "var(--ink)", paddingRight: 12, alignSelf: "flex-start" }}>Free inbox audit</span>
@@ -250,7 +250,7 @@ export function EventRadar() {
   useEffect(() => { if (!on || reduced) return; const id = setInterval(() => setK((x) => (x + 1) % RADAR_EVENTS.length), 2400); return () => clearInterval(id); }, [on, reduced]);
   const e = RADAR_EVENTS[k];
   return (
-    <section id="event-radar" className="container" style={{ paddingBottom: 116 }}>
+    <section id="event-radar" data-snap-card="2" className="container" style={{ paddingBottom: 116 }}>
       <div data-rv className="sh lr-band">
         <div ref={card} className="lr-panel">
           <div className="lr-head"><span>Near The Willow House</span><span className="lr-live"><i />Checked today</span></div>

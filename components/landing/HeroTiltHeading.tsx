@@ -9,12 +9,15 @@ const lines = ["Grow direct bookings.", "Keep more revenue.", "No booking fees."
 export function HeroTiltHeading() {
   const frameRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const revealRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     const frame = frameRef.current;
     const heading = headingRef.current;
+    const reveal = revealRef.current;
     const stage = frame?.closest<HTMLElement>(".hero-scroll-stage");
-    if (!frame || !heading || !stage) return;
+    if (!frame || !heading || !reveal || !stage) return;
+    const lines = Array.from(heading.querySelectorAll<HTMLElement>(".hero-line"));
 
     gsap.registerPlugin(ScrollTrigger);
     const media = gsap.matchMedia();
@@ -31,27 +34,17 @@ export function HeroTiltHeading() {
           },
         });
 
-        // The top edge comes toward the viewer. No scale or translateZ is used.
-        timeline.to(heading, {
-          rotateX: -55,
-          transformOrigin: "bottom center",
-          force3D: true,
-          duration: 0.7,
-          ease: "none",
+        gsap.set(lines, { rotateX: -22, opacity: 1, transformOrigin: "bottom center", force3D: true });
+        gsap.set(reveal, { rotateX: 75, opacity: 0, transformOrigin: "bottom center", force3D: true });
+
+        // Each line behaves like a hinged panel: it stays solid until -75deg,
+        // then fades during the final 15deg. No scale/zoom is used.
+        lines.forEach((line, index) => {
+          const at = index * 0.12;
+          timeline.to(line, { rotateX: -75, duration: 0.42, ease: "none" }, at);
+          timeline.to(line, { rotateX: -90, opacity: 0, duration: 0.13, ease: "none" }, at + 0.42);
         });
-        // Fade before the plane looks paper-thin, then finish the hidden rotation.
-        timeline.to(heading, {
-          rotateX: -70,
-          opacity: 0,
-          force3D: true,
-          duration: 0.25,
-          ease: "none",
-        });
-        timeline.to(heading, {
-          rotateX: -90,
-          duration: 0.05,
-          ease: "none",
-        });
+        timeline.to(reveal, { rotateX: 0, opacity: 1, duration: 0.34, ease: "none" }, 0.48);
       });
     }, frame);
 
@@ -63,9 +56,12 @@ export function HeroTiltHeading() {
 
   return (
     <div ref={frameRef} className="hero-heading-frame">
+      <div className="hero-heading-slot">
       <h1 ref={headingRef} className="h1 hero-2l">
         {lines.map((line) => <span className="hero-line" key={line}>{line}</span>)}
       </h1>
+      <h2 ref={revealRef} className="h1 hero-2l hero-reveal" aria-hidden="true">30 Days Free Trial</h2>
+      </div>
     </div>
   );
 }

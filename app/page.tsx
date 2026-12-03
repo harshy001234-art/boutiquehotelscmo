@@ -6,6 +6,7 @@ import { HeroFrame } from "@/components/landing/HeroFrame";
 import { HeroTiltHeading } from "@/components/landing/HeroTiltHeading";
 import { ScrollReveal } from "@/components/landing/ScrollReveal";
 import { PlatformShowcase } from "@/components/landing/PlatformShowcase";
+import { SnapSequence } from "@/components/landing/SnapSequence";
 import { Designs } from "@/components/landing/SampleGallery";
 import { Calculator, EventRadar, Faq, FinalCta, HowItWorks, InboxAudit, Occasions, Pricing, Tools } from "@/components/landing/Sections";
 
@@ -36,6 +37,7 @@ export default function Home() {
         <Occasions />
         <HeroFrame />
         <PlatformShowcase />
+        <SnapSequence />
         <InboxAudit />
         <EventRadar />
         <Designs />

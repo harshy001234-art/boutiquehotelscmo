@@ -5,6 +5,7 @@ import Link from "next/link";
 import gsap from "gsap";
 import { Observer } from "gsap/Observer";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { ScrollToPlugin } from "gsap/ScrollToPlugin";
 import { useReducedMotion } from "@/lib/useInView";
 import { InboxCard, ProposalCard, EventRadarCard, GuestListCard, ResultsCard, CalendarCard, AutoReplyCard, StaysCard, JourneyCard } from "./PlatformCards";
 
@@ -64,7 +65,7 @@ export function PlatformShowcase() {
   useEffect(() => {
     const node = track.current;
     if (!node || !scrollEnabled) return;
-    gsap.registerPlugin(ScrollTrigger, Observer);
+    gsap.registerPlugin(ScrollTrigger, Observer, ScrollToPlugin);
 
     let inputLocked = false;
     let lastInput = 0;
@@ -84,6 +85,10 @@ export function PlatformShowcase() {
       pinned = false;
       observer.disable();
       window.dispatchEvent(new Event("platform-scroll-resume"));
+      if (direction > 0) {
+        window.dispatchEvent(new CustomEvent("platform-snap-request", { detail: { index: 0 } }));
+        return;
+      }
       // Cross the pin boundary ourselves: the boundary gesture was prevented by Observer.
       const y = direction > 0 ? pin.end + 2 : pin.start - 2;
       window.dispatchEvent(new CustomEvent("platform-scroll-jump", { detail: { y } }));
