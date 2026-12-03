@@ -37,10 +37,9 @@ export function HeroTiltHeading() {
     const media = gsap.matchMedia();
     const context = gsap.context(() => {
       const allVisuals = [...cards, ...art];
+      gsap.set(paths, { strokeDasharray: 900, strokeDashoffset: 900 });
       // The reduced-motion query creates no timeline, leaving the heading readable.
       media.add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.set(paths, { strokeDasharray: 900, strokeDashoffset: 900 });
-        gsap.to(frame.querySelectorAll(".hero-spark-line"), { strokeDashoffset: 0, duration: .9, delay: .25, stagger: .12, ease: "power2.out" });
         gsap.set(lines, { rotateX: -22, opacity: 1, transformOrigin: "bottom center", force3D: true });
         gsap.set(reveal, { rotateX: 75, opacity: 0, transformOrigin: "bottom center", force3D: true });
         gsap.fromTo(cards, { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .8, stagger: .14, ease: "power3.out", delay: .18 });
@@ -65,7 +64,7 @@ export function HeroTiltHeading() {
           const px = (event.clientX - rect.left) / rect.width - .5;
           moveLeft(px * -14); moveRight(px * 14); moveArtLeft(px * -8); moveArtRight(px * 8);
         };
-        stage.addEventListener("pointermove", onPointerMove, { passive: true });
+        frame.addEventListener("pointermove", onPointerMove, { passive: true });
 
         const timeline = gsap.timeline({
           scrollTrigger: {
@@ -89,11 +88,10 @@ export function HeroTiltHeading() {
         timeline.fromTo(rightCard, { x: 0, autoAlpha: 1 }, { x: 45, autoAlpha: 0, duration: .5, ease: "none" }, 0);
         timeline.fromTo(leftArt, { x: 0, autoAlpha: .42 }, { x: -35, autoAlpha: .16, duration: .5, ease: "none" }, 0);
         timeline.fromTo(rightArt, { x: 0, autoAlpha: .42 }, { x: 35, autoAlpha: .16, duration: .5, ease: "none" }, 0);
-        return () => stage.removeEventListener("pointermove", onPointerMove);
+        return () => frame.removeEventListener("pointermove", onPointerMove);
       });
       media.add("(prefers-reduced-motion: reduce)", () => {
-        gsap.set([...cards, ...paths, ...lines], { clearProps: "transform,visibility", opacity: 1 });
-        gsap.set(reveal, { autoAlpha: 0 });
+        gsap.set([...cards, ...paths, ...lines, reveal], { clearProps: "transform,visibility", autoAlpha: 1 });
         gsap.set(art, { clearProps: "transform,visibility", autoAlpha: .42 });
       });
     }, frame);

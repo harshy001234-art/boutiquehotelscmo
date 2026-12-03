@@ -26,9 +26,8 @@ export function SnapSequence() {
     const context = gsap.context(() => {
       let active = -1;
       let locked = false;
-      let scrollTween: gsap.core.Tween | undefined;
       let unlockTimer: ReturnType<typeof setTimeout> | undefined;
-      const offset = 82;
+      const offset = 18;
       const yFor = (index: number) => Math.max(0, cards[index].getBoundingClientRect().top + window.scrollY - offset);
       const resume = () => window.dispatchEvent(new Event("platform-scroll-resume"));
       const lock = (y: number) => window.dispatchEvent(new CustomEvent("platform-scroll-lock", { detail: { y } }));
@@ -53,7 +52,7 @@ export function SnapSequence() {
           clearTimeout(unlockTimer);
           const target = yFor(next);
           lock(target);
-          scrollTween = gsap.to(window, {
+          gsap.to(window, {
             scrollTo: { y: target, autoKill: false },
             duration: 0.85,
             ease: "power3.inOut",
@@ -80,36 +79,6 @@ export function SnapSequence() {
         });
       });
 
-      const audit = cards[0].querySelector(".ia-band");
-      if (audit) {
-        gsap.to(audit, {
-          scale: .94,
-          filter: "brightness(.92)",
-          ease: "none",
-          scrollTrigger: { trigger: cards[1], start: "top bottom", end: "top 35%", scrub: .65 },
-        });
-      }
-
-      const tilt = cards[0].querySelector<HTMLElement>(".ia-card");
-      const tiltMedia = gsap.matchMedia();
-      if (tilt) tiltMedia.add("(hover: hover) and (pointer: fine)", () => {
-        const rotateX = gsap.quickTo(tilt, "rotationX", { duration: .35, ease: "power3.out" });
-        const rotateY = gsap.quickTo(tilt, "rotationY", { duration: .35, ease: "power3.out" });
-        gsap.set(tilt, { transformPerspective: 900 });
-        const move = (event: PointerEvent) => {
-          const bounds = tilt.getBoundingClientRect();
-          rotateX((.5 - (event.clientY - bounds.top) / bounds.height) * 8);
-          rotateY(((event.clientX - bounds.left) / bounds.width - .5) * 8);
-        };
-        const reset = () => { rotateX(0); rotateY(0); };
-        tilt.addEventListener("pointermove", move, { passive: true });
-        tilt.addEventListener("pointerleave", reset);
-        return () => {
-          tilt.removeEventListener("pointermove", move);
-          tilt.removeEventListener("pointerleave", reset);
-        };
-      });
-
       const requestSnap = (event: Event) => {
         const index = Math.max(0, Math.min(cards.length - 1, (event as CustomEvent<{ index?: number }>).detail?.index ?? 0));
         const target = yFor(index);
@@ -118,15 +87,13 @@ export function SnapSequence() {
         active = index;
         lock(target);
         observer.enable();
-        scrollTween = gsap.to(window, { scrollTo: { y: target, autoKill: false }, duration: 0.85, ease: "power3.inOut", overwrite: true, onComplete: () => {
+        gsap.to(window, { scrollTo: { y: target, autoKill: false }, duration: 0.85, ease: "power3.inOut", overwrite: true, onComplete: () => {
           unlockTimer = setTimeout(() => { locked = false; resume(); }, 120);
         } });
       };
       window.addEventListener("platform-snap-request", requestSnap);
 
       stop = () => {
-        tiltMedia.revert();
-        scrollTween?.kill();
         clearTimeout(unlockTimer);
         window.removeEventListener("platform-snap-request", requestSnap);
         observer.kill();

@@ -83,7 +83,6 @@ export function SmoothScroll() {
     const t = setTimeout(() => {
       const items: HTMLElement[] = [];
       document.querySelectorAll<HTMLElement>("main > section > *, body > footer > *, body footer > div").forEach((el) => {
-        if (el.closest(".journal")) return;
         const cards = el.matches(".grid-2") ? Array.from(el.children).filter((c): c is HTMLElement => c.tagName === "ARTICLE") : [];
         if (cards.length) cards.forEach((c, k) => { c.style.transitionDelay = `${(k % 2) * 0.12}s`; items.push(c); });
         else items.push(el);

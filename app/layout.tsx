@@ -3,14 +3,10 @@ import { OfferMark } from "@/components/OfferMark";
 import { Clarity } from "@/components/Clarity";
 import { BRAND, DESCRIPTION, KEYWORDS, SITE, TAGLINE } from "@/lib/seo";
 import "@fontsource-variable/geist";
-import "@astryxdesign/core/reset.css";
-import "@astryxdesign/core/astryx.css";
-import "@astryxdesign/theme-neutral/theme.css";
 import "./globals.css";
 import { googleFontsHref } from "@/lib/templates";
 import { AuthProvider } from "@/lib/auth";
 import { SmoothScroll } from "@/components/SmoothScroll";
-import { BrandTheme } from "@/components/BrandTheme";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
@@ -45,7 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: `window.addEventListener("error",function(e){var t=e&&e.target;if(t&&t.tagName==="SCRIPT"&&/\\/_next\\/static\\//.test(t.src||"")){try{if(sessionStorage.getItem("bhcmo-reloaded"))return;sessionStorage.setItem("bhcmo-reloaded","1");setTimeout(function(){sessionStorage.removeItem("bhcmo-reloaded")},30000)}catch(_){}location.reload()}},true);` }} />
         <SmoothScroll />
         <Clarity />
-        <BrandTheme><AuthProvider>{children}</AuthProvider></BrandTheme>
+        <AuthProvider>{children}</AuthProvider>
         <OfferMark />
       </body>
     </html>

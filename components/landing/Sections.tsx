@@ -194,8 +194,8 @@ export function InboxAudit() {
   const total = FOUND.slice(0, shown).reduce((s, f) => s + f.v, 0);
   return (
     <section id="inbox-audit" data-snap-card="1" className="container" style={{ paddingBottom: 116 }}>
-      <div className="ia-band">
-        <div data-rv className="ia-copy">
+      <div data-rv className="ia-band">
+        <div className="ia-copy">
           <span className="badge" style={{ background: "var(--meadow)", color: "var(--ink)", paddingRight: 12, alignSelf: "flex-start" }}>Free inbox audit</span>
           <h2 className="h2" style={{ color: "#fff" }}>How many bookings are waiting in your inbox?</h2>
           <p className="lead" style={{ color: "#b9cbc9" }}>Connect your reservations email. In a minute, see every guest who never got a reply, and what they&apos;re worth.</p>
@@ -223,7 +223,7 @@ export function InboxAudit() {
                 </div>
               ))}
             </div>
-            <span className={`ia-foot${p >= 4 ? " in" : ""}`}>{p >= 5 ? "✓ 4 replies drafted in your voice · you check and send" : "Drafting 4 replies…"}</span>
+            <span className={`ia-foot${p >= 5 ? " in" : ""}`}>✓ 4 replies drafted in your voice · you check and send</span>
           </div>
         </div>
       </div>
@@ -247,6 +247,7 @@ export function EventRadar() {
   const on = useInView(card, "0px");
   const reduced = useReducedMotion();
   const [k, setK] = useState(0);
+  useEffect(() => { if (!on || reduced) return; const id = setInterval(() => setK((x) => (x + 1) % RADAR_EVENTS.length), 2400); return () => clearInterval(id); }, [on, reduced]);
   const e = RADAR_EVENTS[k];
   return (
     <section id="event-radar" data-snap-card="2" className="container" style={{ paddingBottom: 116 }}>
@@ -262,7 +263,7 @@ export function EventRadar() {
             {RADAR_EVENTS.map((x, i) => {
               const rad = (x.a * Math.PI) / 180;
               return (
-                <span key={x.n} className={`lr-pin${i === k ? " on" : ""}`} onAnimationStart={() => setK(i)} onAnimationIteration={() => setK(i)} style={{ left: `${50 + Math.sin(rad) * x.r * 48}%`, top: `${50 - Math.cos(rad) * x.r * 48}%`, animationDelay: `${(x.a / 360) * SWEEP}s`, animationDuration: `${SWEEP}s` }}>
+                <span key={x.n} className={`lr-pin${i === k ? " on" : ""}`} style={{ left: `${50 + Math.sin(rad) * x.r * 48}%`, top: `${50 - Math.cos(rad) * x.r * 48}%`, animationDelay: `${(x.a / 360) * SWEEP}s`, animationDuration: `${SWEEP}s` }}>
                   <span className="lr-lbl">{x.d}</span>
                 </span>
               );
@@ -278,7 +279,7 @@ export function EventRadar() {
           <p className="lead">We find concerts, games and festivals near you every day. Each gets its own Google page with your hotel and a Book now button.</p>
           <div className="lr-steps">
             {[["1", "Your hotel page", "Built from your website in a minute"], ["2", "Events nearby", "Matched daily, each with a page"], ["3", "Booking clicks", "Straight to your engine, $0 fee"]].map(([n, b, t]) => (
-              <div key={n} className={`lr-step${!reduced && String(n) === String(k % 3 + 1) ? " is-current" : ""}`}><span>{n}</span><b>{b}</b><p>{t}</p></div>
+              <div key={n} className="lr-step"><span>{n}</span><b>{b}</b><p>{t}</p></div>
             ))}
           </div>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
