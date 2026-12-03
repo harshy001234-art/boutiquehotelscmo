@@ -29,6 +29,7 @@
   /* Mobbin-inspired type: Saans throughout the interface. */
   --sans: "Saans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --display: "Saans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ui-sans: "Geist Variable", "Geist", system-ui, sans-serif;
   --hw: 652;
   --text: var(--sans);
   --serif: "Cormorant Garamond", Georgia, serif;
@@ -474,8 +475,8 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 @media (max-width: 600px) {
   .ft-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
 }
-.ft-link { color: #d6e0de; text-decoration: none; background-image: linear-gradient(currentColor, currentColor); background-size: 0% 1px; background-repeat: no-repeat; background-position: 0 100%; transition: background-size .3s ease, color .2s ease; align-self: flex-start; padding-bottom: 2px; }
-.ft-link:hover { color: #cdface; background-size: 100% 1px; }
+.ft-link { color: #edf6f3; font: 450 14px/1.55 var(--ui-sans); letter-spacing: .005em; text-decoration: none; text-underline-offset: 4px; align-self: flex-start; }
+.ft-link:hover, .ft-link:focus-visible { color: #cdface; text-decoration: underline; }
 .ft-arrow { display: inline-block; transition: transform .25s ease; }
 .ft-cta:hover .ft-arrow { transform: translateX(4px); }
 .ft-word { font-size: min(9.2vw, 128px); line-height: .8; letter-spacing: -0.05em; font-weight: 500; white-space: nowrap; color: rgba(255,255,255,.06); user-select: none; margin-bottom: -8px; overflow: hidden; }

@@ -93,12 +93,12 @@ export function SiteFooter() {
           <div className="ft-brand">
             <Link href="/" aria-label="boutiquehotelscmo home" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}><LogoMark size={32} dark /><Wordmark size={19} dark /></Link>
             <span className="ft-description">Direct bookings and guest email for boutique hotels, inns and B&amp;Bs, wherever they are.</span>
-            <a href="mailto:send@boutiquehotelscmo.com" className="ft-link" style={{ fontSize: 14 }}>send@boutiquehotelscmo.com</a>
+            <a href="mailto:send@boutiquehotelscmo.com" className="ft-link">send@boutiquehotelscmo.com</a>
           </div>
           {FOOT.map(([h, links]) => (
             <nav key={h} aria-label={h} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               <span className="ft-label">{h}</span>
-              {links.map(([l, href]) => <Link key={l} href={href} className="ft-link" style={{ fontSize: 15 }}>{l}</Link>)}
+              {links.map(([l, href]) => <Link key={l} href={href} className="ft-link">{l}</Link>)}
             </nav>
           ))}
         </div>

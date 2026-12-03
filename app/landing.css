@@ -153,6 +153,13 @@
 .showcase-tabs button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 .landing-shell .showcase-demo { min-height: clamp(350px, 34vw, 465px); }
 .landing-shell .showcase-preview { background: radial-gradient(ellipse at 50% 90%, #e8f0e8, #fcfcfa 75%); }
+.landing-shell :is(.landing-metric, .hero-frame, .showcase-demo, .ia-card, .lr-panel, .lr-steps, .fx-item, .landing-faq-list) {
+  font-family: var(--ui-sans);
+  line-height: 1.45;
+}
+.landing-shell :is(.landing-metric strong, .ia-who b, .ia-val b, .lr-step b, .fx-t b) { font-weight: 600; }
+.landing-shell :is(.landing-metric > span:last-child, .ia-who span, .fx-t span, .lr-page-k) { color: #4b625d; line-height: 1.45; }
+.landing-shell :is(.landing-metric, .ia-val, .fx-v, .lr-count) { font-variant-numeric: tabular-nums; }
 .landing-shell #how .hw-panel, .landing-shell #calc .card-pad {
   border-radius: var(--landing-radius);
   box-shadow: 0 20px 38px -34px #16382b80;
