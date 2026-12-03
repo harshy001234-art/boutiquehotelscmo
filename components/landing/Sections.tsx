@@ -197,9 +197,9 @@ export function InboxAudit() {
       <div data-rv className="ia-band">
         <div className="ia-copy">
           <span className="badge" style={{ background: "var(--meadow)", color: "var(--ink)", paddingRight: 12, alignSelf: "flex-start" }}>Free inbox audit</span>
-          <h2 className="h2" style={{ color: "#fff" }}>How many bookings are waiting in your inbox?</h2>
-          <p className="lead" style={{ color: "#b9cbc9" }}>Connect your reservations email. In a minute, see every guest who never got a reply, and what they&apos;re worth.</p>
-          <Link href={user ? "/inbox" : "/signup?audit=1"} className="btn btn-meadow" style={{ alignSelf: "flex-start" }}>See my missed bookings, free</Link>
+          <h2 className="h2">How many bookings are waiting in your inbox?</h2>
+          <p className="lead">Connect your reservations email. In a minute, see every guest who never got a reply, and what they&apos;re worth.</p>
+          <Link href={user ? "/inbox" : "/signup?audit=1"} className="btn" style={{ alignSelf: "flex-start" }}>See my missed bookings, free</Link>
           <ul className="ia-trust">
             {["Read-only access", "Nothing sent without you", "Gmail, Outlook, Microsoft 365"].map((t) => <li key={t}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden><path d="M20 6 9 17l-5-5" /></svg>{t}</li>)}
           </ul>
@@ -208,7 +208,7 @@ export function InboxAudit() {
           <span className="ia-glow" aria-hidden />
           <div ref={card} className="ia-card">
             <div className="ia-top">
-              <span><span className="muted" style={{ fontSize: 13 }}>Inbox audit · example</span></span>
+              <span className="ia-report-label">Inbox audit <small>Example</small></span>
               <span className={`ia-live${p >= 5 ? " done" : ""}`}><i />{p >= 5 ? "Audit ready" : "Scanning inbox"}</span>
             </div>
             <div className="ia-total"><b><Tween to={total} prefix="$" /></b><span>in stays still waiting for a reply</span></div>
@@ -270,8 +270,10 @@ export function EventRadar() {
             })}
             <span className="lr-you">Your hotel</span>
           </div>
-          <div className="lr-count"><b><CountUp to={128} on={on} ms={1400} /></b><span>events within 25 miles this season</span></div>
-          <span key={k} className="fade-up lr-page"><span style={{ minWidth: 0 }}><span className="lr-page-k">Page live · {e.mi}</span>Where to stay for {e.n}</span><b>Book now →</b></span>
+          <div className="lr-results">
+            <div className="lr-count"><b><CountUp to={128} on={on} ms={1400} /></b><span>events within 25 miles this season</span></div>
+            <span key={k} className="fade-up lr-page"><span><span className="lr-page-k">Page live · {e.mi}</span>Where to stay for {e.n}</span><b>Book now →</b></span>
+          </div>
         </div>
         <div className="lr-copy">
           <span className="badge" style={{ alignSelf: "flex-start", paddingRight: 12 }}>Event Radar</span>
@@ -457,9 +459,9 @@ export function FinalCta() {
         <div className="fx-copy">
           <h2 className="fx-h">Your next booking might already be in your inbox</h2>
           <p className="fx-sub">30 days free. No credit card required.</p>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <div className="fx-actions">
             <Link href="/signup" className="btn btn-meadow">Start free trial</Link>
-            <Link href="/signup?audit=1" className="btn btn-o" style={{ color: "#fff", borderColor: "rgba(255,255,255,.7)", background: "transparent" }}>See my missed bookings</Link>
+            <Link href="/signup?audit=1" className="btn btn-o">See my missed bookings</Link>
           </div>
         </div>
         <div ref={box} className="fx-feed" aria-hidden>
