@@ -47,8 +47,8 @@ export function PlatformShowcase() {
     // Animate only the changing content. The workspace and its height never move.
     const tween = gsap.fromTo(
       [titleRef.current, demoRef.current],
-      { autoAlpha: 0, y: 18 },
-      { autoAlpha: 1, y: 0, duration: 0.4, stagger: 0.06, ease: "power3.out", clearProps: "transform,opacity,visibility" },
+      { autoAlpha: 0, y: 12 },
+      { autoAlpha: 1, y: 0, duration: 0.32, stagger: 0.04, ease: "power3.out", clearProps: "transform,opacity,visibility" },
     );
     return () => { tween.kill(); gsap.set([titleRef.current, demoRef.current].filter(Boolean), { clearProps: "transform,opacity,visibility" }); };
   }, [active, reduced]);
@@ -75,7 +75,7 @@ export function PlatformShowcase() {
 
     const unlockAfterMomentum = () => {
       clearTimeout(unlockTimer);
-      const remaining = Math.max(unlockAt - performance.now(), 180 - (performance.now() - lastInput));
+      const remaining = Math.max(unlockAt - performance.now(), 140 - (performance.now() - lastInput));
       if (remaining > 0) unlockTimer = setTimeout(unlockAfterMomentum, remaining);
       else inputLocked = false;
     };
@@ -105,7 +105,7 @@ export function PlatformShowcase() {
         }
         // One gesture starts one step, even when it produces many wheel events.
         inputLocked = true;
-        unlockAt = lastInput + 950; // 400ms transition + about 550ms inertia guard.
+        unlockAt = lastInput + 420; // Short enough for a deliberate next gesture; long enough for the card transition.
         unlockAfterMomentum();
         const next = activeRef.current + direction;
         if (next < 0 || next >= features.length) release(direction);

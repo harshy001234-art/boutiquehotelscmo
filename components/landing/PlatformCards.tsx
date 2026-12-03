@@ -30,6 +30,9 @@ function useLoop(ref: React.RefObject<HTMLElement | null>, count: number, ms: nu
   const [i, setI] = useState(0);
   useEffect(() => {
     if (!on || reduced || count < 2) return;
+    // A newly selected showcase card starts its demo immediately instead of
+    // waiting a full interval before the first visible action.
+    setI(1);
     const id = setInterval(() => setI((x) => (x + 1) % count), ms);
     return () => clearInterval(id);
   }, [on, reduced, count, ms]);
