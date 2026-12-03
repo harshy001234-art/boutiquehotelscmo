@@ -3159,7 +3159,7 @@ div.sb-mebtn:hover { background: #e9e6de; }
 .hero-metric-bottom strong { font-size:18px; font-weight:650; letter-spacing:-.03em; }
 .hero-metric-bottom span { font-size:11px; color:var(--slate); }
 .hero-metric-title { display:block; margin-top:6px; font-size:12px; color:var(--slate); }
-.hero-hotel-art { position:absolute; bottom:-190px; width:360px; height:230px; color:var(--teal); opacity:0; mask-image:linear-gradient(90deg,transparent 0%,#000 24%,#000 72%,transparent 100%); -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 24%,#000 72%,transparent 100%); will-change:transform,opacity; }
+.hero-hotel-art { position:absolute; bottom:-190px; width:360px; height:230px; color:var(--teal); opacity:.42; mask-image:linear-gradient(90deg,transparent 0%,#000 24%,#000 72%,transparent 100%); -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 24%,#000 72%,transparent 100%); will-change:transform,opacity; }
 .hero-hotel-left { left:-155px; }
 .hero-hotel-right { right:-155px; }
 @keyframes heroDotPulse { 0%,100% { opacity:.6; } 50% { opacity:1; } }

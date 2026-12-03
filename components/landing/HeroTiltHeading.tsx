@@ -43,6 +43,7 @@ export function HeroTiltHeading() {
         gsap.set(lines, { rotateX: -22, opacity: 1, transformOrigin: "bottom center", force3D: true });
         gsap.set(reveal, { rotateX: 75, opacity: 0, transformOrigin: "bottom center", force3D: true });
         gsap.fromTo(cards, { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .8, stagger: .14, ease: "power3.out", delay: .18 });
+        gsap.fromTo(art, { y: 18, autoAlpha: 0 }, { y: 0, autoAlpha: .42, duration: 1.1, stagger: .12, ease: "power2.out", delay: .18 });
         gsap.to(paths, { strokeDashoffset: 0, duration: 1.8, stagger: .08, ease: "power2.out", delay: .25 });
         gsap.to(leftCard, { y: "+=7", duration: 4.5, repeat: -1, yoyo: true, ease: "sine.inOut", delay: .3 });
         gsap.to(rightCard, { y: "-=7", duration: 4.5, repeat: -1, yoyo: true, ease: "sine.inOut", delay: .75 });
@@ -90,7 +91,8 @@ export function HeroTiltHeading() {
         return () => frame.removeEventListener("pointermove", onPointerMove);
       });
       media.add("(prefers-reduced-motion: reduce)", () => {
-        gsap.set([...allVisuals, ...paths, ...lines, reveal], { clearProps: "transform,visibility", autoAlpha: 1 });
+        gsap.set([...cards, ...paths, ...lines, reveal], { clearProps: "transform,visibility", autoAlpha: 1 });
+        gsap.set(art, { clearProps: "transform,visibility", autoAlpha: .42 });
       });
     }, frame);
 
