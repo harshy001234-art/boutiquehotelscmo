@@ -1,8 +1,6 @@
 "use client";
 import Link from "next/link";
-import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion as useMotionReducedMotion, useScroll, useTransform } from "motion/react";
 import { EmailLetter } from "../EmailLetter";
 import { AutoReplyCard, CalendarCard, CardHead, EventRadarCard, GuestListCard, InboxCard, JourneyCard, ProposalCard, ResultsCard, StaysCard, ico } from "./PlatformCards";
 import { sampleLetters } from "@/lib/samples";
@@ -33,38 +31,9 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
-// Motion choreography keeps the existing card components intact while adding a precise, lightweight entrance.
-const cardVariants = {
-  hidden: { opacity: 0, y: 22, scale: 0.985 },
-  visible: (index: number) => ({
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: { duration: 0.72, delay: index * 0.08, ease: [0.16, 1, 0.3, 1] as const },
-  }),
-};
 function MotionCard({ children, index, reduced }: { children: React.ReactNode; index: number; reduced: boolean }) {
-  return (
-    <motion.div
-      className="platform-motion-card"
-      custom={index}
-      variants={cardVariants}
-      initial={reduced ? false : "hidden"}
-      whileInView={reduced ? undefined : "visible"}
-      viewport={{ once: true, amount: 0.18, margin: "0px 0px -10% 0px" }}
-      style={{
-        // The stack is intentionally sticky; Motion still owns the entrance transform.
-        // Keeping the two effects on separate properties avoids layout work while scrolling.
-        position: "sticky",
-        top: "calc(clamp(84px, 10vh, 112px) + (var(--stack-index) * 5px))",
-        zIndex: index + 1,
-        "--stack-index": index,
-        willChange: reduced ? undefined : "transform, opacity",
-      } as CSSProperties}
-    >
-      {children}
-    </motion.div>
-  );
+  void index; void reduced;
+  return <div className="platform-motion-card">{children}</div>;
 }
 
 export function Platform() {
@@ -81,11 +50,7 @@ export function Platform() {
   useEffect(() => () => { if (writingTimer.current) clearTimeout(writingTimer.current); }, []);
 
   const root = useRef<HTMLElement>(null);
-  const motionReduced = useMotionReducedMotion();
-  const reduceMotion = reduced || motionReduced === true;
-  const { scrollYProgress } = useScroll({ target: root, offset: ["start end", "end start"] });
-  const headingY = useTransform(scrollYProgress, [0, 0.38], [24, 0]);
-  const headingOpacity = useTransform(scrollYProgress, [0, 0.24], [0.72, 1]);
+  const reduceMotion = reduced;
   const mailCard = useRef<HTMLElement>(null);
   const reviewCard = useRef<HTMLElement>(null);
   const visible = useInView(mailCard);
@@ -106,7 +71,7 @@ export function Platform() {
 
   return (
     <section ref={root} id="platform" className="container" style={{ paddingBottom: 116, display: "flex", flexDirection: "column", gap: 20 }}>
-      <motion.div style={reduceMotion ? undefined : { y: headingY, opacity: headingOpacity }}>
+      <div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "24px 48px", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 28 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 20, flex: "1 1 460px" }}>
           <a href="#platform" className="badge">What you get<span className="dot">→</span></a>
@@ -117,7 +82,7 @@ export function Platform() {
           <Link href="/signup" style={{ alignSelf: "flex-start", fontWeight: 500, fontSize: 17, textDecoration: "none", borderBottom: "1.5px solid var(--ink)" }}>Try it free for 30 days →</Link>
         </div>
       </div>
-      </motion.div>
+      </div>
 
       <div className="pl-tabs" role="tablist" aria-label="What the platform does">
         {TABS.map((t) => (
