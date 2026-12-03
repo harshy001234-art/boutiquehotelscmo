@@ -2,7 +2,7 @@
 import { faq } from "@/lib/faq";
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useInView, useReducedMotion } from "@/lib/useInView";
 import { CountUp } from "./CountUp";
@@ -388,42 +388,79 @@ export function Tools() {
 }
 
 const plans = [
-  { name: "Free pilot", price: "$0", per: "for 30 days", for: "Full access to every feature for a 30-day pilot on your real enquiries.", guests: "Up to 200 guests", feat: ["Unified Enquiry Inbox (Your Voice)|Every guest enquiry in one place, a reply drafted in your voice", "Instant Online Offers|A priced proposal with your photos, booked on your own site", "Free Hotel Page|A page on Google with a Book now button to your booking engine", "Event Radar|Concerts, games and festivals near you, each with a page for your hotel", "Repeat-Guest Emails|Welcome, thank-you and come-back emails, plus holiday campaigns"], cta: "Start free", note: "No card needed", pop: false, tint: "var(--meadow)" },
-  { name: "Essential", price: "$39", per: "/ month", for: "For boutique hotels, inns and B&Bs getting organized direct.", guests: "Up to 1,000 guests", feat: ["Unified Enquiry Inbox (Your Voice)|Every enquiry in one place, replies sent from your own address", "Free Hotel Page|Found on Google, guests book on your own site", "Instant Online Offers|Priced proposals with your photos, as many as you need", "Event Radar|Nearby events, each with a page that sends guests to you", "Repeat-Guest Emails|Automatic emails around every stay, plus holiday campaigns"], cta: "Choose Essential", note: "", pop: false, tint: "" },
-  { name: "Pro", price: "$89", per: "/ month", for: "One direct booking a month pays for it.", guests: "Up to 10,000 guests", feat: ["Everything in Essential|For up to 10,000 guests", "Priority Unified Enquiry Inbox & Auto Follow-ups|Instant replies within the hour, polite nudges on quiet quotes", "Instant Online Offers + Direct Checkout Flow|Guests accept, then book and pay on your engine; we remind anyone who hasn't", "Event Radar + Peak Demand Alerts|Your morning briefing flags busy nights near you in the next 14 days", "Top Spot on Event Pages|Your hotel is shown first on the event pages near you", "Repeat-Guest Emails + Direct vs. OTA Report|A monthly report of what you booked direct and the OTA fees you kept"], cta: "Choose Pro", note: "", pop: true, tint: "" },
-  { name: "Group", price: "Custom", per: "", for: "For multiple properties or larger guest volumes.", guests: "10,000+ guests", feat: ["Everything in Pro|For more than 10,000 guests", "Unified Enquiry Inbox Across Properties|Every property's inbox connected and set up with you", "Multi-Property Free Hotel Pages & Instant Offers|A page and priced offers for each property", "Multi-Location Event Radar|Events matched to every property's address", "Repeat-Guest Emails + Dedicated Onboarding|We set it up with you and stay on call"], cta: "Talk to sales", note: "", pop: false, tint: "" },
+  {
+    id: "essential", name: "Essential", price: "$39", guests: "Up to 1,000 guests",
+    description: "For independent hotels building their direct booking channel.",
+    cta: "Choose Essential", features: [
+      ["Unified enquiry inbox", "See every enquiry in one place. Draft replies in your hotel's voice and send from your own address."],
+      ["Instant online offers", "Send priced proposals with your photos and a link to your booking engine."],
+      ["Free hotel page", "Give guests a page where they can find your hotel and book on your own site."],
+      ["Event Radar", "Find nearby events and give guests a direct booking link from each event page."],
+      ["Repeat-guest emails", "Set up welcome, thank-you and come-back emails, plus seasonal campaigns."],
+    ],
+  },
+  {
+    id: "pro", name: "Pro", price: "$89", guests: "Up to 10,000 guests",
+    description: "For hotels ready to automate follow-ups and track direct revenue.",
+    cta: "Choose Pro", includes: "Everything in Essential, plus", features: [
+      ["Priority replies & auto follow-ups", "Reply within the hour and follow up automatically when a quote goes quiet."],
+      ["Direct checkout flow", "Send guests to your booking engine to pay, with reminders if they haven't booked."],
+      ["Peak demand alerts", "See busy nights near your hotel in the next 14 days."],
+      ["Top spot on event pages", "Your hotel appears first on nearby event pages."],
+      ["Direct vs. OTA reporting", "See direct bookings and OTA fees saved in a monthly report."],
+    ],
+  },
+  {
+    id: "group", name: "Group", price: "Custom", guests: "10,000+ guests",
+    description: "For hotel groups and properties with larger guest lists.",
+    cta: "Talk to sales", includes: "Everything in Pro, plus", features: [
+      ["Inbox across properties", "Connect reservation inboxes across your properties and manage enquiries in one place."],
+      ["Hotel pages & offers per property", "Give each hotel its own page and let it send priced offers."],
+      ["Multi-location Event Radar", "Find events around each property's address."],
+      ["Dedicated onboarding", "We help set up your properties and their repeat-guest emails."],
+    ],
+  },
 ];
 
 export function Pricing() {
   const { user } = useAuth();
-  // Paid plans go straight to checkout: through Billing if signed in, after signup if not.
-  const planHref = (name: string) => {
-    if (name === "Group") return "/contact?topic=group";
-    if (name === "Free pilot") return user ? "/dashboard" : "/signup";
-    const id = name === "Pro" ? "pro" : "essential";
-    return user ? `/billing?start=${id}` : `/signup?plan=${id}`;
-  };
   return (
-    <section id="pricing" className="container" style={{ paddingBottom: 116, display: "flex", flexDirection: "column", gap: 36 }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: "center", textAlign: "center" }}>
-        <span className="badge" style={{ alignSelf: "center" }}>Pricing<span className="dot">→</span></span>
-        <h2 className="h2">Less than one OTA booking a month</h2>
-        <p className="lead" style={{ maxWidth: 560 }}>Start with a 30-day free pilot, then pick a plan by the size of your guest list. No setup fee, no commission, cancel anytime.</p>
-        <span className="pill" style={{ alignSelf: "center", background: "#fff", fontSize: 13 }}>Tip: point at or tap any feature to see what it does</span>
+    <section id="pricing" className="container plan-section" aria-labelledby="pricing-heading">
+      <div className="plan-intro">
+        <span className="badge showcase-badge">Pricing<span className="dot" aria-hidden="true">→</span></span>
+        <h2 className="h2" id="pricing-heading">Plans for direct bookings</h2>
+        <p className="lead">Choose a plan by the size of your guest list. No setup fee or booking commission.</p>
       </div>
-      <div className="grid-4 pricing-grid">
-        {plans.map((p) => (
-          <div key={p.name} className="sh lift" style={{ background: p.pop ? "var(--lav)" : "#fff", border: p.tint ? "1.5px dashed var(--forest)" : undefined, borderRadius: 26, padding: 26, display: "flex", flexDirection: "column", gap: 14 }}>
-            <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}><span style={{ fontSize: 20, fontWeight: 500 }}>{p.name}</span>{p.pop && <span className="pill" style={{ background: "var(--meadow)", border: "1px solid var(--ink)" }}>Most chosen</span>}</span>
-            <span><span style={{ fontSize: 42, fontWeight: 500, letterSpacing: "-0.024em" }}>{p.price}</span><span className="muted"> {p.per}</span></span>
-            <span className="muted" style={{ fontSize: 15, minHeight: 42 }}>{p.for}</span>
-            <span style={{ alignSelf: "flex-start", fontSize: 14, fontWeight: 500, background: p.pop ? "#fff" : p.tint || "var(--mint)", borderRadius: 12, padding: "7px 11px" }}>{p.guests}</span>
-            <FeatureList items={p.feat} pop={p.pop} />
-            <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 8 }}><Link href={planHref(p.name)} className={p.pop ? "btn" : "btn btn-o"}>{p.cta}</Link><span className="muted" style={{ fontSize: 13, textAlign: "center", minHeight: 18 }}>{p.note}</span></div>
-          </div>
-        ))}
+      <div className="plan-trial">
+        <div>
+          <h3>Try every feature free for 30 days</h3>
+          <p>Up to 200 guests. No credit card required.</p>
+        </div>
+        <Link className="btn" href={user ? "/dashboard" : "/signup"}>
+          {user ? "Open studio" : "Start free trial"} <span aria-hidden="true">→</span>
+        </Link>
       </div>
-      <p className="muted" style={{ textAlign: "center", fontSize: 14 }}>Prices in USD · Cancel anytime · No setup fee · No booking commission. Every email carries an unsubscribe link and your address, as anti-spam laws require.</p>
+      <div className="plan-grid">
+        {plans.map((plan) => {
+          const isPro = plan.id === "pro";
+          const href = plan.id === "group" ? "/contact?topic=group"
+            : user ? `/billing?start=${plan.id}` : `/signup?plan=${plan.id}`;
+          return (
+            <article key={plan.id} className={`plan-card${isPro ? " plan-card-pro" : ""}`}>
+              <h3>{plan.name}</h3>
+              <p className="plan-price"><strong>{plan.price}</strong>{plan.id !== "group" && <span> / month</span>}</p>
+              <p className="plan-description">{plan.description}</p>
+              <p className="plan-limit">{plan.guests}</p>
+              <Link className={isPro ? "btn" : "btn btn-o"} href={href}>{plan.cta}</Link>
+              <div className="plan-features">
+                <h4>{plan.includes ?? "Included features"}</h4>
+                <FeatureList items={plan.features} />
+              </div>
+            </article>
+          );
+        })}
+      </div>
+      <p className="plan-note">Prices in USD. Monthly plans can be cancelled anytime.</p>
     </section>
   );
 }
@@ -495,35 +532,40 @@ export function FinalCta() {
   );
 }
 
-function FeatureList({ items, pop }: { items: string[]; pop: boolean }) {
-  const [open, setOpen] = useState<number | null>(null);
-  const touch = useRef(false);
-  const hi = pop ? "#fff" : "var(--mint)";
+function FeatureList({ items }: { items: string[][] }) {
+  const id = useId();
+  const [active, setActive] = useState<number | null>(null);
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4 }} onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(null)}>
-      {items.map((f, i) => {
-        const [n, d] = f.split("|");
-        const on = open === i;
+    <ul className="plan-feature-list">
+      {items.map(([title, description], index) => {
+        const isActive = active === index;
+        const descriptionId = `${id}-${index}`;
         return (
-          <button key={n} type="button" aria-expanded={on}
-            onPointerEnter={(e) => { if (e.pointerType === "mouse") setOpen(i); }}
-            onPointerDown={(e) => { touch.current = e.pointerType !== "mouse"; }}
-            onClick={() => setOpen(touch.current ? (on ? null : i) : i)}
-            style={{ all: "unset", cursor: "pointer", display: "block", borderRadius: 12, padding: "9px 10px", margin: "0 -10px", background: on ? hi : "transparent", transition: "background .25s ease" }}>
-            <span style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, fontWeight: 500 }}>
-              <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: "50%", flex: "none", display: "grid", placeItems: "center", fontSize: 11,
-                background: on ? "var(--ink)" : "transparent", color: on ? "#fff" : "var(--ink)", border: "1.5px solid var(--ink)", transition: "all .25s ease", transform: on ? "scale(1.08)" : "scale(1)" }}>✓</span>
-              <span style={{ flex: 1 }}>{n}</span>
-              <span aria-hidden="true" style={{ fontSize: 16, lineHeight: 1, opacity: on ? 1 : 0.35, transition: "transform .3s ease, opacity .25s", transform: on ? "rotate(45deg)" : "none" }}>+</span>
-            </span>
-            <span style={{ display: "grid", gridTemplateRows: on ? "1fr" : "0fr", transition: "grid-template-rows .3s ease" }}>
-              <span style={{ overflow: "hidden" }}>
-                <span className="muted" style={{ display: "block", fontSize: 13, lineHeight: 1.45, padding: "6px 0 2px 30px", opacity: on ? 1 : 0, transform: on ? "translateY(0)" : "translateY(-4px)", transition: "opacity .3s ease .05s, transform .3s ease .05s" }}>{d}</span>
-              </span>
-            </span>
-          </button>
+          <li key={title} onPointerLeave={(event) => {
+            if (event.pointerType === "mouse") setActive((current) => current === index ? null : current);
+          }}>
+            <button
+              type="button"
+              aria-expanded={isActive}
+              aria-controls={descriptionId}
+              aria-describedby={isActive ? descriptionId : undefined}
+              onPointerEnter={(event) => { if (event.pointerType === "mouse") setActive(index); }}
+              onClick={(event) => {
+                const pointerType = "pointerType" in event.nativeEvent ? event.nativeEvent.pointerType : "";
+                setActive((current) => pointerType === "mouse" || current !== index ? index : null);
+              }}
+              onBlur={() => setActive((current) => current === index ? null : current)}
+              onKeyDown={(event) => { if (event.key === "Escape") setActive(null); }}
+            >
+              <span className="plan-check" aria-hidden="true">✓</span>
+              <span>{title}</span>
+              <span className="plan-info" aria-hidden="true">i</span>
+            </button>
+            <span id={descriptionId} className="plan-feature-detail" hidden={!isActive}>{description}</span>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }
