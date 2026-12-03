@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Logo } from "@/components/Logo";
+import { AuthHeader } from "@/components/auth/AuthHeader";
 import { WillowArt } from "@/components/WillowArt";
 import { Divider, GoogleButton, PasswordField } from "@/components/auth/PasswordField";
 import { VerifyEmail } from "@/components/auth/VerifyEmail";
@@ -17,8 +17,6 @@ const types = ["Boutique hotel", "Luxury inn", "Bed and breakfast", "Resort", "S
 const slugOf = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-").slice(0, 40);
 
 export default function SignupPage() {
-  const [fromStays, setFromStays] = useState(false);
-  useEffect(() => { try { setFromStays(new URLSearchParams(location.search).get("from") === "stays" || !!JSON.parse(localStorage.getItem("bhcmo-offer") || "null")); } catch {} }, []);
   const router = useRouter();
   const { user, loading, demo, signUp, signInWithGoogle, getToken, needsVerification } = useAuth();
   const { profile, ready, save } = useProfile(user?.uid);
@@ -92,46 +90,42 @@ export default function SignupPage() {
   const shownSite = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(rawSite) ? rawSite : "";
 
   return (
-    <div className="su">
-      <section className="su-main">
-        <div className="su-top">
-          <Logo />
-          <span className="muted" style={{ fontSize: 14 }}>Have an account? <Link href={loginHref} style={{ fontWeight: 500, color: "var(--ink)" }}>Log in</Link></span>
-        </div>
+    <div className="auth-shell">
+      <AuthHeader prompt="Have an account?" href={loginHref} action="Log in" />
+      <main className="su">
         <div className="su-form">
           <ol className="su-prog" aria-label={`Step ${step} of 3`}>
             {["Account", "Confirm", "Your hotel"].map((t, i) => (
-              <li key={t} className={step === i + 1 ? "now" : step > i + 1 ? "done" : ""}><span>{step > i + 1 ? "✓" : i + 1}</span>{t}</li>
+              <li key={t} aria-current={step === i + 1 ? "step" : undefined} className={step === i + 1 ? "now" : step > i + 1 ? "done" : ""}><span>{step > i + 1 ? "✓" : i + 1}</span>{t}</li>
             ))}
           </ol>
           {nextPage === "/hotel-page" && !plan && <p className="su-note">After you sign up, you&apos;ll go straight to your free hotel page.</p>}
           {audit && !plan && <p className="su-note">After you sign up, connect your inbox to see the booking enquiries waiting in it.</p>}
-          {plan && <p className="su-note lav">After you sign up, you&apos;ll go straight to checkout for the <b>{plan === "pro" ? "Pro" : "Essential"}</b> plan.</p>}
+          {plan && <p className="su-note lav">Next after setup: <b>{plan === "pro" ? "Pro" : "Essential"}</b> plan checkout.</p>}
           {picked && <p className="su-note">Your first email will use the <b>{picked}</b> design.</p>}
           {demo && <p className="notice">Demo mode: any email and password will sign you in on this device only.</p>}
 
-          {loading ? <span className="skel" style={{ height: 360 }} /> : step === 2 ? (
-            <div key="s2" className="fade-up su-verify"><VerifyEmail compact /></div>
+          {step === 2 ? (
+            <div key="s2" className="su-verify"><VerifyEmail compact /></div>
           ) : step === 1 ? (
-            <form key="s1" className="fade-up su-stack" onSubmit={create} noValidate={false}>
+            <form key="s1" className="su-stack" onSubmit={create} noValidate={false}>
               <div className="su-head">
-                <span className="su-badge">{fromStays ? "Free 30-day pilot · every feature" : "Free 30-day pilot"}</span>
                 <h1>Start your free pilot</h1>
-                <p>Every feature for 30 days on your real enquiries. No credit card.</p>
+                <p>Try all features for 30 days. No credit card required.</p>
               </div>
-              <GoogleButton onClick={google} busy={busy} />
-              <Divider text="or use your work email" />
               <label className="field" htmlFor="su-email">Work email
-                <input id="su-email" className="input" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required placeholder="maya@yourhotel.com" value={email} onChange={(e) => { setEmail(e.target.value); setExists(false); }} />
+                <input id="su-email" className="input" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required placeholder="you@yourhotel.com" value={email} onChange={(e) => { setEmail(e.target.value); setExists(false); }} />
               </label>
               {typo && <button type="button" className="su-typo" onClick={() => setEmail(typo)}>Did you mean <b>{typo}</b>?</button>}
               <PasswordField value={pw} onChange={setPw} meter autoComplete="new-password" placeholder="At least 8 characters" />
               {err && <p className="error" role="alert">{err}{exists && <> <Link href={loginHref} style={{ fontWeight: 600 }}>Log in →</Link></>}</p>}
-              <button type="submit" className="btn" disabled={busy} style={{ minHeight: 52 }}>{busy ? "Creating your account…" : "Create my account"}</button>
+              <button type="submit" className="btn" disabled={busy || loading}>{busy ? "Creating your account…" : "Create account"}</button>
+              <Divider />
+              <GoogleButton onClick={google} busy={busy || loading} label="Sign up with Google" />
               <span className="su-legal">By continuing you agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.</span>
             </form>
           ) : (
-            <form key="s3" className="fade-up su-stack" onSubmit={finish} noValidate>
+            <form key="s3" className="su-stack" onSubmit={finish} noValidate>
               <div className="su-head">
                 <span className="su-badge lav">Email confirmed ✓ · last step</span>
                 <h1>Tell us about your hotel</h1>
@@ -148,38 +142,27 @@ export default function SignupPage() {
                   <div className="chips" role="group" aria-label="Type of property">{types.map((t) => <button key={t} type="button" className="chip-btn" aria-pressed={t === hotel.type} onClick={() => setHotel({ ...hotel, type: t })}>{t}</button>)}</div>
                 </div>
               </>}
-              <button type="submit" className="btn" style={{ minHeight: 52 }}>Set up my studio →</button>
+              <button type="submit" className="btn">Set up my studio</button>
               <span className="su-legal">Signed in as {user?.email}. You can change any of this later.</span>
             </form>
           )}
         </div>
-      </section>
-
-      <aside className="su-aside hide-sm" aria-label="What you get">
-        <div className="su-panel">
-          <span className="su-glow" aria-hidden />
-          <span className="su-kick">Your free pilot</span>
-          <h2>Your direct-booking studio, ready in five minutes</h2>
-          <ol className="su-steps">
-            {[["Create your account", "30 seconds"], ["Confirm your email", "A 6-digit code keeps your trial and your guests' data yours"], ["Add your hotel", "We build your page and emails from your website"]].map(([t, d], i) => (
-              <li key={t} className={i < step - 1 ? "done" : i === step - 1 ? "now" : ""}>
-                <span className="su-dot">{i < step - 1 ? "✓" : i + 1}</span>
-                <span><b>{t}</b><em>{d}</em></span>
-              </li>
-            ))}
-          </ol>
-          <div className="su-preview" aria-hidden>
-            <div className="su-bar"><i /><i /><i /><span>boutiquehotelscmo.com/stays/hotel/{slugOf(shownName) || "your-hotel"}</span></div>
-            <div className="su-art"><WillowArt color="#2a4e1c" height={150} /><span className="su-tag">Your free hotel page</span></div>
-            <div className="su-card">
-              <span><b>{shownName}</b><em>{[hotel.town.trim(), shownSite].filter(Boolean).join(" · ") || "Your town · yourhotel.com"}</em></span>
-              <span className="su-book">Book now →</span>
+        <aside className="su-aside" aria-labelledby="su-aside-title">
+          <div className="su-panel">
+            <span className="su-kick">Included in your pilot</span>
+            <h2 id="su-aside-title">A booking page for your hotel</h2>
+            <p>Send us your hotel’s name and website during setup. We’ll use them to build your page.</p>
+            <div className="su-preview" aria-hidden>
+              <div className="su-bar"><i /><i /><i /><span>boutiquehotelscmo.com/stays/hotel/{slugOf(shownName) || "your-hotel"}</span></div>
+              <div className="su-art"><WillowArt color="#2a4e1c" height={110} /><span className="su-tag">Example hotel page</span></div>
+              <div className="su-card">
+                <span><b>{shownName}</b><em>{[hotel.town.trim(), shownSite].filter(Boolean).join(" · ") || "Your town · yourhotel.com"}</em></span>
+                <span className="su-book">Book now →</span>
+              </div>
             </div>
-            <span className="su-toast"><i />New enquiry · 2 rooms, Dec 19–21 · <b>$1,374</b></span>
           </div>
-          <ul className="su-trust">{["30 days free", "No credit card", "Cancel anytime"].map((t) => <li key={t}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden><path d="M20 6 9 17l-5-5" /></svg>{t}</li>)}</ul>
-        </div>
-      </aside>
+        </aside>
+      </main>
     </div>
   );
 }
