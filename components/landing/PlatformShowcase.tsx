@@ -22,7 +22,7 @@ export function PlatformShowcase() {
   const step = useRef(480);
   // Native page scrolling drives the sequence; no wheel cancellation or scroll lock.
   useEffect(() => {
-    const query = window.matchMedia("(min-width: 801px) and (min-height: 720px)");
+    const query = window.matchMedia("(min-height: 480px)");
     const update = () => setScrollEnabled(query.matches && !reduced);
     update();
     query.addEventListener("change", update);
