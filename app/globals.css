@@ -3137,6 +3137,9 @@ div.sb-mebtn:hover { background: #e9e6de; }
 @media (max-width: 700px) { .hero-lead-line { display: inline; } .hero-lead-line + .hero-lead-line::before { content: " "; } }
 .hero-2l { max-width: 1120px; font-size: clamp(40px, 5vw, 76px); line-height: .98; letter-spacing: -.045em; font-weight: 650; }
 .hero-2l span { display: block; }
+.hero-heading-frame { width:100%; display:flex; justify-content:center; overflow:clip; overflow-clip-margin: 24px; }
+.hero-scroll-heading { transform-origin:center center; }
+@media(prefers-reduced-motion:reduce) { .hero-scroll-heading { transform:none !important; opacity:1 !important; } }
 @media (min-width: 900px) { .hero-2l span { white-space: normal; text-wrap: balance; } }
 .hero-2l i { font-style: normal; white-space: normal; }
 @media (max-width: 899px) { h1.h1.hero-2l { font-size: clamp(30px, 9.4vw, 42px) !important; line-height: 1.02; } .hero-2l span { white-space: nowrap; } }
