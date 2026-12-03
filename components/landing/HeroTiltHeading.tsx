@@ -123,15 +123,14 @@ export function HeroTiltHeading() {
 type MetricProps = { side: "left" | "right"; tone: "mint" | "stone"; badge: string; title: string; countRef: React.RefObject<HTMLSpanElement | null>; detailRef?: React.RefObject<HTMLSpanElement | null> };
 const MetricCard = ({ side, tone, badge, title, countRef, detailRef }: MetricProps, ref: React.ForwardedRef<HTMLDivElement>) => (
   <div ref={ref} className={`hero-metric-card hero-metric-${side} hero-metric-${tone}`}>
-    <div className="hero-metric-top"><span className="hero-metric-kicker">{side === "left" ? "This month" : "Saved this month"}</span><span className="hero-metric-badge">{badge}</span></div>
+    <div className="hero-metric-top"><span className="hero-metric-kicker">{side === "left" ? "This month" : "Saved this month"}</span><span ref={side === "left" ? countRef : undefined} className="hero-metric-badge">{badge}</span></div>
     <svg className="hero-spark" viewBox="0 0 180 72" preserveAspectRatio="none" aria-hidden="true">
       <defs><linearGradient id={`spark-${side}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#a9eba9" stopOpacity=".55" /><stop offset="1" stopColor="#a9eba9" stopOpacity="0" /></linearGradient></defs>
       <path className="hero-spark-fill" d={side === "left" ? "M0 64 C28 58 38 52 57 55 S90 38 112 43 S151 16 180 10 V72 H0Z" : "M0 12 C30 18 47 20 66 28 S104 30 126 44 S158 54 180 64 V72 H0Z"} fill={side === "left" ? "url(#spark-left)" : "none"} />
       <path className="hero-spark-line" d={side === "left" ? "M0 64 C28 58 38 52 57 55 S90 38 112 43 S151 16 180 10" : "M0 12 C30 18 47 20 66 28 S104 30 126 44 S158 54 180 64"} />
       <circle className="hero-spark-dot" cx={side === "left" ? "180" : "180"} cy={side === "left" ? "10" : "64"} r="4" />
     </svg>
-    <div className="hero-metric-bottom"><strong ref={countRef}>{side === "left" ? "+0%" : "Saved $0/mo"}</strong>{detailRef && <span ref={detailRef}>0% direct</span>}</div>
-    <span className="hero-metric-title">{title}</span>
+    <div className="hero-metric-bottom"><span className="hero-metric-title">{title}</span><span ref={side === "left" ? detailRef : countRef} className="hero-metric-detail">{side === "left" ? "0% direct" : "Saved $0/mo"}</span></div>
   </div>
 );
 
