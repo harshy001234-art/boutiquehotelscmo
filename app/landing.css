@@ -88,7 +88,23 @@
 
 @media (min-width: 1051px) {
   .landing-hero {
-    background-size: min(100%, 1720px) min(54vw, 82%), auto;
+    background: radial-gradient(ellipse at 50% 48%, #fcfbf8, #f4f3ee);
+  }
+  .landing-hero::before,
+  .landing-hero::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    bottom: 0;
+    width: min(42%, 720px);
+    aspect-ratio: 8 / 9;
+    background: url("/landing-hotel-corners.webp") left bottom / 200% auto no-repeat;
+    pointer-events: none;
+  }
+  .landing-hero::before { left: 0; }
+  .landing-hero::after {
+    right: 0;
+    background-position: right bottom;
   }
   .metric-bookings { top: clamp(96px, 22%, 174px); }
   .metric-ota { top: clamp(78px, 18%, 145px); }
@@ -98,7 +114,7 @@
   padding-bottom: var(--landing-gap) !important;
   scroll-margin-top: 88px;
 }
-.landing-shell .occ-strip { border-bottom: 1px solid var(--landing-stroke); padding-block: 28px; margin-bottom: clamp(34px, 4vw, 52px); }
+.landing-shell .occ-strip { border: 0; padding-block: clamp(44px, 5vw, 64px) 28px; margin-bottom: clamp(34px, 4vw, 52px); }
 .landing-shell .occ-rail { gap: clamp(16px, 2.2vw, 32px); }
 .landing-shell .occ-viewport {
   overflow: hidden;
@@ -161,10 +177,16 @@
   .landing-headline span:nth-child(2) { animation-delay: 55ms; }
   .landing-headline span:nth-child(3) { animation-delay: 110ms; }
   .metric-ota { animation-delay: 120ms; }
-  .metric-trend { stroke-dasharray: 1; animation: landing-trend .7s .15s ease-out both; }
+  .landing-metric { --trend-delay: .25s; }
+  .metric-ota { --trend-delay: .4s; }
+  .metric-trend { stroke-dasharray: 1; animation: landing-trend 1s var(--trend-delay) ease-out both; }
+  .metric-fill { animation: metric-fade .8s calc(var(--trend-delay) + .3s) ease-out both; }
+  .metric-endpoint { animation: metric-fade .28s calc(var(--trend-delay) + .9s) ease-out both; }
+  .metric-delta { animation: landing-arrive .32s calc(var(--trend-delay) + .72s) ease-out both; }
 }
 @keyframes landing-arrive { from { opacity: 0; transform: translateY(9px); } }
 @keyframes landing-trend { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes metric-fade { from { opacity: 0; } to { opacity: 1; } }
 
 @media (max-width: 1050px) {
   .landing-metrics { display: none; }

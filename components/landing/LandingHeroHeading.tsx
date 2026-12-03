@@ -29,9 +29,9 @@ function MetricCard({ rising }: { rising: boolean }) {
             <stop offset="1" stopColor="currentColor" stopOpacity="0" />
           </linearGradient>
         </defs>
-        <path d={`${line} V84 H2 Z`} fill={`url(#${gradient})`} />
+        <path className="metric-fill" d={`${line} V84 H2 Z`} fill={`url(#${gradient})`} />
         <path className="metric-trend" d={line} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" pathLength="1" />
-        <circle cx="128" cy={rising ? 5 : 66} r="4" fill="currentColor" />
+        <circle className="metric-endpoint" cx="128" cy={rising ? 5 : 66} r="4" fill="currentColor" />
       </svg>
       <strong>{rising ? "Direct Bookings ↑" : "OTA Fees ↓"}</strong>
       <span>{rising ? "84% direct" : "Saved $4,820/mo"}</span>
