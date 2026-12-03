@@ -32,8 +32,14 @@ const TABS = [
 type Tab = (typeof TABS)[number]["id"];
 
 function MotionCard({ children, index, reduced }: { children: React.ReactNode; index: number; reduced: boolean }) {
-  void index; void reduced;
-  return <div className="platform-motion-card">{children}</div>;
+  const ref = useRef<HTMLDivElement>(null);
+  const visible = useInView(ref, "-12% 0px -12% 0px");
+  const shown = reduced || visible;
+  return (
+    <div ref={ref} className={`platform-motion-card${shown ? " is-visible" : ""}`} style={{ "--platform-delay": `${Math.min(index, 6) * 70}ms` } as React.CSSProperties}>
+      {children}
+    </div>
+  );
 }
 
 export function Platform() {
