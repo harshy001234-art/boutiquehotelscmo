@@ -1,0 +1,147 @@
+.landing-shell {
+  --landing-paper: #f7f6f1;
+  --landing-stroke: #dce2d8;
+  --landing-radius: 24px;
+  --landing-gap: clamp(64px, 8vw, 112px);
+  background: var(--landing-paper);
+}
+
+.landing-shell .site-header {
+  background: var(--landing-paper);
+  box-shadow: 0 1px 0 #0d2d2316;
+}
+.landing-shell .site-header.is-scrolled { backdrop-filter: none; }
+.landing-shell .site-header > .container { max-width: 1064px; min-height: 60px !important; }
+
+.landing-hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 26px;
+  min-height: 696px;
+  padding: clamp(76px, 8vw, 108px) 24px 104px;
+  background:
+    url("/landing-hotel-corners.webp") center bottom / min(100%, 1720px) auto no-repeat,
+    radial-gradient(ellipse at 50% 48%, #fcfbf8, #f4f3ee);
+}
+
+.landing-headline {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(40px, 5vw, 76px);
+  line-height: .98;
+  letter-spacing: -.055em;
+  font-weight: 650;
+}
+
+.landing-headline span { display: block; }
+.landing-hero .hero-lead { font-size: clamp(16px, 1.35vw, 19px); margin: 0; }
+.landing-hero .btn { min-height: 44px; padding: 0 19px; border-radius: 12px; font-size: 14px; }
+.landing-hero .hero-badge { font-size: 12px; min-height: 29px; }
+
+.landing-metrics { position: absolute; inset: 0; pointer-events: none; }
+.landing-metric {
+  position: absolute;
+  display: grid;
+  width: 164px;
+  min-height: 166px;
+  align-content: center;
+  gap: 3px;
+  padding: 16px;
+  border: 1px solid var(--landing-stroke);
+  border-radius: 15px;
+  text-align: left;
+  box-shadow: 0 15px 26px -16px #23392c55;
+}
+.metric-bookings { top: 26%; left: max(6.2%, calc(50% - 665px)); color: #68aa8a; background: #e9f4ed; }
+.metric-ota { top: 21%; right: max(6.2%, calc(50% - 665px)); color: #a2a494; background: #efeee8; }
+.landing-metric svg { width: 100%; margin: 7px 0 4px; }
+.landing-metric strong { color: var(--ink); font-size: 14px; font-weight: 600; }
+.landing-metric > span:last-child { color: var(--slate); font-size: 12px; }
+.metric-delta {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  color: var(--ink);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-size: 11px;
+}
+
+.landing-shell main > section:not(.landing-hero, .occ-strip) {
+  padding-bottom: var(--landing-gap) !important;
+  scroll-margin-top: 88px;
+}
+.landing-shell .occ-strip { border-block: 1px solid var(--landing-stroke); padding-block: 24px; margin-bottom: 48px; }
+.landing-shell .occ-viewport { overflow-x: auto; mask-image: none; }
+.landing-shell .occ-marquee { animation: none; transform: none; }
+.landing-shell .occ-marquee [aria-hidden="true"] { display: none; }
+.landing-shell main > [aria-label="Product"] > div { border-radius: var(--landing-radius); }
+.landing-shell .showcase-workspace { display: block; border-radius: var(--landing-radius); }
+.showcase-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--landing-stroke);
+  background: #eff2eb;
+}
+.showcase-tabs button {
+  flex: 0 0 auto;
+  border: 1px solid transparent;
+  border-radius: 99px;
+  padding: 8px 13px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color .18s, color .18s;
+}
+.showcase-tabs button:hover { background: #e1eadf; }
+.showcase-tabs button[aria-selected="true"] { background: var(--ink); color: white; }
+.showcase-tabs button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.landing-shell .showcase-demo { min-height: clamp(350px, 34vw, 465px); }
+.landing-shell .showcase-preview { background: radial-gradient(ellipse at 50% 90%, #e8f0e8, #fcfcfa 75%); }
+.landing-shell .ia-band, .landing-shell .lr-band,
+.landing-shell #how .hw-panel, .landing-shell #calc .card-pad {
+  border-radius: var(--landing-radius);
+  box-shadow: 0 20px 38px -34px #16382b80;
+}
+.landing-shell #designs { background: #efeee7; padding-block-start: 48px; margin-block-end: var(--landing-gap); }
+.landing-shell main > [aria-label="Works with your tools"] { border-top: 1px solid var(--landing-stroke); padding-top: 40px; }
+.landing-shell main > [aria-label="Works with your tools"] > div {
+  border-radius: var(--landing-radius) !important;
+  background: linear-gradient(125deg, #083432, #164944) !important;
+}
+.landing-shell #pricing article { border-radius: var(--landing-radius); }
+.landing-shell #faq details { padding-inline: 16px; border-radius: 12px; }
+.landing-shell #faq details[open] { background: #eeefe8; }
+.landing-shell main > section:last-of-type > div { border-radius: var(--landing-radius); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-headline span, .landing-metric, .showcase-content {
+    animation: landing-arrive .42s cubic-bezier(.2,.75,.3,1) both;
+  }
+  .landing-headline span:nth-child(2) { animation-delay: 55ms; }
+  .landing-headline span:nth-child(3) { animation-delay: 110ms; }
+  .metric-ota { animation-delay: 120ms; }
+  .metric-trend { stroke-dasharray: 1; animation: landing-trend .7s .15s ease-out both; }
+}
+@keyframes landing-arrive { from { opacity: 0; transform: translateY(9px); } }
+@keyframes landing-trend { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+@media (max-width: 1050px) {
+  .landing-metrics { display: none; }
+  .landing-hero { min-height: auto; background-size: 115% auto, auto; }
+}
+@media (max-width: 700px) {
+  .landing-hero { gap: 21px; padding: 58px 18px 105px; }
+  .landing-headline { font-size: clamp(27px, 7.9vw, 46px); line-height: 1.04; }
+  .landing-shell .showcase-demo { min-height: 0; }
+}

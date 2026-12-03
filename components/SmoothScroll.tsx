@@ -11,7 +11,7 @@ export function SmoothScroll() {
   // Inside the studio, forms, lists and dropdowns feel best with the browser's own scrolling.
   const inApp = APP.some((p) => path === p || path?.startsWith(p + "/"));
   useEffect(() => {
-    if (inApp || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (path === "/" || inApp || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let disposed = false;
     let scrollLocked = false;
     let instance: import("lenis").default | undefined;
@@ -47,7 +47,7 @@ export function SmoothScroll() {
       window.removeEventListener("platform-scroll-jump", jump);
       instance?.destroy();
     };
-  }, [inApp]);
+  }, [inApp, path]);
   // Next owns navigation scroll and history restoration; do not reset restored positions.
   useEffect(() => {
     const update = () => document.body.toggleAttribute("data-motion-hidden", document.hidden);
