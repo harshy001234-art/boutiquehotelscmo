@@ -22,6 +22,7 @@ export default function Home() {
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(homeJsonLd())} />
       <SiteHeader />
       <main>
+        <div className="landing-hero-track">
         <section className="landing-hero">
           <span className="badge fade-up hero-badge" style={{ alignSelf: "center", paddingRight: 12 }}>For boutique hotels, inns and B&amp;Bs</span>
           <LandingHeroHeading />
@@ -32,6 +33,7 @@ export default function Home() {
           </div>
           <span className="muted fade-up" style={{ fontSize: 14, marginTop: -12, animationDelay: ".3s" }}>No Credit Card Required</span>
         </section>
+        </div>
         <Occasions />
         <HeroFrame />
         <PlatformShowcase />

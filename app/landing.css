@@ -8,10 +8,24 @@
 
 .landing-shell .site-header {
   background: var(--landing-paper);
-  box-shadow: 0 1px 0 #0d2d2316;
+  box-shadow: 0 1px 0 transparent;
 }
-.landing-shell .site-header.is-scrolled { backdrop-filter: none; }
+.landing-shell .site-header.is-scrolled {
+  background: rgb(247 246 241 / 85%);
+  box-shadow: 0 1px 0 #0d2d231f;
+  backdrop-filter: blur(8px);
+}
 .landing-shell .site-header > .container { max-width: 1064px; min-height: 60px !important; }
+
+@media (min-width: 1051px) and (min-height: 650px) and (prefers-reduced-motion: no-preference) {
+  .landing-hero-track::after { content: ""; display: block; height: 100px; }
+  .landing-hero-track > .landing-hero {
+    position: sticky;
+    top: 60px;
+    min-height: calc(100svh - 60px);
+    padding-block: clamp(48px, calc(50svh - 276px), 108px) clamp(36px, calc(50svh - 280px), 104px);
+  }
+}
 
 .landing-hero {
   position: relative;
@@ -79,9 +93,18 @@
   scroll-margin-top: 88px;
 }
 .landing-shell .occ-strip { border-block: 1px solid var(--landing-stroke); padding-block: 24px; margin-bottom: 48px; }
-.landing-shell .occ-viewport { overflow-x: auto; mask-image: none; }
-.landing-shell .occ-marquee { animation: none; transform: none; }
-.landing-shell .occ-marquee [aria-hidden="true"] { display: none; }
+.landing-shell .occ-viewport {
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, black 24px, black calc(100% - 32px), transparent);
+}
+.landing-shell .occ-marquee { animation: landing-events 68s linear infinite; }
+.landing-shell .occ-strip:hover .occ-marquee { animation-play-state: paused; }
+@keyframes landing-events { to { transform: translateX(calc(-50% - 14px)); } }
+@media (prefers-reduced-motion: reduce) {
+  .landing-shell .occ-viewport { overflow-x: auto; mask-image: none; }
+  .landing-shell .occ-marquee { animation: none; }
+  .landing-shell .occ-marquee [aria-hidden="true"] { display: none; }
+}
 .landing-shell main > [aria-label="Product"] > div { border-radius: var(--landing-radius); }
 .landing-shell .showcase-workspace { display: block; border-radius: var(--landing-radius); }
 .showcase-tabs {
