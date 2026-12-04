@@ -59,7 +59,8 @@ export default async function StaysHome({ searchParams }: { searchParams: Promis
     })),
   ];
   const kinds = COLLECTIONS.filter((x) => listings.some((l) => l.collections.includes(x.id)));
-  const featured = listings.find((hotel) => hotel.bookingUrl && hotel.photos.length)
+  const featured = listings.find((hotel) => hotel.slug === "the-dewberry-charleston-charleston" && hotel.photos.length)
+    ?? listings.find((hotel) => hotel.bookingUrl && hotel.photos.length)
     ?? listings.find((hotel) => hotel.photos.length);
   const cover = featured?.photos[0];
   const filtering = !!(c || q);
