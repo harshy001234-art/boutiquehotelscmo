@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AuthHeader } from "@/components/auth/AuthHeader";
 import { WillowArt } from "@/components/WillowArt";
 import { Divider, GoogleButton, PasswordField } from "@/components/auth/PasswordField";
@@ -15,6 +15,17 @@ import { templateById } from "@/lib/templates";
 
 const types = ["Boutique hotel", "Luxury inn", "Bed and breakfast", "Resort", "Spa resort", "Mountain lodge"];
 const slugOf = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-").slice(0, 40);
+
+const stepNames = ["Account", "Verify email", "Hotel details"];
+const iconPaths = { check: "m5 12 4 4L19 6", chevron: "m6 9 6 6 6-6", arrow: "M4 12h15m-6-6 6 6-6 6" };
+
+function SignupIcon({ name, size = 16 }: { name: keyof typeof iconPaths; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={iconPaths[name]} />
+    </svg>
+  );
+}
 
 export default function SignupPage() {
   const router = useRouter();
@@ -48,10 +59,16 @@ export default function SignupPage() {
   // that hands over to the setup screen instead.
   const finishing = useRef(false);
   useEffect(() => { if (user && ready && profile && !finishing.current) router.replace(after); }, [user, ready, profile, router, after]);
-  const [hErr, setHErr] = useState<{ name?: string; place?: string }>({});
+  const [hErr, setHErr] = useState<{ name?: string; place?: string; rooms?: string }>({});
+  const setupTitle = useRef<HTMLHeadingElement>(null);
 
   // 1 account · 2 confirm email (6-digit code; Google accounts are already confirmed) · 3 hotel
   const step = !user ? 1 : needsVerification ? 2 : 3;
+  useLayoutEffect(() => {
+    if (step !== 3) return;
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    setupTitle.current?.focus({ preventScroll: true });
+  }, [step]);
   const typo = useMemo(() => emailTypo(email), [email]);
   const loginHref = `/login?${new URLSearchParams({ ...(email ? { email: email.trim() } : {}), ...(plan ? { next: `/billing?start=${plan}` } : nextPage ? { next: nextPage } : {}) })}`;
 
@@ -73,9 +90,22 @@ export default function SignupPage() {
     e.preventDefault();
     const site = hotel.website.trim();
     const okSite = /^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(site);
-    const errs = { name: hotel.name.trim() ? undefined : "Enter your hotel's name.", place: !site ? "Enter your hotel's website." : okSite ? undefined : "Enter a website like yourhotel.com" };
+    const roomCount = Number(hotel.rooms);
+    const errs = {
+      name: hotel.name.trim() ? undefined : "Enter your hotel’s name.",
+      place: !site ? "Enter your hotel’s website." : okSite ? undefined : "Use a website address like yourhotel.com.",
+      rooms: hotel.rooms && (!Number.isSafeInteger(roomCount) || roomCount < 1) ? "Enter a whole number of rooms." : undefined,
+    };
     setHErr(errs);
-    if (errs.name || errs.place) { document.getElementById(errs.name ? "su-hotel" : "su-site")?.focus(); return; }
+    if (errs.name || errs.place) {
+      document.getElementById(errs.name ? "su-hotel" : "su-site")?.focus();
+      return;
+    }
+    if (errs.rooms) {
+      setMore(true);
+      requestAnimationFrame(() => document.getElementById("su-rooms")?.focus());
+      return;
+    }
     finishing.current = true;
     save({ ...defaultProfile, name: hotel.name || defaultProfile.name, town: hotel.town || (site ? "" : defaultProfile.town), rooms: hotel.rooms || defaultProfile.rooms, type: hotel.type, address: hotel.town ? `Your street address, ${hotel.town}` : site ? "" : defaultProfile.address, signer: user?.name?.split(" ")[0] || "The team", ...(site ? { website: /^https?:\/\//i.test(site) ? site : `https://${site}` } : {}) });
     // Build the hotel's free /stays page from its own website, in the background.
@@ -91,13 +121,20 @@ export default function SignupPage() {
 
   return (
     <div className="auth-shell">
-      <AuthHeader prompt="Have an account?" href={loginHref} action="Log in" />
-      <main className="su">
+      <AuthHeader prompt="Have an account?" href={loginHref} action="Log in" hideAction={!!user} />
+      <main className={step === 3 ? "su su-setup" : "su"}>
         <div className="su-form">
           <ol className="su-prog" aria-label={`Step ${step} of 3`}>
-            {["Account", "Confirm", "Your hotel"].map((t, i) => (
-              <li key={t} aria-current={step === i + 1 ? "step" : undefined} className={step === i + 1 ? "now" : step > i + 1 ? "done" : ""}><span>{step > i + 1 ? "✓" : i + 1}</span>{t}</li>
-            ))}
+            {stepNames.map((name, index) => {
+              const active = step === index + 1;
+              const done = step > index + 1;
+              return (
+                <li key={name} aria-current={active ? "step" : undefined} className={active ? "now" : done ? "done" : undefined}>
+                  <span className="su-step-mark" aria-hidden="true">{done ? <SignupIcon name="check" size={13} /> : index + 1}</span>
+                  {name}{done && <span className="sr-only"> completed</span>}
+                </li>
+              );
+            })}
           </ol>
           {nextPage === "/hotel-page" && !plan && <p className="su-note">After you sign up, you&apos;ll go straight to your free hotel page.</p>}
           {audit && !plan && <p className="su-note">After you sign up, connect your inbox to see the booking enquiries waiting in it.</p>}
@@ -127,53 +164,58 @@ export default function SignupPage() {
           ) : (
             <form key="s3" className="su-stack" onSubmit={finish} noValidate>
               <div className="su-head">
-                <span className="su-badge lav">Email confirmed ✓ · last step</span>
-                <h1>Tell us about your hotel</h1>
-                <p>Your hotel&apos;s name and website. We fill in the rest.</p>
+                <h1 ref={setupTitle} tabIndex={-1}>Set up your hotel</h1>
+                <p>We’ll use your website to draft your booking page.</p>
               </div>
               <div className="field">
                 <label htmlFor="su-hotel">Hotel name</label>
-                <input id="su-hotel" className="input" autoFocus autoComplete="organization" placeholder="The Willow House" aria-required="true" aria-invalid={!!hErr.name} aria-describedby={hErr.name ? "su-hotel-error" : undefined} value={hotel.name} onChange={(e) => { setHotel({ ...hotel, name: e.target.value }); setHErr((x) => ({ ...x, name: undefined })); }} />
+                <input id="su-hotel" className="input" autoComplete="organization" placeholder="The Willow House" aria-required="true" aria-invalid={!!hErr.name} aria-describedby={hErr.name ? "su-hotel-error" : undefined} value={hotel.name} onChange={(e) => { setHotel({ ...hotel, name: e.target.value }); setHErr((x) => ({ ...x, name: undefined })); }} />
                 {hErr.name && <span id="su-hotel-error" className="su-ferr" role="alert">{hErr.name}</span>}
               </div>
               <div className="field">
                 <label htmlFor="su-site">Hotel website</label>
-                <input id="su-site" className="input" inputMode="url" autoComplete="url" autoCapitalize="none" spellCheck={false} placeholder="willowhouse.com" aria-required="true" aria-invalid={!!hErr.place} aria-describedby="su-site-help" value={hotel.website} onChange={(e) => { setHotel({ ...hotel, website: e.target.value }); setHErr((x) => ({ ...x, place: undefined })); }} />
-                {hErr.place ? <span id="su-site-help" className="su-ferr" role="alert">{hErr.place}</span> : <span id="su-site-help" className="su-field-help">We build your free hotel page and emails from it, with your photos and words.</span>}
-              </div>
-              <div className="field">
-                <label htmlFor="su-town">Town, state or country <span className="su-opt">Optional</span></label>
-                <input id="su-town" className="input" autoComplete="address-level2" placeholder="Healdsburg, CA · Lisbon, Portugal" aria-describedby="su-town-help" value={hotel.town} onChange={(e) => setHotel({ ...hotel, town: e.target.value })} />
-                <span id="su-town-help" className="su-field-help">We read it from your website if you leave it blank.</span>
+                <input id="su-site" className="input" inputMode="url" autoComplete="url" autoCapitalize="none" spellCheck={false} placeholder="willowhouse.com" aria-required="true" aria-invalid={!!hErr.place} aria-describedby={hErr.place ? "su-site-error" : undefined} value={hotel.website} onChange={(e) => { setHotel({ ...hotel, website: e.target.value }); setHErr((x) => ({ ...x, place: undefined })); }} />
+                {hErr.place && <span id="su-site-error" className="su-ferr" role="alert">{hErr.place}</span>}
               </div>
               <div className="su-property">
                 <button type="button" className="su-property-toggle" aria-expanded={more} aria-controls="su-property-fields" onClick={() => setMore((open) => !open)}>
-                  <span>Rooms and property type <span className="su-opt">Optional</span></span>
-                  <span aria-hidden="true">{more ? "−" : "+"}</span>
+                  <span>Property details <span className="su-opt">Optional</span></span>
+                  <SignupIcon name="chevron" />
                 </button>
                 <div id="su-property-fields" className="su-property-fields" hidden={!more}>
-                  <label className="field" htmlFor="su-rooms">Rooms<input id="su-rooms" className="input" type="number" min={1} inputMode="numeric" placeholder="24" value={hotel.rooms} onChange={(e) => setHotel({ ...hotel, rooms: e.target.value })} /></label>
-                  <div className="field"><span>Type of property</span>
-                    <div className="chips" role="group" aria-label="Type of property">{types.map((t) => <button key={t} type="button" className="chip-btn" aria-pressed={t === hotel.type} onClick={() => setHotel({ ...hotel, type: t })}>{t}</button>)}</div>
+                  <label className="field su-location" htmlFor="su-town">Location
+                    <input id="su-town" className="input" autoComplete="address-level2" placeholder="City, state or country" value={hotel.town} onChange={(e) => setHotel({ ...hotel, town: e.target.value })} />
+                  </label>
+                  <div className="field">
+                    <label htmlFor="su-rooms">Rooms</label>
+                    <input id="su-rooms" className="input" type="number" min={1} inputMode="numeric" placeholder="e.g. 24" value={hotel.rooms} aria-invalid={!!hErr.rooms} aria-describedby={hErr.rooms ? "su-rooms-error" : undefined} onChange={(e) => { setHotel({ ...hotel, rooms: e.target.value }); setHErr((prev) => ({ ...prev, rooms: undefined })); }} />
                   </div>
+                  <label className="field" htmlFor="su-type">Property type
+                    <span className="su-select">
+                      <select id="su-type" className="input" value={hotel.type} onChange={(e) => setHotel({ ...hotel, type: e.target.value })}>
+                        {types.map((type) => <option key={type}>{type}</option>)}
+                      </select>
+                      <SignupIcon name="chevron" />
+                    </span>
+                  </label>
+                  {hErr.rooms && <span id="su-rooms-error" className="su-ferr su-location" role="alert">{hErr.rooms}</span>}
                 </div>
               </div>
-              <button type="submit" className="btn">Set up my studio</button>
-              <span className="su-legal">Signed in as {user?.email}. You can change any of this later.</span>
+              <button type="submit" className="btn su-setup-submit">Set up studio <SignupIcon name="arrow" /></button>
             </form>
           )}
         </div>
         <aside className="su-aside" aria-labelledby="su-aside-title">
           <div className="su-panel">
-            <span className="su-kick">Included in your pilot</span>
-            <h2 id="su-aside-title">A booking page for your hotel</h2>
-            <p>Send us your hotel’s name and website during setup. We’ll use them to build your page.</p>
+            <span className="su-kick">Booking page preview</span>
+            <h2 id="su-aside-title">A direct path to your rooms</h2>
+            <p>Guests can see what makes your property special and follow your own booking link.</p>
             <div className="su-preview" aria-hidden>
               <div className="su-bar"><i /><i /><i /><span>boutiquehotelscmo.com/stays/hotel/{slugOf(shownName) || "your-hotel"}</span></div>
-              <div className="su-art"><WillowArt color="#2a4e1c" height={110} /><span className="su-tag">Example hotel page</span></div>
+              <div className="su-art"><WillowArt color="#2a4e1c" height={110} /></div>
               <div className="su-card">
                 <span><b>{shownName}</b><em>{[hotel.town.trim(), shownSite].filter(Boolean).join(" · ") || "Your town · yourhotel.com"}</em></span>
-                <span className="su-book">Book now →</span>
+                <span className="su-book">Book now <SignupIcon name="arrow" size={12} /></span>
               </div>
             </div>
           </div>

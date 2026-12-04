@@ -40,7 +40,7 @@ export function VerifyEmail({ compact, onDone }: { compact?: boolean; onDone?: (
         let recent = false;
         try { recent = Date.now() - Number(sessionStorage.getItem(`bhcmo-otp-${user.uid}`) || 0) < 45_000; } catch {}
         if (!recent) send(true); else setWait(45);
-        setTimeout(() => boxes.current[0]?.focus(), 50);
+        setTimeout(() => boxes.current[0]?.focus({ preventScroll: true }), 50);
       } else {
         setMode("link");
         resendVerification().catch(() => undefined);
@@ -61,7 +61,7 @@ export function VerifyEmail({ compact, onDone }: { compact?: boolean; onDone?: (
   const verify = async (code: string) => {
     setBusy("verify"); setMsg(null);
     const d = await api("verify", { code });
-    if (d.ok) { setMsg({ t: "Email confirmed. You're all set." }); await checkVerified(); onDone?.(); }
+    if (d.ok) { if (!compact) setMsg({ t: "Email confirmed." }); await checkVerified(); onDone?.(); }
     else { setMsg({ t: d.error || "That code didn't work.", bad: true }); setDigits(Array(6).fill("")); boxes.current[0]?.focus(); }
     setBusy("");
   };
