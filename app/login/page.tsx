@@ -93,9 +93,10 @@ function LoginInner() {
                 <p>Access your hotel’s booking studio.</p>
               </div>
               <label className="field" htmlFor="li-email">Email<input ref={emailInput} id="li-email" className="input" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required placeholder="you@yourhotel.com" value={email} onChange={(e) => { setEmail(e.target.value); setFailed(false); }} /></label>
-              <PasswordField value={pw} onChange={(v) => { setPw(v); setFailed(false); }} placeholder="Your password" extra={
+              <div className="li-password">
+                <PasswordField value={pw} onChange={(v) => { setPw(v); setFailed(false); }} placeholder="Your password" />
                 <button type="button" className="auth-link li-forgot" onClick={() => { setErr(""); setView("forgot"); }}>Forgot password?</button>
-              } />
+              </div>
               <label className="li-remember">
                 <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
                 Keep me logged in

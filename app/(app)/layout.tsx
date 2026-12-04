@@ -15,6 +15,7 @@ import { VerifyEmail } from "@/components/auth/VerifyEmail";
 import { useDemand } from "@/lib/useDemand";
 import { useGuests, useLeads } from "@/lib/store";
 import { CommandMenu } from "@/components/CommandMenu";
+import { StudioTour } from "@/components/StudioTour";
 
 const I = {
   home: "M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z",
@@ -72,6 +73,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => { const on = readSetupFocus(path); if (on) markFocusPage(path); else markFocusPage(""); setFocusRoute({ path, active: on }); }, [path]);
   const [menu, setMenu] = useState(false);
   const [cmd, setCmd] = useState(false);
+  const [tourOwner, setTourOwner] = useState("");
+  const dismissedTour = useRef("");
+  const tourOpen = !!user?.uid && tourOwner === user.uid;
   const [mac, setMac] = useState(true);
   // Collapsed rail or full sidebar, remembered per browser.
   const [rail, setRail] = useState(false);
@@ -120,6 +124,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const waitingForSetup = !!profile?.onboarding && !ui.ready;
   const setupPending = !!profile?.onboarding && ui.ready && !ui.flags.welcomeDone;
   const mustResumeSetup = setupPending && base !== "/welcome" && !setupFocus;
+  const tourPending = ui.ready && ui.flags.studioTour === "pending";
+  useEffect(() => {
+    const uid = user?.uid;
+    if (!uid || base !== "/dashboard" || !ready || !profile || needsVerification || setupPending || setupFocus || !tourPending || dismissedTour.current === uid) return;
+    try { if (localStorage.getItem("bhcmo-studio-tour-" + uid)) return; } catch {}
+    setCmd(false);
+    setTourOwner(uid);
+  }, [user?.uid, base, ready, profile, needsVerification, setupPending, setupFocus, tourPending]);
   useEffect(() => {
     if (ready && !needsVerification && mustResumeSetup && focusRoute?.path === path) router.replace("/welcome");
   }, [ready, needsVerification, mustResumeSetup, focusRoute, path, router]);
@@ -177,6 +189,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     </div>
   );
   const avatar = (s: number) => <span className="sb-av" style={{ width: s, height: s, background: profile.color || "var(--forest)", fontSize: s * 0.46 }}>{hotelInitial}</span>;
+  const dismissTour = (outcome: "completed" | "skipped") => {
+    setTourOwner("");
+    if (!tourPending) return;
+    dismissedTour.current = user.uid;
+    try { localStorage.setItem("bhcmo-studio-tour-" + user.uid, outcome); } catch {}
+    void ui.set({ studioTour: outcome }).catch(() => {});
+  };
   const menuBox = (
     <div role="menu" className="card acct-menu sb-menu">
       <div className="sb-menu-me">
@@ -193,6 +212,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         {[groups[0].items[2], groups[0].items[3], groups[1].items[2], groups[1].items[4], ...groups[2].items].map((it) => <Link key={it.href} role="menuitem" href={it.href} onClick={() => setMenu(false)}><Ico d={it.icon} s={17} />{it.label}</Link>)}
         <div style={{ height: 1, background: "#f0eee8", margin: "6px 4px" }} />
       </div>
+      <button role="menuitem" type="button" aria-haspopup="dialog" onClick={() => { setMenu(false); setCmd(false); setTourOwner(user.uid); }}>
+        <Ico d={I.help} s={17} />Product tour
+      </button>
       <button role="menuitem" type="button" onClick={logOut} style={{ color: "var(--oxblood)" }}><Ico d={I.out} s={17} />Log out</button>
     </div>
   );
@@ -279,7 +301,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="shell-main"><div className="dt-only"><BillingBanner billing={billing} /></div><div className="plan-chip-at dt-only"><PlanChip billing={billing} /></div><div key={base} className="page-in">{children}</div></main>
-      <CommandMenu open={cmd} setOpen={setCmd} />
+      {tourOpen ? <StudioTour key={user.uid} onDismiss={dismissTour} /> : <CommandMenu open={cmd} setOpen={setCmd} />}
 
       <nav className="mb-tabs" aria-label="App">
         {tabs.map((it) => (

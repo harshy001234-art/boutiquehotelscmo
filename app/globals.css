@@ -3512,7 +3512,9 @@ div.sb-mebtn:hover { background: #e9e6de; }
 .auth-shell :is(button, a):focus-visible { outline: 2px solid #28735d; outline-offset: 3px; }
 .auth-divider { display: flex; align-items: center; gap: 10px; color: var(--auth-muted); font-size: 12px; }
 .auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: #e0e7e1; }
-.li-forgot { font-size: 12px; padding: 0; }
+.li-password { display: grid; gap: 4px; }
+.li-forgot { justify-self: end; min-height: 30px; padding: 2px 0 2px 8px; font-size: 13px; }
+html:has([data-studio-tour][open]) { overflow: hidden; scrollbar-gutter: stable; }
 .li-remember { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--auth-muted); min-height: 24px; cursor: pointer; }
 .li-remember input { width: 17px; height: 17px; margin: 0; accent-color: var(--ink); }
 .li-alternative, .li-support { text-align: center; }
@@ -3915,8 +3917,8 @@ body[data-motion-hidden] *, body[data-motion-hidden] *::before, body[data-motion
 .sh-browse-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 285px), 1fr)); gap: clamp(13px, 2vw, 23px); }
 .sh-hotel-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid #d9e4d8; border-radius: 18px; background: #fffefa; color: var(--ink); text-decoration: none; transition: border-color .2s, box-shadow .2s; }
 .sh-hotel-card:is(:hover, :focus-visible) { border-color: #6e9c85; box-shadow: 0 14px 28px -24px #0b382c; }
-.sh-hotel-photo { aspect-ratio: 16 / 10; background: #e7eee2; }
-.sh-hotel-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sh-hotel-photo { position: relative; flex: none; aspect-ratio: 16 / 10; overflow: hidden; background: #e7eee2; }
+.sh-hotel-photo img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .sh-hotel-copy { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 7px; padding: 15px 16px; }
 .sh-hotel-copy h3 { margin: 0; font-size: 19px; line-height: 1.2; letter-spacing: -.024em; overflow-wrap: anywhere; }
 .sh-hotel-location, .sh-hotel-tagline { margin: 0; color: #4c675b; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
