@@ -12,6 +12,10 @@ const nextConfig = {
         headers: [{ key: "Cache-Control", value: "public, max-age=0, s-maxage=60, must-revalidate" }],
       },
       {
+        source: "/:locale(es|fr|de)/:path*",
+        headers: [{ key: "Content-Language", value: ":locale" }],
+      },
+      {
         // Script and style files have unique names per build, so they can be cached forever.
         source: "/_next/static/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],

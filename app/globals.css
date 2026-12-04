@@ -468,6 +468,10 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 .ft-intro .ft-description { font-size: 17px; }
 .ft-label { color: #cdface; font-size: 11px; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; }
 .ft-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; border-top: 1px solid #cdface38; padding-top: 18px; color: #b4cbc5; font-size: 13px; }
+.language-links { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 15px; font-size: .875rem; }
+.language-links a { color: inherit; text-underline-offset: .22em; }
+.language-links a[aria-current="page"] { font-weight: 700; text-decoration: none; }
+.stays-language-switch { padding-block: 12px; display: flex; justify-content: flex-end; }
 .site-footer a:focus-visible { outline: 2px solid var(--meadow); outline-offset: 4px; }
 @media (max-width: 900px) {
   .ft-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }

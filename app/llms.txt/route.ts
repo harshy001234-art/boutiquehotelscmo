@@ -1,6 +1,7 @@
 import { publishedPosts } from "@/lib/blogServer";
 import { siteUrl } from "@/lib/blogCms";
 import { faq } from "@/lib/faq";
+import { languagePath, languages, locales } from "@/lib/locales";
 
 export const revalidate = 3600;
 
@@ -30,8 +31,14 @@ export async function GET() {
 - [Home](${siteUrl}/): product overview, pricing and FAQ
 - [Studio guide](${siteUrl}/guide): how to use every feature, step by step
 - [Find a boutique hotel](${siteUrl}/stays): boutique hotels by destination
+- [Upcoming events](${siteUrl}/stays/events): browse dates, venues and nearby stays where listed
 - [Blog](${siteUrl}/blog): direct-booking and guest email guides
 - [Contact](${siteUrl}/contact): send@boutiquehotelscmo.com
+
+## Localized pages
+${locales.map((locale) => `- ${languages[locale]}: [Product overview](${siteUrl}${languagePath(locale, "/")}), [Hotel directory](${siteUrl}${languagePath(locale, "/stays")}), [Event calendar](${siteUrl}${languagePath(locale, "/stays/events")})`).join("\n")}
+- Individual hotel and event details, studio tools and support are available in English.
+- Hotels set their rates and availability and confirm bookings directly. Event listings do not guarantee room availability.
 
 ## Questions
 ${faq.map(([q, a]) => `- ${q} ${a}`).join("\n")}

@@ -8,18 +8,20 @@ import { StaysSearch, type StaySuggestion } from "@/components/stays/StaysSearch
 import { eventHubs } from "@/lib/eventHubs";
 import { fmtDay, fmtTime, segColor } from "@/components/stays/EventStays";
 import { jsonLdScript } from "@/lib/seo";
+import { localizedAlternates } from "@/lib/locales";
+import { LanguageLinks } from "@/components/LanguageLinks";
 
 export const revalidate = 300;
 const metadata: Metadata = {
   title: { absolute: "Independent Boutique Hotels, Booked Direct | boutiquehotelscmo" },
   description: "Find independent boutique hotels, inns and B&Bs by destination. Explore nearby events and book directly with the property.",
-  alternates: { canonical: "/stays" },
+  alternates: localizedAlternates("/stays"),
   openGraph: { title: "Independent boutique hotels", description: "Explore boutique stays and book directly with the hotel.", url: "/stays" },
 };
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ c?: string; q?: string }> }): Promise<Metadata> {
   const { c, q } = await searchParams;
-  return c || q ? { ...metadata, robots: { index: false, follow: true } } : metadata;
+  return c || q ? { ...metadata, alternates: { canonical: "/stays" }, robots: { index: false, follow: true } } : metadata;
 }
 
 export default async function StaysHome({ searchParams }: { searchParams: Promise<{ c?: string; q?: string }> }) {
@@ -69,6 +71,7 @@ export default async function StaysHome({ searchParams }: { searchParams: Promis
 
   return (
     <div className="shm">
+      <div className="container stays-language-switch"><LanguageLinks path="/stays" /></div>
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(ld)} />
 
       <section className="container sh-hero" aria-labelledby="stays-title">

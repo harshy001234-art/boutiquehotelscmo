@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Logo, LogoMark, Wordmark } from "./Logo";
 import { useAuth } from "@/lib/auth";
+import { LanguageLinks } from "./LanguageLinks";
 
 const chevron = (
   <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5" /></svg>
@@ -81,7 +82,7 @@ const FOOT: [string, [string, string][]][] = [
   ["Company", [["Blog", "/blog"], ["Contact", "/contact"], ["Privacy", "/privacy"], ["Terms", "/terms"]]],
 ];
 
-export function SiteFooter() {
+export function SiteFooter({ showLanguages = false }: { showLanguages?: boolean }) {
   const { user } = useAuth();
   return (
     <footer className="site-footer">
@@ -116,6 +117,7 @@ export function SiteFooter() {
         <div className="ft-bottom">
           <span>© {new Date().getFullYear()} boutiquehotelscmo.com</span>
           <span>Every email carries an unsubscribe link and your address, as anti-spam laws require.</span>
+          {showLanguages && <LanguageLinks path="/" />}
         </div>
       </div>
     </footer>

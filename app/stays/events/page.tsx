@@ -8,6 +8,8 @@ import { fmtDay, fmtTime } from "@/components/stays/EventStays";
 import { eventHubs } from "@/lib/eventHubs";
 import { eventSearchText, normalizeEventQuery } from "@/lib/eventSearch";
 import { StaysSearch } from "@/components/stays/StaysSearch";
+import { localizedAlternates } from "@/lib/locales";
+import { LanguageLinks } from "@/components/LanguageLinks";
 
 export const revalidate = 1800;
 
@@ -27,7 +29,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   return {
     title: `Upcoming Concerts, Sports and Shows${!filtered && page > 1 ? ` (Page ${page})` : ""}`,
     description: "Find upcoming concerts, games and theatre. Check event dates and venues, and discover nearby independent hotels where available.",
-    alternates: { canonical: !filtered && page > 1 ? `${path}?page=${page}` : path },
+    alternates: filtered ? { canonical: path } : localizedAlternates(path, "en", page),
     robots: filtered ? { index: false, follow: true } : undefined,
   };
 }
@@ -116,6 +118,7 @@ export default async function EventsHub({ searchParams }: { searchParams: Promis
           )}
         </div>
       </section>
+      <div className="container stays-language-switch"><LanguageLinks path="/stays/events" page={q || s || category || onlyBookable ? 1 : current} /></div>
       <section className="container travel-results" id="event-results" aria-labelledby="travel-results-title">
         <div className="travel-section-head">
           <div><h2 id="travel-results-title">{q ? `Events matching “${q}”` : "Upcoming events"}</h2>

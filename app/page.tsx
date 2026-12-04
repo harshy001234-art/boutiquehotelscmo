@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DESCRIPTION, homeJsonLd, jsonLdScript } from "@/lib/seo";
+import { localizedAlternates } from "@/lib/locales";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { HeroFrame } from "@/components/landing/HeroFrame";
 import { LandingHeroHeading } from "@/components/landing/LandingHeroHeading";
@@ -13,7 +14,7 @@ import { Calculator, EventRadar, Faq, FinalCta, HowItWorks, InboxAudit, Occasion
 export const metadata: Metadata = {
   title: { absolute: "Direct Bookings & Email Marketing for Boutique Hotels | boutiquehotelscmo" },
   description: DESCRIPTION,
-  alternates: { canonical: "/" },
+  alternates: localizedAlternates("/"),
 };
 
 export default function Home() {
@@ -48,7 +49,7 @@ export default function Home() {
         <FinalCta />
         <ScrollReveal />
       </main>
-      <SiteFooter />
+      <SiteFooter showLanguages />
     </div>
   );
 }

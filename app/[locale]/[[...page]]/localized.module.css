@@ -1,0 +1,42 @@
+.shell { background: #f7f6f2; color: var(--ink); min-height: 100svh; overflow-wrap: anywhere; }
+.header { border-bottom: 1px solid #dbe3db; }
+.headerInner { display: flex; align-items: center; justify-content: space-between; gap: 14px 24px; flex-wrap: wrap; padding-block: 18px; }
+.headerInner nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.headerInner a { text-underline-offset: .24em; }
+.headerInner a[aria-current="page"] { font-weight: 700; }
+.footer { background: #052726; color: #edf8ee; margin-top: 70px; }
+.footer .headerInner { padding-block: 30px; }
+.main h1, .main h2, .main h3 { font-family: var(--display); line-height: 1.06; margin: 0; }
+.main h1 { font-size: clamp(2.55rem, 5.3vw, 5rem); max-width: 19ch; letter-spacing: -.058em; text-wrap: balance; }
+.main h2 { font-size: clamp(1.65rem, 3vw, 2.6rem); margin-bottom: 16px; letter-spacing: -.035em; }
+.main h3 { font-size: clamp(1.2rem, 2vw, 1.45rem); letter-spacing: -.025em; }
+.main p, .main dd { line-height: 1.55; margin: 0; }
+.productHero { text-align: center; display: grid; justify-items: center; align-content: center; gap: 24px; min-height: 640px; padding: 70px 24px 148px; margin-bottom: 62px; background: url("/landing-hotel-corners.webp") center bottom / min(100%, 1720px) auto no-repeat; }
+.productHero p, .travelHero p { max-width: 56ch; font-size: clamp(1.02rem, 1.65vw, 1.25rem); }
+.actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px; }
+.card, .empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; background: #fffefa; border: 1px solid #dbe5dc; border-radius: 21px; padding: clamp(16px, 2.6vw, 28px); }
+.card a, .empty a { margin-top: auto; color: #164d44; text-underline-offset: .2em; font-weight: 600; }
+.cover { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 11px; background: #e6eee4; display: block; }
+.card time, .notice { color: #42615b; font-size: .92rem; }
+.questions { margin-top: 62px; scroll-margin-top: 22px; }
+.questions dl { margin: 0; max-width: 880px; }
+.questions dl > div { padding-block: 19px; border-bottom: 1px solid #dbe5dc; }
+.questions dt { font-size: 1.11rem; font-weight: 650; }
+.questions dd { margin-top: 8px; }
+.travelHero { display: grid; justify-items: start; gap: 22px; margin-top: clamp(18px, 5vw, 52px); border-radius: clamp(20px, 3vw, 36px); padding: clamp(24px, 5.6vw, 76px); color: #f4fff7; background: radial-gradient(ellipse at top right, #2c5c49, #082927 69%); }
+.travelHero p { color: #e0efe6; }
+.finder { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: clamp(14px, 2.5vw, 24px); margin-top: 16px; background: #fffefa; border: 1px solid #dbe5dc; border-radius: 21px; }
+.finder label { display: grid; gap: 6px; flex: 1 1 125px; font-size: .9rem; font-weight: 600; min-width: 0; }
+.finder .searchInput { flex: 6 1 240px; }
+.finder input, .finder select { width: 100%; height: 48px; border: 1px solid #b1c4bc; border-radius: 11px; background: white; font: inherit; color: var(--ink); padding: 0 12px; font-size: 1rem; }
+.finder button { min-height: 48px; }
+.results { margin-top: 38px; scroll-margin-top: 18px; }
+.results h2 small { font-size: .58em; font-variant-numeric: tabular-nums; }
+.results > p { margin-bottom: 13px; }
+.results > nav { margin-top: 22px; }
+@media (max-width: 620px) {
+  .productHero { min-height: 0; padding-bottom: 90px; }
+  .finder .searchInput, .finder button { flex-basis: 100%; }
+  .headerInner { justify-content: flex-start; }
+}
