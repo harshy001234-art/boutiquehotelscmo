@@ -18,11 +18,8 @@ type Props = { params: Promise<{ locale: string; page?: string[] }>; searchParam
 type Copy = typeof localizedCopy[Locale];
 const pageSize = 24;
 
-export const revalidate = 300;
-
-export function generateStaticParams() {
-  return locales.map((locale) => ({ locale, page: [] }));
-}
+// The same route serves directories whose search parameters must be read per request.
+export const dynamic = "force-dynamic";
 
 function resolveRoute({ locale, page }: Awaited<Props["params"]>) {
   const language = locales.find((value) => value === locale);
