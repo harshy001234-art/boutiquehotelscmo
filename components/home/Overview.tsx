@@ -3,8 +3,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "@/lib/auth";
-import type { NearEvent } from "@/lib/useDemand";
-import { eventEmailHref } from "@/lib/useDemand";
+import { eventEmailHref, nearbyEmptyMessage, type Demand, type NearEvent } from "@/lib/useDemand";
 import { distShort } from "@/lib/stays";
 import { clock, dayLabel } from "@/components/home/HomeBits";
 
@@ -120,16 +119,16 @@ export function Sources({ sources, slug }: { sources: { event: number; page: num
 
 /* ---------- Demand table ---------- */
 const kind = (s: string) => { const t = s.toLowerCase(); return t.includes("sport") ? "Sports" : t.includes("music") ? "Music" : t.includes("art") || t.includes("theat") ? "Theatre" : t.includes("film") ? "Film" : s ? s.split(/[\s&]/)[0] : "Event"; };
-export function DemandTable({ events, count, ready, live }: { events: NearEvent[]; count: number; ready: boolean; live: boolean }) {
+export function DemandTable({ events, count, ready, state }: { events: NearEvent[]; count: number; ready: boolean; state?: Demand["eventState"] }) {
   const rows = useMemo(() => events.slice(0, 6), [events]);
   return (
     <section className="ov-card ov-table">
       <div className="ov-head ov-pad" style={{ paddingBottom: 14 }}>
-        <div><h2 className="ov-h">Demand nearby</h2><p className="ov-sub">{count ? <><span className="ov-num">{n(count)}</span> events near you in the next 90 days</> : live ? "Finding events near you. New ones show up within a day." : "Publish your hotel page to start tracking events."}</p></div>
-        <Link href="/events" className="ov-link ov-link-hit">{count > rows.length ? `See all ${n(count)} →` : "Open calendar →"}</Link>
+        <div><h2 className="ov-h">Demand nearby</h2><p className="ov-sub">{count ? <><span className="ov-num">{n(count)}</span> upcoming events near you</> : "Search results for your hotel’s location"}</p></div>
+        <Link href="/events" className="ov-link ov-link-hit">Open calendar →</Link>
       </div>
       {!ready ? <div className="ov-rows-sk" aria-busy="true">{[0, 1, 2, 3].map((i) => <span key={i} className="ov-sk" style={{ height: 40 }} />)}</div> : rows.length === 0 ? (
-        <div className="ov-empty-row"><span>{live ? "No events found yet. We check every day and add new ones here." : "Events show here once your hotel page is live."}</span>{!live && <Link href="/hotel-page" className="ov-ghost">Publish hotel page</Link>}</div>
+        <div className="ov-empty-row"><span>{nearbyEmptyMessage(state)}</span>{state === "needs-location" && <Link href="/hotel-page" className="ov-ghost">Edit location</Link>}</div>
       ) : (
         <div className="ov-tscroll">
           <table>
@@ -138,7 +137,7 @@ export function DemandTable({ events, count, ready, live }: { events: NearEvent[
               {rows.map((e) => (
                 <tr key={e.slug}>
                   <td className="ov-num ov-dim ov-hide-s" style={{ whiteSpace: "nowrap" }}>{dayLabel(e.date)}{e.time ? ` · ${clock(e.time)}` : ""}</td>
-                  <td className="ov-evc"><a href={`/stays/events/${e.slug}?from=studio&back=/dashboard`} target="_blank" rel="noopener" className="ov-ev" title={e.name} aria-label={`${e.name}, open the event page in a new tab`}>{e.name}</a><span className="ov-evm"><span className="ov-tag">{kind(e.segment)}</span><span className="ov-mob">{[dayLabel(e.date), e.miles != null ? distShort(e.miles, e.country) : ""].filter(Boolean).join(" · ")}</span></span></td>
+                  <td className="ov-evc">{e.publicSlug ? <a href={`/stays/events/${e.publicSlug}?from=studio&back=/dashboard`} target="_blank" rel="noopener" className="ov-ev" title={e.name} aria-label={`${e.name}, open the event page in a new tab`}>{e.name}</a> : <span className="ov-ev" title={e.name}>{e.name}</span>}<span className="ov-evm"><span className="ov-tag">{kind(e.segment)}</span><span className="ov-mob">{[dayLabel(e.date), e.miles != null ? distShort(e.miles, e.country) : ""].filter(Boolean).join(" · ")}</span></span></td>
                   <td className="ov-dim ov-venue ov-hide-s" title={e.venue}>{e.venue}</td>
                   <td className="ov-num ov-dim ov-hide-s" style={{ textAlign: "right", whiteSpace: "nowrap" }}>{e.miles != null ? distShort(e.miles, e.country) : "—"}</td>
                   <td style={{ textAlign: "right" }}><Link href={eventEmailHref(e)} className="ov-ghost ov-ghost-s" aria-label={`Draft an email about ${e.name}`}>Draft email</Link></td>

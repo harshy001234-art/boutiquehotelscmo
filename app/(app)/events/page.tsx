@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
 import { upcoming } from "@/lib/calendar";
 import { distShort } from "@/lib/stays";
-import { eventEmailHref, useDemand, useNearEvents, type NearEvent, useCalendarRegion } from "@/lib/useDemand";
+import { eventEmailHref, nearbyEmptyMessage, useNearEvents, type NearEvent, useCalendarRegion } from "@/lib/useDemand";
 import { PageHeader } from "@/components/PageHeader";
 import { clock, dayLabel } from "@/components/home/HomeBits";
 
@@ -29,7 +29,6 @@ export default function EventsPage() {
   const { user } = useAuth();
   const region = useCalendarRegion();
   const { profile } = useProfile(user?.uid);
-  const { d } = useDemand();
   const near = useNearEvents();
   const todayIso = iso(new Date());
   const [month, setMonth] = useState(() => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), 1); });
@@ -88,7 +87,6 @@ export default function EventsPage() {
   }, [month]);
   const inMonth = events.filter((e) => e.date.startsWith(iso(month).slice(0, 7))).length;
   const dayEv = byDay.get(pick) || [], dayH = hByDay.get(pick) || [];
-  const live = !!d?.published;
   const nextDay = useMemo(() => [...new Set([...byDay.keys(), ...hByDay.keys()])].filter((k) => k > pick && k >= todayIso).sort()[0], [byDay, hByDay, pick, todayIso]);
 
   const choose = (k: string, opts: { scroll?: boolean; focus?: boolean } = {}) => {
@@ -122,10 +120,12 @@ export default function EventsPage() {
   const actions = (e: NearEvent) => (
     <div className="cal-act">
       <Link href={eventEmailHref(e)} className="btn btn-sm btn-teal" aria-label={`Write an email about ${e.name}`}>Write email</Link>
-      <a href={`/stays/events/${e.slug}?from=studio&back=/events`} target="_blank" rel="noopener" className="ov-ghost" aria-label={`Open the event page for ${e.name} in a new tab`}>Event page ↗</a>
-      <button type="button" className="ov-ghost evx-copy" onClick={() => copy(e.slug)} aria-label={`Copy the event page link for ${e.name}`}>
-        {copied === e.slug ? <><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12l5 5 9-10" /></svg>Copied</> : <><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>Copy link</>}
-      </button>
+      {e.publicSlug && <>
+        <a href={`/stays/events/${e.publicSlug}?from=studio&back=/events`} target="_blank" rel="noopener" className="ov-ghost" aria-label={`Open the event page for ${e.name} in a new tab`}>Event page ↗</a>
+        <button type="button" className="ov-ghost evx-copy" onClick={() => copy(e.publicSlug!)} aria-label={`Copy the event page link for ${e.name}`}>
+          {copied === e.publicSlug ? "Copied" : "Copy link"}
+        </button>
+      </>}
     </div>
   );
   const when = (date: string) => { const by = sendBy(date), late = +by < Date.now(); return <span className={late ? "cal-when late" : "cal-when"}>{late ? "Send this week" : `Send by ${short(by)}`}</span>; };
@@ -135,7 +135,7 @@ export default function EventsPage() {
   return (
     <div className="evx">
       <PageHeader kicker={near?.town ? `Near ${near.town}` : "Near you"} title="Events"
-        status={!live && d ? "Publish your hotel page to start finding events." : near ? <><b>{near.events.length}</b> events in the next 5 months{needle || kind !== "All" ? <> · <b>{events.length + shownHolidays.length}</b> shown</> : null}</> : "Loading events…"}
+        status={near ? near.count ? <><b>{near.count}</b> upcoming events{near.refreshing ? " · Updating the calendar…" : needle || kind !== "All" ? <> · <b>{events.length + shownHolidays.length}</b> shown</> : null}</> : nearbyEmptyMessage(near.state) : "Loading events…"}
         actions={<Link href="/calendar" className="btn btn-o btn-sm">Holidays &amp; your dates</Link>} />
 
       <div className="evx-bar">
@@ -162,12 +162,12 @@ export default function EventsPage() {
         </div>
       </div>
 
-      {d && !live ? (
+      {near?.state === "needs-location" && !near.events.length ? (
         <div className="card evx-empty">
           <span className="evx-ic" aria-hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h16v15H4zM4 10h16M8 3v4M16 3v4" /></svg></span>
-          <b>Events start when your hotel page is live</b>
-          <span>We find every game, concert and show near you and publish a page for each one that links to your hotel.</span>
-          <Link href="/hotel-page" className="btn btn-teal btn-sm">Finish hotel page</Link>
+          <b>Add your hotel location</b>
+          <span>Event Radar uses your town and country to find venues nearby.</span>
+          <Link href="/hotel-page" className="btn btn-teal btn-sm">Edit hotel location</Link>
         </div>
       ) : noResults ? (
         <div className="card evx-empty">
@@ -178,7 +178,7 @@ export default function EventsPage() {
       ) : view === "list" ? (
         <section className="card evx-list" aria-label="Upcoming events" aria-busy={!near}>
           {!near ? <div className="evx-sk">{Array.from({ length: 6 }, (_, i) => <span key={i} className="ov-sk" style={{ height: 64 }} />)}</div> : listDays.length === 0 ? (
-            <div className="evx-empty in"><b>No events found yet</b><span>We check every day. New events show here as soon as they're announced.</span></div>
+            <div className="evx-empty in"><b>{nearbyEmptyMessage(near.state)}</b></div>
           ) : (
             <>
               {listDays.map(({ day, h, ev }) => (

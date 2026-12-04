@@ -13,7 +13,7 @@ import { publishedListingsStrict } from "./staysServer";
 import { planOf } from "./planServer";
 import tzlookup from "@photostructure/tz-lookup";
 import { COUNTRIES, countryName, isUS, parseCountry, slugify, type Listing } from "./stays";
-import type { SetupEventResult } from "./setupStatus";
+import { setupEventStatus, type SetupEventResult, type SetupEventRun, type StudioEvent } from "./setupStatus";
 
 export const EVENTS_TAG = "events";
 export type StayEvent = {
@@ -163,7 +163,7 @@ async function fromSeatGeek(points: Geo[], options?: { signal: AbortSignal; page
     for (let page = 1; page <= (options?.pages ?? 3); page++) {
       const u = `https://api.seatgeek.com/2/events?client_id=${id}&lat=${g.lat}&lon=${g.lng}&range=${RADIUS_MI}mi&datetime_local.gte=${start}&datetime_local.lte=${end}&per_page=100&page=${page}&sort=score.desc`;
       const r = await fetch(u, { signal: options?.signal ?? AbortSignal.timeout(15000) }).catch(() => null); await sleep(400);
-      if (!r?.ok) { if (options) throw new Error("SeatGeek unavailable"); break; }
+      if (!r?.ok) { if (options && page === 1) throw new Error("SeatGeek unavailable"); break; }
       const j = (await r.json().catch(() => ({}))) as { events?: SgEv[] };
       for (const e of j.events || []) {
         if (JUNK.test(e.title) || !e.venue?.location) continue;
@@ -191,7 +191,7 @@ async function fromTicketmaster(points: Geo[], options?: { signal: AbortSignal; 
     for (let page = 0; page < (options?.pages ?? 3); page++) {
       const u = `https://app.ticketmaster.com/discovery/v2/events.json?apikey=${key}&geoPoint=${geohash(g.lat, g.lng)}&radius=${RADIUS_MI}&unit=miles&startDateTime=${start}&endDateTime=${end}&size=100&page=${page}&sort=relevance,desc&includeTBA=no&includeTBD=no`;
       const r = await fetch(u, { signal: options?.signal ?? AbortSignal.timeout(15000) }).catch(() => null); await sleep(250);
-      if (!r?.ok) { if (options) throw new Error("Ticketmaster unavailable"); break; }
+      if (!r?.ok) { if (options && page === 0) throw new Error("Ticketmaster unavailable"); break; }
       const j = (await r.json().catch(() => ({}))) as { _embedded?: { events?: TmEvent[] }; page?: { totalPages?: number } };
       for (const e of j._embedded?.events || []) {
         const v = e._embedded?.venues?.[0], st = e.dates?.start, seg = e.classifications?.[0]?.segment?.name || "";
@@ -365,14 +365,44 @@ export const upcomingEvents = (): Promise<StayEvent[]> => safeRead(() => upcomin
 export const eventBySlug = (slug: string): Promise<StayEvent | null> => safeRead(() => eventBySlugCached(slug), null as StayEvent | null);
 export const eventsForHotel = async (slug: string, n = 6) => (await upcomingEvents()).filter((e) => e.at > Date.now() && e.hotels.some((h) => h.slug === slug)).slice(0, n);
 
+const eventKey = ({ name, date, venue }: { name: string; date: string; venue: string }) =>
+  slugify(name) + "|" + date + "|" + slugify(venue);
+
+function studioEntry(event: Raw | StayEvent, distance: number | null, publicSlug?: string): StudioEvent {
+  const { name, date, venue, at, city, segment } = event;
+  return { name, date, venue, at, city, segment, time: event.time || null, country: event.country || "US", miles: distance,
+    slug: publicSlug || event.id, ...(publicSlug ? { publicSlug } : {}) };
+}
+
+export async function studioEventFeed(listing: Partial<Listing>, run?: SetupEventRun) {
+  const slug = listing.published ? listing.slug : undefined;
+  const linked = slug ? await eventsForHotel(slug, 1000) : [];
+  const scan = setupEventStatus(listing, run);
+  const saved = scan.state === "found" ? scan.entries ?? scan.sample.map((event) => ({
+    ...event, slug: eventKey(event), at: Date.parse(event.date + "T23:59:59Z"), time: null, city: listing.town || "",
+    country: listing.country || "US", segment: "Event", miles: null,
+  })) : [];
+  const now = Date.now();
+  const rows = new Map<string, StudioEvent>();
+  for (const entry of saved) if (entry.at > now) rows.set(eventKey(entry), entry);
+  const legacyCount = scan.state === "found" && !scan.entries && rows.size > 0 ? scan.count : 0;
+  for (const entry of linked) rows.set(eventKey(entry), studioEntry(entry, entry.hotels.find((hotel) => hotel.slug === slug)?.miles ?? null, entry.slug));
+  const events = [...rows.values()].sort((a, b) => a.at - b.at);
+  const count = Math.max(events.length, legacyCount);
+  return {
+    events, count, linkedCount: linked.length,
+    state: count ? "found" as const : scan.state === "found" ? "empty" as const : scan.state,
+  };
+}
+
 /** Search around one property during setup, without publishing its draft or re-running the site-wide index. */
 export async function findSetupEvents(listing: Listing): Promise<SetupEventResult> {
   const [location, indexed] = await Promise.allSettled([geoFor(listing, AbortSignal.timeout(9000)), upcomingEventsCached()]);
   const geo = location.status === "fulfilled" ? location.value : null;
   const known = indexed.status === "fulfilled" ? indexed.value : [];
   const providers = geo ? [
-    ...(process.env.TICKETMASTER_API_KEY ? [fromTicketmaster([geo], { signal: AbortSignal.timeout(6500), pages: 1 })] : []),
-    ...(process.env.SEATGEEK_CLIENT_ID ? [fromSeatGeek([geo], { signal: AbortSignal.timeout(6500), pages: 1 })] : []),
+    ...(process.env.TICKETMASTER_API_KEY ? [fromTicketmaster([geo], { signal: AbortSignal.timeout(12_000), pages: 3 })] : []),
+    ...(process.env.SEATGEEK_CLIENT_ID ? [fromSeatGeek([geo], { signal: AbortSignal.timeout(12_000), pages: 3 })] : []),
   ] : [];
   const searches = await Promise.allSettled(providers);
   const nearby = known.filter((event) => geo
@@ -380,14 +410,16 @@ export async function findSetupEvents(listing: Listing): Promise<SetupEventResul
     : event.hotels.some((hotel) => hotel.slug === listing.slug));
   const additions = searches.flatMap((result) => result.status === "fulfilled" ? result.value : []).filter((event) =>
     geo && event.lat != null && event.lng != null && miles(geo, { lat: event.lat, lng: event.lng }) <= RADIUS_MI);
-  const unique = new Map<string, { name: string; date: string; venue: string; at: number }>();
+  const unique = new Map<string, StudioEvent>();
   for (const event of [...nearby, ...additions]) {
     if (!event.date || !(event.at > Date.now())) continue;
-    unique.set(slugify(event.name) + "|" + event.date + "|" + slugify(event.venue), event);
+    const distance = geo && event.lat != null && event.lng != null ? Math.round(miles(geo, { lat: event.lat, lng: event.lng }) * 10) / 10 : null;
+    unique.set(eventKey(event), studioEntry(event, distance));
   }
-  const sample = [...unique.values()].sort((a, b) => a.at - b.at).slice(0, 2).map(({ name, date, venue }) => ({ name, date, venue }));
+  const entries = [...unique.values()].sort((a, b) => a.at - b.at).slice(0, 600);
+  const sample = entries.slice(0, 2).map(({ name, date, venue }) => ({ name, date, venue }));
   const checked = !!geo && (indexed.status === "fulfilled" || searches.some((result) => result.status === "fulfilled"));
-  return { state: unique.size ? "found" : checked ? "empty" : "unavailable", count: unique.size, sample };
+  return { state: entries.length ? "found" : checked ? "empty" : "unavailable", count: entries.length, sample, entries };
 }
 
 /** Diagnostics: what each source finds around a point, without saving anything. */

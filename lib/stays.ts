@@ -80,6 +80,7 @@ export const AMENITIES = ["Free parking", "EV charging", "Breakfast included", "
 
 export const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70);
 export const photoUrl = (slug: string, p: { id: string; v: number }) => `/stays/img/${slug}/${p.id}?v=${p.v}`;
+export const MIN_HOTEL_PHOTOS = 3;
 
 /** What a page needs before it can go live, so every published page is useful. */
 export function publishProblems(l: Partial<Listing>) {
@@ -88,7 +89,7 @@ export function publishProblems(l: Partial<Listing>) {
   if (!l.name?.trim()) out.push("Add your hotel's name.");
   if (!l.town?.trim() || (cc === "US" ? !l.state : !COUNTRY_CODES.includes(cc))) out.push(cc === "US" ? "Add your town and state." : "Add your town and country.");
   if ((l.description || "").trim().length < 200) out.push("Write a description of at least 200 characters, in your own words.");
-  if ((l.photos || []).length < 3) out.push("Add at least 3 photos of your own.");
+  if ((l.photos || []).length < MIN_HOTEL_PHOTOS) out.push("Add at least 3 property photos.");
   if (!(l.collections || []).length) out.push("Pick at least one kind of stay.");
   return out;
 }

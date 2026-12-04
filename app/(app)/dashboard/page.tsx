@@ -10,7 +10,7 @@ import { useCampaigns, useGuests, useLeads, useReviews, type Campaign } from "@/
 import { useHotelDoc } from "@/lib/db";
 import { PageHeader } from "@/components/PageHeader";
 import { DemandEngine } from "@/components/DemandEngine";
-import { useDemand, useNearEvents, useCalendarRegion } from "@/lib/useDemand";
+import { useDemand, useNearEvents, useCalendarRegion, nearbyEmptyMessage } from "@/lib/useDemand";
 import { ClicksChart, ComingUp, DemandTable, KpiStrip, MetricDrawer, SetupCard, Sources, type Metric, type Step, type Upcoming } from "@/components/home/Overview";
 
 const dayMs = 86_400_000;
@@ -30,10 +30,14 @@ export default function Dashboard() {
   // (every 5 seconds, for up to 3 minutes), so they appear without a refresh.
   const [poll, setPoll] = useState(0);
   const { d: demand } = useDemand(poll);
-  const waitingForEvents = !!demand?.published && !demand?.eventsCount;
+  const waitingForEvents = demand?.eventState === "searching" || (!!demand?.published && !demand.linkedEventsCount);
   const [pollSince] = useState(() => Date.now());
   useEffect(() => { setPoll(waitingForEvents && Date.now() - pollSince < 180_000 ? 5000 : 0); }, [waitingForEvents, pollSince, demand]);
   const near = useNearEvents(demand?.eventsCount || 0);
+  const eventFeed = near?.state === "unavailable" && demand?.eventsCount ? null : near;
+  const eventCount = eventFeed?.count ?? demand?.eventsCount ?? 0;
+  const eventState = eventFeed?.state || demand?.eventState;
+  const linkedEventCount = demand?.linkedEventsCount || 0;
   const [drawer, setDrawer] = useState<"clicks" | "events" | null>(null);
   // "N" starts a new email from anywhere on the dashboard (not while typing).
   useEffect(() => {
@@ -70,19 +74,19 @@ export default function Dashboard() {
   const pct = (a: number, b: number) => (b ? `${a >= b ? "+" : "−"}${Math.abs(Math.round(((a - b) / b) * 100))}%` : null);
   const last6 = months.slice(-6);
   const metrics: Metric[] = [
-    { label: "Events near you", value: live || demand?.eventsCount ? demand?.eventsCount || 0 : null, href: "/events",
-      foot: !live ? "Starts when your page is live" : demand?.eventsCount ? "Next 90 days" : "Scanning for events…" },
+    { label: "Events near you", value: eventCount || (eventState === "empty" ? 0 : null), href: "/events",
+      foot: eventCount ? "Upcoming events" : nearbyEmptyMessage(eventState) },
     { label: "Booking clicks", value: live ? cur : null, delta: last ? pct(cur, last) : null, up: cur >= last, spark: last6.length ? last6.map((m) => m.clicks) : undefined, href: "/events", open: live ? () => setDrawer("clicks") : undefined,
       foot: !live ? "Starts when your page is live" : last ? `vs ${n(last)} last month` : cur ? "This month" : "None yet this month" },
     { label: "From event pages", value: live ? demand?.fromEvents || 0 : null, spark: last6.length ? last6.map((m) => m.event) : undefined, href: "/events", open: live ? () => setDrawer("events") : undefined,
-      foot: !live ? "Starts when your page is live" : cur ? `${Math.round(((demand?.fromEvents || 0) / cur) * 100)}% of this month's clicks` : `${n(demand?.eventsCount || 0)} events tracked` },
+      foot: !live ? "Starts when your page is live" : cur ? `${Math.round(((demand?.fromEvents || 0) / cur) * 100)}% of this month's clicks` : `${n(linkedEventCount)} event pages linked` },
     { label: "Guests on file", value: guests.length || null, href: "/guests", foot: guests.length ? "Ready for your next email" : <>No list yet. <span className="ov-link">Import</span></> },
     { label: "Unanswered enquiries", value: inbox?.email ? waiting.length : null, href: "/inbox",
       foot: !inbox?.email ? <>Inbox not connected. <span className="ov-link">Connect</span></> : waiting.length ? (waitingValue ? `About $${n(Math.round(waitingValue))} waiting` : "Drafts ready to check") : "All answered" },
   ];
   const holiday = due[0] || next;
   const steps: Step[] = [
-    { title: "Hotel page published", sub: live ? "Live and open to search engines" : demand?.building ? "Building from your website…" : demand?.slug && demand.problems?.length ? demand.problems[0] : demand?.slug ? "Ready to publish" : "Build it from your website", href: "/hotel-page", done: live },
+    { title: "Hotel page published", sub: live ? "Live and open to search engines" : demand?.building ? "Building from your website…" : demand?.builtAt ? demand.problems?.[0] || "Draft ready to publish" : "Build it from your website", href: "/hotel-page", done: live },
     { title: "Booking link added", sub: demand?.bookingUrl ? "Clicks go straight to your booking engine" : "So travellers can book you directly", href: "/hotel-page#booking", done: !!demand?.bookingUrl },
     { title: "Connect your inbox", sub: "Find enquiries that never got a reply", href: "/inbox", done: !!inbox?.email },
     { title: "Import past guests", sub: "CSV from your PMS or booking engine", href: "/guests", done: guests.length > 0 },
@@ -109,14 +113,14 @@ export default function Dashboard() {
           <Link href="/guests" className="btn btn-o btn-sm">Import guests</Link><Link href="/campaigns/new" className="btn btn-sm" aria-keyshortcuts="N" title="New email (N)">New email<kbd className="ov-kbd" aria-hidden>N</kbd></Link></div>
       </header>
 
-      {demand && (!live || demand.building) && <DemandEngine />}
+      {demand && (demand.building || (!live && !demand.builtAt)) && <DemandEngine />}
 
       <KpiStrip items={metrics} loading={loading} />
 
       <div className="ov-cols">
         <div className="ov-col">
           {!demand ? <section className="ov-card"><div className="ov-skel" style={{ height: 300 }} /></section> : <ClicksChart months={chartMonths} />}
-          <DemandTable events={near?.events || []} count={demand?.eventsCount || 0} ready={!!near} live={live} />
+          <DemandTable events={eventFeed?.events || demand?.events || []} count={eventCount} ready={!!eventFeed || !!demand} state={eventState} />
         </div>
         <div className="ov-col">
           <SetupCard steps={steps} todos={todos} loading={loading} />
@@ -125,7 +129,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <MetricDrawer kind={drawer} onClose={() => setDrawer(null)} eventsCount={demand?.eventsCount || 0} />
+      <MetricDrawer kind={drawer} onClose={() => setDrawer(null)} eventsCount={linkedEventCount} />
       <p className="ov-foot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg> Encrypted · Your guest data is safe with us</p>
     </div>
   );

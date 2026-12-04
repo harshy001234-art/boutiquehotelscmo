@@ -2,10 +2,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "./auth";
 import { regionFor, regionFromTimeZone, type CalendarRegion } from "./calendar";
+import type { SetupEventStatus, StudioEvent } from "./setupStatus";
 
 export type Demand = {
   building: boolean; problems: string[]; website: string; published: boolean; slug: string | null; bookingUrl: boolean; photos: number;
   clicksMonth: number; eventsCount?: number; fromEvents: number; clicksTotal: number; builtAt: number | null;
+  eventState?: SetupEventStatus["state"]; linkedEventsCount?: number;
   setupAttempts?: number;
   months?: { month: string; clicks: number; event: number }[];
   sources?: { event: number; page: number; other: number };
@@ -13,9 +15,10 @@ export type Demand = {
   cover?: string | null; town?: string; country?: string; buildError?: string | null;
   /** Steps the current page build has really finished. */
   stage?: { read: boolean; write: boolean; photos: boolean }; descOk?: boolean;
-  events: { slug: string; name: string; date: string; venue: string; country?: string; miles: number | null }[];
+  events: StudioEvent[];
 };
-export type NearEvent = { slug: string; name: string; date: string; time: string | null; venue: string; city: string; country: string; segment: string; miles: number | null };
+export type NearEvent = StudioEvent;
+type NearEvents = { town: string; events: NearEvent[]; count: number; state?: Demand["eventState"]; refreshing?: boolean };
 
 /** One request shared by the sidebar, Home and the welcome screen (cached for 30 seconds). */
 let cache: { at: number; uid: string; p: Promise<Demand | null> } | null = null;
@@ -51,14 +54,29 @@ export function useDemand(pollMs = 0) {
 /** Every upcoming event near the hotel (for the Events calendar and Home). Loads again when `again` changes. */
 export function useNearEvents(again?: unknown) {
   const { user, getToken } = useAuth();
-  const [v, setV] = useState<{ town: string; events: NearEvent[] } | null>(null);
+  const [v, setV] = useState<NearEvents | null>(null);
   useEffect(() => {
     if (!user) return;
     let live = true;
-    (async () => { const r = await post({ action: "events", idToken: await getToken() }); if (live) setV(r || { town: "", events: [] }); })();
-    return () => { live = false; };
+    let timer: ReturnType<typeof setTimeout>;
+    const load = async () => {
+      const r = await post({ action: "events", idToken: await getToken() }) as NearEvents | null;
+      if (!live) return;
+      setV(r || { town: "", events: [], count: 0, state: "unavailable" });
+      if (r?.refreshing) timer = setTimeout(load, 3500);
+    };
+    void load();
+    return () => { live = false; clearTimeout(timer); };
   }, [user, getToken, again]);
   return v;
+}
+
+export function nearbyEmptyMessage(state?: Demand["eventState"]) {
+  if (state === "needs-location") return "Add your hotel location to find nearby events.";
+  if (state === "searching") return "Checking nearby event listings…";
+  if (state === "unavailable") return "Event listings couldn’t be checked.";
+  if (state === "empty") return "No upcoming matches in the last scan.";
+  return "Nearby events will show here after the first scan.";
 }
 
 /** A link that opens the email writer for one event. */

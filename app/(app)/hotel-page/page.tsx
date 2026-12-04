@@ -12,7 +12,8 @@ import { useRouter } from "next/navigation";
 import { inSetupFocus, leaveSetupFocus } from "@/lib/setupFocus";
 import { RoomsSetup } from "@/components/HotelSetup";
 import type { HotelProfile } from "@/lib/profile";
-import { AMENITIES, COLLECTIONS, COUNTRIES, FOCUS_STATES, SECTIONS, STATES, contentWords, photoUrl, publishProblems, type Listing } from "@/lib/stays";
+import { AMENITIES, COLLECTIONS, COUNTRIES, FOCUS_STATES, MIN_HOTEL_PHOTOS, SECTIONS, STATES, contentWords, photoUrl, publishProblems, type Listing } from "@/lib/stays";
+import { PhotoRequirement } from "@/components/PhotoRequirement";
 
 import { shrinkHotelPhoto } from "@/lib/shrinkHotelPhoto";
 
@@ -105,9 +106,17 @@ export default function HotelPageEditor() {
   };
 
   const badUrl = (u?: string) => !!u && !/^https?:\/\/[^\s.]+\.[^\s]{2,}/i.test(u.trim());
-  const jumpTo = (id: string) => { const el = document.getElementById(id); el?.scrollIntoView({ behavior: "smooth", block: "center" }); (el?.querySelector("input,textarea,button,summary") as HTMLElement | null)?.focus({ preventScroll: true }); if (el?.tagName === "DETAILS") (el as HTMLDetailsElement).open = true; };
+  const jumpTo = (id: string) => {
+    const section = document.getElementById(id);
+    if (!section) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    section.scrollIntoView({ behavior: reduced ? "instant" : "smooth", block: "center" });
+    const target = section.matches("input,textarea,button,summary") ? section : section.querySelector<HTMLElement>("input:not([type=file]),textarea,button:not([disabled]),summary");
+    target?.focus({ preventScroll: true });
+  };
   const setupFrom = fromPrice(profile?.kb);
   const problems = publishProblems(l);
+  const photoCount = (l.photos || []).length;
   const words = contentWords(l);
   const live = l.published && l.slug;
   const states = [...FOCUS_STATES.map((c) => STATES.find(([x]) => x === c)!), ...STATES.filter(([c]) => !FOCUS_STATES.includes(c))];
@@ -121,7 +130,7 @@ export default function HotelPageEditor() {
 
       <div className="hp-wrap">
       <div className="hp-main">
-      <section className="card hp-card">
+      <section id="hotel-basics" className="card hp-card">
         <div className="hp-h"><h2>Basics</h2><p>What travellers see first.</p></div>
         <div className="hp-grid">
           <label className="field">Hotel name<input className="input" value={l.name || ""} onChange={(e) => set({ name: e.target.value })} /></label>
@@ -149,10 +158,11 @@ export default function HotelPageEditor() {
       </section>
 
       <section id="photos" className={dropOver ? "card hp-card hp-dropping" : "card hp-card"} onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDropOver(true); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropOver(false); }} onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); setDropOver(false); upload(e.dataTransfer.files); } }}>
-        <div className="hp-h hp-row"><div><h2>Photos</h2><p>{(l.photos || []).length} of 12 · the first is your cover{uploading ? <span className="hp-up" role="status"> · {uploading}</span> : null}</p></div>
-          <Button variant="outline" size="sm" progress={upPct} progressLabel="Uploading" disabled={(l.photos || []).length >= 12} disabledReason="12 photos is the most. Remove one to add another." onClick={() => file.current?.click()}>Add photos</Button>
+        <div className="hp-h hp-row"><div><h2>Photos</h2><p>{photoCount} of 12 uploaded{uploading ? <span className="hp-up" role="status"> · {uploading}</span> : null}</p></div>
+          {photoCount > 0 && <Button variant="outline" size="sm" progress={upPct} progressLabel="Uploading" disabled={photoCount >= 12} disabledReason="12 photos is the most. Remove one to add another." onClick={() => file.current?.click()}>Add photos</Button>}
           <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => upload(e.target.files)} />
         </div>
+        <PhotoRequirement count={photoCount} />
         {(l.photos || []).length ? (
           <>
           {new Set((l.photos || []).map((p) => p.alt.trim().toLowerCase())).size < Math.min(3, (l.photos || []).length) && <p className="hp-warn">Most photos have the same description. Say what each shows, like &quot;Deluxe King with city view&quot;. It helps Google and screen readers.</p>}
@@ -178,13 +188,16 @@ export default function HotelPageEditor() {
           </div>
           <p className="hp-tip">Drag photos or use ‹ › to reorder. Drop new photos anywhere on this card.</p>
           </>
-        ) : <button type="button" className="hp-drop" onClick={() => file.current?.click()}><b>Drop photos here or click to add</b><span>Rooms, common areas, the view. At least 3. JPG, PNG or WebP.</span></button>}
+        ) : <button type="button" className="hp-drop hp-photo-drop" disabled={!!uploading} onClick={() => file.current?.click()}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M5 16v4h14v-4" /></svg>
+          <b>{uploading || "Drop photos here or choose files"}</b><span>JPG, PNG or WebP</span>
+        </button>}
       </section>
 
       <section id="amenities" className="card hp-card">
         <div className="hp-h hp-row"><div><h2>Type of stay</h2><p>Pick up to 5. Travellers browse by these.</p></div><span className={(l.collections || []).length >= 5 ? "hp-count warn" : "hp-count"} aria-live="polite">{(l.collections || []).length} of 5</span></div>
         <div className="chips" role="group" aria-label="Type of stay">{COLLECTIONS.map((c) => { const on = (l.collections || []).includes(c.id), full = !on && (l.collections || []).length >= 5; return <button key={c.id} type="button" className="chip-btn" aria-pressed={on} aria-disabled={full} title={full ? "You've picked 5. Remove one to choose this." : undefined} onClick={() => toggle("collections", c.id, 5)}>{c.label}</button>; })}</div>
-        <div className="hp-h hp-row" style={{ marginTop: 10 }}><div><h2>Amenities</h2><p>Pick at least 3.</p></div><span className="hp-count" aria-live="polite">{(l.amenities || []).length} selected</span></div>
+        <div className="hp-h hp-row" style={{ marginTop: 10 }}><div><h2>Amenities</h2><p>Optional. Select what guests can use at your property.</p></div><span className="hp-count" aria-live="polite">{(l.amenities || []).length} selected</span></div>
         <div className="chips" role="group" aria-label="Amenities">{AMENITIES.map((a) => <button key={a} type="button" className="chip-btn" aria-pressed={(l.amenities || []).includes(a)} onClick={() => toggle("amenities", a, 20)}>{a}</button>)}</div>
       </section>
 
@@ -254,8 +267,10 @@ export default function HotelPageEditor() {
         <div className="card hp-check">
           <h2>{live ? "Your page" : "Before you publish"}</h2>
           <ul>
-            {([["photos", "3+ photos", (l.photos || []).length >= 3, (l.photos || []).length], ["desc", "200+ words", words >= 200, words], ["booking", "Booking link", !!l.bookingUrl && !badUrl(l.bookingUrl), null], ["amenities", "3+ amenities", (l.amenities || []).length >= 3, (l.amenities || []).length], ["more", "FAQs", (l.faqs || []).length > 0, (l.faqs || []).length]] as const).map(([id, label, ok, n]) => (
-              <li key={id} className={ok ? "ok" : ""}><button type="button" onClick={() => jumpTo(id)} aria-label={`${label}: ${ok ? "done" : "to do"}. Go to section`}><i aria-hidden />{label}{n != null && <em>{n}</em>}</button></li>
+            {([["hotel-basics", "Name and location", !!(l.name?.trim() && l.town?.trim() && ((l.country || "US") === "US" ? l.state : COUNTRIES.some(([code]) => code === l.country))), null],
+              ["desc", "Description", (l.description || "").trim().length >= 200, null], ["photos", "Property photos", photoCount >= MIN_HOTEL_PHOTOS, `${Math.min(photoCount, MIN_HOTEL_PHOTOS)} of ${MIN_HOTEL_PHOTOS}`],
+              ["amenities", "Type of stay", !!l.collections?.length, null]] as const).map(([id, label, ok, n]) => (
+              <li key={id} className={ok ? "ok" : id === "photos" ? "hp-check-photo" : ""}><button type="button" onClick={() => jumpTo(id)} aria-label={`${label}: ${ok ? "done" : "to do"}. Go to section`}><i aria-hidden />{label}{n != null && <em>{n}</em>}</button></li>
             ))}
           </ul>
           {!l.published && problems.length > 0 && <p className="hp-todo">{problems.join(" ")}</p>}

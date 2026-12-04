@@ -12,6 +12,7 @@ import { COLLECTIONS, COUNTRIES, STATES, photoUrl, publishProblems, type Listing
 import { useUiFlags } from "@/lib/ui";
 import { forgetDemand } from "@/lib/useDemand";
 import { HotelBuild } from "./HotelBuild";
+import { PhotoRequirement } from "@/components/PhotoRequirement";
 import { useSetupPlayback } from "./useSetupPlayback";
 import styles from "./setup.module.css";
 
@@ -255,8 +256,8 @@ export default function Welcome() {
 
               <fieldset disabled={!!busy} className={styles.fields}>
                 <legend>Property photos</legend>
-                <p>{photos.length} of 12 added · minimum 3</p>
-                <p>The first photo is your cover. Use photos you have permission to publish.</p>
+                <PhotoRequirement count={photos.length} />
+                <p>Use photos you have permission to publish.</p>
                 {photos.length > 0 && listing.slug && <ul className={styles.thumbnails}>
                   {photos.map((photo, index) => <li key={photo.id}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -1558,6 +1558,42 @@ button.ov-kpi:first-child { border-left: 0; }
 .hp-drop:hover { border-color: var(--teal); background: #f6faf8; }
 .hp-drop b { color: #0b1f1f; font-weight: 600; font-size: 14px; }
 .hp-drop span { font-size: 13px; }
+.hp-photo-requirement {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) minmax(68px, 92px);
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #e4d09d;
+  border-radius: 14px;
+  padding: 11px;
+  background: #faf3e1;
+  color: #654820;
+  transition: border-color .26s ease, background-color .26s ease, color .26s ease;
+}
+.hp-photo-requirement[data-complete="true"] { border-color: #c7dec9; background: #eaf5e9; color: #245338; }
+.hp-photo-requirement-icon { display: grid; place-items: center; width: 39px; height: 39px; border-radius: 11px; background: #f3e4bb; }
+.hp-photo-requirement[data-complete="true"] .hp-photo-requirement-icon { background: #d8ecd8; }
+.hp-photo-requirement-copy { display: grid; gap: 2px; }
+.hp-photo-requirement-copy strong { font-size: 13.5px; font-weight: 650; }
+.hp-photo-requirement-copy span, .hp-photo-requirement-progress > span { font-size: 12px; }
+.hp-photo-requirement-progress { text-align: right; font-variant-numeric: tabular-nums; }
+.hp-photo-requirement-progress > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 5px; }
+.hp-photo-requirement-progress i { height: 4px; border-radius: 6px; background: #e4d5ad; transition: background-color .28s ease; }
+.hp-photo-requirement-progress i[data-added="true"] { background: #8a622d; }
+.hp-photo-requirement[data-complete="true"] .hp-photo-requirement-progress i { background: #407452; }
+.hp-photo-drop { gap: 8px; min-height: 135px; justify-content: center; border-color: #bbcdbb; background: #f4f8f1; color: #386044; }
+.hp-photo-drop svg { padding: 8px; box-sizing: content-box; border-radius: 11px; background: #e0eddf; }
+.hp-photo-drop:focus-visible { outline: 2px solid #386044; outline-offset: 3px; }
+.hp-check li.hp-check-photo button { background: #faf3e1; color: #654820; }
+.hp-check li.hp-check-photo button:hover { background: #f5e8c9; }
+.hp-check li.hp-check-photo button em { color: inherit; }
+@media (max-width: 430px) {
+  .hp-photo-requirement { grid-template-columns: 31px minmax(0, 1fr) 58px; gap: 8px; }
+  .hp-photo-requirement-icon { width: 31px; height: 31px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hp-photo-requirement, .hp-photo-requirement-progress i, .hp-photo-drop { transition: none; }
+}
 .shell .hp .chip-btn { min-height: 36px; border-radius: 9px; border: 1px solid #e3dfd5; font-size: 13.5px; padding: 0 12px; }
 .shell .hp .chip-btn[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #fff; }
 .hp-more { gap: 0; }

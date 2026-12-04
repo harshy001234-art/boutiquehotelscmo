@@ -14,8 +14,11 @@ export type SetupProgress = {
 };
 
 type SetupEvent = { name: string; date: string; venue: string };
-export type SetupEventResult = { state: "found" | "empty" | "unavailable"; count: number; sample: SetupEvent[] };
-export type SetupEventRun = { key: string; startedAt: number; result: SetupEventResult | null };
+export type StudioEvent = SetupEvent & {
+  slug: string; at: number; time: string | null; city: string; country: string; segment: string; miles: number | null; publicSlug?: string;
+};
+export type SetupEventResult = { state: "found" | "empty" | "unavailable"; count: number; sample: SetupEvent[]; entries?: StudioEvent[] };
+export type SetupEventRun = { key: string; startedAt: number; result: SetupEventResult | null; backfillAttempted?: boolean };
 export type SetupEventStatus = { state: "idle" | "searching" | "needs-location"; count: 0; sample: [] } | SetupEventResult;
 export const SETUP_EVENT_LEASE_MS = 40_000;
 
@@ -41,7 +44,8 @@ export type SetupStatus = ReturnType<typeof setupProgress> & { listing: Partial<
 export function eventLocationKey(listing: Partial<Listing>) {
   const country = listing.country || "US";
   if (!listing.slug || !listing.town?.trim() || (country === "US" && !listing.state)) return "";
-  return JSON.stringify([listing.slug, country, listing.state, listing.town, listing.address].map((part) => part?.trim().toLowerCase() || ""));
+  const address = /^Your street address|Example Lane/i.test(listing.address || "") ? "" : listing.address;
+  return JSON.stringify([listing.slug, country, listing.state, listing.town, address].map((part) => part?.trim().toLowerCase() || ""));
 }
 
 export function setupEventStatus(listing: Partial<Listing>, run?: SetupEventRun, now = Date.now()): SetupEventStatus {

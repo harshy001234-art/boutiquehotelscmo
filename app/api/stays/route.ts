@@ -10,8 +10,8 @@ import { siteUrl } from "@/lib/blogCms";
 import { pubDb } from "@/lib/sqlDb";
 import { countryName, photoUrl, type Listing } from "@/lib/stays";
 import { adminDb } from "@/lib/firebaseAdmin";
-import { eventsForHotel, findSetupEvents, runEventRadar } from "@/lib/eventsServer";
-import { BUILD_LEASE_MS, eventLocationKey, setupEventStatus, setupProgress, type SetupEventResult, type SetupProgress } from "@/lib/setupStatus";
+import { eventsForHotel, findSetupEvents, runEventRadar, studioEventFeed } from "@/lib/eventsServer";
+import { BUILD_LEASE_MS, eventLocationKey, SETUP_EVENT_LEASE_MS, setupEventStatus, setupProgress, type SetupEventResult, type SetupProgress } from "@/lib/setupStatus";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -26,6 +26,45 @@ async function uidFrom(idToken?: string) {
   } catch (e) { if (e instanceof InboxError) throw e; throw new InboxError("Please log in again.", 401); }
 }
 const refresh = (slug?: string) => { revalidateTag(STAYS_TAG, "max"); revalidatePath("/stays", "layout"); if (slug) revalidatePath(`/stays/hotel/${slug}`); revalidatePath("/sitemap.xml"); };
+
+async function queueEventSearch(uid: string, listing: Partial<Listing>, mode: "setup" | "retry" | "backfill") {
+  const db = await pubDb();
+  if (!db) throw new InboxError("Event search is temporarily unavailable.", 503);
+  const key = eventLocationKey(listing);
+  if (!key) return false;
+  const stats = db.collection("hotels").doc(uid).collection("stats").doc("demand");
+  const startedAt = Date.now();
+  const claim = await db.runTransaction(async (tx) => {
+    const current = ((await tx.get(stats)).data() || {}) as SetupProgress;
+    const phase = setupProgress(current, !!listing.published, true).phase;
+    if (phase !== "review" && phase !== "live") return null;
+    const state = setupEventStatus(listing, current.setupEvents);
+    const prior = current.setupEvents;
+    if (mode === "backfill" ? state.state !== "found" || state.entries || prior?.backfillAttempted
+      : state.state !== "idle" && !(mode === "retry" && state.state === "unavailable")) return null;
+    const saved = mode === "backfill" ? prior?.result ?? null : null;
+    tx.set(stats, { setupEvents: { key, startedAt, result: saved, backfillAttempted: mode === "backfill" } }, { merge: true });
+    return { saved };
+  });
+  if (!claim) return false;
+  after(async () => {
+    let result: SetupEventResult;
+    try {
+      const address = /^Your street address|Example Lane/i.test(listing.address || "") ? "" : listing.address;
+      result = await findSetupEvents({ ...listing, address } as Listing);
+    } catch (error) {
+      console.error("studio event search", error);
+      result = { state: "unavailable", count: 0, sample: [] };
+    }
+    await db.runTransaction(async (tx) => {
+      const { setupEvents } = ((await tx.get(stats)).data() || {}) as SetupProgress;
+      if (setupEvents?.startedAt === startedAt && setupEvents.key === key) {
+        tx.set(stats, { setupEvents: { key, startedAt, result: result.state !== "found" && claim.saved ? claim.saved : result } }, { merge: true });
+      }
+    });
+  });
+  return true;
+}
 
 /** Hotel actions need a login; "enquiry" comes from a traveller on a public page. */
 export async function POST(req: Request) {
@@ -51,7 +90,8 @@ export async function POST(req: Request) {
         if (b.action === "setup-status") {
           const address = own.listing.address || "";
           const listing = { ...own.listing, address: /^Your street address|Example Lane/i.test(address) ? "" : address };
-          return NextResponse.json({ ...status, aiAvailable: !!process.env.GROQ_API_KEY, listing, events: setupEventStatus(listing, stats.setupEvents) });
+          const { state, count, sample } = setupEventStatus(listing, stats.setupEvents);
+          return NextResponse.json({ ...status, aiAvailable: !!process.env.GROQ_API_KEY, listing, events: { state, count, sample } });
         }
         if (status.phase !== "review") throw new InboxError("Your draft isn’t ready for edits yet.", 409);
         const input = (b.listing || {}) as Partial<Listing>;
@@ -66,37 +106,8 @@ export async function POST(req: Request) {
         return NextResponse.json({ listing });
       }
       case "setup-events": {
-        const db = await pubDb();
-        if (!db) throw new InboxError("Event search is temporarily unavailable.", 503);
-        const { listing: own } = await getOwn(uid);
-        const listing = { ...own, address: /^Your street address|Example Lane/i.test(own.address || "") ? "" : own.address };
-        const key = eventLocationKey(listing);
-        if (!key) return NextResponse.json({ ok: true, started: false });
-        const stats = db.collection("hotels").doc(uid).collection("stats").doc("demand");
-        const startedAt = Date.now();
-        const started = await db.runTransaction(async (tx) => {
-          const current = ((await tx.get(stats)).data() || {}) as SetupProgress;
-          const phase = setupProgress(current, !!listing.published, true).phase;
-          const state = setupEventStatus(listing, current.setupEvents).state;
-          if ((phase !== "review" && phase !== "live") || (state !== "idle" && !(b.retry === true && state === "unavailable"))) return false;
-          tx.set(stats, { setupEvents: { key, startedAt, result: null } }, { merge: true });
-          return true;
-        });
-        if (started) after(async () => {
-          let result: SetupEventResult;
-          try {
-            result = await findSetupEvents(listing as Listing);
-          } catch (error) {
-            console.error("onboarding event search", error);
-            result = { state: "unavailable", count: 0, sample: [] };
-          }
-          await db.runTransaction(async (tx) => {
-            const { setupEvents } = ((await tx.get(stats)).data() || {}) as SetupProgress;
-            if (setupEvents?.startedAt === startedAt && setupEvents.key === key) {
-              tx.set(stats, { setupEvents: { key, startedAt, result } }, { merge: true });
-            }
-          });
-        });
+        const { listing } = await getOwn(uid);
+        const started = await queueEventSearch(uid, listing, b.retry === true ? "retry" : "setup");
         return NextResponse.json({ ok: true, started });
       }
       case "get": return NextResponse.json(await getOwn(uid));
@@ -149,10 +160,10 @@ export async function POST(req: Request) {
       case "demand": {
         const own = await getOwn(uid);
         const slug = own.listing.published ? own.listing.slug : undefined;
-        const stats = ((await (await pubDb())?.collection("hotels").doc(uid).collection("stats").doc("demand").get())?.data() || {}) as { clicks?: number; months?: Record<string, Record<string, number>>; building?: number; builtAt?: number; setupAttempts?: number; built?: { error?: string } };
+        const stats = ((await (await pubDb())?.collection("hotels").doc(uid).collection("stats").doc("demand").get())?.data() || {}) as SetupProgress & { clicks?: number; months?: Record<string, Record<string, number>> };
         const month = new Date().toISOString().slice(0, 7);
-        const allEv = slug ? await eventsForHotel(slug, 1000) : [];
-        const events = allEv.slice(0, 12).map((e) => ({ slug: e.slug, name: e.name, date: e.date, venue: e.venue, country: e.country || "US", miles: e.hotels.find((h) => h.slug === slug)?.miles ?? null }));
+        const feed = await studioEventFeed(own.listing, stats.setupEvents);
+        const events = feed.events.slice(0, 12);
         const now = new Date(); const keys = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11 + i, 1)).toISOString().slice(0, 7));
         const months = keys.map((k) => ({ month: k, clicks: stats.months?.[k]?.clicks || 0, event: stats.months?.[k]?.event || 0 }));
         const cur = stats.months?.[month] || {};
@@ -162,13 +173,19 @@ export async function POST(req: Request) {
         const since = st.buildStart || 0;
         // What the current build has really finished (empty when no build has run since sign-up).
         const stage = { read: !!since && (st.stRead || 0) >= since, write: !!since && (st.stWrite || 0) >= since, photos: !!since && (st.stPhotos || 0) >= since };
-        return NextResponse.json({ stage, descOk: (own.listing.description || "").trim().length >= 200, buildError: stats.built?.error || null, cover: ph && own.listing.slug ? photoUrl(own.listing.slug, ph) : null, town: own.listing.town || "", country: own.listing.country || (own.listing.town ? "US" : ""), months, sources, lastMonth: months[10]?.clicks || 0, eventsCount: allEv.length, building: !!stats.building && Date.now() - stats.building < BUILD_LEASE_MS, builtAt: stats.builtAt || null, setupAttempts: stats.setupAttempts || 0, photos: (own.listing.photos || []).length, problems: own.problems, website: own.listing.website || "", published: !!slug, slug: slug || null, bookingUrl: !!own.listing.bookingUrl, clicksMonth: stats.months?.[month]?.clicks || 0, fromEvents: stats.months?.[month]?.event || 0, clicksTotal: stats.clicks || 0, events });
+        return NextResponse.json({ stage, descOk: (own.listing.description || "").trim().length >= 200, buildError: stats.built?.error || null, cover: ph && own.listing.slug ? photoUrl(own.listing.slug, ph) : null, town: own.listing.town || "", country: own.listing.country || (own.listing.town ? "US" : ""), months, sources, lastMonth: months[10]?.clicks || 0, eventsCount: feed.count, eventState: feed.state, linkedEventsCount: feed.linkedCount, building: !!stats.building && Date.now() - stats.building < BUILD_LEASE_MS, builtAt: stats.builtAt || null, setupAttempts: stats.setupAttempts || 0, photos: (own.listing.photos || []).length, problems: own.problems, website: own.listing.website || "", published: !!slug, slug: slug || null, bookingUrl: !!own.listing.bookingUrl, clicksMonth: stats.months?.[month]?.clicks || 0, fromEvents: stats.months?.[month]?.event || 0, clicksTotal: stats.clicks || 0, events });
       }
       case "events": {
         const own = await getOwn(uid);
-        const slug = own.listing.published ? own.listing.slug : undefined;
-        const all = slug ? await eventsForHotel(slug, 1000) : [];
-        return NextResponse.json({ town: own.listing.town || "", events: all.map((e) => ({ slug: e.slug, name: e.name, date: e.date, time: e.time || null, venue: e.venue, city: e.city, country: e.country || "US", segment: e.segment, miles: e.hotels.find((h) => h.slug === slug)?.miles ?? null })) });
+        const stats = (await (await pubDb())?.collection("hotels").doc(uid).collection("stats").doc("demand").get())?.data() as SetupProgress | undefined;
+        const scan = setupEventStatus(own.listing, stats?.setupEvents);
+        const backfill = scan.state === "found" && !scan.entries && !stats?.setupEvents?.backfillAttempted;
+        const fresh = scan.state === "idle" && await queueEventSearch(uid, own.listing, "setup");
+        const refreshing = scan.state === "searching" || fresh || (backfill
+          ? await queueEventSearch(uid, own.listing, "backfill")
+          : !!stats?.setupEvents?.backfillAttempted && scan.state === "found" && !scan.entries && Date.now() - stats.setupEvents.startedAt < SETUP_EVENT_LEASE_MS);
+        const feed = await studioEventFeed(own.listing, stats?.setupEvents);
+        return NextResponse.json({ town: own.listing.town || "", ...feed, state: fresh && !feed.count ? "searching" : feed.state, refreshing });
       }
       case "clicks": {
         // Recent booking clicks (90 days) with the event each came from, for the dashboard's detail panels.
