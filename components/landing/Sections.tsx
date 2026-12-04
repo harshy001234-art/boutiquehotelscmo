@@ -196,7 +196,7 @@ export function InboxAudit() {
     <section id="inbox-audit" data-snap-card="1" className="container" style={{ paddingBottom: 116 }}>
       <div data-rv className="ia-band">
         <div className="ia-copy">
-          <span className="badge" style={{ background: "var(--meadow)", color: "var(--ink)", paddingRight: 12, alignSelf: "flex-start" }}>Free inbox audit</span>
+          <span className="badge showcase-badge">Free inbox audit<span className="dot" aria-hidden="true">→</span></span>
           <h2 className="h2">How many bookings are waiting in your inbox?</h2>
           <p className="lead">Connect your reservations email. In a minute, see every guest who never got a reply, and what they&apos;re worth.</p>
           <Link href={user ? "/inbox" : "/signup?audit=1"} className="btn" style={{ alignSelf: "flex-start" }}>See my missed bookings, free</Link>
