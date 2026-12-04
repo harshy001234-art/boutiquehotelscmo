@@ -50,6 +50,7 @@ export default async function EventsHub({ searchParams }: { searchParams: Promis
     const searchable = terms.length ? eventSearchText(event) : "";
     return (!onlyBookable || hasBooking(event)) && terms.every((term) => searchable.includes(term));
   });
+  const highlighted = list.find(hasBooking) ?? list[0];
   const pages = Math.max(1, Math.ceil(list.length / pageSize));
   const current = Math.min(pages, pageNumber(params.page));
   const visible = list.slice((current - 1) * pageSize, current * pageSize);
@@ -67,24 +68,52 @@ export default async function EventsHub({ searchParams }: { searchParams: Promis
   if (pageNumber(params.page) > pages) redirect(href(pages));
 
   return (
-    <div className="travel-page">
-      <section className="container">
-        <header className="travel-hero travel-events-hero">
-          <div><span className="travel-kicker">Event calendar</span><h1>Find your next night out</h1>
-            <p>Find concerts, games and theatre, then see where to stay nearby and check rooms directly with the hotel.</p>
+    <div className="travel-page events-hub">
+      <section className="container" aria-labelledby="events-hub-title">
+        <div className="events-masthead">
+          <div className="events-intro">
+            <span className="events-kicker">Event calendar</span>
+            <h1 id="events-hub-title">Find your next night out.</h1>
+            <p>Find a concert, game or show, then explore boutique hotels near the venue.</p>
+            <Link href="/stays" className="events-hotel-link">Explore boutique hotels <span aria-hidden>↗</span></Link>
           </div>
-          <Link href="/stays" className="travel-hero-link">Explore boutique hotels <span aria-hidden>↗</span></Link>
-        </header>
-        <div className="travel-event-search">
-          <StaysSearch key={`${q}:${s}:${category}:${onlyBookable}`} initialQuery={q} action="/stays/events#event-results"
-            label="Event, city or venue" button="Find events" title="Explore these cities" lookupUrl="/api/event-suggestions"
-            suggestions={cities.slice(0, 5).map((city) => ({ label: city.name, detail: city.label, href: `/stays/whats-on/${city.slug}` }))}>
-            <div className="travel-event-selects">
-              <label><span>Region</span><select name="s" defaultValue={s}><option value="">All regions</option>{s && !regions.includes(s) && <option value={s}>{regionName(s)}</option>}{regions.map((item) => <option key={item} value={item}>{regionName(item)}</option>)}</select></label>
-              <label><span>Category</span><select name="category" defaultValue={category}><option value="">All categories</option>{categories.map((item) => <option key={item}>{item}</option>)}</select></label>
-            </div>
-            {onlyBookable && <input type="hidden" name="stay" value="bookable" />}
-          </StaysSearch>
+          <div className="travel-event-search">
+            <StaysSearch key={`${q}:${s}:${category}:${onlyBookable}`} initialQuery={q} action="/stays/events#event-results"
+              label="Event, city or venue" button="Find events" title="Explore these cities" lookupUrl="/api/event-suggestions"
+              suggestions={cities.slice(0, 5).map((city) => ({ label: city.name, detail: city.label, href: `/stays/whats-on/${city.slug}` }))}>
+              <div className="travel-event-selects">
+                <label>
+                  <span>Region</span>
+                  <select name="s" defaultValue={s}>
+                    <option value="">All regions</option>
+                    {s && !regions.includes(s) && <option value={s}>{regionName(s)}</option>}
+                    {regions.map((item) => <option key={item} value={item}>{regionName(item)}</option>)}
+                  </select>
+                </label>
+                <label>
+                  <span>Category</span>
+                  <select name="category" defaultValue={category}>
+                    <option value="">All categories</option>
+                    {categories.map((item) => <option key={item}>{item}</option>)}
+                  </select>
+                </label>
+              </div>
+              {onlyBookable && <input type="hidden" name="stay" value="bookable" />}
+            </StaysSearch>
+          </div>
+          {highlighted && (
+            <Link href={`${path}/${highlighted.slug}`} className="events-feature">
+              <div className="events-feature-top">
+                <span>Coming up</span>
+                <span className="events-feature-arrow" aria-hidden>↗</span>
+              </div>
+              <time dateTime={highlighted.date}>
+                {fmtDay(highlighted.date)}{highlighted.time ? ` · ${fmtTime(highlighted.time)}` : ""}
+              </time>
+              <strong>{noCity(highlighted.name, highlighted.city)}</strong>
+              <span className="events-feature-place">{[noCity(highlighted.venue, highlighted.city), highlighted.city].filter(Boolean).join(" · ")}</span>
+            </Link>
+          )}
         </div>
       </section>
       <section className="container travel-results" id="event-results" aria-labelledby="travel-results-title">
@@ -99,10 +128,13 @@ export default async function EventsHub({ searchParams }: { searchParams: Promis
         {visible.length ? <div className="travel-event-grid">{visible.map((event) => {
           const count = event.hotels.filter((hotel) => published.has(hotel.slug)).length;
           return <Link key={event.slug} className="travel-event-card" href={`${path}/${event.slug}`}>
-            <time dateTime={event.date}>{fmtDay(event.date)}{event.time ? ` · ${fmtTime(event.time)}` : ""}</time>
+            <div className="events-card-meta">
+              {event.segment && <span>{event.segment}</span>}
+              <time dateTime={event.date}>{fmtDay(event.date)}{event.time ? ` · ${fmtTime(event.time)}` : ""}</time>
+            </div>
             <h3>{noCity(event.name, event.city)}</h3>
             <p>{[noCity(event.venue, event.city), event.city].filter(Boolean).join(" · ")}</p>
-            <span>{hasBooking(event) ? "Hotels and booking links" : count ? `${count} ${count === 1 ? "hotel" : "hotels"} nearby` : "Event details"} <span aria-hidden>→</span></span>
+            <span>{hasBooking(event) ? "See nearby stays" : count ? `${count} ${count === 1 ? "hotel" : "hotels"} nearby` : "Event details"} <span className="events-card-arrow" aria-hidden>→</span></span>
           </Link>;
         })}</div> : <div className="stays-empty-card"><p>{onlyBookable ? "No events match these filters with a nearby hotel booking link. Show all events to keep exploring." : all.length ? "Try a different city, region or category." : "There are no upcoming events listed right now."}</p>
           <Link href={all.length ? path : "/stays"} className="btn btn-sm">{all.length ? "See all events" : "Explore boutique hotels"}</Link>

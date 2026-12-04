@@ -114,6 +114,7 @@ export function StaysSearch({
           <ul role="listbox" id={listId} aria-label={cleaned ? "Search suggestions" : title}>
             {results.map((item, index) => (
               <li key={item.href} id={`${listId}-${index}`} role="option" aria-selected={active === index}
+                onMouseMove={() => { if (active !== index) setActive(index); }}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => navigate(item.href)}>
                 <span><strong>{item.label}</strong><small>{item.detail}</small></span>
