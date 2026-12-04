@@ -4,16 +4,17 @@ import { usePathname } from "next/navigation";
 import "lenis/dist/lenis.css";
 
 /** Page helpers and Lenis scrolling for the public site. */
-const APP = ["/dashboard", "/inbox", "/campaigns", "/templates", "/guests", "/reviews", "/settings", "/billing", "/calendar", "/hotel-page", "/google", "/welcome", "/events", "/email-template"];
+const APP = ["/dashboard", "/inbox", "/campaigns", "/templates", "/guests", "/reviews", "/settings", "/billing", "/calendar", "/hotel-page", "/google", "/welcome", "/events", "/email-template", "/admin"];
 
 export function SmoothScroll() {
   const path = usePathname();
   // Inside the studio, forms, lists and dropdowns feel best with the browser's own scrolling.
   const inApp = APP.some((p) => path === p || path?.startsWith(p + "/"));
   useEffect(() => {
-    if (path === "/" || inApp || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (inApp) return;
     let disposed = false;
     let scrollLocked = false;
+    let anchorFrame = 0;
     let instance: import("lenis").default | undefined;
     const lock = (event: Event) => {
       scrollLocked = true;
@@ -30,6 +31,31 @@ export function SmoothScroll() {
       if (instance) instance.scrollTo(y, { immediate: true, force: true });
       else window.scrollTo(0, y);
     };
+    const anchorClick = (event: MouseEvent) => {
+      if (!instance || instance.prefersReducedMotion || event.defaultPrevented || event.button !== 0 ||
+          event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (!link || link.hasAttribute("download") || (link.target && link.target !== "_self")) return;
+      const to = new URL(link.href);
+      if (!to.hash || to.origin !== location.origin || to.pathname !== location.pathname || to.search !== location.search) return;
+      let id: string;
+      try { id = decodeURIComponent(to.hash.slice(1)); } catch { return; }
+      const target = document.getElementById(id);
+      if (!target) return;
+      event.preventDefault();
+      if (to.hash !== location.hash) history.pushState(null, "", to.hash);
+      if (!target.hasAttribute("tabindex") && target.tabIndex < 0) {
+        target.setAttribute("tabindex", "-1");
+        target.addEventListener("blur", () => target.removeAttribute("tabindex"), { once: true });
+      }
+      // Let the mobile menu close before measuring the anchor position.
+      cancelAnimationFrame(anchorFrame);
+      anchorFrame = requestAnimationFrame(() => {
+        target.focus({ preventScroll: true });
+        instance?.scrollTo(target);
+      });
+    };
+    document.addEventListener("click", anchorClick, true);
     window.addEventListener("platform-scroll-lock", lock);
     window.addEventListener("platform-scroll-resume", resume);
     window.addEventListener("platform-scroll-jump", jump);
@@ -37,18 +63,26 @@ export function SmoothScroll() {
       if (disposed) return;
       // Observer owns gestures while the platform workspace is pinned. Keep
       // Lenis running so its stop/start overflow toggle cannot jerk the page.
-      instance = new Lenis({ autoRaf: true, lerp: .16, anchors: true,
-        virtualScroll: () => !scrollLocked });
-    });
+      instance = new Lenis({
+        autoRaf: true,
+        lerp: .16,
+        syncTouch: false,
+        allowNestedScroll: true,
+        stopInertiaOnNavigate: true,
+        virtualScroll: ({ event }) => !scrollLocked && !event.defaultPrevented,
+      });
+    }).catch(() => { /* The page remains natively scrollable if the scroll chunk fails. */ });
     return () => {
       disposed = true;
+      cancelAnimationFrame(anchorFrame);
+      document.removeEventListener("click", anchorClick, true);
       window.removeEventListener("platform-scroll-lock", lock);
       window.removeEventListener("platform-scroll-resume", resume);
       window.removeEventListener("platform-scroll-jump", jump);
       instance?.destroy();
     };
   }, [inApp, path]);
-  // Next owns navigation scroll and history restoration; do not reset restored positions.
+  // Pause decorative loops while the tab is hidden.
   useEffect(() => {
     const update = () => document.body.toggleAttribute("data-motion-hidden", document.hidden);
     update();
