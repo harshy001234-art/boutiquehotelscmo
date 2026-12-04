@@ -12,9 +12,9 @@ import { jsonLdScript } from "@/lib/seo";
 export const revalidate = 300;
 const metadata: Metadata = {
   title: { absolute: "Independent Boutique Hotels, Booked Direct | boutiquehotelscmo" },
-  description: "Hand-picked independent hotels, described by the people who run them. See what's on nearby and book on the hotel's own website, with no middleman.",
+  description: "Find independent boutique hotels, inns and B&Bs by destination. Explore nearby events and book directly with the property.",
   alternates: { canonical: "/stays" },
-  openGraph: { title: "Independent hotels, booked direct", description: "Hand-picked boutique hotels, described by the people who run them.", url: "/stays" },
+  openGraph: { title: "Independent boutique hotels", description: "Explore boutique stays and book directly with the hotel.", url: "/stays" },
 };
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ c?: string; q?: string }> }): Promise<Metadata> {
@@ -59,7 +59,9 @@ export default async function StaysHome({ searchParams }: { searchParams: Promis
     })),
   ];
   const kinds = COLLECTIONS.filter((x) => listings.some((l) => l.collections.includes(x.id)));
-  const covers = listings.filter((l) => l.photos[0]).slice(0, 3);
+  const featured = listings.find((hotel) => hotel.bookingUrl && hotel.photos.length)
+    ?? listings.find((hotel) => hotel.photos.length);
+  const cover = featured?.photos[0];
   const filtering = !!(c || q);
   const ld = { "@context": "https://schema.org", "@type": "CollectionPage", name: "Independent boutique hotels", url: "https://boutiquehotelscmo.com/stays",
     mainEntity: { "@type": "ItemList", itemListElement: listings.slice(0, 30).map((l, i) => ({ "@type": "ListItem", position: i + 1, url: `https://boutiquehotelscmo.com/stays/hotel/${l.slug}`, name: l.name })) } };
@@ -68,28 +70,29 @@ export default async function StaysHome({ searchParams }: { searchParams: Promis
     <div className="shm">
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(ld)} />
 
-      <section className={`container sh-hero${covers.length ? "" : " sh-hero-editorial"}`}>
+      <section className="container sh-hero" aria-labelledby="stays-title">
         <div className="sh-copy">
-          <h1>Find a boutique hotel. <span>Book it direct.</span></h1>
-          <p>Find independent hotels for a weekend away or a night out. Check rates and book on the hotel’s own website.</p>
-          <StaysSearch key={q} initialQuery={q} suggestions={suggestions} />
-          <div className="sh-guest-actions"><a href="#hotels">Browse hotels <span aria-hidden>↓</span></a><Link href="/stays/events">Plan around an event <span aria-hidden>↗</span></Link></div>
-          <p className="stay-directory-fees">No booking fee from us.</p>
-        </div>
-        {covers.length > 0 ? (
-          <div className={`sh-pics n${covers.length}`}>
-            {covers.map((l, i) => (
-              <Link key={l.slug} href={`/stays/hotel/${l.slug}`} className="sh-pic">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={photoUrl(l.slug, l.photos[0])} alt={l.photos[0].alt || l.name} {...(i === 0 ? { fetchPriority: "high" as const } : { loading: "lazy" as const })} />
-                <span><b>{l.name}</b>{placeName(l)}</span>
-              </Link>
-            ))}
+          <span className="sh-eyebrow">Independent hotels, inns & B&Bs</span>
+          <h1 id="stays-title">Find a stay <em>worth the trip.</em></h1>
+          <p>Explore boutique hotels and book directly with the property. Search by destination or hotel name.</p>
+          <StaysSearch key={q} initialQuery={q} suggestions={suggestions} label="City, region or hotel name" />
+          <div className="sh-guest-actions">
+            <a href="#hotels">Browse hotels <span aria-hidden>↓</span></a>
+            <Link href="/stays/events">Find nearby events <span aria-hidden>↗</span></Link>
           </div>
+        </div>
+        {featured && cover ? (
+          <Link href={`/stays/hotel/${featured.slug}`} className="sh-pic">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photoUrl(featured.slug, cover)} alt={cover.alt === featured.name ? "" : cover.alt || ""} fetchPriority="high" />
+            <span className="sh-pic-info">
+              <span><small>{placeName(featured)}</small><b>{featured.name}</b></span>
+              <span className="sh-pic-arrow" aria-hidden>↗</span>
+            </span>
+          </Link>
         ) : (
           <div className="sh-explore">
-            <span className="sh-kick light">Plan your trip</span>
-            <h2>Start with a destination</h2>
+            <h2>Explore a destination</h2>
             <ul>
               {suggestions.slice(0, 3).map((item) => (
                 <li key={item.href}><Link href={item.href}><span><b>{item.label}</b><small>{item.detail}</small></span><span aria-hidden>↗</span></Link></li>
@@ -100,67 +103,62 @@ export default async function StaysHome({ searchParams }: { searchParams: Promis
         )}
       </section>
 
-      {picks.length > 0 && !filtering && (
-        <section className="container sh-sec">
-          <div className="sh-sec-h"><div><span className="sh-kick">Going to something?</span><h2>Stay close to the night out</h2></div><Link href="/stays/events" className="sh-more">All events →</Link></div>
-          <div className="sh-events">
-            {picks.map((e) => {
-              const h = bySlug.get(e.hotels[0].slug)!;
-              return (
-                <Link key={e.slug} href={`/stays/events/${e.slug}`} className="sh-ev" style={{ ["--ev" as string]: segColor(e.segment) }}>
-                  <span className="sh-ev-d"><b>{Number(e.date.slice(8, 10))}</b>{new Date(`${e.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })}</span>
-                  <span className="sh-ev-t">
-                    <small>{fmtDay(e.date)}{e.time ? ` · ${fmtTime(e.time)}` : ""}</small>
-                    <b>{noCity(e.name, e.city)}</b>
-                    <em>{noCity(e.venue, e.city)} · stay at {h.name}, {distShort(e.hotels[0].miles, e.country)}</em>
-                  </span>
-                  <span className="sh-ev-go" aria-hidden>→</span>
-                </Link>
-              );
-            })}
+      <section className="container sh-sec" id="hotels" aria-labelledby="stays-results-title">
+        <div className="sh-sec-h">
+          <div>
+            <h2 id="stays-results-title">{filtering ? `Hotels${q ? ` matching “${q}”` : ""}` : "Browse boutique hotels"}</h2>
+            {!filtering && <p>See where each hotel is, what it offers and how to book.</p>}
           </div>
-        </section>
-      )}
-
-      <section className="container sh-sec" id="hotels">
-        <div className="sh-sec-h"><div><span className="sh-kick">{filtering ? "Your search" : "The hotels"}</span><h2>{filtering ? `Results${q ? ` for “${q}”` : ""}` : "Where to stay"}</h2></div>{filtering && <Link href="/stays#hotels" className="sh-more">Clear search</Link>}</div>
+          {filtering && <Link href="/stays#hotels" className="sh-more">Clear search</Link>}
+        </div>
         {listings.length
           ? <Browse key={`${q}:${c}`} listings={listings} hideSearch initialQuery={q} initialCollection={c && kinds.some((x) => x.id === c) ? c : ""} />
           : <div className="stays-empty-card"><h3>No hotels are listed right now</h3><p>You can still browse upcoming events by venue or city.</p><Link href="/stays/events" className="btn btn-sm">Browse events</Link></div>}
       </section>
 
+      {picks.length > 0 && !filtering && (
+        <section className="container sh-sec" aria-labelledby="stays-events-title">
+          <div className="sh-event-panel">
+            <div className="sh-sec-h">
+              <div><h2 id="stays-events-title">Plan a stay around an event</h2><p>Find a hotel near the venue before you make the trip.</p></div>
+              <Link href="/stays/events" className="sh-more">See all events <span aria-hidden>→</span></Link>
+            </div>
+            <div className="sh-events">
+              {picks.map((e) => {
+                const nearby = e.hotels[0];
+                const hotel = bySlug.get(nearby.slug)!;
+                return (
+                  <Link key={e.slug} href={`/stays/events/${e.slug}`} className="sh-ev" style={{ ["--ev" as string]: segColor(e.segment) }}>
+                    <time className="sh-ev-d" dateTime={e.date} aria-label={fmtDay(e.date)}>
+                      <b>{Number(e.date.slice(8, 10))}</b>{new Date(`${e.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })}
+                    </time>
+                    <span className="sh-ev-t">
+                      {e.time && <small>{fmtTime(e.time)}</small>}
+                      <b>{noCity(e.name, e.city)}</b>
+                      <em>{[noCity(e.venue, e.city), e.city].filter(Boolean).join(" · ")}</em>
+                      <em>{hotel.name} is {distShort(nearby.miles, e.country)} away</em>
+                    </span>
+                    <span className="sh-ev-go" aria-hidden>→</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
       {places.size > 0 && (
-        <section className="container sh-sec">
-          <div className="sh-sec-h"><div><span className="sh-kick">Destinations</span><h2>Where our hotels are</h2></div></div>
+        <section className="container sh-sec" aria-labelledby="stays-destinations-title">
+          <div className="sh-sec-h"><h2 id="stays-destinations-title">Browse by destination</h2></div>
           <div className="sh-places">{destinations.map((p) => (
-            <Link key={p.href} href={p.href} className="sh-place"><b>{p.label}</b><span>{p.n} {p.n === 1 ? "hotel" : "hotels"}</span></Link>
+            <Link key={p.href} href={p.href} className="sh-place">
+              <span><b>{p.label}</b><small>{p.n} {p.n === 1 ? "hotel" : "hotels"}</small></span>
+              <span aria-hidden>↗</span>
+            </Link>
           ))}</div>
         </section>
       )}
 
-      <section className="container sh-sec">
-        <div className="sh-how">
-          {[["1", "Pick a place", "Compare hotels by location, rooms and what’s nearby."],
-            ["2", "Check the direct rate", "The hotel sets its room prices and confirms your reservation."],
-            ["3", "Talk to real people", "Ask about late check-in, a quiet room or the dog. Your question lands with the hotel team, who reply by email."]].map(([n, t, d]) => (
-            <div key={n}><span>{n}</span><b>{t}</b><p>{d}</p></div>
-          ))}
-        </div>
-      </section>
-
-      <section className="container sh-sec">
-        <div className="sh-host">
-          <div>
-            <span className="sh-kick light">For hotel owners</span>
-            <h2>Get your hotel on this page.</h2>
-            <p>Your page is free, for good. Hotels that join from here also get 30 days of every feature: an inbox that finds unanswered enquiries, proposals guests accept online, and emails to past guests.</p>
-          </div>
-          <div className="sh-host-cta">
-            <Link href="/signup?from=stays" className="sh-host-btn">List your hotel free <span aria-hidden>→</span></Link>
-            <span>30 days of everything · no card needed</span>
-          </div>
-        </div>
-      </section>
     </div>
   );
 }
