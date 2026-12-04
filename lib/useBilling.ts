@@ -22,6 +22,7 @@ export const PLAN_INFO = {
 export function useBilling() {
   const { user, getToken, demo } = useAuth();
   const [billing, setBilling] = useState<ClientBilling | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const refresh = useCallback(async () => {
     if (!user || demo) {
       // Local demo only: a saved preview lets the billing screens be checked without accounts.
@@ -33,8 +34,9 @@ export function useBilling() {
     try {
       const r = await fetch("/api/billing/status", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idToken: await getToken() }) });
       const d = (await r.json()) as ClientBilling & { error?: string };
-      if (r.ok) { setBilling(d); return d; }
+      if (r.ok) { setBilling(d); setLoadFailed(false); return d; }
     } catch {}
+    setLoadFailed(true);
     return null;
   }, [user, demo, getToken]);
   useEffect(() => { refresh(); }, [refresh]);
@@ -45,12 +47,13 @@ export function useBilling() {
     if (d.url) { window.location.href = d.url; return ""; }
     return d.error || "Something went wrong. Please try again.";
   };
-  return { billing, refresh, checkout: (plan: "essential" | "pro") => go("/api/billing/checkout", { plan }), portal: () => go("/api/billing/portal", {}) };
+  return { billing, loadFailed, refresh, checkout: (plan: "essential" | "pro") => go("/api/billing/checkout", { plan }), portal: () => go("/api/billing/portal", {}) };
 }
 
 export function timeLeft(iso?: string) {
   if (!iso) return "";
   const ms = new Date(iso).getTime() - Date.now();
+  if (!Number.isFinite(ms)) return "";
   if (ms <= 0) return "ended";
   const h = Math.ceil(ms / 3_600_000);
   return h > 24 ? `${Math.ceil(h / 24)} days left` : `${h} hour${h === 1 ? "" : "s"} left`;

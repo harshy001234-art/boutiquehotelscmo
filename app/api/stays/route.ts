@@ -5,10 +5,10 @@ import { googleCheck } from "@/lib/googleCheck";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { adminAuth } from "@/lib/firebaseAdmin";
 import { InboxError } from "@/lib/inbox/server";
-import { STAYS_TAG, addPhoto, enquire, getOwn, removePhoto, saveOwn, setPublished } from "@/lib/staysServer";
+import { STAYS_TAG, addPhoto, enquire, getOwn, publishFirstDraft, removePhoto, saveOwn, setPublished } from "@/lib/staysServer";
 import { siteUrl } from "@/lib/blogCms";
 import { pubDb } from "@/lib/sqlDb";
-import { countryName, photoUrl, type Listing } from "@/lib/stays";
+import { countryName, photoUrl, publishProblems, type Listing } from "@/lib/stays";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { eventsForHotel, findSetupEvents, runEventRadar, studioEventFeed } from "@/lib/eventsServer";
 import { BUILD_LEASE_MS, eventLocationKey, SETUP_EVENT_LEASE_MS, setupEventStatus, setupProgress, type SetupEventResult, type SetupProgress } from "@/lib/setupStatus";
@@ -26,6 +26,18 @@ async function uidFrom(idToken?: string) {
   } catch (e) { if (e instanceof InboxError) throw e; throw new InboxError("Please log in again.", 401); }
 }
 const refresh = (slug?: string) => { revalidateTag(STAYS_TAG, "max"); revalidatePath("/stays", "layout"); if (slug) revalidatePath(`/stays/hotel/${slug}`); revalidatePath("/sitemap.xml"); };
+
+async function publishCompletedSetup(uid: string, listing: Partial<Listing>, stats: SetupProgress, managed: boolean) {
+  const { slug } = listing;
+  if (!managed || !slug || !stats.setupAttempts || !stats.builtAt || stats.built?.fromSite !== true ||
+    stats.building || stats.built?.error || listing.published || listing.publishedAt || publishProblems(listing).length) return false;
+  const result = await publishFirstDraft(uid, slug);
+  if (result.publishedAt) Object.assign(listing, { published: true, publishedAt: result.publishedAt });
+  if (result.changed) refresh(slug);
+  return result.changed;
+}
+
+const reindexEvents = () => runEventRadar(true).then(() => undefined).catch((error) => console.error("events after publish", error));
 
 async function queueEventSearch(uid: string, listing: Partial<Listing>, mode: "setup" | "retry" | "backfill") {
   const db = await pubDb();
@@ -86,13 +98,15 @@ export async function POST(req: Request) {
         ]);
         const profile = hotel.data()?.profile;
         const stats = (progress.data() || {}) as SetupProgress;
-        const status = setupProgress(stats, !!own.listing.published, !!profile?.onboarding);
         if (b.action === "setup-status") {
+          if (await publishCompletedSetup(uid, own.listing, stats, !!profile?.onboarding)) after(reindexEvents);
+          const status = setupProgress(stats, !!own.listing.published, !!profile?.onboarding);
           const address = own.listing.address || "";
           const listing = { ...own.listing, address: /^Your street address|Example Lane/i.test(address) ? "" : address };
           const { state, count, sample } = setupEventStatus(listing, stats.setupEvents);
           return NextResponse.json({ ...status, aiAvailable: !!process.env.GROQ_API_KEY, listing, events: { state, count, sample } });
         }
+        const status = setupProgress(stats, !!own.listing.published, !!profile?.onboarding);
         if (status.phase !== "review") throw new InboxError("Your draft isn’t ready for edits yet.", 409);
         const input = (b.listing || {}) as Partial<Listing>;
         const { listing } = await saveOwn(uid, {
@@ -144,23 +158,39 @@ export async function POST(req: Request) {
         if (!claimed) return NextResponse.json({ ok: true, started: false });
         const hints = profile ? { name: profile.name, town: profile.town, rooms: profile.rooms, type: profile.type } : (b.hints || {}) as never;
         after(async () => {
+          let result;
           try {
-            const result = await autoBuildPage(uid, site, { force: !initial && !!b.force, hints, publish: !initial, setup: initial });
+            result = await autoBuildPage(uid, site, { force: !initial && !!b.force, hints, publish: !initial, setup: initial });
             await stats.set({ building: 0, built: result, builtAt: Date.now() }, { merge: true });
-            refresh((result as { slug?: string }).slug);
-            if ((result as { published?: boolean }).published) await runEventRadar(true).catch((error) => console.error("events after publish", error));
           } catch (error) {
             console.error("autobuild", error);
             await stats.set({ building: 0, built: { error: "Setup interrupted." }, ...(initial ? { builtAt: Date.now() } : {}) }, { merge: true });
+            return;
           }
+          let published = result.published;
+          if (initial && !published) {
+            try {
+              const [{ listing }, saved] = await Promise.all([getOwn(uid), stats.get()]);
+              published = await publishCompletedSetup(uid, listing, saved.data() as SetupProgress, true);
+            } catch (error) { console.error("setup publication", error); }
+          }
+          if (!initial || !published) refresh(result.slug);
+          if (published) await reindexEvents();
         });
         return NextResponse.json({ ok: true, started: true }, { status: 202 });
       }
       case "google": return NextResponse.json(await googleCheck(uid));
       case "demand": {
         const own = await getOwn(uid);
+        const account = (await pubDb())?.collection("hotels").doc(uid);
+        const stats = ((await account?.collection("stats").doc("demand").get())?.data() || {}) as SetupProgress & { clicks?: number; months?: Record<string, Record<string, number>> };
+        if (account && stats.setupAttempts && stats.builtAt && !own.listing.published && !own.listing.publishedAt && !own.problems.length) {
+          try {
+            const managed = !!(await account.get()).data()?.profile?.onboarding;
+            if (await publishCompletedSetup(uid, own.listing, stats, managed)) after(reindexEvents);
+          } catch (error) { console.error("recover setup publication", error); }
+        }
         const slug = own.listing.published ? own.listing.slug : undefined;
-        const stats = ((await (await pubDb())?.collection("hotels").doc(uid).collection("stats").doc("demand").get())?.data() || {}) as SetupProgress & { clicks?: number; months?: Record<string, Record<string, number>> };
         const month = new Date().toISOString().slice(0, 7);
         const feed = await studioEventFeed(own.listing, stats.setupEvents);
         const events = feed.events.slice(0, 12);

@@ -4,13 +4,19 @@ import { useEffect, useRef, useState } from "react";
 import { PLAN_INFO, timeLeft, useBilling, type ClientBilling } from "@/lib/useBilling";
 
 const plans = [
-  { id: "essential" as const, for: "For boutique hotels, inns and B&Bs getting organized direct.", guests: "Up to 1,000 guests", feat: ["Enquiry inbox, replies in your voice", "Instant online offers", "Free hotel page", "Event Radar: a page for every event near you", "Repeat-guest emails and holiday campaigns"] },
-  { id: "pro" as const, for: "One direct booking a month pays for it.", guests: "Up to 10,000 guests", feat: ["Everything in Essential", "Instant replies and automatic follow-ups", "Offers with a direct checkout flow", "Peak demand alerts in a morning briefing", "Top spot on the event pages near you", "Monthly direct vs. OTA report"] },
+  { id: "essential" as const, description: "Manage enquiries, send offers and bring past guests back.", features: ["Enquiry inbox with replies in your voice", "Instant online offers", "Free hotel page", "Event Radar and nearby event pages", "Repeat-guest emails and holiday campaigns"] },
+  { id: "pro" as const, description: "Automate follow-ups and see which channels bring in bookings.", features: ["Everything in Essential", "Instant replies and automatic follow-ups", "Offers with a direct checkout flow", "Peak demand alerts in a morning briefing", "Top spot on the event pages near you", "Monthly direct vs. OTA report"] },
 ];
+
+const arrow = <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14m-6-6 6 6-6 6" /></svg>;
+const check = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12 5 5 9-10" /></svg>;
+const dateLabel = (date?: string) => date && Number.isFinite(Date.parse(date))
+  ? new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric" }).format(new Date(date))
+  : "";
 
 /** Hotel profile → Billing: current plan, choose a plan, manage the subscription. */
 export function BillingPanel() {
-  const { billing, refresh, checkout, portal } = useBilling();
+  const { billing, loadFailed, refresh, checkout, portal } = useBilling();
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
 
@@ -21,7 +27,7 @@ export function BillingPanel() {
     if (!q.has("billing")) return;
     const clean = () => history.replaceState(null, "", location.pathname);
     if (["failed", "cancelled", "expired"].includes(q.get("status") || "")) {
-      setMsg("The payment didn't go through, so nothing was charged. Please try again, or use a different card.");
+      setMsg("Checkout was interrupted. Check your plan before trying again.");
       clean();
       return;
     }
@@ -31,7 +37,7 @@ export function BillingPanel() {
       const d = await refresh();
       if ((d && (d.plan === "essential" || d.plan === "pro")) || ++n > 10) {
         clearInterval(t);
-        setMsg(d && (d.plan === "essential" || d.plan === "pro") ? `You're on ${PLAN_INFO[d.plan].name}. Thank you!` : "Payment received. Your plan can take a minute to appear; refresh this page shortly.");
+        setMsg(d && (d.plan === "essential" || d.plan === "pro") ? `Your ${PLAN_INFO[d.plan].name} plan is active.` : "We couldn’t confirm the plan update yet. Refresh your billing page in a moment.");
         clean();
       }
     }, 3000);
@@ -50,77 +56,95 @@ export function BillingPanel() {
     if (billing.plan === want || billing.plan === "pro") { setMsg(`You're already on ${PLAN_INFO[billing.plan as "essential" | "pro"].name}.`); return; }
     if (billing.plan === "essential" && want === "pro") { setMsg("To move from Essential to Pro, use Change plan and we'll switch you over."); return; }
     setBusy(want); setMsg("Opening checkout…");
-    checkout(want).then((e) => { if (e) { setMsg(e); setBusy(""); } });
+    checkout(want).then((e) => {
+      if (e) { setMsg(e); setBusy(""); }
+    }).catch(() => { setMsg("Checkout didn’t open. Try again below."); setBusy(""); });
   }, [billing, checkout]);
 
-  if (!billing) return <p className="muted" style={{ fontSize: 14 }}>Loading your plan…</p>;
-  if (!billing.enabled) return <p className="muted" style={{ fontSize: 14 }}>Billing isn&apos;t switched on yet. Every feature is open for now.</p>;
+  if (!billing) return <div className="bl-empty" role="status">
+    <p>{loadFailed ? "We couldn’t load your plan." : "Loading your plan…"}</p>
+    {loadFailed && <Button size="sm" variant="outline" onClick={async () => { await refresh(); }} loadingLabel="Checking…">Try again</Button>}
+  </div>;
+  if (!billing.enabled) return <div className="bl-empty"><p>Billing is currently unavailable. You can still use your studio.</p></div>;
 
   const paid = billing.plan === "essential" || billing.plan === "pro";
   // On success the page leaves for checkout, so the spinner stays; on failure the button says why.
-  const act = async (key: string, fn: () => Promise<string>) => { setBusy(key); setMsg(""); const e = await fn(); if (e) { setBusy(""); throw new Error(e); } await new Promise(() => undefined); };
+  const act = async (key: string, fn: () => Promise<string>) => {
+    setBusy(key);
+    setMsg("");
+    try {
+      const error = await fn();
+      if (error) throw new Error(error);
+    } catch (error) {
+      setBusy("");
+      throw error;
+    }
+    await new Promise(() => undefined);
+  };
 
-  const fmt = (d?: string | null) => d ? new Date(d).toLocaleDateString("en-US", { month: "long", day: "numeric" }) : "";
   const sub = billing.subscription;
+  const renews = dateLabel(sub?.renewsAt);
+  const end = dateLabel(billing.trialEndsAt);
+  const trial = billing.plan === "trial";
   const status = paid
-    ? sub?.cancelAtPeriodEnd ? `Cancelled · active until ${fmt(sub.renewsAt)}` : sub?.status === "past_due" ? "Payment failed · please update your card" : sub?.renewsAt ? `Renews ${fmt(sub.renewsAt)}` : "Active"
-    : billing.plan === "trial" ? `Ends in ${timeLeft(billing.trialEndsAt).replace(/ left$/, "")}` : "Your guests, designs and drafts are saved";
-  const pill = paid ? (sub?.status === "past_due" ? ["Action needed", "#fbe9ec", "var(--oxblood)"] : ["Active", "var(--meadow)", "var(--forest)"]) : billing.plan === "trial" ? ["Trial", "rgba(205,250,206,.16)", "var(--meadow)"] : ["Ended", "#fbe9ec", "var(--oxblood)"];
+    ? sub?.status === "past_due" ? "Update your payment method in the billing portal."
+      : sub?.cancelAtPeriodEnd ? renews ? `Your access continues through ${renews}.` : "Your subscription is set to end."
+      : renews ? `Next renewal on ${renews}.` : "Your subscription is active."
+    : trial ? (billing.full ? "All features are available during your pilot." : "You’re on the free pilot.") : "Your guests, designs and drafts are saved.";
+  const pill = paid ? sub?.status === "past_due" ? "Action needed" : sub?.cancelAtPeriodEnd ? "Ends this period" : "Active" : trial ? "Trial" : "Ended";
 
-  const total = billing.trialDays || 30;
-  const left = billing.trialEndsAt ? Math.max(0, Math.ceil((new Date(billing.trialEndsAt).getTime() - Date.now()) / 864e5)) : 0;
-  const usedPct = Math.min(100, Math.max(3, ((total - left) / total) * 100));
-  const name = paid ? PLAN_INFO[billing.plan as "essential" | "pro"].name : billing.plan === "trial" ? "Free pilot" : "Pilot ended";
-  const check = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12l5 5 9-10" /></svg>;
+  const total = Math.max(1, billing.trialDays || 30);
+  const remaining = end ? Math.min(total, Math.max(0, (Date.parse(billing.trialEndsAt!) - Date.now()) / 864e5)) : 0;
+  const left = timeLeft(billing.trialEndsAt);
+  const name = paid ? PLAN_INFO[billing.plan as "essential" | "pro"].name : trial ? "Free pilot" : "Pilot ended";
 
   return (
     <div className="bl">
-      <section className="bl-hero">
-        <span className="bl-glow" aria-hidden />
+      <section className="bl-hero" aria-labelledby="billing-current">
         <div className="bl-hero-main">
           <span className="bl-kick">Current plan</span>
-          <span className="bl-name">{name}<em style={{ background: pill[1], color: pill[2] }}>{pill[0]}</em></span>
-          <span className="bl-status">{status}</span>
+          <div className="bl-name"><h2 id="billing-current">{name}</h2><span className="bl-state">{pill}</span></div>
+          <p className="bl-status">{status}</p>
         </div>
-        {billing.plan === "trial" && billing.trialEndsAt && (
+        {trial && end && (
           <div className="bl-days">
-            <span className="bl-big">{left}<small> day{left === 1 ? "" : "s"} left</small></span>
-            <span className="bl-bar" aria-hidden><i style={{ width: `${usedPct}%` }} /></span>
-            <span className="bl-sub">Every feature until {fmt(billing.trialEndsAt)}. No card on file.</span>
+            <div className="bl-clock"><strong>{left === "ended" ? "Pilot ending" : left}</strong><span>Ends {end}</span></div>
+            <progress className="bl-bar" value={remaining} max={total} aria-label="Time remaining in your pilot" aria-valuetext={left} />
           </div>
         )}
         {paid && (
           <div className="bl-acts">
-            <Button size="sm" disabled={!!busy && busy !== "portal"} onClick={() => act("portal", portal)} loadingLabel="Opening…" errorText={(e) => `${(e as Error).message} Try again, or email us.`}>Manage billing</Button>
+            <Button variant="meadow" disabled={!!busy && busy !== "portal"} onClick={() => act("portal", portal)} loadingLabel="Opening…" errorText={(e) => (e as Error).message}>Manage billing</Button>
             <a href="/contact?topic=account" className="bl-ghost">Change plan</a>
           </div>
         )}
       </section>
 
+      {msg && <p className="notice" role="status">{msg}</p>}
       {!paid && (
-        <>
-          <div className="bl-h"><h2>{billing.plan === "trial" ? "Keep going after your pilot" : "Choose a plan"}</h2><span>Pick by the size of your guest list. Change or cancel anytime.</span></div>
+        <section className="bl-options" aria-labelledby="billing-options">
+          <div className="bl-h"><h2 id="billing-options">{trial ? "Plans after your pilot" : "Choose a plan"}</h2><p>Compare guest limits and the tools you’ll use day to day.</p></div>
           <div className="bl-plans">
             {plans.map((p) => {
               const pro = p.id === "pro";
               return (
-                <div key={p.id} className={pro ? "bl-plan pro" : "bl-plan"}>
-                  <span className="bl-ptop"><b>{PLAN_INFO[p.id].name}</b>{pro && <span className="bl-tag">Most chosen</span>}</span>
-                  <span className="bl-price"><b>{PLAN_INFO[p.id].price}</b><span> / month</span></span>
-                  <span className="bl-for">{p.for}</span>
-                  <span className="bl-guests">{p.guests}</span>
-                  <ul>{p.feat.map((f) => <li key={f}>{check}{f}</li>)}</ul>
-                  <Button block variant={pro ? "primary" : "outline"} className="bl-btn" disabled={!!busy && busy !== p.id} disabledReason={busy && busy !== p.id ? "Opening the other plan's checkout…" : undefined} onClick={() => act(p.id, () => checkout(p.id))} loadingLabel="Opening checkout…" errorText={(e) => `${(e as Error).message} Try again.`}>Choose {PLAN_INFO[p.id].name}</Button>
-                </div>
+                <article key={p.id} className={pro ? "bl-plan pro" : "bl-plan"}>
+                  <h3>{PLAN_INFO[p.id].name}</h3>
+                  <div className="bl-price"><strong>{PLAN_INFO[p.id].price}</strong><span> / month</span></div>
+                  <p className="bl-for">{p.description}</p>
+                  <span className="bl-guests">Up to {PLAN_INFO[p.id].guests.toLocaleString()} guests</span>
+                  <ul>{p.features.map((f) => <li key={f}>{check}<span>{f}</span></li>)}</ul>
+                  <div className="bl-btn"><Button block variant={pro ? "primary" : "outline"} icon={arrow} disabled={!!busy} onClick={() => act(p.id, () => checkout(p.id))} loadingLabel="Opening checkout…" errorText={(e) => (e as Error).message}>Choose {PLAN_INFO[p.id].name}</Button></div>
+                </article>
               );
             })}
           </div>
-        </>
+        </section>
       )}
-      {msg && <p className="notice" role="status">{msg}</p>}
-      <ul className="bl-trust">
-        {["Secure checkout by Dodo Payments", "Sales tax handled for you", "Cancel anytime, no fees", "Your guests and drafts stay saved"].map((t) => <li key={t}>{check}{t}</li>)}
-      </ul>
+      <div className="bl-trust">
+        <span>Payments and invoices are handled by Dodo Payments.</span>
+        <a href="/contact?topic=account">Get billing help {arrow}</a>
+      </div>
     </div>
   );
 }
@@ -141,13 +165,13 @@ export function BillingBanner({ billing }: { billing: ClientBilling | null }) {
 export function PlanChip({ billing }: { billing: ClientBilling | null }) {
   if (!billing?.enabled) return null;
   const left = billing.plan === "trial" ? timeLeft(billing.trialEndsAt) : "";
-  const name = billing.plan === "pro" ? "Pro" : billing.plan === "essential" ? "Essential" : billing.plan === "trial" ? "Free pilot · every feature" : "Pilot ended";
+  const name = billing.plan === "expired" ? "Pilot ended" : PLAN_INFO[billing.plan].name;
   return (
-    <a href="/billing" className={`plan-chip ${billing.plan}`} title={billing.plan === "pro" ? "Manage plan" : "See plans"}>
+    <a href="/billing" className={`plan-chip ${billing.plan}`}>
       <i aria-hidden />
       <b>{name}</b>
       {left && <span>{left}</span>}
-      {billing.plan !== "pro" && <em>{billing.plan === "expired" ? "Choose a plan" : "Upgrade"}</em>}
+      <em>{billing.plan === "expired" ? "See plans" : billing.plan === "pro" ? "Manage" : "Upgrade"} {arrow}</em>
     </a>
   );
 }

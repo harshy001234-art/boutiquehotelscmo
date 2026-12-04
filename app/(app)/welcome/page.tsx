@@ -6,7 +6,7 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
 import { leaveSetupFocus } from "@/lib/setupFocus";
-import { eventLocationKey, setupCanFinish, type SetupStatus } from "@/lib/setupStatus";
+import { eventLocationKey, type SetupStatus } from "@/lib/setupStatus";
 import { shrinkHotelPhoto } from "@/lib/shrinkHotelPhoto";
 import { COLLECTIONS, COUNTRIES, STATES, photoUrl, publishProblems, type Listing } from "@/lib/stays";
 import { useUiFlags } from "@/lib/ui";
@@ -69,7 +69,7 @@ export default function Welcome() {
         setStatus(next);
         setConnectionError("");
         if (next.phase === "review" || next.phase === "live") {
-          setDraft((current) => current ?? next.listing);
+          setDraft((current) => next.phase === "live" ? next.listing : current ?? next.listing);
           if (next.events.state === "idle" && !eventRequested) {
             await api("setup-events");
             eventRequested = true;
@@ -100,7 +100,7 @@ export default function Welcome() {
   const playback = useSetupPlayback(status);
   const eventsPending = status?.events.state === "idle" || status?.events.state === "searching";
   const eventUnavailable = status?.events.state === "unavailable";
-  const done = demo || setupCanFinish(status);
+  const done = demo || live;
   const review = status?.phase === "review" && !!draft && !done;
   const missing = publishProblems(listing);
   const set = (patch: Partial<Listing>) => setDraft((current) => ({ ...current, ...patch }));

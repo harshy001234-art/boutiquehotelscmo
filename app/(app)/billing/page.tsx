@@ -4,8 +4,8 @@ import { BillingPanel } from "@/components/BillingPanel";
 
 export default function BillingPage() {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      <PageHeader kicker="Account" title="Plan & billing" status="Your plan, invoices and what each plan includes." />
+    <div className="bl-page">
+      <PageHeader kicker="Account" title="Plan & billing" status="See your current plan, compare options, or manage your subscription." />
       <BillingPanel />
     </div>
   );

@@ -1,4 +1,4 @@
-import { publishProblems, type Listing } from "./stays";
+import type { Listing } from "./stays";
 
 export type SetupProgress = {
   building?: number;
@@ -61,10 +61,4 @@ export function setupMilestones(status: SetupStatus) {
   const assembled = status.phase === "live" || (status.phase === "review" && !status.interrupted);
   const eventsPending = status.events.state === "idle" || status.events.state === "searching";
   return [...status.stage, assembled, assembled && !eventsPending];
-}
-
-export function setupCanFinish(status?: SetupStatus) {
-  if (status?.phase === "live") return true;
-  return status?.phase === "review" && !status.interrupted && status.readSite !== false &&
-    !!status.listing.slug && !!status.listing.bookingUrl && publishProblems(status.listing).length === 0;
 }

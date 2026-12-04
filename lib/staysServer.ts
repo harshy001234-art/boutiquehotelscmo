@@ -105,6 +105,21 @@ export async function setPublished(uid: string, on: boolean) {
   return { slug, published: on };
 }
 
+/** Publish a complete first-time draft once, including when setup is resumed. */
+export async function publishFirstDraft(uid: string, slug: string) {
+  const database = await pdb();
+  const ref = database.collection("listings").doc(slug);
+  return database.runTransaction(async (tx) => {
+    const listing = (await tx.get(ref)).data() as Listing | undefined;
+    if (!listing || listing.uid !== uid) return { publishedAt: null, changed: false };
+    if (listing.published) return { publishedAt: listing.publishedAt || listing.updatedAt, changed: false };
+    if (listing.publishedAt || publishProblems(listing).length) return { publishedAt: null, changed: false };
+    const now = Date.now();
+    tx.set(ref, { published: true, publishedAt: now, updatedAt: now }, { merge: true });
+    return { publishedAt: now, changed: true };
+  });
+}
+
 const MAX_PHOTOS = 12, MAX_BYTES = 700_000;
 export async function addPhoto(uid: string, dataUrl: string, alt: string) {
   const slug = await ownSlug(uid);
