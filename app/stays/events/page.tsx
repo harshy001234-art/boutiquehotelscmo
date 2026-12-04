@@ -9,7 +9,7 @@ import { eventHubs } from "@/lib/eventHubs";
 
 export const revalidate = 1800;
 
-type Params = { s?: string; q?: string; category?: string; page?: string };
+type Params = { s?: string; q?: string; category?: string; stay?: string; page?: string };
 const path = "/stays/events";
 const pageSize = 24;
 const region = (event: { state?: string; country?: string }) => !event.country || event.country === "US"
@@ -20,7 +20,7 @@ const pageNumber = (value: unknown) => /^\d{1,5}$/.test(read(value)) ? Math.max(
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Params> }): Promise<Metadata> {
   const params = await searchParams;
-  const filtered = Boolean(read(params.s) || read(params.q) || read(params.category));
+  const filtered = Boolean(read(params.s) || read(params.q) || read(params.category) || params.stay === "bookable");
   const page = pageNumber(params.page);
   return {
     title: `Upcoming Concerts, Sports and Shows${!filtered && page > 1 ? ` (Page ${page})` : ""}`,
@@ -37,23 +37,28 @@ export default async function EventsHub({ searchParams }: { searchParams: Promis
   const regions = [...new Set(all.map(region))].filter(Boolean).sort((a, b) => regionName(a).localeCompare(regionName(b)));
   const categories = [...new Set(all.map((event) => event.segment))].filter(Boolean).sort();
   const q = read(params.q), s = read(params.s), category = read(params.category);
+  const onlyBookable = params.stay === "bookable";
+  const published = new Set(listings.map((listing) => listing.slug));
+  const bookingSlugs = new Set(listings.filter((listing) => listing.bookingUrl).map((listing) => listing.slug));
+  const hasBooking = (event: typeof all[number]) => event.hotels.some((hotel) => bookingSlugs.has(hotel.slug));
+  const canFilterByBooking = onlyBookable || all.some(hasBooking);
   const terms = q.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const list = all.filter((event) => {
     if ((s && region(event) !== s) || (category && event.segment !== category)) return false;
     const searchable = [event.name, event.venue, event.city, regionName(region(event)), event.segment].join(" ").toLocaleLowerCase();
-    return terms.every((term) => searchable.includes(term));
+    return (!onlyBookable || hasBooking(event)) && terms.every((term) => searchable.includes(term));
   });
-  const published = new Set(listings.map((listing) => listing.slug));
   const pages = Math.max(1, Math.ceil(list.length / pageSize));
   const current = Math.min(pages, pageNumber(params.page));
   const visible = list.slice((current - 1) * pageSize, current * pageSize);
   const cities = [...hubs.cities].sort((a, b) => b.events.length - a.events.length).slice(0, 8);
   const venues = [...hubs.venues].sort((a, b) => b.events.length - a.events.length).slice(0, 8);
-  const href = (number: number) => {
+  const href = (number: number, bookable = onlyBookable) => {
     const query = new URLSearchParams();
     if (q) query.set("q", q);
     if (s) query.set("s", s);
     if (category) query.set("category", category);
+    if (bookable) query.set("stay", "bookable");
     if (number > 1) query.set("page", String(number));
     return `${path}${query.size ? `?${query}` : ""}#event-results`;
   };
@@ -64,7 +69,7 @@ export default async function EventsHub({ searchParams }: { searchParams: Promis
       <section className="container">
         <header className="travel-hero travel-events-hero">
           <div><span className="travel-kicker">Event calendar</span><h1>Find your next night out</h1>
-            <p>Explore concerts, games and theatre. Find the venue, open the official event listing and see which independent hotels are nearby.</p>
+            <p>Find concerts, games and theatre, then see where to stay nearby and check rooms directly with the hotel.</p>
           </div>
           <Link href="/stays" className="travel-hero-link">Explore boutique hotels <span aria-hidden>↗</span></Link>
         </header>
@@ -72,6 +77,7 @@ export default async function EventsHub({ searchParams }: { searchParams: Promis
           <label>Event, city or venue<input name="q" type="search" defaultValue={q} maxLength={100} placeholder="e.g. New York or Madison Square Garden" /></label>
           <label>Region<select name="s" defaultValue={s}><option value="">All regions</option>{s && !regions.includes(s) && <option value={s}>{regionName(s)}</option>}{regions.map((item) => <option key={item} value={item}>{regionName(item)}</option>)}</select></label>
           <label>Category<select name="category" defaultValue={category}><option value="">All categories</option>{categories.map((item) => <option key={item}>{item}</option>)}</select></label>
+          {onlyBookable && <input type="hidden" name="stay" value="bookable" />}
           <button type="submit" className="btn">Find events</button>
         </form>
       </section>
@@ -79,7 +85,10 @@ export default async function EventsHub({ searchParams }: { searchParams: Promis
         <div className="travel-section-head">
           <div><h2 id="travel-results-title">{q ? `Events matching “${q}”` : "Upcoming events"}</h2>
             <p>{list.length ? `Showing ${(current - 1) * pageSize + 1}–${Math.min(current * pageSize, list.length)} of ${list.length}` : "No matching events"}</p></div>
-          {(q || s || category) && <Link href={`${path}#event-results`}>Clear filters</Link>}
+          <div className="event-result-actions">
+            {canFilterByBooking && <Link className="btn btn-o btn-sm" href={href(1, !onlyBookable)}>{onlyBookable ? "Show all events" : "Nearby hotels with booking links"}</Link>}
+            {(q || s || category || onlyBookable) && <Link href={`${path}#event-results`}>Clear filters</Link>}
+          </div>
         </div>
         {visible.length ? <div className="travel-event-grid">{visible.map((event) => {
           const count = event.hotels.filter((hotel) => published.has(hotel.slug)).length;
@@ -87,9 +96,9 @@ export default async function EventsHub({ searchParams }: { searchParams: Promis
             <time dateTime={event.date}>{fmtDay(event.date)}{event.time ? ` · ${fmtTime(event.time)}` : ""}</time>
             <h3>{noCity(event.name, event.city)}</h3>
             <p>{[noCity(event.venue, event.city), event.city].filter(Boolean).join(" · ")}</p>
-            <span>{count ? `${count} ${count === 1 ? "hotel" : "hotels"} nearby` : "Event details"} <span aria-hidden>→</span></span>
+            <span>{hasBooking(event) ? "Hotels and booking links" : count ? `${count} ${count === 1 ? "hotel" : "hotels"} nearby` : "Event details"} <span aria-hidden>→</span></span>
           </Link>;
-        })}</div> : <div className="stays-empty-card"><p>{all.length ? "Try a different city, region or category." : "There are no upcoming events listed right now."}</p>
+        })}</div> : <div className="stays-empty-card"><p>{onlyBookable ? "No events match these filters with a nearby hotel booking link. Show all events to keep exploring." : all.length ? "Try a different city, region or category." : "There are no upcoming events listed right now."}</p>
           <Link href={all.length ? path : "/stays"} className="btn btn-sm">{all.length ? "See all events" : "Explore boutique hotels"}</Link>
         </div>}
         {pages > 1 && <nav className="travel-pagination" aria-label="Event result pages">
