@@ -22,9 +22,19 @@
 .activity { border: 1px solid var(--line); background: linear-gradient(156deg, #fff, #f7faf4); box-shadow: 0 24px 45px -38px #2b584b; align-self: stretch; }
 .review { min-width: 0; padding: clamp(15px, 3vw, 27px); border: 1px solid var(--line); border-radius: 24px; background: #fff; scroll-margin-top: 24px; }
 .current { min-height: 97px; display: flex; gap: 13px; align-items: center; border: 1px solid #dce9dc; border-radius: 16px; background: #f1f7ee; padding: 10px 12px; }
-.currentMark { width: 48px; height: 48px; flex: none; border-radius: 14px; background: #163e33; color: var(--mint); display: grid; place-items: center; position: relative; }
-.currentMark::after { content: ""; position: absolute; inset: 0; border: 1px solid #71ac86; border-radius: inherit; animation: halo 2.7s ease-out infinite; }
-.currentMark[data-settled="true"]::after { animation: none; border: 0; }
+.currentMark { width: 48px; height: 48px; flex: none; border-radius: 50%; background: #163e33; color: var(--mint); display: grid; place-items: center; position: relative; }
+.currentMark::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  padding: 2px;
+  border-radius: 50%;
+  background: conic-gradient(from 25deg, #b8d6bf 54%, #75ad85 72%, #255d40 100%);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: sweep 1.45s linear infinite;
+  pointer-events: none;
+}
+.currentMark[data-settled="true"]::after { display: none; }
 .currentMark[data-settled="true"] { background: #d5ecd7; color: #1f5b3a; }
 .current p { color: var(--quiet); margin: 0 0 5px; font-size: 12px; font-weight: 600; }
 .current h2 { margin: 0; font-size: clamp(19px, 2.9vw, 27px); line-height: 1.12; letter-spacing: -.045em; animation: reveal .56s var(--ease) both; text-wrap: balance; }
@@ -100,7 +110,6 @@
 @keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes tick { to { stroke-dashoffset: 0; } }
 @keyframes checkIn { from { opacity: .55; transform: scale(.9); } to { opacity: 1; transform: none; } }
-@keyframes halo { from { transform: scale(1); opacity: .7; } 75%, to { transform: scale(1.22); opacity: 0; } }
 @keyframes flow { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 @keyframes scan { 0% { transform: translateY(0); opacity: 0; } 12%, 85% { opacity: 1; } 100% { transform: translateY(380%); opacity: 0; } }
 @keyframes reveal { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
