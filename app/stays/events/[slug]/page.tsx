@@ -7,6 +7,8 @@ import { noCity, countryName, dist, distShort, photoUrl } from "@/lib/stays";
 import { fmtDay, fmtTime } from "@/components/stays/EventStays";
 import { SITE, jsonLdScript } from "@/lib/seo";
 import { citySlug, eventHubs, homeTeam, venueSlug } from "@/lib/eventHubs";
+import { getEventArtwork } from "@/lib/eventArtwork";
+import { EventCover } from "@/components/stays/EventCover";
 
 export const revalidate = 1800;
 
@@ -56,7 +58,6 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const venue = noCity(e.venue, e.city), evName = noCity(e.name, e.city);
   const location = [e.city, e.country && e.country !== "US" ? countryName(e.country) : e.state].filter(Boolean).join(", ");
   const eventUrl = `${SITE}/stays/events/${e.slug}`;
-  const sourceUrl = /^https?:\/\//i.test(e.ticketUrl || "") ? e.ticketUrl : "";
   const upcoming = allEvents.filter((item) => item.slug !== e.slug && item.at > Date.now());
   const cityEvents = upcoming.filter((item) => citySlug(item) === citySlug(e));
   const nearbySlugs = new Set(hotels.map((hotel) => hotel.slug));
@@ -66,9 +67,11 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const cityPageHref = cityEvents.length || currentInDirectory ? `/stays/whats-on/${citySlug(e)}` : "";
   const venuePageHref = currentInDirectory || cityEvents.some((item) => venueSlug(item) === venueSlug(e)) ? `/stays/near/${venueSlug(e)}` : "";
   const home = homeTeam(e);
-  const teamPage = home ? (await eventHubs()).teams.find((team) => team.name === home &&
+  const [artwork, hubs] = await Promise.all([getEventArtwork(e), home ? eventHubs() : null]);
+  const teamPage = hubs?.teams.find((team) => team.name === home &&
     team.events.some((item) => venueSlug(item) === venueSlug(e) && citySlug(item) === citySlug(e)),
-  ) : undefined;
+  );
+  const sourceUrl = artwork?.poster ? artwork.sourceUrl : /^https?:\/\//i.test(e.ticketUrl || "") ? e.ticketUrl : "";
   const placeLinks = <>
     {venuePageHref && <Link href={venuePageHref}>Hotels near {venue}</Link>}
     {teamPage && <Link href={`/stays/team/${teamPage.slug}`}>Where to stay for {teamPage.name} games</Link>}
@@ -77,6 +80,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const startDate = e.time && Number.isFinite(e.at) ? new Date(e.at).toISOString() : e.date;
   const eventSchema = !past && e.venueAddress && e.city && Number.isFinite(e.at) ? {
     "@context": "https://schema.org", "@type": "Event", name: evName, url: eventUrl, startDate,
+    ...(artwork ? { image: [artwork.url] } : {}),
     location: { "@type": "Place", name: venue, address: {
       "@type": "PostalAddress", streetAddress: e.venueAddress, addressLocality: e.city,
       ...(e.state ? { addressRegion: e.state } : {}), addressCountry: e.country || "US",
@@ -95,26 +99,28 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const detailHero = (
     <div className="container">
       <Link href="/stays/events" className="travel-back"><span aria-hidden>←</span> All events</Link>
-      <header className="travel-hero travel-detail-hero travel-booking-hero">
-        <div>
-          <span className="travel-kicker">{past ? "Past event" : e.segment}</span>
-          <h1>{evName}</h1>
-          {past && <p>This event has passed.</p>}
-          <div className="travel-hero-actions">
+      <header className="event-detail-hero">
+        <div className="event-detail-info">
+          <div className="event-detail-title">
+            {(past || e.segment) && <span>{past ? "Past event" : e.segment}</span>}
+            <h1>{evName}</h1>
+          </div>
+          <dl className="event-detail-facts">
+            <div><dt>Date and time</dt><dd><time dateTime={startDate}>{date}</time>{e.time && <small>{fmtTime(e.time)} local time</small>}</dd></div>
+            <div><dt>Venue</dt><dd>{venue}<small>{venueAddress}</small><a href={mapHref} target="_blank" rel="noopener">Directions <span aria-hidden>↗</span></a></dd></div>
+          </dl>
+          <div className="event-detail-actions">
             {past ? (
-              <Link className="btn btn-sm travel-light-btn" href="/stays/events">See upcoming events <span aria-hidden>→</span></Link>
+              <Link className="btn btn-sm" href="/stays/events">See upcoming events <span aria-hidden>→</span></Link>
             ) : hotels.length ? (
-              <a className="btn btn-sm travel-light-btn" href="#nearby-hotels">{primaryHotel ? "Compare hotels for these dates" : "See nearby hotels"} <span aria-hidden>↓</span></a>
+              <a className="btn btn-sm" href="#nearby-hotels">See nearby hotels <span aria-hidden>↓</span></a>
             ) : (
-              <Link className="btn btn-sm travel-light-btn" href={browseHotelsHref}>{cityHotels ? `Browse hotels in ${e.city}` : "Browse boutique hotels"} <span aria-hidden>→</span></Link>
+              <Link className="btn btn-sm" href={browseHotelsHref}>{cityHotels ? `Browse hotels in ${e.city}` : "Browse boutique hotels"} <span aria-hidden>→</span></Link>
             )}
-            {!past && sourceUrl && <a className="travel-hero-link" href={sourceUrl} target="_blank" rel="noopener">Official event listing <span aria-hidden>↗</span></a>}
+            {!past && sourceUrl && <a className="event-detail-source" href={sourceUrl} target="_blank" rel="noopener">{artwork?.poster ? "Official event page" : "Event listing"} <span aria-hidden>↗</span></a>}
           </div>
         </div>
-        <dl className="travel-event-facts">
-          <div><dt>Date and time</dt><dd><time dateTime={startDate}>{date}</time>{e.time && <small>{fmtTime(e.time)} local time</small>}</dd></div>
-          <div><dt>Venue</dt><dd>{venue}<small>{venueAddress}</small><a href={mapHref} target="_blank" rel="noopener">Directions <span aria-hidden>↗</span></a></dd></div>
-        </dl>
+        {artwork && <EventCover key={artwork.url} artwork={artwork} name={evName} />}
       </header>
     </div>
   );
@@ -131,13 +137,13 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   );
   if (!hotels.length) {
     return (
-      <div className="travel-page">
+      <div className="travel-page event-detail">
         {eventSchema && <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(eventSchema)} />}
         {detailHero}
         <section className="container travel-results" aria-labelledby="event-stay-title">
           <div className="stays-empty-card travel-stay-panel">
             <div><h2 id="event-stay-title">Where to stay near {venue}</h2>
-              <p>We don’t have a hotel listed near this venue yet. Use the venue directions to plan your trip, or keep looking in the hotel directory.</p></div>
+              <p>No hotels are listed near this venue yet. You can still browse the hotel directory for other stays.</p></div>
             <Link href={browseHotelsHref} className="btn btn-sm">{cityHotels ? `Hotels in ${e.city}` : "Explore hotels"} <span aria-hidden>→</span></Link>
           </div>
           {(venuePageHref || cityPageHref || teamPage) && <nav className="travel-directory-links" aria-label="Explore the area">{placeLinks}</nav>}
@@ -163,15 +169,15 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   }, ...(eventSchema ? [eventSchema] : [])];
 
   return (
-    <div className="ex travel-page">
+    <div className="ex travel-page event-detail">
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(ld)} />
       {detailHero}
 
       <section className="container ex-sec" id="nearby-hotels" aria-labelledby="nearby-hotels-title">
-        <div className="ex-sec-h"><h2 id="nearby-hotels-title">Hotels near {venue}</h2></div>
-        {primaryHotel ? (
-          <p className="event-stay-dates">Suggested stay <b>{nights}</b></p>
-        ) : !past && <p className="ex-src">These hotels are nearby. Open a hotel’s page for its details.</p>}
+        <div className="ex-sec-h">
+          <h2 id="nearby-hotels-title">Hotels near {venue}</h2>
+          {primaryHotel && <p className="event-stay-dates">Suggested stay <b>{nights}</b></p>}
+        </div>
         <div className="ex-hotels">
           {hotels.map((h, i) => {
             const cover = h.l.photos[0];
@@ -189,7 +195,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                   {(h.l.highlights || []).length > 0 && <ul className="ex-high">{(h.l.highlights || []).slice(0, 2).map((x) => <li key={x}>{x}</li>)}</ul>}
                   <div className="ex-acts">
                     {!past && h.l.bookingUrl && <a className="ex-btn sm" href={bookingHref(h.slug)} target="_blank" rel="noopener nofollow" aria-label={`Check rooms at ${h.l.name} for ${nights} (opens in a new tab)`}>Check rooms <span aria-hidden>↗</span></a>}
-                    <Link className="ex-link" href={`/stays/hotel/${h.slug}`}>View hotel</Link>
+                    <Link className="ex-link" href={`/stays/hotel/${h.slug}`}>Hotel details</Link>
                   </div>
                 </div>
               </article>

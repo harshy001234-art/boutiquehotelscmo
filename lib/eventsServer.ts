@@ -14,12 +14,14 @@ import { planOf } from "./planServer";
 import tzlookup from "@photostructure/tz-lookup";
 import { COUNTRIES, countryName, isUS, parseCountry, slugify, type Listing } from "./stays";
 import { setupEventStatus, type SetupEventResult, type SetupEventRun, type StudioEvent } from "./setupStatus";
+import { ticketmasterArtwork, type EventArtwork, type TicketmasterImage } from "./eventArtwork";
 
 export const EVENTS_TAG = "events";
 export type StayEvent = {
   id: string; slug: string; name: string; date: string; time?: string; at: number;
   venue: string; venueAddress?: string; city: string; state: string; country?: string; lat: number; lng: number;
   segment: string; genre?: string; ticketUrl: string; priceMin?: number | null; source?: string;
+  artwork?: EventArtwork;
   /** Hotels within reach: Pro hotels (and hotels on the free pilot, which has every feature) first, then nearest first. */
   hotels: { slug: string; miles: number; featured?: boolean }[];
   updatedAt: number;
@@ -180,6 +182,7 @@ async function fromSeatGeek(points: Geo[], options?: { signal: AbortSignal; page
 
 type TmEvent = {
   id: string; name: string; url: string; dates?: { start?: { localDate?: string; localTime?: string; dateTime?: string }; status?: { code?: string } };
+  images?: TicketmasterImage[];
   classifications?: { segment?: { name?: string }; genre?: { name?: string } }[]; priceRanges?: { min?: number }[];
   _embedded?: { venues?: { id?: string; name?: string; address?: { line1?: string }; city?: { name?: string }; state?: { stateCode?: string }; country?: { countryCode?: string }; location?: { latitude?: string; longitude?: string } }[] };
 };
@@ -198,7 +201,8 @@ async function fromTicketmaster(points: Geo[], options?: { signal: AbortSignal; 
         if (!v?.location?.latitude || !st?.localDate || JUNK.test(e.name) || !["Music", "Sports", "Arts & Theatre", "Miscellaneous"].includes(seg) || /cancel|postpon/i.test(e.dates?.status?.code || "")) continue;
         const genre = e.classifications?.[0]?.genre?.name;
         out.push({ id: `tm-${e.id}`, name: e.name.replace(/\s+/g, " ").trim(), date: st.localDate, time: st.localTime?.slice(0, 5), at: Date.parse(st.dateTime || `${st.localDate}T17:00:00Z`), venue: v.name || "the venue", venueAddress: v.address?.line1,
-          city: v.city?.name || "", state: (v.country?.countryCode || "US") === "US" ? v.state?.stateCode || "" : "", country: v.country?.countryCode || "US", lat: +v.location.latitude, lng: +v.location.longitude!, segment: seg, genre: genre && genre !== "Undefined" ? genre : undefined, ticketUrl: e.url, priceMin: e.priceRanges?.[0]?.min ?? null, source: "ticketmaster", venueKey: `tm-${v.id}` });
+          city: v.city?.name || "", state: (v.country?.countryCode || "US") === "US" ? v.state?.stateCode || "" : "", country: v.country?.countryCode || "US", lat: +v.location.latitude, lng: +v.location.longitude!, segment: seg, genre: genre && genre !== "Undefined" ? genre : undefined, ticketUrl: e.url, priceMin: e.priceRanges?.[0]?.min ?? null, source: "ticketmaster", venueKey: `tm-${v.id}`,
+          artwork: ticketmasterArtwork(e.images, e.url) });
       }
       if ((j.page?.totalPages || 0) <= page + 1) break;
     }
@@ -283,6 +287,7 @@ export async function runEventRadar(force = false) {
     const slug = legacySlug.endsWith(`-${r.date}`) ? legacySlug : `${slugify(`${r.name} ${r.venue}`)}-${r.date}`;
     const cur = found.get(slug) || { ...r, near: new Map<string, number>(), market: market?.city };
     if (r.source !== "espn" && cur.source === "espn") Object.assign(cur, r);
+    if (!cur.artwork && r.artwork) cur.artwork = r.artwork;
     nearby.forEach(({ slug, mi }) => cur.near.set(slug, Math.round(mi * 10) / 10));
     found.set(slug, cur);
   }
@@ -306,7 +311,7 @@ export async function runEventRadar(force = false) {
     }
     near.forEach(([s]) => perHotel.set(s, (perHotel.get(s) || 0) + 1));
     const doc: StayEvent = { id: e.id, slug, name: e.name, date: e.date, time: e.time, at: e.at, venue: e.venue, venueAddress: e.venueAddress, city: e.city, state: e.state, country: e.country || "US",
-      lat: e.lat!, lng: e.lng!, segment: e.segment, genre: e.genre, ticketUrl: e.ticketUrl, priceMin: e.priceMin ?? null, source: e.source,
+      lat: e.lat!, lng: e.lng!, segment: e.segment, genre: e.genre, ticketUrl: e.ticketUrl, priceMin: e.priceMin ?? null, source: e.source, artwork: e.artwork,
       hotels: near.map(([s, mi]) => ({ slug: s, miles: mi, ...(featured.has(s) ? { featured: true } : {}) })), updatedAt: Date.now() };
     batch.set(d.collection("events").doc(slug), JSON.parse(JSON.stringify(doc)));
     all.push(doc);
