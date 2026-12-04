@@ -5,7 +5,7 @@ import { setupMilestones, type SetupStatus } from "@/lib/setupStatus";
 
 const stepTime = [1250, 1550, 1350, 1050, 1550];
 const checkTime = 460;
-export const SETUP_STEP_COUNT = stepTime.length;
+const lastStep = stepTime.length - 1;
 
 export function firstSetupStep(status: SetupStatus) {
   if (status.phase === "building") return status.stage.filter(Boolean).length;
@@ -40,14 +40,12 @@ export function useSetupPlayback(status: SetupStatus | undefined) {
       return;
     }
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (step >= SETUP_STEP_COUNT) {
-      const timer = setTimeout(() => setPlayback({ ...playback, finished: true }), reduced ? 0 : 950);
-      return () => clearTimeout(timer);
-    }
     if (!checked && !canTick) return;
-    const delay = checked ? checkTime : Math.max(0, stepTime[step] - (performance.now() - playback.started));
+    const delay = checked ? (step === lastStep ? 2300 : checkTime) : Math.max(0, stepTime[step] - (performance.now() - playback.started));
     const timer = setTimeout(() => {
-      setPlayback(checked ? { step: step + 1, checked: false, started: performance.now() } : { ...playback, checked: true });
+      if (!checked) setPlayback({ ...playback, checked: true });
+      else if (step === lastStep) setPlayback({ ...playback, finished: true });
+      else setPlayback({ step: step + 1, checked: false, started: performance.now() });
     }, reduced ? 0 : delay);
     return () => clearTimeout(timer);
   }, [playback, step, checked, finished, canTick, interrupted, skippingEvent, restarting]);

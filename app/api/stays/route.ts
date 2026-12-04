@@ -77,7 +77,8 @@ export async function POST(req: Request) {
         const started = await db.runTransaction(async (tx) => {
           const current = ((await tx.get(stats)).data() || {}) as SetupProgress;
           const phase = setupProgress(current, !!listing.published, true).phase;
-          if ((phase !== "review" && phase !== "live") || setupEventStatus(listing, current.setupEvents).state !== "idle") return false;
+          const state = setupEventStatus(listing, current.setupEvents).state;
+          if ((phase !== "review" && phase !== "live") || (state !== "idle" && !(b.retry === true && state === "unavailable"))) return false;
           tx.set(stats, { setupEvents: { key, startedAt, result: null } }, { merge: true });
           return true;
         });

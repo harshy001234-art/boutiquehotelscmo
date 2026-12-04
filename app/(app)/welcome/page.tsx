@@ -3,11 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
-import { WillowArt } from "@/components/WillowArt";
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
 import { leaveSetupFocus } from "@/lib/setupFocus";
-import { setupCanFinish, type SetupStatus } from "@/lib/setupStatus";
+import { eventLocationKey, setupCanFinish, type SetupStatus } from "@/lib/setupStatus";
 import { shrinkHotelPhoto } from "@/lib/shrinkHotelPhoto";
 import { COLLECTIONS, COUNTRIES, STATES, photoUrl, publishProblems, type Listing } from "@/lib/stays";
 import { useUiFlags } from "@/lib/ui";
@@ -18,10 +17,8 @@ import styles from "./setup.module.css";
 
 const destinations = new Set(["/dashboard", "/inbox", "/hotel-page", "/campaigns/journey", "/settings", "/billing?start=essential", "/billing?start=pro"]);
 
-function Icon({ type }: { type: "spark" | "check" | "arrow" | "upload" }) {
+function Icon({ type }: { type: "arrow" | "upload" }) {
   const paths = {
-    spark: "M12 2c.7 5.6 3.4 8.3 9 9-5.6.7-8.3 3.4-9 9-.7-5.6-3.4-8.3-9-9 5.6-.7 8.3-3.4 9-9Z",
-    check: "m5 12 4 4L19 6",
     arrow: "M4 12h15m-6-6 6 6-6 6",
     upload: "M12 16V4m-4 4 4-4 4 4M5 16v4h14v-4",
   };
@@ -98,10 +95,10 @@ export default function Welcome() {
   const name = listing.name || profile?.name || "Your hotel";
   const website = (listing.website || profile?.website || "").replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
   const photos = listing.photos || [];
-  const cover = listing.slug && photos[0] ? photoUrl(listing.slug, photos[0]) : "";
   const live = status?.phase === "live";
   const playback = useSetupPlayback(status);
   const eventsPending = status?.events.state === "idle" || status?.events.state === "searching";
+  const eventUnavailable = status?.events.state === "unavailable";
   const done = demo || setupCanFinish(status);
   const review = status?.phase === "review" && !!draft && !done;
   const missing = publishProblems(listing);
@@ -156,7 +153,10 @@ export default function Welcome() {
         const result = await api<{ slug: string; published: boolean }>("publish", { on: true });
         const published = { ...saved, ...result };
         setDraft(published);
-        setStatus((current) => current && { ...current, phase: "live", listing: published });
+        setStatus((current) => current && {
+          ...current, phase: "live", listing: published,
+          events: eventLocationKey(published) === eventLocationKey(current.listing) ? current.events : { state: "idle", count: 0, sample: [] },
+        });
       } catch (error) {
         const current = await api<SetupStatus>("setup-status").catch(() => null);
         if (current?.phase !== "live") throw error;
@@ -165,6 +165,14 @@ export default function Welcome() {
       }
       setRetry((count) => count + 1);
       window.scrollTo({ top: 0, behavior: "instant" });
+    });
+  }
+
+  function retryEvents() {
+    void run("Retrying event search…", async () => {
+      const result = await api<{ started: boolean }>("setup-events", { retry: true });
+      if (result.started) setStatus((current) => current && { ...current, events: { state: "searching", count: 0, sample: [] } });
+      setRetry((count) => count + 1);
     });
   }
 
@@ -188,39 +196,31 @@ export default function Welcome() {
   const openStudio = useEffectEvent(finish);
   const destination = profile?.onboarding?.next || "/dashboard";
   useEffect(() => {
-    if (!done || playback.visible || eventsPending || !profileReady || !ui.ready || busy || launchError || navigating.current) return;
+    if (!done || playback.visible || eventsPending || eventUnavailable || !profileReady || !ui.ready || busy || launchError || navigating.current) return;
     router.prefetch(destinations.has(destination) ? destination : "/dashboard");
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timer = setTimeout(openStudio, reduced ? 0 : 850);
+    const timer = setTimeout(openStudio, 0);
     return () => clearTimeout(timer);
-  }, [done, playback.visible, eventsPending, profileReady, ui.ready, busy, launchError, destination, router]);
+  }, [done, playback.visible, eventsPending, eventUnavailable, profileReady, ui.ready, busy, launchError, destination, router]);
 
-  if (status && playback.visible && playback.step !== null) {
-    return <HotelBuild status={status} name={name} website={website} error={connectionError} step={playback.step} checked={playback.checked} retry={() => setRetry((count) => count + 1)} />;
-  }
-
+  const showReview = review && !playback.visible && !eventsPending;
+  const ready = done && !playback.visible && !eventsPending;
   return (
-    <div className={styles.shell}>
-      <header className={styles.header}>
-        <span className={styles.badge}><Icon type={done ? "check" : "spark"} /> Hotel page setup</span>
-        <h1>{live ? "Your hotel page is live." : done ? "Your studio is ready." : review ? "Finish your booking page." : "Opening hotel setup."}</h1>
-        <p>{live ? "Your property is now listed in Stays." : demo ? "Explore the studio with your sample property." : done ? "Your booking page draft is saved and ready to review in your studio." : review ? "Add the details we couldn’t find. Your preview updates here as you go." : "We’ll pick up from your saved progress."}</p>
-      </header>
-
-      <div className={styles.grid}>
-        <section className={styles.workspace} aria-label={review ? "Review and publish your draft" : "Hotel setup progress"}>
-          {done ? (
-            <div className={styles.ready}>
-              <span className={styles.bigIcon}><Icon type="check" /></span>
-              <h2>{launchError ? "Continue to your studio" : "Opening your studio…"}</h2>
-              <p>{live ? "Your listing is ready to share." : demo ? "Your demo is ready to explore." : "You can review and publish your draft from the studio."}</p>
-              <div className={styles.actions}>
-                {launchError && <button type="button" className="btn" onClick={finish} disabled={!!busy || !ui.ready}>Open studio <Icon type="arrow" /></button>}
-                {live && listing.slug && <Link className="btn btn-o" href={"/stays/hotel/" + listing.slug} target="_blank" rel="noopener">View live page</Link>}
-              </div>
-              {actionError && <p className={styles.error} role="alert">{actionError}</p>}
-            </div>
-          ) : review ? (
+    <HotelBuild status={status} listing={listing} name={name} website={website} error={connectionError}
+      step={playback.step} checked={playback.checked} ready={ready} retry={() => setRetry((count) => count + 1)}
+      footer={showReview ? (
+        <div className={styles.workspaceFooter}><a className="btn btn-sm" href="#setup-review">Review details <Icon type="arrow" /></a></div>
+      ) : ready ? (
+        <div className={styles.workspaceFooter}>
+          {eventUnavailable ? <p>We couldn’t finish checking nearby listings. Try again or continue to your studio.</p> : !launchError && <p role="status">Taking you to your studio…</p>}
+          <div className={styles.actions}>
+            {eventUnavailable && <button type="button" className="btn btn-sm" onClick={retryEvents} disabled={!!busy}>Retry event search</button>}
+            {(launchError || eventUnavailable) && <button type="button" className="btn btn-o btn-sm" onClick={finish} disabled={!!busy || !ui.ready}>Continue to studio <Icon type="arrow" /></button>}
+            {live && listing.slug && eventUnavailable && <Link className="btn btn-o btn-sm" href={"/stays/hotel/" + listing.slug} target="_blank" rel="noopener">View live page</Link>}
+          </div>
+          {actionError && <p className={styles.error} role="alert">{actionError}</p>}
+        </div>
+      ) : undefined}
+      review={showReview ? (
             <form className={styles.form} onSubmit={publish}>
               <div>
                 <h2>Review your draft</h2>
@@ -283,35 +283,7 @@ export default function Welcome() {
                 {actionError && <p className={styles.error} role="alert">{actionError}</p>}
               </div>
             </form>
-          ) : (
-            <div className={styles.ready}>
-              <span className={styles.bigIcon} aria-hidden="true"><i className={styles.spinner} /></span>
-              <h2>Checking your draft</h2>
-              <p role="status">{connectionError || "Looking for the latest setup status."}</p>
-              {connectionError && <button className="btn btn-o btn-sm" type="button" onClick={() => setRetry((count) => count + 1)}>Check again</button>}
-            </div>
-          )}
-        </section>
-
-        <aside className={styles.preview} aria-label="Booking page preview">
-          <div className={styles.previewTop}><span>Booking page preview</span><span className={styles.previewBadge}>{live ? "Live" : "Draft"}</span></div>
-          <div className={styles.previewCard}>
-            <div className={styles.cover}>
-              {cover ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={cover} alt={photos[0]?.alt || ""} />
-              ) : <div aria-hidden="true"><WillowArt color="#3e6753" height={175} /></div>}
-            </div>
-            <div className={styles.previewBody}>
-              <h2>{name}</h2>
-              <p>{[listing.town, listing.state].filter(Boolean).join(", ") || website || "Your property details"}</p>
-              {listing.description && <p className={styles.excerpt}>{listing.description}</p>}
-              <span className={styles.previewCta}>{listing.bookingUrl ? "Book now" : "Enquire about a stay"} <Icon type="arrow" /></span>
-            </div>
-          </div>
-          {!live && <p className={styles.previewNote}>Your hotel appears in Stays after you publish.</p>}
-        </aside>
-      </div>
-    </div>
+      ) : undefined}
+    />
   );
 }

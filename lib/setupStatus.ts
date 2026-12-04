@@ -17,7 +17,7 @@ type SetupEvent = { name: string; date: string; venue: string };
 export type SetupEventResult = { state: "found" | "empty" | "unavailable"; count: number; sample: SetupEvent[] };
 export type SetupEventRun = { key: string; startedAt: number; result: SetupEventResult | null };
 export type SetupEventStatus = { state: "idle" | "searching" | "needs-location"; count: 0; sample: [] } | SetupEventResult;
-export const SETUP_EVENT_LEASE_MS = 22_000;
+export const SETUP_EVENT_LEASE_MS = 40_000;
 
 export const SETUP_BUILD_SECONDS = 300;
 export const BUILD_LEASE_MS = (SETUP_BUILD_SECONDS + 15) * 1000;
