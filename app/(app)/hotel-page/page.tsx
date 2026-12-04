@@ -14,20 +14,7 @@ import { RoomsSetup } from "@/components/HotelSetup";
 import type { HotelProfile } from "@/lib/profile";
 import { AMENITIES, COLLECTIONS, COUNTRIES, FOCUS_STATES, SECTIONS, STATES, contentWords, photoUrl, publishProblems, type Listing } from "@/lib/stays";
 
-/** Shrink a photo in the browser before upload: max 1600px, WebP (JPEG fallback). */
-async function shrink(file: File): Promise<string> {
-  const img = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
-  const c = document.createElement("canvas");
-  c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
-  c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-  for (const q of [0.82, 0.72, 0.6]) {
-    let url = c.toDataURL("image/webp", q);
-    if (!url.startsWith("data:image/webp")) url = c.toDataURL("image/jpeg", q);
-    if (url.length * 0.75 < 650_000) return url;
-  }
-  return c.toDataURL("image/jpeg", 0.5);
-}
+import { shrinkHotelPhoto } from "@/lib/shrinkHotelPhoto";
 
 export default function HotelPageEditor() {
   const router = useRouter();
@@ -100,7 +87,7 @@ export default function HotelPageEditor() {
     for (const [i, f] of ok.entries()) {
       if (photos.length >= 12) { setMsg({ t: "You can add up to 12 photos.", bad: true }); break; }
       setUploading(`Adding photo ${i + 1} of ${ok.length}…`); setUpPct((i / ok.length) * 100 + 4);
-      try { const data = await shrink(f); const p = await api("photo", { data, alt: "" }); photos = [...photos, p]; setL((cur) => ({ ...cur!, photos })); const ph = photos; setSavedL((prev) => (prev ? JSON.stringify({ ...JSON.parse(prev), photos: ph }) : prev)); }
+      try { const data = await shrinkHotelPhoto(f); const p = await api("photo", { data, alt: "" }); photos = [...photos, p]; setL((cur) => ({ ...cur!, photos })); const ph = photos; setSavedL((prev) => (prev ? JSON.stringify({ ...JSON.parse(prev), photos: ph }) : prev)); }
       catch (e) { setMsg({ t: (e as Error).message, bad: true }); }
     }
     setUpPct(100); setUploading(""); setTimeout(() => setUpPct(null), 400); if (file.current) file.current.value = "";

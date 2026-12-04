@@ -8,13 +8,13 @@ import { InboxError } from "@/lib/inbox/server";
 import { STAYS_TAG, addPhoto, enquire, getOwn, removePhoto, saveOwn, setPublished } from "@/lib/staysServer";
 import { siteUrl } from "@/lib/blogCms";
 import { pubDb } from "@/lib/sqlDb";
-import { photoUrl } from "@/lib/stays";
+import { countryName, photoUrl, type Listing } from "@/lib/stays";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { eventsForHotel, runEventRadar } from "@/lib/eventsServer";
+import { BUILD_LEASE_MS, setupProgress, type SetupProgress } from "@/lib/setupStatus";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
-const BUILD_LEASE_MS = (maxDuration + 15) * 1000;
 
 async function uidFrom(idToken?: string) {
   const auth = adminAuth();
@@ -37,6 +37,32 @@ export async function POST(req: Request) {
     }
     const uid = await uidFrom(b.idToken);
     switch (b.action) {
+      case "setup-status":
+      case "setup-save": {
+        const db = await pubDb();
+        if (!db) throw new InboxError("Hotel setup is temporarily unavailable.", 503);
+        const account = db.collection("hotels").doc(uid);
+        const [own, hotel, progress] = await Promise.all([
+          getOwn(uid), account.get(), account.collection("stats").doc("demand").get(),
+        ]);
+        const profile = hotel.data()?.profile;
+        const status = setupProgress(progress.data() || {}, !!own.listing.published, !!profile?.onboarding);
+        if (b.action === "setup-status") {
+          const address = own.listing.address || "";
+          return NextResponse.json({ ...status, listing: { ...own.listing, address: /^Your street address|Example Lane/i.test(address) ? "" : address } });
+        }
+        if (status.phase !== "review") throw new InboxError("Your draft isn’t ready for edits yet.", 409);
+        const input = (b.listing || {}) as Partial<Listing>;
+        const { listing } = await saveOwn(uid, {
+          ...own.listing, name: input.name, town: input.town, country: input.country, state: input.state, address: input.address,
+          description: input.description, bookingUrl: input.bookingUrl, collections: input.collections,
+        }, { incomplete: true, validateBooking: true });
+        const region = listing.country && listing.country !== "US" ? countryName(listing.country) : listing.state;
+        const town = [listing.town, region].filter(Boolean).join(", ");
+        await account.set({ profile: { name: listing.name, town, address: listing.address, bookingUrl: listing.bookingUrl } }, { merge: true });
+        refresh(listing.slug);
+        return NextResponse.json({ listing });
+      }
       case "get": return NextResponse.json(await getOwn(uid));
       case "findRooms": {
         // Room types from the hotel page first, else read from the hotel's own website.
@@ -61,10 +87,10 @@ export async function POST(req: Request) {
         const stats = account.collection("stats").doc("demand");
         const startedAt = Date.now();
         const claimed = await db.runTransaction(async (tx) => {
-          const prior = (await tx.get(stats)).data() as { building?: number; builtAt?: number; setupAttempts?: number } | undefined;
+          const prior = (await tx.get(stats)).data() as SetupProgress | undefined;
           const attempts = prior?.setupAttempts || 0;
           if (prior?.building && startedAt - prior.building < BUILD_LEASE_MS) return false;
-          if (initial && (prior?.builtAt || attempts >= 2)) return false;
+          if (initial && setupProgress(prior || {}, false, true, startedAt).phase !== "idle") return false;
           tx.set(stats, { building: startedAt, buildStart: startedAt, built: null, builtAt: null, ...(initial ? { setupAttempts: attempts + 1 } : {}) }, { merge: true });
           return true;
         });
@@ -72,13 +98,13 @@ export async function POST(req: Request) {
         const hints = profile ? { name: profile.name, town: profile.town, rooms: profile.rooms, type: profile.type } : (b.hints || {}) as never;
         after(async () => {
           try {
-            const result = await autoBuildPage(uid, site, { force: !initial && !!b.force, hints });
+            const result = await autoBuildPage(uid, site, { force: !initial && !!b.force, hints, publish: !initial, setup: initial });
             await stats.set({ building: 0, built: result, builtAt: Date.now() }, { merge: true });
             refresh((result as { slug?: string }).slug);
             if ((result as { published?: boolean }).published) await runEventRadar(true).catch((error) => console.error("events after publish", error));
           } catch (error) {
             console.error("autobuild", error);
-            await stats.set({ building: 0, built: { error: error instanceof Error ? error.message : "Setup interrupted." } }, { merge: true });
+            await stats.set({ building: 0, built: { error: "Setup interrupted." }, ...(initial ? { builtAt: Date.now() } : {}) }, { merge: true });
           }
         });
         return NextResponse.json({ ok: true, started: true }, { status: 202 });

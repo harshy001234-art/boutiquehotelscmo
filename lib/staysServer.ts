@@ -61,14 +61,14 @@ export async function getOwn(uid: string) {
   return { listing: draft, problems: publishProblems(draft) };
 }
 
-export async function saveOwn(uid: string, input: Partial<Listing>) {
+export async function saveOwn(uid: string, input: Partial<Listing>, { incomplete = false, validateBooking = false } = {}) {
   const p = await profileOf(uid);
   let slug = await ownSlug(uid);
   const name = clip(input.name, 120), town = clip(input.town, 80);
-  if (!name || !town) throw new InboxError("Add your hotel's name and town.");
+  if (!name || (!incomplete && !town)) throw new InboxError("Add your hotel's name and town.");
   const country = COUNTRY_CODES.includes(String(input.country || "US")) ? String(input.country || "US") : "US";
   const state = country === "US" && STATES.some(([c]) => c === input.state) ? String(input.state) : "";
-  if (country === "US" && !state) throw new InboxError("Pick your state.");
+  if (!incomplete && country === "US" && !state) throw new InboxError("Pick your state.");
   const existing = slug ? ((await (await col()).doc(slug).get()).data() as Listing | undefined) : undefined;
   if (!existing) { slug = await slugFor(uid, name, town); }
   const now = Date.now();
@@ -88,6 +88,7 @@ export async function saveOwn(uid: string, input: Partial<Listing>) {
     ...fromProfile(p),
     published: existing?.published ?? false, createdAt: existing?.createdAt || now, updatedAt: now, ...(existing?.publishedAt ? { publishedAt: existing.publishedAt } : {}),
   };
+  if (validateBooking && clip(input.bookingUrl, 400) && !l.bookingUrl) throw new InboxError("Enter a valid HTTPS booking link.");
   if (l.published && publishProblems(l).length) l.published = false;
   await (await col()).doc(l.slug).set(JSON.parse(JSON.stringify(l)));
   await (await pdb()).collection("hotels").doc(uid).collection("meta").doc("listing").set({ slug: l.slug });

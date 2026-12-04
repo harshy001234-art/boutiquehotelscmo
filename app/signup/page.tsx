@@ -75,6 +75,7 @@ export default function SignupPage() {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
     setupTitle.current?.focus({ preventScroll: true });
   }, [step]);
+  useEffect(() => { if (step === 3) router.prefetch("/welcome"); }, [router, step]);
   const typo = useMemo(() => emailTypo(email), [email]);
   const loginHref = `/login?${new URLSearchParams({ ...(email ? { email: email.trim() } : {}), ...(plan ? { next: `/billing?start=${plan}` } : nextPage ? { next: nextPage } : {}) })}`;
 
@@ -119,12 +120,12 @@ export default function SignupPage() {
       await save({
         ...defaultProfile, name: hotel.name.trim(), town: hotel.town.trim(),
         rooms: hotel.rooms || defaultProfile.rooms, type: hotel.type,
-        address: hotel.town ? `Your street address, ${hotel.town.trim()}` : "",
+        address: "",
         signer: user.name?.split(" ")[0] || "The team",
         website: /^https?:\/\//i.test(site) ? site : `https://${site}`,
         onboarding: { next: after },
       });
-      router.replace("/welcome");
+      router.replace("/welcome", { scroll: true });
     } catch {
       setSetupError("We couldn’t save your hotel details. Please try again.");
       setSavingSetup(false);

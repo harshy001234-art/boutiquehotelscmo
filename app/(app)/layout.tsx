@@ -131,6 +131,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }, [path, ready, profile, demand?.eventsCount, rail]);
 
   if (user && needsVerification) return <main className="vf-screen"><VerifyEmail /></main>;
+  if (base === "/welcome") return (
+    <div className="focus">
+      <header className="focus-top"><Logo href="/welcome" size={18} /></header>
+      <main className="focus-main focus-mid">{children}</main>
+    </div>
+  );
   if (loading || !user || !ready || !profile || waitingForSetup || mustResumeSetup) {
     if (closing || leaving.current) return <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}><span className="muted">Closing your studio…</span></div>;
     return (
@@ -158,17 +164,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const daysLeft = billing?.plan === "trial" && billing.trialEndsAt ? Math.max(0, Math.ceil((new Date(billing.trialEndsAt).getTime() - Date.now()) / 864e5)) : null;
   const planLine = !billing?.enabled ? "" : billing.plan === "expired" ? "Pilot ended" : billing.plan === "trial" ? timeLeft(billing.trialEndsAt) : billing.subscription?.cancelAtPeriodEnd ? `Ends ${billing.subscription.renewsAt ? new Date(billing.subscription.renewsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "soon"}` : billing.subscription?.renewsAt ? `Renews ${new Date(billing.subscription.renewsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "Monthly";
 
-  // The welcome screen is a focused room: no menu to wander off into while the page is being built.
-  // Pages opened from it (Hotel page, Inbox, first email) keep that room, with a way back.
-  if (base === "/welcome" || setupFocus) return (
+  // Keep the return path for existing links opened from setup.
+  if (setupFocus) return (
     <div className="focus">
-      <header className={setupFocus ? "focus-top focus-top-back" : "focus-top"}>
+      <header className="focus-top focus-top-back">
         <Logo href="/welcome" size={18} />
-        {setupFocus && <div className="focus-acts">
+        <div className="focus-acts">
           <button type="button" className="focus-back" onClick={() => { leaveSetupFocus(); router.push("/welcome"); }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>Back to setup</button>
-        </div>}
+        </div>
       </header>
-      <main className={setupFocus ? "focus-main focus-wide" : "focus-main focus-mid"}><div className="page-in">{children}</div></main>
+      <main className="focus-main focus-wide"><div className="page-in">{children}</div></main>
     </div>
   );
   const avatar = (s: number) => <span className="sb-av" style={{ width: s, height: s, background: profile.color || "var(--forest)", fontSize: s * 0.46 }}>{hotelInitial}</span>;
