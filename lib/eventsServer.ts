@@ -29,6 +29,16 @@ const db = () => pubDb();
 const RADIUS_MI = 20;
 const DAYS_AHEAD = 150;
 const MAX_HOTELS_PER_EVENT = 8;
+const DISCOVERY_EVENTS_PER_CITY = 60;
+// The public directory can seed a few markets from the existing event feed before hotels join.
+const DISCOVERY_MARKETS = [
+  { lat: 40.75, lng: -73.99, city: "New York", country: "US" },
+  { lat: 51.51, lng: -0.13, city: "London", country: "GB" },
+  { lat: 48.86, lng: 2.35, city: "Paris", country: "FR" },
+  { lat: 43.65, lng: -79.38, city: "Toronto", country: "CA" },
+  { lat: -33.87, lng: 151.21, city: "Sydney", country: "AU" },
+  { lat: 1.29, lng: 103.85, city: "Singapore", country: "SG" },
+] as const;
 
 /* ---------- geometry ---------- */
 const B32 = "0123456789bcdefghjkmnpqrstuvwxyz";
@@ -245,44 +255,51 @@ export async function runEventRadar(force = false) {
   // Top spot on nearby event pages is a Pro feature (the free pilot includes every feature).
   const featured = new Set<string>();
   for (const l of listings) { const p = await planOf(l.uid).catch(() => "expired"); if (p === "pro" || p === "trial") featured.add(l.slug); }
-  if (!hotels.length) { // nothing published: clear old event pages; no lock, so it runs again as soon as a hotel publishes
-    const all = await d.collection("events").select().get();
-    for (let i = 0; i < all.docs.length; i += 400) { const b = d.batch(); all.docs.slice(i, i + 400).forEach((x) => b.delete(x.ref)); await b.commit(); }
-    await state.set({ running: 0, hotels: 0 }, { merge: true }); revalidateTag(EVENTS_TAG, "max"); return { hotels: 0 };
-  }
 
   // Search points: hotels closer than 8 miles share one.
   const points: Geo[] = [];
   for (const h of hotels) if (!points.some((p) => miles(p, h) < 8)) points.push(h);
+  const discoveryPoints = DISCOVERY_MARKETS.filter((market) => !points.some((point) => miles(point, market) < 8));
   const counts: Record<string, number> = {};
   const raws: Raw[] = [];
-  for (const [name, fn] of [["espn", () => fromEspn(new Set(hotels.map((h) => h.country)))], ["seatgeek", () => fromSeatGeek(points)], ["ticketmaster", () => fromTicketmaster(points)]] as [string, () => Promise<Raw[]>][]) {
+  for (const [name, fn] of [["espn", () => hotels.length ? fromEspn(new Set(hotels.map((h) => h.country))) : Promise.resolve([])], ["seatgeek", () => fromSeatGeek(points)], ["ticketmaster", () => fromTicketmaster([...points, ...discoveryPoints])]] as [string, () => Promise<Raw[]>][]) {
     try { const r = await fn(); counts[name] = r.length; raws.push(...r); } catch (e) { counts[name] = -1; console.error("events", name, (e as Error).message); }
   }
   await placeVenues(raws, hotels);
 
-  // Attach hotels; one page per show (same name, venue and day from different sources merge).
-  const found = new Map<string, Raw & { near: Map<string, number> }>();
+  // Merge the same show across sources. Keep the date even when a long name reaches the slug limit.
+  const found = new Map<string, Raw & { near: Map<string, number>; market?: string }>();
   for (const r of raws) {
-    if (r.lat == null || r.lng == null || !r.date) continue;
-    const slug = slugify(`${r.name} ${r.venue} ${r.date}`).slice(0, 90);
-    for (const h of hotels) {
-      const mi = miles(h, { lat: r.lat, lng: r.lng });
-      if (mi > RADIUS_MI) continue;
-      const cur = found.get(slug) || { ...r, near: new Map<string, number>() };
-      if (r.source !== "espn" && cur.source === "espn") Object.assign(cur, { ...r, near: cur.near }); // richer source wins
-      cur.near.set(h.slug, Math.round(mi * 10) / 10);
-      found.set(slug, cur);
-    }
+    if (r.lat == null || r.lng == null || !r.date || !r.city || !Number.isFinite(r.at) || r.at <= Date.now()) continue;
+    const coords = { lat: r.lat, lng: r.lng };
+    const market = DISCOVERY_MARKETS.find((item) => item.country === (r.country || "US") && miles(item, coords) <= RADIUS_MI);
+    const nearby = hotels.map((h) => ({ slug: h.slug, mi: miles(h, coords) })).filter(({ mi }) => mi <= RADIUS_MI);
+    if (!nearby.length && !(market && /^https?:\/\//i.test(r.ticketUrl))) continue;
+    const legacySlug = slugify(`${r.name} ${r.venue} ${r.date}`);
+    const slug = legacySlug.endsWith(`-${r.date}`) ? legacySlug : `${slugify(`${r.name} ${r.venue}`)}-${r.date}`;
+    const cur = found.get(slug) || { ...r, near: new Map<string, number>(), market: market?.city };
+    if (r.source !== "espn" && cur.source === "espn") Object.assign(cur, r);
+    nearby.forEach(({ slug, mi }) => cur.near.set(slug, Math.round(mi * 10) / 10));
+    found.set(slug, cur);
+  }
+  if (!found.size) {
+    await state.set({ running: 0, hotels: listings.length, sources: counts }, { merge: true });
+    return { skipped: "no current events returned by the sources", sources: counts };
   }
 
   const perHotel = new Map<string, number>();
+  const perMarket = new Map<string, number>();
   const sorted = [...found.entries()].sort((a, b) => a[1].at - b[1].at);
   let batch = d.batch(), inBatch = 0, n = 0;
   const all: StayEvent[] = [];
   for (const [slug, e] of sorted) {
     const near = [...e.near].sort((a, b) => Number(featured.has(b[0])) - Number(featured.has(a[0])) || a[1] - b[1]).filter(([s]) => (perHotel.get(s) || 0) < 300).slice(0, MAX_HOTELS_PER_EVENT);
-    if (!near.length) continue;
+    if (!near.length) {
+      if (!e.market) continue;
+      const total = perMarket.get(e.market) || 0;
+      if (total >= DISCOVERY_EVENTS_PER_CITY) continue;
+      perMarket.set(e.market, total + 1);
+    }
     near.forEach(([s]) => perHotel.set(s, (perHotel.get(s) || 0) + 1));
     const doc: StayEvent = { id: e.id, slug, name: e.name, date: e.date, time: e.time, at: e.at, venue: e.venue, venueAddress: e.venueAddress, city: e.city, state: e.state, country: e.country || "US",
       lat: e.lat!, lng: e.lng!, segment: e.segment, genre: e.genre, ticketUrl: e.ticketUrl, priceMin: e.priceMin ?? null, source: e.source,
@@ -294,8 +311,8 @@ export async function runEventRadar(force = false) {
   }
   if (inBatch) await batch.commit();
 
-  // Remove events that are over, or no longer near any published hotel.
-  const written = new Set(sorted.map(([slug]) => slug));
+  // Remove events outside the refreshed hotel and discovery inventory.
+  const written = new Set(all.map((event) => event.slug));
   const stale = (await d.collection("events").select("at").get()).docs.filter((x) => (x.get("at") as number) < Date.now() - 2 * 864e5 || !written.has(x.id));
   for (let i = 0; i < stale.length; i += 400) { const gone = d.batch(); stale.slice(i, i + 400).forEach((x) => gone.delete(x.ref)); await gone.commit(); }
 
@@ -332,7 +349,13 @@ const upcomingEventsCached = unstable_cache(async (): Promise<StayEvent[]> => {
 }, ["events-upcoming-v2"], { revalidate: 6 * 3600, tags: [EVENTS_TAG] });
 
 // One event comes out of the bundled list, so it costs no extra read.
-const eventBySlugCached = async (slug: string) => (/^[a-z0-9-]{1,100}$/.test(slug) ? (await upcomingEventsCached()).find((e) => e.slug === slug) || null : null);
+const eventBySlugCached = async (slug: string) => {
+  if (!/^[a-z0-9-]{1,100}$/.test(slug)) return null;
+  const events = await upcomingEventsCached();
+  return events.find((event) => event.slug === slug) || events.find((event) =>
+    slugify(`${event.name} ${event.venue} ${event.date}`) === slug,
+  ) || null;
+};
 
 export const upcomingEvents = (): Promise<StayEvent[]> => safeRead(() => upcomingEventsCached(), [] as StayEvent[]);
 export const eventBySlug = (slug: string): Promise<StayEvent | null> => safeRead(() => eventBySlugCached(slug), null as StayEvent | null);

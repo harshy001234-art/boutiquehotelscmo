@@ -3982,6 +3982,11 @@ body[data-motion-hidden] *, body[data-motion-hidden] *::before, body[data-motion
 .event-result-actions > a:not(.btn) { font-size: 14px; color: #275b4a; text-underline-offset: 3px; }
 .event-stay-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 12px 15px; border: 1px solid var(--travel-line); border-radius: 12px; background: #edf5ee; color: var(--ink); font-size: 14px; line-height: 1.45; }
 .event-stay-dates p { margin: 0; color: var(--travel-muted); }
+.event-guide-section { display: grid; gap: 12px; padding-bottom: 32px; }
+.region-guide-note { font-size: 14px; line-height: 1.5; color: #435b53; }
+.region-guide-note a { color: #275b4a; font-weight: 650; text-underline-offset: 3px; }
+.direct-stay-benefits { display: grid; gap: 4px; margin-block: 0 10px; border: 1px solid #d5e6d8; border-radius: 12px; padding: 12px 15px; background: #eff6ed; color: var(--ink); font-size: 14px; line-height: 1.45; }
+.direct-stay-benefits p { margin: 0; color: #435b53; }
 .ex .ex-acts { flex-wrap: wrap; gap: 10px 16px; }
 .ex .ex-acts .ex-btn { gap: 8px; min-height: 44px; }
 .ex .ex-bar small { overflow-wrap: anywhere; }

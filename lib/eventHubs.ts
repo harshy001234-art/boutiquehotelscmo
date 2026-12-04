@@ -4,7 +4,7 @@
  *  - "where to stay for Knicks games"               → /stays/team/{team}
  *  - "events in New York this month, where to stay" → /stays/whats-on/{city}
  *  - "where to stay for <event> on <date>"          → /stays/events/{event} (already)
- * Pages only exist while there are real upcoming events and real hotels; no filler text.
+ * Pages use real upcoming events and show nearby published hotels when available.
  */
 import { safeRead } from "./staysServer";
 import { unstable_cache } from "next/cache";

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { eventBySlug, upcomingEvents } from "@/lib/eventsServer";
 import { publishedListings } from "@/lib/staysServer";
 import { noCity, countryName, dist, distShort, photoUrl } from "@/lib/stays";
 import { fmtDay, fmtTime } from "@/components/stays/EventStays";
+import { DirectBookingBenefits } from "@/components/stays/HubParts";
 import { SITE, jsonLdScript } from "@/lib/seo";
 import { citySlug, eventHubs, homeTeam, venueSlug } from "@/lib/eventHubs";
 
@@ -35,12 +36,13 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const { slug } = await params;
   const [event, published, allEvents] = await Promise.all([eventBySlug(slug), publishedListings(), upcomingEvents()]);
   if (!event) notFound();
+  if (event.slug !== slug) redirect(`/stays/events/${event.slug}`);
   const e = event;
   const listings = new Map(published.map((l) => [l.slug, l]));
   const hotels = e.hotels.flatMap((hotel) => {
     const listing = listings.get(hotel.slug);
     return listing ? [{ ...hotel, l: listing }] : [];
-  }).sort((a, b) => Number(!!b.l.bookingUrl) - Number(!!a.l.bookingUrl) || a.miles - b.miles);
+  }).sort((a, b) => Number(!!b.l.bookingUrl) - Number(!!a.l.bookingUrl) || Number(!!b.featured) - Number(!!a.featured) || a.miles - b.miles);
   const past = e.at < Date.now();
   const bookable = past ? [] : hotels.filter((hotel) => hotel.l.bookingUrl);
   const primaryHotel = bookable[0];
@@ -64,8 +66,13 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const currentInDirectory = !past && allEvents.some((item) => item.slug === e.slug);
   const cityPageHref = cityEvents.length || currentInDirectory ? `/stays/whats-on/${citySlug(e)}` : "";
   const venuePageHref = currentInDirectory || cityEvents.some((item) => venueSlug(item) === venueSlug(e)) ? `/stays/near/${venueSlug(e)}` : "";
+  const home = homeTeam(e);
+  const teamPage = home ? (await eventHubs()).teams.find((team) => team.name === home &&
+    team.events.some((item) => venueSlug(item) === venueSlug(e) && citySlug(item) === citySlug(e)),
+  ) : undefined;
   const placeLinks = <>
-    {venuePageHref && <Link href={venuePageHref}>Explore {venue}</Link>}
+    {venuePageHref && <Link href={venuePageHref}>Hotels near {venue}</Link>}
+    {teamPage && <Link href={`/stays/team/${teamPage.slug}`}>Where to stay for {teamPage.name} games</Link>}
     {cityPageHref && <Link href={cityPageHref}>What&apos;s on in {e.city}</Link>}
   </>;
   const startDate = e.time && Number.isFinite(e.at) ? new Date(e.at).toISOString() : e.date;
@@ -134,15 +141,13 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               <p>We don’t have a hotel listed near this venue yet. Use the venue directions to plan your trip, or keep looking in the hotel directory.</p></div>
             <Link href={browseHotelsHref} className="btn btn-sm">{cityHotels ? `Hotels in ${e.city}` : "Explore hotels"} <span aria-hidden>→</span></Link>
           </div>
-          {(venuePageHref || cityPageHref) && <nav className="travel-directory-links" aria-label="Explore the area">{placeLinks}</nav>}
+          {(venuePageHref || cityPageHref || teamPage) && <nav className="travel-directory-links" aria-label="Explore the area">{placeLinks}</nav>}
         </section>
         {relatedEvents}
       </div>
     );
   }
   const nearest = [...hotels].sort((a, b) => a.miles - b.miles)[0];
-  const team = homeTeam(e);
-  const teamPage = team ? (await eventHubs().catch(() => ({ teams: [] as { slug: string; name: string }[] }))).teams.find((t) => t.name === team) : undefined;
   const walk = (mi: number) => Math.max(1, Math.round(mi * 25)); // straight line × 1.25 for streets, at 3 mph
   const ride = (mi: number) => Math.max(5, Math.round(mi * 3.2 + 5)); // city driving, rough
   const howFar = (mi: number) => (mi <= 1.5 ? `about ${walk(mi)} min on foot` : `about ${ride(mi)} min by taxi`);
@@ -168,6 +173,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         {primaryHotel ? (
           <div className="event-stay-dates"><span><b>{nights}</b> · suggested stay</span><p>Check live rates and availability on the hotel’s booking site. Confirm your dates there.</p></div>
         ) : !past && <p className="ex-src">These hotels are nearby. Open a hotel’s page for its details.</p>}
+        {primaryHotel && <DirectBookingBenefits />}
         <div className="ex-hotels">
           {hotels.map((h, i) => {
             const cover = h.l.photos[0];
@@ -202,7 +208,6 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
       <section className="container ex-sec">
         <div className="ex-links">
           {placeLinks}
-          {teamPage && <Link href={`/stays/team/${teamPage.slug}`}>Where to stay for {teamPage.name} games</Link>}
         </div>
         <p className="ex-src">Distances are measured in a straight line. Confirm route and travel time before you go.</p>
       </section>
