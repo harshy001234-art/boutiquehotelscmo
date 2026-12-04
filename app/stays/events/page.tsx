@@ -77,7 +77,7 @@ export default async function EventsHub({ searchParams }: { searchParams: Promis
         </header>
         <div className="travel-event-search">
           <StaysSearch key={`${q}:${s}:${category}:${onlyBookable}`} initialQuery={q} action="/stays/events#event-results"
-            label="Search events, cities or venues" button="Find events" title="Explore these cities" lookupUrl="/api/event-suggestions"
+            label="Event, city or venue" button="Find events" title="Explore these cities" lookupUrl="/api/event-suggestions"
             suggestions={cities.slice(0, 5).map((city) => ({ label: city.name, detail: city.label, href: `/stays/whats-on/${city.slug}` }))}>
             <div className="travel-event-selects">
               <label><span>Region</span><select name="s" defaultValue={s}><option value="">All regions</option>{s && !regions.includes(s) && <option value={s}>{regionName(s)}</option>}{regions.map((item) => <option key={item} value={item}>{regionName(item)}</option>)}</select></label>

@@ -40,6 +40,7 @@ export default function Welcome() {
   const [retry, setRetry] = useState(0);
   const [launchError, setLaunchError] = useState(false);
   const actionInFlight = useRef(false);
+  const publishRequirement = useRef<HTMLParagraphElement>(null);
   const navigating = useRef(false);
 
   const api = useCallback(async <T,>(action: string, data: object = {}) => {
@@ -103,6 +104,7 @@ export default function Welcome() {
   const done = demo || live;
   const review = status?.phase === "review" && !!draft && !done;
   const missing = publishProblems(listing);
+  const reviewError = actionError && actionError !== missing[0] ? actionError : "";
   const set = (patch: Partial<Listing>) => setDraft((current) => ({ ...current, ...patch }));
   const saveDraft = async () => {
     const result = await api<{ listing: Listing }>("setup-save", { listing });
@@ -145,7 +147,8 @@ export default function Welcome() {
   async function publish(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (missing.length) {
-      setActionError(missing[0]);
+      setActionError("");
+      publishRequirement.current?.focus();
       return;
     }
     await run("Publishing…", async () => {
@@ -276,13 +279,13 @@ export default function Welcome() {
               </fieldset>
 
               <div className={styles.formFooter}>
-                {!!missing.length && <p>{missing[0]}</p>}
+                {missing.length > 0 && <p id="publish-requirement" ref={publishRequirement} tabIndex={-1}>{missing[0]}</p>}
                 <div className={styles.actions}>
-                  <button type="submit" className="btn" disabled={!!busy}>Publish hotel page <Icon type="arrow" /></button>
+                  <button type="submit" className="btn" disabled={!!busy} aria-describedby={missing.length ? "publish-requirement" : undefined}>Publish hotel page <Icon type="arrow" /></button>
                   <button type="button" className="btn btn-o" disabled={!!busy} onClick={() => void run("Saving draft…", async () => { await saveDraft(); setFeedback("Draft saved."); })}>Save draft</button>
                 </div>
                 {(busy || feedback) && <p className={styles.notice} role="status">{busy || feedback}</p>}
-                {actionError && <p className={styles.error} role="alert">{actionError}</p>}
+                {reviewError && <p className={styles.error} role="alert">{reviewError}</p>}
               </div>
             </form>
       ) : undefined}

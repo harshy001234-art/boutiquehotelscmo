@@ -1,22 +1,5 @@
 import Link from "next/link";
-import { Logo } from "@/components/Logo";
 import { FOCUS_STATES, stateName, stateSlug } from "@/lib/stays";
-
-/** Header for travelers: their own simple navigation, with one quiet link for hoteliers. */
-export function StaysHeader() {
-  return (
-    <header className="stays-header">
-      <div className="container stays-header-inner">
-        <Logo size={16} />
-        <nav aria-label="Stays" className="stays-nav">
-          <Link href="/stays">Explore hotels</Link>
-          <Link href="/stays/events">Events</Link>
-        </nav>
-        <Link href="/signup?from=stays" className="stays-list-link">List <span className="stays-list-optional">your </span>hotel <span aria-hidden>↗</span></Link>
-      </div>
-    </header>
-  );
-}
 
 export function StaysFooter() {
   return (

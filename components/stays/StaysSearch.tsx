@@ -55,6 +55,7 @@ export function StaysSearch({
     return () => { window.clearTimeout(timer); request.abort(); };
   }, [lookupUrl, open, term, cleaned]);
   const selected = showOptions ? results[active] : undefined;
+  const submitButton = <button type="submit" className={children ? "btn" : undefined} onFocus={() => { setActive(-1); setOpen(false); }}>{button}</button>;
 
   function navigate(destination: string) {
     setOpen(false);
@@ -105,7 +106,7 @@ export function StaysSearch({
           aria-controls={showOptions ? listId : undefined} aria-activedescendant={selected ? `${listId}-${active}` : undefined}
           onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={keys}
           onChange={(event) => { setQuery(event.target.value); setOpen(true); setActive(-1); }} />
-        <button type="submit" onFocus={() => { setActive(-1); setOpen(false); }}>{button}</button>
+        {!children && submitButton}
       </div>
       {showOptions && (
         <div className="sh-suggest">
@@ -127,6 +128,7 @@ export function StaysSearch({
       )}
       </div>
       {children}
+      {children && <div className="sh-submit">{submitButton}</div>}
     </form>
   );
 }

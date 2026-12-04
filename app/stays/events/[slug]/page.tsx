@@ -5,7 +5,6 @@ import { eventBySlug, upcomingEvents } from "@/lib/eventsServer";
 import { publishedListings } from "@/lib/staysServer";
 import { noCity, countryName, dist, distShort, photoUrl } from "@/lib/stays";
 import { fmtDay, fmtTime } from "@/components/stays/EventStays";
-import { DirectBookingBenefits } from "@/components/stays/HubParts";
 import { SITE, jsonLdScript } from "@/lib/seo";
 import { citySlug, eventHubs, homeTeam, venueSlug } from "@/lib/eventHubs";
 
@@ -171,9 +170,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
       <section className="container ex-sec" id="nearby-hotels" aria-labelledby="nearby-hotels-title">
         <div className="ex-sec-h"><h2 id="nearby-hotels-title">Hotels near {venue}</h2></div>
         {primaryHotel ? (
-          <div className="event-stay-dates"><span><b>{nights}</b> · suggested stay</span><p>Check live rates and availability on the hotel’s booking site. Confirm your dates there.</p></div>
+          <p className="event-stay-dates">Suggested stay <b>{nights}</b></p>
         ) : !past && <p className="ex-src">These hotels are nearby. Open a hotel’s page for its details.</p>}
-        {primaryHotel && <DirectBookingBenefits />}
         <div className="ex-hotels">
           {hotels.map((h, i) => {
             const cover = h.l.photos[0];
