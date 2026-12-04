@@ -131,17 +131,33 @@ export default function SignupPage() {
                 <h1>Tell us about your hotel</h1>
                 <p>Your hotel&apos;s name and website. We fill in the rest.</p>
               </div>
-              <label className="field" htmlFor="su-hotel">Hotel name<input id="su-hotel" className="input" autoFocus autoComplete="organization" placeholder="The Willow House" aria-invalid={!!hErr.name} value={hotel.name} onChange={(e) => { setHotel({ ...hotel, name: e.target.value }); setHErr((x) => ({ ...x, name: undefined })); }} />{hErr.name && <span className="su-ferr" role="alert">{hErr.name}</span>}</label>
-              <label className="field" htmlFor="su-site">Hotel website<input id="su-site" className="input" inputMode="url" autoComplete="url" autoCapitalize="none" spellCheck={false} placeholder="willowhouse.com" aria-invalid={!!hErr.place} value={hotel.website} onChange={(e) => { setHotel({ ...hotel, website: e.target.value }); setHErr((x) => ({ ...x, place: undefined })); }} />{hErr.place && <span className="su-ferr" role="alert">{hErr.place}</span>}
-                {!hErr.place && <span className="muted" style={{ fontSize: 12.5, fontWeight: 400 }}>We build your free hotel page and emails from it, with your photos and words.</span>}</label>
-              <label className="field" htmlFor="su-town"><span>Town, state or country <span className="su-opt">Optional</span></span><input id="su-town" className="input" autoComplete="address-level2" placeholder="Healdsburg, CA · Lisbon, Portugal" value={hotel.town} onChange={(e) => setHotel({ ...hotel, town: e.target.value })} />
-                <span className="muted" style={{ fontSize: 12.5, fontWeight: 400 }}>We read it from your website if you leave it blank.</span></label>
-              {!more ? <button type="button" className="auth-link" style={{ alignSelf: "flex-start", fontSize: 13.5 }} onClick={() => setMore(true)}>+ Rooms and type of property (optional)</button> : <>
-                <label className="field" htmlFor="su-rooms">Rooms<input id="su-rooms" className="input" type="number" min={1} inputMode="numeric" placeholder="24" value={hotel.rooms} onChange={(e) => setHotel({ ...hotel, rooms: e.target.value })} /></label>
-                <div className="field"><span>Type of property</span>
-                  <div className="chips" role="group" aria-label="Type of property">{types.map((t) => <button key={t} type="button" className="chip-btn" aria-pressed={t === hotel.type} onClick={() => setHotel({ ...hotel, type: t })}>{t}</button>)}</div>
+              <div className="field">
+                <label htmlFor="su-hotel">Hotel name</label>
+                <input id="su-hotel" className="input" autoFocus autoComplete="organization" placeholder="The Willow House" aria-required="true" aria-invalid={!!hErr.name} aria-describedby={hErr.name ? "su-hotel-error" : undefined} value={hotel.name} onChange={(e) => { setHotel({ ...hotel, name: e.target.value }); setHErr((x) => ({ ...x, name: undefined })); }} />
+                {hErr.name && <span id="su-hotel-error" className="su-ferr" role="alert">{hErr.name}</span>}
+              </div>
+              <div className="field">
+                <label htmlFor="su-site">Hotel website</label>
+                <input id="su-site" className="input" inputMode="url" autoComplete="url" autoCapitalize="none" spellCheck={false} placeholder="willowhouse.com" aria-required="true" aria-invalid={!!hErr.place} aria-describedby="su-site-help" value={hotel.website} onChange={(e) => { setHotel({ ...hotel, website: e.target.value }); setHErr((x) => ({ ...x, place: undefined })); }} />
+                {hErr.place ? <span id="su-site-help" className="su-ferr" role="alert">{hErr.place}</span> : <span id="su-site-help" className="su-field-help">We build your free hotel page and emails from it, with your photos and words.</span>}
+              </div>
+              <div className="field">
+                <label htmlFor="su-town">Town, state or country <span className="su-opt">Optional</span></label>
+                <input id="su-town" className="input" autoComplete="address-level2" placeholder="Healdsburg, CA · Lisbon, Portugal" aria-describedby="su-town-help" value={hotel.town} onChange={(e) => setHotel({ ...hotel, town: e.target.value })} />
+                <span id="su-town-help" className="su-field-help">We read it from your website if you leave it blank.</span>
+              </div>
+              <div className="su-property">
+                <button type="button" className="su-property-toggle" aria-expanded={more} aria-controls="su-property-fields" onClick={() => setMore((open) => !open)}>
+                  <span>Rooms and property type <span className="su-opt">Optional</span></span>
+                  <span aria-hidden="true">{more ? "−" : "+"}</span>
+                </button>
+                <div id="su-property-fields" className="su-property-fields" hidden={!more}>
+                  <label className="field" htmlFor="su-rooms">Rooms<input id="su-rooms" className="input" type="number" min={1} inputMode="numeric" placeholder="24" value={hotel.rooms} onChange={(e) => setHotel({ ...hotel, rooms: e.target.value })} /></label>
+                  <div className="field"><span>Type of property</span>
+                    <div className="chips" role="group" aria-label="Type of property">{types.map((t) => <button key={t} type="button" className="chip-btn" aria-pressed={t === hotel.type} onClick={() => setHotel({ ...hotel, type: t })}>{t}</button>)}</div>
+                  </div>
                 </div>
-              </>}
+              </div>
               <button type="submit" className="btn">Set up my studio</button>
               <span className="su-legal">Signed in as {user?.email}. You can change any of this later.</span>
             </form>
