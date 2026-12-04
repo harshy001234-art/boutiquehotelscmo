@@ -9,7 +9,7 @@ const labels = ["Website", "Description", "Property photos", "Booking page", "Ne
 const details = ["Read the hotel’s website and booking details.", "Draft copy using the hotel’s own information.", "Look for a cover and gallery photos.", "Assemble the draft and check the details.", "Check event listings within 20 miles."];
 const active = ["Reading your website", "Preparing your description", "Collecting property photos", "Assembling your booking page", "Searching for nearby events"];
 const complete = ["Website check complete", "Description check complete", "Photo search complete", "Booking page assembled", "Event search complete"];
-const previewNotes = ["Reading your website", "Preparing page copy", "Checking the photo gallery", "Assembling the preview"];
+const previewNotes = ["Website details", "Page description", "Photo gallery", "Draft preview"];
 const tickPath = "m5 12 4 4L19 6";
 const marks = [
   "M8 6H5v3m11-3h3v3M5 15v3h3m11-3v3h-3M8 12h8",
@@ -56,7 +56,7 @@ export function HotelBuild({ status, listing, name, website, error, retry, step,
     <div className={styles.build}>
       <header className={styles.header}>
         <span className={styles.badge}><Mark path="M12 3c.8 5 3 7.2 8 8-5 .8-7.2 3-8 8-.8-5-3-7.2-8-8 5-.8 7.2-3 8-8Z" size={16} /> Hotel studio</span>
-        <h1>Your booking page is taking shape.</h1>
+        <h1>Building your booking page.</h1>
         <p>{website ? <>From <strong>{website}</strong></> : "Website, photos and local events in one setup."}</p>
       </header>
       <div className={styles.workspace}>
