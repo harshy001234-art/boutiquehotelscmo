@@ -13,6 +13,7 @@ import { COLLECTIONS, COUNTRIES, STATES, photoUrl, publishProblems, type Listing
 import { useUiFlags } from "@/lib/ui";
 import { forgetDemand } from "@/lib/useDemand";
 import { HotelBuild } from "./HotelBuild";
+import { useSetupPlayback } from "./useSetupPlayback";
 import styles from "./setup.module.css";
 
 const destinations = new Set(["/dashboard", "/inbox", "/hotel-page", "/campaigns/journey", "/settings", "/billing?start=essential", "/billing?start=pro"]);
@@ -40,7 +41,6 @@ export default function Welcome() {
   const [busy, setBusy] = useState("");
   const [retry, setRetry] = useState(0);
   const [launchError, setLaunchError] = useState(false);
-  const [settling, setSettling] = useState(false);
   const actionInFlight = useRef(false);
   const navigating = useRef(false);
 
@@ -63,27 +63,27 @@ export default function Welcome() {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
     let startRequested = false;
-    let sawBuild = false;
+    let eventRequested = false;
     const poll = async () => {
       try {
         const next = await api<SetupStatus>("setup-status");
         if (cancelled) return;
-        if (next.phase === "building") sawBuild = true;
-        if (sawBuild && next.phase === "review" && next.stage.every(Boolean) && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          setSettling(true);
-          timer = setTimeout(() => setSettling(false), 420);
-        }
         setStatus(next);
         setConnectionError("");
         if (next.phase === "review" || next.phase === "live") {
           setDraft((current) => current ?? next.listing);
-          return;
+          if (next.events.state === "idle" && !eventRequested) {
+            await api("setup-events");
+            eventRequested = true;
+          }
+          if (next.events.state !== "idle" && next.events.state !== "searching") return;
         }
         if (next.phase === "idle" && !startRequested) {
-          await api("setup-build");
+          const result = await api<{ started: boolean }>("setup-build");
+          if (result.started && !cancelled) setStatus({ ...next, phase: "building" });
           startRequested = true;
         }
-        if (!cancelled) timer = setTimeout(poll, next.phase === "idle" ? 700 : 1800);
+        if (!cancelled) timer = setTimeout(poll, next.phase === "idle" ? 400 : 1100);
       } catch {
         if (cancelled) return;
         setConnectionError("We couldn’t check progress. Reconnecting…");
@@ -100,6 +100,8 @@ export default function Welcome() {
   const photos = listing.photos || [];
   const cover = listing.slug && photos[0] ? photoUrl(listing.slug, photos[0]) : "";
   const live = status?.phase === "live";
+  const playback = useSetupPlayback(status);
+  const eventsPending = status?.events.state === "idle" || status?.events.state === "searching";
   const done = demo || setupCanFinish(status);
   const review = status?.phase === "review" && !!draft && !done;
   const missing = publishProblems(listing);
@@ -161,6 +163,7 @@ export default function Welcome() {
         setDraft(current.listing);
         setStatus(current);
       }
+      setRetry((count) => count + 1);
       window.scrollTo({ top: 0, behavior: "instant" });
     });
   }
@@ -185,15 +188,15 @@ export default function Welcome() {
   const openStudio = useEffectEvent(finish);
   const destination = profile?.onboarding?.next || "/dashboard";
   useEffect(() => {
-    if (!done || settling || !profileReady || !ui.ready || busy || launchError || navigating.current) return;
+    if (!done || playback.visible || eventsPending || !profileReady || !ui.ready || busy || launchError || navigating.current) return;
     router.prefetch(destinations.has(destination) ? destination : "/dashboard");
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const timer = setTimeout(openStudio, reduced ? 0 : 850);
     return () => clearTimeout(timer);
-  }, [done, settling, profileReady, ui.ready, busy, launchError, destination, router]);
+  }, [done, playback.visible, eventsPending, profileReady, ui.ready, busy, launchError, destination, router]);
 
-  if (status && (status.phase === "building" || settling)) {
-    return <HotelBuild status={status} name={name} website={website} error={connectionError} settled={settling} retry={() => setRetry((count) => count + 1)} />;
+  if (status && playback.visible && playback.step !== null) {
+    return <HotelBuild status={status} name={name} website={website} error={connectionError} step={playback.step} checked={playback.checked} retry={() => setRetry((count) => count + 1)} />;
   }
 
   return (
@@ -210,7 +213,7 @@ export default function Welcome() {
             <div className={styles.ready}>
               <span className={styles.bigIcon}><Icon type="check" /></span>
               <h2>{launchError ? "Continue to your studio" : "Opening your studio…"}</h2>
-              <p>{live ? "We’ll match local events in the background." : demo ? "Your demo is ready to explore." : "You can review and publish your draft from the studio."}</p>
+              <p>{live ? "Your listing is ready to share." : demo ? "Your demo is ready to explore." : "You can review and publish your draft from the studio."}</p>
               <div className={styles.actions}>
                 {launchError && <button type="button" className="btn" onClick={finish} disabled={!!busy || !ui.ready}>Open studio <Icon type="arrow" /></button>}
                 {live && listing.slug && <Link className="btn btn-o" href={"/stays/hotel/" + listing.slug} target="_blank" rel="noopener">View live page</Link>}

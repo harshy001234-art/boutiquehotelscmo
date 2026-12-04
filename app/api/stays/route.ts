@@ -10,8 +10,8 @@ import { siteUrl } from "@/lib/blogCms";
 import { pubDb } from "@/lib/sqlDb";
 import { countryName, photoUrl, type Listing } from "@/lib/stays";
 import { adminDb } from "@/lib/firebaseAdmin";
-import { eventsForHotel, runEventRadar } from "@/lib/eventsServer";
-import { BUILD_LEASE_MS, setupProgress, type SetupProgress } from "@/lib/setupStatus";
+import { eventsForHotel, findSetupEvents, runEventRadar } from "@/lib/eventsServer";
+import { BUILD_LEASE_MS, eventLocationKey, setupEventStatus, setupProgress, type SetupEventResult, type SetupProgress } from "@/lib/setupStatus";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -46,10 +46,12 @@ export async function POST(req: Request) {
           getOwn(uid), account.get(), account.collection("stats").doc("demand").get(),
         ]);
         const profile = hotel.data()?.profile;
-        const status = setupProgress(progress.data() || {}, !!own.listing.published, !!profile?.onboarding);
+        const stats = (progress.data() || {}) as SetupProgress;
+        const status = setupProgress(stats, !!own.listing.published, !!profile?.onboarding);
         if (b.action === "setup-status") {
           const address = own.listing.address || "";
-          return NextResponse.json({ ...status, aiAvailable: !!process.env.GROQ_API_KEY, listing: { ...own.listing, address: /^Your street address|Example Lane/i.test(address) ? "" : address } });
+          const listing = { ...own.listing, address: /^Your street address|Example Lane/i.test(address) ? "" : address };
+          return NextResponse.json({ ...status, aiAvailable: !!process.env.GROQ_API_KEY, listing, events: setupEventStatus(listing, stats.setupEvents) });
         }
         if (status.phase !== "review") throw new InboxError("Your draft isn’t ready for edits yet.", 409);
         const input = (b.listing || {}) as Partial<Listing>;
@@ -62,6 +64,39 @@ export async function POST(req: Request) {
         await account.set({ profile: { name: listing.name, town, address: listing.address, bookingUrl: listing.bookingUrl } }, { merge: true });
         refresh(listing.slug);
         return NextResponse.json({ listing });
+      }
+      case "setup-events": {
+        const db = await pubDb();
+        if (!db) throw new InboxError("Event search is temporarily unavailable.", 503);
+        const { listing: own } = await getOwn(uid);
+        const listing = { ...own, address: /^Your street address|Example Lane/i.test(own.address || "") ? "" : own.address };
+        const key = eventLocationKey(listing);
+        if (!key) return NextResponse.json({ ok: true, started: false });
+        const stats = db.collection("hotels").doc(uid).collection("stats").doc("demand");
+        const startedAt = Date.now();
+        const started = await db.runTransaction(async (tx) => {
+          const current = ((await tx.get(stats)).data() || {}) as SetupProgress;
+          const phase = setupProgress(current, !!listing.published, true).phase;
+          if ((phase !== "review" && phase !== "live") || setupEventStatus(listing, current.setupEvents).state !== "idle") return false;
+          tx.set(stats, { setupEvents: { key, startedAt, result: null } }, { merge: true });
+          return true;
+        });
+        if (started) after(async () => {
+          let result: SetupEventResult;
+          try {
+            result = await findSetupEvents(listing as Listing);
+          } catch (error) {
+            console.error("onboarding event search", error);
+            result = { state: "unavailable", count: 0, sample: [] };
+          }
+          await db.runTransaction(async (tx) => {
+            const { setupEvents } = ((await tx.get(stats)).data() || {}) as SetupProgress;
+            if (setupEvents?.startedAt === startedAt && setupEvents.key === key) {
+              tx.set(stats, { setupEvents: { key, startedAt, result } }, { merge: true });
+            }
+          });
+        });
+        return NextResponse.json({ ok: true, started });
       }
       case "get": return NextResponse.json(await getOwn(uid));
       case "findRooms": {

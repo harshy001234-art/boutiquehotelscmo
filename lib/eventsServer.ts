@@ -13,6 +13,7 @@ import { publishedListingsStrict } from "./staysServer";
 import { planOf } from "./planServer";
 import tzlookup from "@photostructure/tz-lookup";
 import { COUNTRIES, countryName, isUS, parseCountry, slugify, type Listing } from "./stays";
+import type { SetupEventResult } from "./setupStatus";
 
 export const EVENTS_TAG = "events";
 export type StayEvent = {
@@ -59,26 +60,29 @@ export function miles(a: { lat: number; lng: number }, b: { lat: number; lng: nu
 }
 
 /* ---------- hotel locations (geocoded once per address) ---------- */
-async function geoFor(l: Listing): Promise<Geo | null> {
+async function geoFor(l: Listing, signal?: AbortSignal): Promise<Geo | null> {
   const d = await db(); if (!d) return null;
   const cn = isUS(l) ? "USA" : countryName(l.country);
   const q = [l.address, l.town, isUS(l) ? l.state : "", cn].filter(Boolean).join(", ");
   const key = createHash("sha1").update(`v2|${l.name}|${q}`.toLowerCase()).digest("hex").slice(0, 16);
   const ref = d.collection("listingGeo").doc(l.slug);
   const have = (await ref.get()).data() as Geo | undefined;
-  if (have?.key === key) return have.lat ? have : null;
+  if (have?.key === key && (have.lat || (have.at || 0) > Date.now() - 86_400_000)) return have.lat ? have : null;
   // Exact address first, then the hotel's own name (OpenStreetMap knows most hotels), then just the town.
   const named = [l.name, l.town, isUS(l) ? l.state : "", cn].filter(Boolean).join(", ");
   const townOnly = [l.town, isUS(l) ? l.state : "", cn].filter(Boolean).join(", ");
   const tries = [...new Set([l.address ? q : "", named, townOnly].filter(Boolean))];
+  let lookupFailed = false;
   for (const t of tries) {
+    if (signal?.aborted) return null;
     const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=${(l.country || "US").toLowerCase()}&q=${encodeURIComponent(t)}`,
-      { headers: { "user-agent": "boutiquehotelscmo.com event radar (send@boutiquehotelscmo.com)", "accept-language": "en" } }).catch(() => null);
+      { signal: signal ?? AbortSignal.timeout(8000), headers: { "user-agent": "boutiquehotelscmo.com event radar (send@boutiquehotelscmo.com)", "accept-language": "en" } }).catch(() => null);
+    if (!r?.ok) lookupFailed = true;
     const j = (await r?.json().catch(() => [])) as { lat?: string; lon?: string }[] | undefined;
     await new Promise((s) => setTimeout(s, 1100)); // Nominatim: max 1 request per second
     if (j?.[0]?.lat) { const g = { lat: +j[0].lat, lng: +j[0].lon!, key, at: Date.now() }; await ref.set(g); return g; }
   }
-  await ref.set({ lat: 0, lng: 0, key, at: Date.now() });
+  if (!lookupFailed) await ref.set({ lat: 0, lng: 0, key, at: Date.now() });
   return null;
 }
 
@@ -151,15 +155,15 @@ async function fromEspn(countries?: Set<string>): Promise<Raw[]> {
 
 type SgEv = { id: number; title: string; datetime_local: string; datetime_utc: string; url: string; type: string; taxonomies?: { name: string }[]; stats?: { lowest_price?: number | null };
   venue: { id: number; name: string; address?: string; city: string; state: string; country?: string; location?: { lat: number; lon: number } } };
-async function fromSeatGeek(points: Geo[]): Promise<Raw[]> {
+async function fromSeatGeek(points: Geo[], options?: { signal: AbortSignal; pages: number }): Promise<Raw[]> {
   const id = process.env.SEATGEEK_CLIENT_ID; if (!id) return [];
   const out: Raw[] = [];
   const start = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10), end = new Date(Date.now() + DAYS_AHEAD * 864e5).toISOString().slice(0, 10);
   for (const g of points) {
-    for (let page = 1; page <= 3; page++) {
+    for (let page = 1; page <= (options?.pages ?? 3); page++) {
       const u = `https://api.seatgeek.com/2/events?client_id=${id}&lat=${g.lat}&lon=${g.lng}&range=${RADIUS_MI}mi&datetime_local.gte=${start}&datetime_local.lte=${end}&per_page=100&page=${page}&sort=score.desc`;
-      const r = await fetch(u, { signal: AbortSignal.timeout(15000) }).catch(() => null); await sleep(400);
-      if (!r?.ok) break;
+      const r = await fetch(u, { signal: options?.signal ?? AbortSignal.timeout(15000) }).catch(() => null); await sleep(400);
+      if (!r?.ok) { if (options) throw new Error("SeatGeek unavailable"); break; }
       const j = (await r.json().catch(() => ({}))) as { events?: SgEv[] };
       for (const e of j.events || []) {
         if (JUNK.test(e.title) || !e.venue?.location) continue;
@@ -179,15 +183,15 @@ type TmEvent = {
   classifications?: { segment?: { name?: string }; genre?: { name?: string } }[]; priceRanges?: { min?: number }[];
   _embedded?: { venues?: { id?: string; name?: string; address?: { line1?: string }; city?: { name?: string }; state?: { stateCode?: string }; country?: { countryCode?: string }; location?: { latitude?: string; longitude?: string } }[] };
 };
-async function fromTicketmaster(points: Geo[]): Promise<Raw[]> {
+async function fromTicketmaster(points: Geo[], options?: { signal: AbortSignal; pages: number }): Promise<Raw[]> {
   const key = process.env.TICKETMASTER_API_KEY; if (!key) return [];
   const start = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 19) + "Z", end = new Date(Date.now() + DAYS_AHEAD * 864e5).toISOString().slice(0, 19) + "Z";
   const out: Raw[] = [];
   for (const g of points) {
-    for (let page = 0; page < 3; page++) {
+    for (let page = 0; page < (options?.pages ?? 3); page++) {
       const u = `https://app.ticketmaster.com/discovery/v2/events.json?apikey=${key}&geoPoint=${geohash(g.lat, g.lng)}&radius=${RADIUS_MI}&unit=miles&startDateTime=${start}&endDateTime=${end}&size=100&page=${page}&sort=relevance,desc&includeTBA=no&includeTBD=no`;
-      const r = await fetch(u, { signal: AbortSignal.timeout(15000) }).catch(() => null); await sleep(250);
-      if (!r?.ok) break;
+      const r = await fetch(u, { signal: options?.signal ?? AbortSignal.timeout(15000) }).catch(() => null); await sleep(250);
+      if (!r?.ok) { if (options) throw new Error("Ticketmaster unavailable"); break; }
       const j = (await r.json().catch(() => ({}))) as { _embedded?: { events?: TmEvent[] }; page?: { totalPages?: number } };
       for (const e of j._embedded?.events || []) {
         const v = e._embedded?.venues?.[0], st = e.dates?.start, seg = e.classifications?.[0]?.segment?.name || "";
@@ -360,6 +364,31 @@ const eventBySlugCached = async (slug: string) => {
 export const upcomingEvents = (): Promise<StayEvent[]> => safeRead(() => upcomingEventsCached(), [] as StayEvent[]);
 export const eventBySlug = (slug: string): Promise<StayEvent | null> => safeRead(() => eventBySlugCached(slug), null as StayEvent | null);
 export const eventsForHotel = async (slug: string, n = 6) => (await upcomingEvents()).filter((e) => e.at > Date.now() && e.hotels.some((h) => h.slug === slug)).slice(0, n);
+
+/** Search around one property during setup, without publishing its draft or re-running the site-wide index. */
+export async function findSetupEvents(listing: Listing): Promise<SetupEventResult> {
+  const [location, indexed] = await Promise.allSettled([geoFor(listing, AbortSignal.timeout(9000)), upcomingEventsCached()]);
+  const geo = location.status === "fulfilled" ? location.value : null;
+  const known = indexed.status === "fulfilled" ? indexed.value : [];
+  const providers = geo ? [
+    ...(process.env.TICKETMASTER_API_KEY ? [fromTicketmaster([geo], { signal: AbortSignal.timeout(6500), pages: 1 })] : []),
+    ...(process.env.SEATGEEK_CLIENT_ID ? [fromSeatGeek([geo], { signal: AbortSignal.timeout(6500), pages: 1 })] : []),
+  ] : [];
+  const searches = await Promise.allSettled(providers);
+  const nearby = known.filter((event) => geo
+    ? (event.country || "US") === (listing.country || "US") && miles(geo, event) <= RADIUS_MI
+    : event.hotels.some((hotel) => hotel.slug === listing.slug));
+  const additions = searches.flatMap((result) => result.status === "fulfilled" ? result.value : []).filter((event) =>
+    geo && event.lat != null && event.lng != null && miles(geo, { lat: event.lat, lng: event.lng }) <= RADIUS_MI);
+  const unique = new Map<string, { name: string; date: string; venue: string; at: number }>();
+  for (const event of [...nearby, ...additions]) {
+    if (!event.date || !(event.at > Date.now())) continue;
+    unique.set(slugify(event.name) + "|" + event.date + "|" + slugify(event.venue), event);
+  }
+  const sample = [...unique.values()].sort((a, b) => a.at - b.at).slice(0, 2).map(({ name, date, venue }) => ({ name, date, venue }));
+  const checked = !!geo && (indexed.status === "fulfilled" || searches.some((result) => result.status === "fulfilled"));
+  return { state: unique.size ? "found" : checked ? "empty" : "unavailable", count: unique.size, sample };
+}
 
 /** Diagnostics: what each source finds around a point, without saving anything. */
 export async function previewSources(lat: number, lng: number) {
