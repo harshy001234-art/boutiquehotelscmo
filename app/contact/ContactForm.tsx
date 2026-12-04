@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { emailTypo } from "@/lib/emailHints";
 
 /** Must match the topics the /api/contact route accepts. */
@@ -18,7 +18,6 @@ export function ContactForm() {
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [tried, setTried] = useState(false);
   const [err, setErr] = useState("");
-  const msgRef = useRef<HTMLTextAreaElement>(null);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF((o) => ({ ...o, [k]: e.target.value }));
 
   // A link such as /contact?topic=group opens with that topic chosen.
@@ -53,28 +52,33 @@ export function ContactForm() {
     <form onSubmit={send} noValidate className="ct-card ct-form">
       <fieldset className="ct-topics">
         <legend>What is it about?</legend>
-        <div className="ct-chips" role="radiogroup">
-          {TOPICS.map((t) => <button key={t.id} type="button" role="radio" aria-checked={topic.id === t.id} className="ct-chip" onClick={() => { setTopic(t); msgRef.current?.focus({ preventScroll: true }); }}>{t.label}</button>)}
+        <div className="ct-chips">
+          {TOPICS.map((t) => (
+            <label className="ct-chip" key={t.id}>
+              <input type="radio" name="topic" value={t.id} checked={topic.id === t.id} onChange={() => setTopic(t)} />
+              <span>{t.label}</span>
+            </label>
+          ))}
         </div>
       </fieldset>
       <div className="ct-row">
         <label className="ct-field"><span>Your name</span><input className="input" value={f.name} onChange={set("name")} autoComplete="name" placeholder="Maya Chen" /></label>
         <label className="ct-field"><span>Email</span>
-          <input id="ct-email" className="input" value={f.email} onChange={set("email")} type="email" inputMode="email" autoComplete="email" placeholder="maya@yourhotel.com" aria-invalid={tried && bad.email} aria-describedby="ct-email-err" />
+          <input id="ct-email" className="input" value={f.email} onChange={set("email")} type="email" inputMode="email" autoComplete="email" placeholder="maya@yourhotel.com" aria-invalid={tried && bad.email} aria-describedby={tried && bad.email ? "ct-email-err" : typo ? "ct-email-hint" : undefined} />
           {tried && bad.email ? <em id="ct-email-err" className="ct-err">{f.email.trim() ? "Check this email address." : "Add your email so we can reply."}</em>
-            : typo ? <em className="ct-hint">Did you mean <button type="button" onClick={() => setF((o) => ({ ...o, email: typo }))}>{typo}</button>?</em> : null}
+            : typo ? <em id="ct-email-hint" className="ct-hint">Did you mean <button type="button" onClick={() => setF((o) => ({ ...o, email: typo }))}>{typo}</button>?</em> : null}
         </label>
       </div>
       <label className="ct-field"><span>Hotel <i>optional</i></span><input className="input" value={f.hotel} onChange={set("hotel")} autoComplete="organization" placeholder="The Willow House, Healdsburg" /></label>
       <label className="ct-field"><span>Message</span>
-        <textarea id="ct-msg" ref={msgRef} className="input" value={f.message} onChange={set("message")} rows={6} placeholder={topic.hint} aria-invalid={tried && bad.message} aria-describedby="ct-msg-err" />
+        <textarea id="ct-msg" className="input" value={f.message} onChange={set("message")} rows={6} placeholder={topic.hint} aria-invalid={tried && bad.message} aria-describedby={tried && bad.message ? "ct-msg-err" : undefined} />
         {tried && bad.message && <em id="ct-msg-err" className="ct-err">{f.message.trim() ? "Please write a little more so we can help." : "Write your message here."}</em>}
       </label>
-      <input value={f.website} onChange={set("website")} name="website" tabIndex={-1} autoComplete="off" aria-hidden style={{ position: "absolute", left: -9999, width: 1, height: 1, opacity: 0 }} />
+      <input value={f.website} onChange={set("website")} name="website" aria-label="Leave this field empty" tabIndex={-1} autoComplete="off" aria-hidden style={{ position: "absolute", insetInlineStart: 0, pointerEvents: "none", width: 1, height: 1, opacity: 0 }} />
       {err && <p className="ct-err ct-err-box" role="alert">{err}</p>}
       <div className="ct-submit">
         <button type="submit" className="btn ct-btn" disabled={state === "sending"}>{state === "sending" ? "Sending…" : "Send message"}</button>
-        <span>We reply by email, from a person.</span>
+        <span>We’ll reply to the email address you enter.</span>
       </div>
     </form>
   );

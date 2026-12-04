@@ -9,21 +9,20 @@ export function LegalPage({ title, intro, updated, sections }: { title: string; 
   return (
     <>
       <SiteHeader />
-      <main className="container" style={{ padding: "56px 24px 96px", display: "flex", justifyContent: "center" }}>
-        <article style={{ width: "100%", maxWidth: 760, display: "flex", flexDirection: "column", gap: 24 }}>
-          <header style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <span className="badge">Legal</span>
+      <main className="container legal-public">
+        <article>
+          <header>
             <h1 className="h1" style={{ fontSize: "clamp(40px,5vw,60px)" }}>{title}</h1>
             <p className="lead">{intro}</p>
             <span className="muted" style={{ fontSize: 14 }}>Last updated {updated}</span>
           </header>
-          <nav aria-label="Contents" className="card" style={{ padding: "18px 22px", display: "flex", flexDirection: "column", gap: 8 }}>
+          <nav aria-label="Contents" className="legal-contents">
             <span className="label">Contents</span>
-            <ol style={{ margin: 0, paddingLeft: 20, columns: "2 240px", columnGap: 32, fontSize: 15, lineHeight: 1.8 }}>
-              {sections.map((s) => <li key={s.h}><a href={`#${id(s.h)}`} style={{ color: "var(--ink)", textDecoration: "none" }}>{s.h}</a></li>)}
+            <ol>
+              {sections.map((s) => <li key={s.h}><a href={`#${id(s.h)}`}>{s.h}</a></li>)}
             </ol>
           </nav>
-          <div className="prose" style={{ fontSize: 17 }}>
+          <div className="prose legal-copy">
             {sections.map((s, i) => (
               <section key={s.h}>
                 <h2 id={id(s.h)} style={{ fontSize: 24 }}>{i + 1}. {s.h}</h2>

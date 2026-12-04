@@ -15,7 +15,7 @@ type Section = { id: string; title: string; what: string; steps: string[]; shot?
 const SECTIONS: Section[] = [
   { id: "start", title: "Start your free pilot", href: "/signup",
     what: "Signing up takes about five minutes. The pilot lasts 30 days, includes every feature and needs no card.",
-    steps: ["Go to Start free trial. Continue with Google, or enter your work email and a password.", "Confirm your email with the 6-digit code we send. This keeps your pilot and your guests' data yours.", "Add your hotel's name and website. Both are needed: we read your website to build everything else.", "Watch the setup screen. It reads your website, writes your hotel page and checks your photos, ticking each step as it really finishes.", "If a step needs you, such as adding photos, it opens just that page. Press Back to setup when you're done. Once everything is ready you go to your dashboard on your own."],
+    steps: ["Go to Start free trial. Enter your work email and a password, or choose Sign up with Google.", "Confirm your email with the 6-digit code we send. This keeps your pilot and your guests' data yours.", "Add your hotel's name and website. Both are needed: we read your website to build everything else.", "Watch the setup screen. It reads your website, writes your hotel page and checks your photos, ticking each step as it really finishes.", "If a step needs you, such as adding photos, it opens just that page. Press Back to setup when you're done. Once everything is ready you go to your dashboard on your own."],
     shot: ["signup", "Signing up: three short steps"], tip: "Use your hotel's own email address. Free webmail is fine too, but throwaway addresses are blocked." },
   { id: "dashboard", title: "Dashboard", href: "/dashboard",
     what: "Your starting point each day: what needs you first, how your page is doing and what's coming up.",
@@ -105,11 +105,11 @@ export default function GuidePage() {
     <>
       <SiteHeader />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
-      <main className="container" style={{ padding: "56px 24px 104px", maxWidth: 1160, margin: "0 auto" }}>
+      <main className="container guide-public">
         <header className="guide-head">
           <span className="label">Studio guide</span>
           <h1 style={{ fontSize: "clamp(36px,4.4vw,52px)", lineHeight: 1.05, letterSpacing: "-0.03em", fontWeight: 652, margin: 0 }}>How to use the studio</h1>
-          <p className="lead" style={{ margin: 0 }}>Every feature, step by step, with screenshots of a sample hotel. Start with signing up, then connect your inbox.</p>
+          <p className="lead" style={{ margin: 0 }}>Set up your hotel, connect your inbox and learn how to use each part of the studio.</p>
         </header>
         <div className="guide-grid">
           <GuideToc items={SECTIONS.map(({ id, title }) => ({ id, title }))} />
@@ -121,7 +121,7 @@ export default function GuidePage() {
                 <ol className="guide-steps">{s.steps.map((t) => <li key={t}>{t}</li>)}</ol>
                 {s.tip && <p className="guide-tip"><b>Tip</b><span>{s.tip}</span></p>}
                 {s.shot && <Shot src={s.shot[0]} alt={s.shot[1]} />}
-                {s.href && <Link href={s.href} className="btn btn-o btn-sm" style={{ alignSelf: "flex-start" }}>Open in the studio →</Link>}
+                {s.href && <Link href={s.href} className="btn btn-o btn-sm" style={{ alignSelf: "flex-start" }}>{s.href === "/signup" ? "Start free trial" : "Open in the studio"} <span aria-hidden>→</span></Link>}
               </section>
             ))}
             <section style={{ background: "var(--ink)", color: "#fff", borderRadius: 24, padding: "clamp(26px,3.5vw,40px)", display: "flex", flexWrap: "wrap", gap: 20, alignItems: "center", justifyContent: "space-between" }}>

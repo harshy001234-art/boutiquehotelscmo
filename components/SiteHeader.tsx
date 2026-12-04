@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Logo, LogoMark, Wordmark } from "./Logo";
 import { useAuth } from "@/lib/auth";
 
@@ -14,9 +14,11 @@ export function SiteHeader() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
   useEffect(() => setOpen(false), [path]);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
@@ -25,7 +27,13 @@ export function SiteHeader() {
   );
   return (
     <>
-      <header className={`site-header${scrolled ? " is-scrolled" : ""}`} style={{ position: "sticky", top: 0, zIndex: 20 }}>
+      <header className={`site-header${scrolled ? " is-scrolled" : ""}`} style={{ position: "sticky", top: 0, zIndex: 20 }}
+        onKeyDown={(e) => {
+          if (e.key !== "Escape" || !open) return;
+          e.stopPropagation();
+          setOpen(false);
+          menuButton.current?.focus();
+        }}>
         <div className="container" style={{ minHeight: 72, display: "flex", flexWrap: "nowrap", alignItems: "center", gap: "12px 40px" }}>
           <Logo />
           <nav aria-label="Main" className="site-nav" style={{ display: "flex", flexWrap: "wrap", gap: 6, flex: 1, justifyContent: "center", alignItems: "center", fontSize: 14, fontWeight: 500 }}>
@@ -45,12 +53,12 @@ export function SiteHeader() {
               </>
             )}
           </div>
-          <button type="button" className="menu-btn" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <button ref={menuButton} type="button" className="menu-btn" aria-controls={open ? "site-mobile-nav" : undefined} aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>{open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}</svg>
           </button>
         </div>
         {open && (
-          <nav aria-label="Mobile" className="mobile-menu" onClick={() => setOpen(false)}>
+          <nav id="site-mobile-nav" aria-label="Mobile" className="mobile-menu" onClick={() => setOpen(false)}>
             <Link href="/#platform">Platform</Link>
             <Link href="/#how">How it works</Link>
             <Link href="/#pricing">Pricing</Link>
@@ -68,7 +76,7 @@ export function SiteHeader() {
 
 const FOOT: [string, [string, string][]][] = [
   ["Product", [["Enquiry inbox", "/#enquiry-inbox"], ["Instant offers", "/#instant-offers"], ["Email campaigns", "/#designs"], ["Event Radar", "/#event-radar"], ["Free inbox audit", "/#inbox-audit"], ["Pricing", "/#pricing"]]],
-  ["For hotels", [["Studio guide", "/guide"], ["Get a free hotel page", "/signup"], ["Savings calculator", "/#calc"], ["How it works", "/#how"], ["Questions", "/#faq"]]],
+  ["For hotels", [["Studio guide", "/guide"], ["Get a free hotel page", "/signup?next=/hotel-page"], ["Savings calculator", "/#calc"], ["How it works", "/#how"], ["Questions", "/#faq"]]],
   ["For guests", [["Find a boutique hotel", "/stays"], ["Events near hotels", "/stays/events"]]],
   ["Company", [["Blog", "/blog"], ["Contact", "/contact"], ["Privacy", "/privacy"], ["Terms", "/terms"]]],
 ];

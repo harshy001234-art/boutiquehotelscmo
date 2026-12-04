@@ -19,7 +19,7 @@ export default async function StaysHome({ searchParams }: { searchParams: Promis
   const [listings, events] = await Promise.all([publishedListings(), upcomingEvents()]);
   const { c, q } = await searchParams;
   const bySlug = new Map(listings.map((l) => [l.slug, l]));
-  const soon = events.filter((e) => e.at > Date.now() && e.hotels.some((h) => bySlug.has(h.slug)));
+  const soon = events.filter((e) => e.at > Date.now()).map((e) => ({ ...e, hotels: e.hotels.filter((h) => bySlug.has(h.slug)) })).filter((e) => e.hotels.length > 0);
   // One event per name, the soonest, so a long run doesn't fill the list.
   const seen = new Set<string>();
   const picks = soon.filter((e) => { const k = e.name.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 6);
@@ -43,15 +43,15 @@ export default async function StaysHome({ searchParams }: { searchParams: Promis
       <section className="container sh-hero">
         <div className="sh-copy">
           <span className="sh-kick">Independent hotels · Booked direct</span>
-          <h1>Stay somewhere with a name, not a number.</h1>
+          <h1>Find an independent boutique hotel</h1>
           <p>Hand-picked boutique hotels, described by the people who run them. Find one near the show, the game or the weekend you have in mind, then book on the hotel&apos;s own website.</p>
           <form action="/stays#hotels" method="get" className="sh-search" role="search">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-            <input name="q" defaultValue={q || ""} placeholder="Where are you going? A city, a state, a feeling" aria-label="Where are you going" />
+            <input name="q" defaultValue={q || ""} placeholder="City, state or hotel name" aria-label="Where are you going" />
             <button type="submit">Search</button>
           </form>
           <div className="sh-proof">
-            <span><b>{listings.length}</b> {listings.length === 1 ? "hotel" : "hotels"}</span>
+            {listings.length > 0 && <span><b>{listings.length}</b> {listings.length === 1 ? "hotel" : "hotels"}</span>}
             {soon.length > 0 && <span><b>{soon.length}</b> upcoming events nearby</span>}
             <span><b>0</b> fees added by us</span>
           </div>
@@ -95,7 +95,7 @@ export default async function StaysHome({ searchParams }: { searchParams: Promis
         <div className="sh-sec-h"><div><span className="sh-kick">{filtering ? "Your search" : "The hotels"}</span><h2>{filtering ? `Results${q ? ` for “${q}”` : ""}` : "Where to stay"}</h2></div>{filtering && <Link href="/stays#hotels" className="sh-more">Clear search</Link>}</div>
         {listings.length
           ? <Browse listings={listings} hideSearch initialQuery={q || ""} initialCollection={c && kinds.some((x) => x.id === c) ? c : ""} />
-          : <p className="muted">Our first hotels are joining now.</p>}
+          : <div className="stays-empty-card"><h3>No hotels are listed right now</h3><p>You can still browse upcoming events by venue or city.</p><Link href="/stays/events" className="btn btn-sm">Browse events</Link></div>}
       </section>
 
       {places.size > 0 && (

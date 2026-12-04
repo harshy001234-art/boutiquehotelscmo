@@ -5,18 +5,14 @@ import { FOCUS_STATES, stateName, stateSlug } from "@/lib/stays";
 /** Header for travelers: their own simple navigation, with one quiet link for hoteliers. */
 export function StaysHeader() {
   return (
-    <header style={{ background: "#fbfaf6", borderBottom: "1px solid rgba(0,31,31,.08)", position: "sticky", top: 0, zIndex: 20 }}>
-      <div className="container" style={{ minHeight: 64, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <Logo size={18} href="/" />
-          <Link href="/stays" className="pill hide-sm" style={{ background: "var(--ink)", color: "#fff", textDecoration: "none", fontSize: 12 }}>Stays</Link>
-        </span>
-        <nav aria-label="Stays" style={{ display: "flex", gap: 22, fontSize: 14, fontWeight: 500, alignItems: "center" }}>
-          <Link href="/stays" style={{ textDecoration: "none" }} className="hide-sm">Explore</Link>
-          <Link href="/stays/events" style={{ textDecoration: "none" }} className="hide-sm">Events</Link>
-          <Link href={`/stays/${stateSlug("NY")}`} style={{ textDecoration: "none" }} className="hide-sm">{stateName("NY")}</Link>
-          <Link href="/signup?from=stays" style={{ textDecoration: "none", color: "#0b3d3a", fontWeight: 600, whiteSpace: "nowrap" }}>List your hotel →</Link>
+    <header className="stays-header">
+      <div className="container stays-header-inner">
+        <Logo size={16} />
+        <nav aria-label="Stays" className="stays-nav">
+          <Link href="/stays">Explore hotels</Link>
+          <Link href="/stays/events">Events</Link>
         </nav>
+        <Link href="/signup?from=stays" className="stays-list-link">List <span className="stays-list-optional">your </span>hotel <span aria-hidden>↗</span></Link>
       </div>
     </header>
   );

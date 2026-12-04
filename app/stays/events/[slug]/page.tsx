@@ -16,12 +16,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const e = await eventBySlug(slug);
   if (!e) return { title: "Event not found", robots: { index: false } };
-  const past = e.at < Date.now() - 864e5;
+  const past = e.at < Date.now();
   const day = fmtDay(e.date);
   const venue = noCity(e.venue, e.city), evName = noCity(e.name, e.city);
   return {
     title: `Hotels near ${venue}, ${e.city} for ${evName} (${day.replace(/^\w+, /, "")})`,
-    description: `Independent hotels near ${venue}, ${e.city} for ${evName} on ${day}: how far each is from the venue, rates from the hotel and direct booking for the night of the show.`.slice(0, 158),
+    description: `${evName} on ${day} at ${venue}, ${e.city}. Find event details and nearby independent hotels when available.`.slice(0, 158),
     alternates: { canonical: `/stays/events/${e.slug}` },
     robots: past ? { index: false, follow: true } : undefined,
     openGraph: { title: `Hotels near ${venue} for ${evName}`, description: `${venue}, ${e.city} · ${day}`, url: `/stays/events/${e.slug}` },
@@ -30,14 +30,37 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function EventPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const e = await eventBySlug(slug);
-  if (!e) notFound();
-  const listings = new Map((await publishedListings()).map((l) => [l.slug, l]));
-  const hotels = e.hotels.map((h) => ({ ...h, l: listings.get(h.slug)! })).filter((h) => h.l);
-  if (!hotels.length) notFound(); // no published hotel near it any more
-  const past = e.at < Date.now() - 864e5;
+  const [event, published] = await Promise.all([eventBySlug(slug), publishedListings()]);
+  if (!event) notFound();
+  const e = event;
+  const listings = new Map(published.map((l) => [l.slug, l]));
+  const hotels = e.hotels.flatMap((hotel) => {
+    const listing = listings.get(hotel.slug);
+    return listing ? [{ ...hotel, l: listing }] : [];
+  });
+  const past = e.at < Date.now();
   const day = fmtDay(e.date);
   const venue = noCity(e.venue, e.city), evName = noCity(e.name, e.city);
+  if (!hotels.length) {
+    return (
+      <section className="container stays-event-empty">
+        <nav className="hx-crumbs" aria-label="Breadcrumb">
+          <Link href="/stays">Stays</Link><span aria-hidden>/</span><Link href="/stays/events">Events</Link>
+        </nav>
+        <span className="st-kicker">{e.segment} · {day}{e.time ? `, ${fmtTime(e.time)}` : ""}</span>
+        <h1>{evName}</h1>
+        <p className="ex-meta">{[venue, e.city, e.state].filter(Boolean).join(", ")}</p>
+        <div className="stays-empty-card">
+          <h2>{past ? "This event has passed" : "No nearby hotels are listed for this event"}</h2>
+          <p>{past ? "See what’s coming up in the events directory." : "Check the event organizer for venue and ticket information, or browse other upcoming events."}</p>
+          <div className="ex-ctas">
+            <Link href="/stays/events" className="btn btn-sm">{past ? "See upcoming events" : "Browse other events"}</Link>
+            {e.ticketUrl && <a href={e.ticketUrl} className="btn btn-o btn-sm" target="_blank" rel="noopener nofollow">Official event listing ↗</a>}
+          </div>
+        </div>
+      </section>
+    );
+  }
   const more = (await upcomingEvents()).filter((x) => x.slug !== e.slug && x.at > Date.now() && x.hotels.some((h) => hotels.some((y) => y.slug === h.slug))).slice(0, 6);
   const top = hotels[0]; // featured hotels lead, then nearest
   const nearest = [...hotels].sort((a, b) => a.miles - b.miles)[0];

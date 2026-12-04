@@ -20,12 +20,14 @@ export default async function DesignPage({ params }: { params: Promise<{ id: str
   const s = sampleFor(t);
   return (
     <div style={{ background: t.p.page, minHeight: "100vh" }}>
-      <header className="container" style={{ minHeight: 64, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+      <header className="container design-header">
         <Logo size={18} />
         <Link href={`/signup?template=${t.id}`} className="btn btn-sm">Use this design</Link>
       </header>
-      <p className="muted" style={{ textAlign: "center", fontSize: 13 }}>{t.name} · sample hotel</p>
-      <div data-email style={{ maxWidth: 640, margin: "0 auto" }}><TemplateEmail t={t} c={s.content} brand={s.brand} uid={`d-${t.id}`} /></div>
+      <main className="design-preview">
+        <p>{t.name} · sample hotel</p>
+        <div data-email><TemplateEmail t={t} c={s.content} brand={s.brand} uid={`d-${t.id}`} /></div>
+      </main>
     </div>
   );
 }
