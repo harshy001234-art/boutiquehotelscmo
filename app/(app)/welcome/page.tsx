@@ -96,6 +96,7 @@ export default function Welcome() {
   const cover = listing.slug && photos[0] ? photoUrl(listing.slug, photos[0]) : "";
   const live = status?.phase === "live";
   const review = status?.phase === "review" && !!draft;
+  const building = status?.phase === "building";
   const done = live || demo;
   const completed = status?.stage.filter(Boolean).length ?? 0;
   const missing = publishProblems(listing);
@@ -174,8 +175,8 @@ export default function Welcome() {
     <div className={styles.shell}>
       <header className={styles.header}>
         <span className={styles.badge}><Icon type={done ? "check" : "spark"} /> Hotel page setup</span>
-        <h1>{live ? "Your hotel page is live." : demo ? "Your studio is ready." : review ? "Make this page yours." : "Preparing your hotel page."}</h1>
-        <p>{live ? "Guests can find your property in Stays and book direct when you’ve added a booking link." : demo ? "Explore the studio with your sample property." : review ? "Review what we found and add anything missing. You can publish right here." : "We’re checking your website for the details and photos that belong on your booking page."}</p>
+        <h1>{live ? "Your hotel page is live." : demo ? "Your studio is ready." : review ? "Make this page yours." : building ? "Preparing your hotel page." : "Opening hotel setup."}</h1>
+        <p>{live ? "Guests can find your property in Stays and book direct when you’ve added a booking link." : demo ? "Explore the studio with your sample property." : review ? "Review what we found and add anything missing. You can publish right here." : building ? "We’re checking your website for the details and photos that belong on your booking page." : "We’ll pick up from your saved progress."}</p>
       </header>
 
       <div className={styles.grid}>
@@ -255,7 +256,7 @@ export default function Welcome() {
                 {actionError && <p className={styles.error} role="alert">{actionError}</p>}
               </div>
             </form>
-          ) : (
+          ) : building ? (
             <div className={styles.progress}>
               <div className={styles.progressTop}><h2>Preparing your draft</h2><span>{completed} of {steps.length}</span></div>
               <progress value={completed} max={steps.length} aria-label="Draft progress" />
@@ -266,11 +267,18 @@ export default function Welcome() {
                   return <li key={title} data-state={complete ? "done" : active ? "active" : "waiting"} aria-current={active ? "step" : undefined}>
                     <span className={styles.stepIcon}>{complete ? <Icon type="check" /> : active ? <i className={styles.spinner} /> : index + 1}</span>
                     <div><strong>{title}</strong><p>{detail}</p></div>
-                    <small>{complete ? "Done" : active && status?.phase === "building" ? "In progress" : "Pending"}</small>
+                    <small>{complete ? "Done" : active ? "In progress" : "Pending"}</small>
                   </li>;
                 })}
               </ol>
-              <p className={styles.notice} role="status">{connectionError || (status?.phase === "building" ? "You can leave and come back to this step." : "Checking for an existing draft…")}</p>
+              <p className={styles.notice} role="status">{connectionError || "You can leave and come back to this step."}</p>
+              {connectionError && <button className="btn btn-o btn-sm" type="button" onClick={() => setRetry((count) => count + 1)}>Check again</button>}
+            </div>
+          ) : (
+            <div className={styles.ready}>
+              <span className={styles.bigIcon} aria-hidden="true"><i className={styles.spinner} /></span>
+              <h2>Checking your draft</h2>
+              <p role="status">{connectionError || "Looking for the latest setup status."}</p>
               {connectionError && <button className="btn btn-o btn-sm" type="button" onClick={() => setRetry((count) => count + 1)}>Check again</button>}
             </div>
           )}
