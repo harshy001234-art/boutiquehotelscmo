@@ -8,7 +8,9 @@ import { upcomingEvents } from "@/lib/eventsServer";
 import { eventHubs } from "@/lib/eventHubs";
 import { localizedAlternates, localizedPaths, locales } from "@/lib/locales";
 
-export const revalidate = 300;
+// The build environment can omit the production database. Generate the sitemap
+// at request time so it reflects the same live inventory as the directories.
+export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [posts, stays, allEvents, hubs] = await Promise.all([publishedPosts(), publishedListings(), upcomingEvents(), eventHubs()]);
