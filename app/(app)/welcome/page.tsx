@@ -10,6 +10,8 @@ import { distShort } from "@/lib/stays";
 import { leaveSetupFocus } from "@/lib/setupFocus";
 import { WillowArt } from "@/components/WillowArt";
 
+const nextDestinations = new Set(["/dashboard", "/inbox", "/hotel-page", "/campaigns/journey", "/settings", "/billing?start=essential", "/billing?start=pro"]);
+
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 /** A line of the setup run. `ok` says whether the real work behind it has finished. */
 type Row = { key: string; now: string; done: string; ok: boolean; detail?: React.ReactNode; warn?: boolean; action?: React.ReactNode };
@@ -37,25 +39,56 @@ function Line({ r, state }: { r: Row; state: "now" | "done" }) {
  */
 export default function Welcome() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, getToken, demo } = useAuth();
   const { profile } = useProfile(user?.uid);
   const ui = useUiFlags(user?.uid);
   const [since] = useState(() => Date.now());
   const [now, setNow] = useState(since);
   const { d, reload } = useDemand(4000);
+  const [startFailures, setStartFailures] = useState(0);
+  const [nextStart, setNextStart] = useState(0);
+  const [finishError, setFinishError] = useState(false);
+  const starting = useRef(false);
+  const finishing = useRef(false);
   // Always fresh on arrival (e.g. back from adding photos), never a cached answer.
-  useEffect(() => { reload(); leaveSetupFocus(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  useEffect(() => { reload(); leaveSetupFocus(); }, [reload]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t); }, []);
   const secs = (now - since) / 1000;
   const reduced = useRef(false);
   useEffect(() => { reduced.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches; }, []);
 
-  const site = d?.website?.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "") || "";
-  const noSite = !!d && !d.website && !d.building;
-  // The build is over: it reported finishing, or a page exists and nothing is running, or it ran too long.
-  const built = (!!d && !d.building && (!!d.slug || !!d.buildError || !!d.stage?.photos || secs > 20)) || secs > 180;
-  const st = d?.stage || { read: false, write: false, photos: false };
+  const managed = !!profile?.onboarding;
+  const website = d?.website || profile?.website || "";
+  const site = website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+  const noSite = demo || (!managed && !!d && !website && !d.building);
   const live = !!d?.published;
+  const canStart = managed && !noSite && !!d && !live && !d.building && !d.builtAt && (d.setupAttempts || 0) < 2;
+  const startAllowed = canStart && startFailures < 3 && now >= nextStart;
+  useEffect(() => {
+    if (!startAllowed || starting.current) return;
+    starting.current = true;
+    (async () => {
+      try {
+        const response = await fetch("/api/stays", {
+          method: "POST", headers: { "content-type": "application/json" },
+          signal: AbortSignal.timeout(15_000),
+          body: JSON.stringify({ action: "setup-build", idToken: await getToken() }),
+        });
+        if (!response.ok) throw new Error("Setup request failed");
+        setStartFailures(0);
+        setNextStart(Date.now() + 4500);
+        reload();
+      } catch {
+        setStartFailures((attempts) => attempts + 1);
+        setNextStart(Date.now() + 4500);
+      } finally {
+        starting.current = false;
+      }
+    })();
+  }, [startAllowed, getToken, reload]);
+  const terminalBuildFailure = managed && !!d && !d.building && !d.builtAt && (d.setupAttempts || 0) >= 2;
+  const built = !!d && !d.building && (live || !!d.builtAt || terminalBuildFailure || (!managed && (!!d.buildError || !!d.stage?.photos || secs > 20)));
+  const st = d?.stage || { read: false, write: false, photos: false };
   const events = d?.events || [];
   const photos = d?.photos || 0;
   const need = Math.max(0, 3 - photos);
@@ -66,12 +99,25 @@ export default function Welcome() {
   const eventsSettled = events.length > 0 || (liveAt != null && now - liveAt > 40_000);
 
   const finish = async () => {
-    await ui.set({ welcomeDone: true });
-    forgetDemand(); // the dashboard opens with fresh numbers (page live, photos, events)
-    router.replace("/dashboard");
+    if (finishing.current) return;
+    finishing.current = true;
+    setFinishError(false);
+    try {
+      await ui.set({ welcomeDone: true });
+      forgetDemand();
+      const next = profile?.onboarding?.next || "/dashboard";
+      router.replace(nextDestinations.has(next) ? next : "/dashboard");
+    } catch {
+      finishing.current = false;
+      setFinishError(true);
+    }
   };
 
-  const rows: Row[] = noSite ? [
+  const rows: Row[] = terminalBuildFailure && !live ? [{
+    key: "review", now: "Checking your hotel page", done: "Automatic setup couldn’t finish", ok: true, warn: true,
+    detail: "Review your hotel page and add the details needed to publish it.",
+    action: <Link href="/hotel-page?setup=1" className="btn btn-sm">Review hotel page</Link>,
+  }] : noSite ? [
     { key: "save", now: "Saving your hotel details", done: "Hotel details saved", ok: true },
     { key: "cal", now: "Planning your holiday calendar", done: "A year of holidays planned", ok: true, detail: "Each with a send-by date" },
     { key: "designs", now: "Getting your email designs ready", done: "30 email designs ready", ok: true, detail: "In your hotel's colors" },
@@ -98,7 +144,7 @@ export default function Welcome() {
   // Lines finish one at a time, a beat apart, and only when their work is really done.
   const [stage, setStage] = useState(0);
   const last = useRef(0);
-  const nextOk = !!d && stage < rows.length && rows[stage].ok;
+  const nextOk = (!!d || demo) && stage < rows.length && rows[stage].ok;
   useEffect(() => {
     if (!nextOk) return;
     const wait = Math.max(0, (reduced.current ? 0 : 700) - (Date.now() - last.current));
@@ -112,6 +158,7 @@ export default function Welcome() {
   const finished = stage >= rows.length;
   const blocked = finished && !noSite && !live; // waiting on the hotel (photos, description)
   const going = finished && !blocked;
+  const statusUnavailable = (!d && secs > 20 && !demo) || (canStart && startFailures >= 3);
   // Everything done: straight to the dashboard.
   useEffect(() => { if (!going) return; const t = setTimeout(finish, reduced.current ? 300 : 1600); return () => clearTimeout(t); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [going]);
 
@@ -124,8 +171,8 @@ export default function Welcome() {
     <div className="wx">
       <header className="wx-head">
         <span className="wx-kick">{going ? "All set" : blocked ? "One step left" : "Setting up"} · {name}</span>
-        <h1>{going ? (live ? "Your hotel is on the map" : "Your studio is ready") : blocked ? "Your page is almost live" : noSite ? "Setting up your studio" : "Building your hotel page"}</h1>
-        <p>{going ? "Opening your dashboard…" : blocked ? "Add what's missing and it goes live. Everything else in your studio is ready." : "About a minute. You can leave this page; it keeps going."}</p>
+        <h1>{going ? (live ? "Your hotel is on the map" : "Your studio is ready") : blocked ? (terminalBuildFailure ? "Review your hotel page" : "Your page is almost live") : noSite ? "Setting up your studio" : "Building your hotel page"}</h1>
+        <p>{going ? "Opening your studio…" : blocked ? "Review what’s missing to finish publishing your hotel page." : "We’re preparing your hotel page. If you return later, setup will pick up here."}</p>
       </header>
 
       <div className={noSite ? "wx-grid solo" : "wx-grid"}>
@@ -133,8 +180,10 @@ export default function Welcome() {
           <div className="wx-prog"><span style={{ width: `${Math.max(6, pct)}%` }} /></div>
           <ol className="wx-lines">
             {shownRows.map((r, i) => <Line key={r.key} r={r} state={i < stage ? "done" : "now"} />)}
-            {going && <li className="wx-line now"><span className="wx-ic" aria-hidden><i className="wx-spin" /></span><span className="wx-txt"><b>Opening your dashboard…</b></span></li>}
+            {going && !finishError && <li className="wx-line now"><span className="wx-ic" aria-hidden><i className="wx-spin" /></span><span className="wx-txt"><b>Opening your studio…</b></span></li>}
           </ol>
+          {statusUnavailable && <p className="wx-det" role="status">We couldn’t check setup right now. <button type="button" className="btn btn-sm btn-o" onClick={() => { setStartFailures(0); setNextStart(0); reload(); }}>Check setup</button></p>}
+          {finishError && <p className="wx-det" role="alert">Your page is saved. <button type="button" className="btn btn-sm btn-o" onClick={finish}>Continue to your studio</button></p>}
         </section>
 
         {!noSite && (

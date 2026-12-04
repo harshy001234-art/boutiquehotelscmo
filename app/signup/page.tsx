@@ -10,6 +10,7 @@ import { useAuth } from "@/lib/auth";
 import { authMessage } from "@/lib/firebase";
 import { emailTypo, isDisposable } from "@/lib/emailHints";
 import { defaultProfile, useProfile } from "@/lib/profile";
+import { useUiFlags } from "@/lib/ui";
 import { setDefaultDesign } from "@/lib/store";
 import { templateById } from "@/lib/templates";
 
@@ -29,8 +30,11 @@ function SignupIcon({ name, size = 16 }: { name: keyof typeof iconPaths; size?: 
 
 export default function SignupPage() {
   const router = useRouter();
-  const { user, loading, demo, signUp, signInWithGoogle, getToken, needsVerification } = useAuth();
+  const { user, loading, demo, signUp, signInWithGoogle, needsVerification } = useAuth();
   const { profile, ready, save } = useProfile(user?.uid);
+  const ui = useUiFlags(user?.uid);
+  const [setupError, setSetupError] = useState("");
+  const [savingSetup, setSavingSetup] = useState(false);
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
@@ -55,10 +59,12 @@ export default function SignupPage() {
     const t = q.get("template");
     if (t) { setDefaultDesign({ templateId: t, fontId: q.get("font") || undefined }); setPicked(templateById(t).name); }
   }, []);
-  // Returning hotels (they already have a profile) go straight on. Not while this page is saving a new one:
-  // that hands over to the setup screen instead.
   const finishing = useRef(false);
-  useEffect(() => { if (user && ready && profile && !finishing.current) router.replace(after); }, [user, ready, profile, router, after]);
+  useEffect(() => {
+    if (!user || needsVerification || !ready || !profile || finishing.current || setupError) return;
+    if (profile.onboarding && !ui.ready) return;
+    router.replace(profile.onboarding && !ui.flags.welcomeDone ? "/welcome" : after);
+  }, [user, needsVerification, ready, profile, ui.ready, ui.flags.welcomeDone, setupError, router, after]);
   const [hErr, setHErr] = useState<{ name?: string; place?: string; rooms?: string }>({});
   const setupTitle = useRef<HTMLHeadingElement>(null);
 
@@ -86,8 +92,9 @@ export default function SignupPage() {
     setErr(""); setExists(false); setBusy(true);
     try { await signInWithGoogle(); } catch (x) { setErr(authMessage(x)); } finally { setBusy(false); }
   };
-  const finish = (e: React.FormEvent) => {
+  const finish = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user || needsVerification || !ready || finishing.current) return;
     const site = hotel.website.trim();
     const okSite = /^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(site);
     const roomCount = Number(hotel.rooms);
@@ -107,12 +114,23 @@ export default function SignupPage() {
       return;
     }
     finishing.current = true;
-    save({ ...defaultProfile, name: hotel.name || defaultProfile.name, town: hotel.town || (site ? "" : defaultProfile.town), rooms: hotel.rooms || defaultProfile.rooms, type: hotel.type, address: hotel.town ? `Your street address, ${hotel.town}` : site ? "" : defaultProfile.address, signer: user?.name?.split(" ")[0] || "The team", ...(site ? { website: /^https?:\/\//i.test(site) ? site : `https://${site}` } : {}) });
-    // Build the hotel's free /stays page from its own website, in the background.
-    if (site) getToken().then((idToken) => fetch("/api/stays", { method: "POST", keepalive: true, headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "autobuild", idToken, website: site, hints: { name: hotel.name.trim(), town: hotel.town.trim(), rooms: hotel.rooms, type: hotel.type } }) })).catch(() => undefined);
-    // Always through the setup screen, so the hotel sees its page and studio being prepared.
-    router.push(plan ? `/billing?start=${plan}` : nextPage || (audit ? "/inbox" : "/welcome"));
+    setSavingSetup(true);
+    setSetupError("");
+    try {
+      await save({
+        ...defaultProfile, name: hotel.name.trim(), town: hotel.town.trim(),
+        rooms: hotel.rooms || defaultProfile.rooms, type: hotel.type,
+        address: hotel.town ? `Your street address, ${hotel.town.trim()}` : "",
+        signer: user.name?.split(" ")[0] || "The team",
+        website: /^https?:\/\//i.test(site) ? site : `https://${site}`,
+        onboarding: { next: after },
+      });
+      router.replace("/welcome");
+    } catch {
+      setSetupError("We couldn’t save your hotel details. Please try again.");
+      setSavingSetup(false);
+      finishing.current = false;
+    }
   };
 
   const shownName = hotel.name.trim() || "Your hotel";
@@ -201,7 +219,8 @@ export default function SignupPage() {
                   {hErr.rooms && <span id="su-rooms-error" className="su-ferr su-location" role="alert">{hErr.rooms}</span>}
                 </div>
               </div>
-              <button type="submit" className="btn su-setup-submit">Set up studio <SignupIcon name="arrow" /></button>
+              {setupError && <p className="su-ferr" role="alert">{setupError}</p>}
+              <button type="submit" className="btn su-setup-submit" disabled={!ready || savingSetup}>{savingSetup ? "Saving details…" : "Set up studio"} <SignupIcon name="arrow" /></button>
             </form>
           )}
         </div>

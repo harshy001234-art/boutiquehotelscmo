@@ -6,12 +6,16 @@ import { AuthHeader } from "@/components/auth/AuthHeader";
 import { Divider, GoogleButton, PasswordField } from "@/components/auth/PasswordField";
 import { useAuth } from "@/lib/auth";
 import { authMessage } from "@/lib/firebase";
+import { useProfile } from "@/lib/profile";
+import { useUiFlags } from "@/lib/ui";
 
 type View = "signin" | "forgot" | "sent" | "confirm";
 
 function LoginInner() {
   const router = useRouter();
-  const { user, demo, signIn, signInWithGoogle, resetPassword, sendLoginLink, completeLinkSignIn } = useAuth();
+  const { user, needsVerification, demo, signIn, signInWithGoogle, resetPassword, sendLoginLink, completeLinkSignIn } = useAuth();
+  const { profile, ready } = useProfile(user?.uid);
+  const ui = useUiFlags(user?.uid);
   const [view, setView] = useState<View>("signin");
   const [kind, setKind] = useState<"reset" | "magic">("reset");
   const [email, setEmail] = useState("");
@@ -25,7 +29,17 @@ function LoginInner() {
   const [failed, setFailed] = useState(false);
   useEffect(() => { const e = params.get("email"); if (e) setEmail(e); }, [params]);
   const next = nextParam && /^\/[a-z0-9/_-]*(\?[a-z0-9=&_-]*)?$/i.test(nextParam) && !nextParam.startsWith("//") ? nextParam : "/dashboard";
-  useEffect(() => { if (user) router.replace(next); }, [user, router, next]);
+  useEffect(() => {
+    if (!user) return;
+    if (!needsVerification && (!ready || (profile?.onboarding && !ui.ready))) return;
+    if (needsVerification || !profile) {
+      const plan = next.match(/^\/billing\?start=(essential|pro)$/)?.[1];
+      const params = new URLSearchParams(plan ? { plan } : next === "/dashboard" ? {} : { next });
+      router.replace(params.size ? "/signup?" + params : "/signup");
+      return;
+    }
+    router.replace(profile.onboarding && !ui.flags.welcomeDone ? "/welcome" : next);
+  }, [user, needsVerification, ready, profile, ui.ready, ui.flags.welcomeDone, router, next]);
   const linkTried = useRef(false);
   useEffect(() => {
     if (linkTried.current) return;

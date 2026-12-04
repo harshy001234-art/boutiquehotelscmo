@@ -14,6 +14,7 @@ import { eventsForHotel, runEventRadar } from "@/lib/eventsServer";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
+const BUILD_LEASE_MS = (maxDuration + 15) * 1000;
 
 async function uidFrom(idToken?: string) {
   const auth = adminAuth();
@@ -47,18 +48,38 @@ export async function POST(req: Request) {
         const f = await findRooms(site, me.listing.country);
         return NextResponse.json({ rooms: f.rooms, currency: f.currency, from: "site", site });
       }
+      case "setup-build":
       case "autobuild": {
-        const site = String(b.website || "").trim();
-        if (!/^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(site)) return NextResponse.json({ error: "Enter your hotel's website, like yourhotel.com" }, { status: 400 });
-        await (await pubDb())?.collection("hotels").doc(uid).collection("stats").doc("demand").set({ building: Date.now(), buildStart: Date.now() }, { merge: true });
+        const initial = b.action === "setup-build";
+        const db = await pubDb();
+        if (!db) return NextResponse.json({ error: "Hotel setup is temporarily unavailable." }, { status: 503 });
+        const account = db.collection("hotels").doc(uid);
+        const profile = initial ? (await account.get()).data()?.profile as { onboarding?: unknown; website?: string; name?: string; town?: string; rooms?: string; type?: string } | undefined : undefined;
+        if (initial && !profile?.onboarding) return NextResponse.json({ error: "Save your hotel details first." }, { status: 409 });
+        const site = String(initial ? profile?.website || "" : b.website || "").trim();
+        if (!/^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(site)) return NextResponse.json({ error: "Enter your hotel’s website, like yourhotel.com." }, { status: 400 });
+        const stats = account.collection("stats").doc("demand");
+        const startedAt = Date.now();
+        const claimed = await db.runTransaction(async (tx) => {
+          const prior = (await tx.get(stats)).data() as { building?: number; builtAt?: number; setupAttempts?: number } | undefined;
+          const attempts = prior?.setupAttempts || 0;
+          if (prior?.building && startedAt - prior.building < BUILD_LEASE_MS) return false;
+          if (initial && (prior?.builtAt || attempts >= 2)) return false;
+          tx.set(stats, { building: startedAt, buildStart: startedAt, built: null, builtAt: null, ...(initial ? { setupAttempts: attempts + 1 } : {}) }, { merge: true });
+          return true;
+        });
+        if (!claimed) return NextResponse.json({ ok: true, started: false });
+        const hints = profile ? { name: profile.name, town: profile.town, rooms: profile.rooms, type: profile.type } : (b.hints || {}) as never;
         after(async () => {
           try {
-            const r = await autoBuildPage(uid, site, { force: !!b.force, hints: (b.hints || {}) as never }); refresh((r as { slug?: string }).slug);
-            await (await pubDb())?.collection("hotels").doc(uid).collection("stats").doc("demand").set({ building: 0, built: r, builtAt: Date.now() }, { merge: true });
-            // A newly live hotel gets its nearby events today, not tomorrow.
-            if ((r as { published?: boolean }).published) await runEventRadar(true).catch((e) => console.error("events after publish", e));
+            const result = await autoBuildPage(uid, site, { force: !initial && !!b.force, hints });
+            await stats.set({ building: 0, built: result, builtAt: Date.now() }, { merge: true });
+            refresh((result as { slug?: string }).slug);
+            if ((result as { published?: boolean }).published) await runEventRadar(true).catch((error) => console.error("events after publish", error));
+          } catch (error) {
+            console.error("autobuild", error);
+            await stats.set({ building: 0, built: { error: error instanceof Error ? error.message : "Setup interrupted." } }, { merge: true });
           }
-          catch (e) { console.error("autobuild", e); await (await pubDb())?.collection("hotels").doc(uid).collection("stats").doc("demand").set({ building: 0, built: { error: (e as Error).message } }, { merge: true }); }
         });
         return NextResponse.json({ ok: true, started: true }, { status: 202 });
       }
@@ -66,7 +87,7 @@ export async function POST(req: Request) {
       case "demand": {
         const own = await getOwn(uid);
         const slug = own.listing.published ? own.listing.slug : undefined;
-        const stats = ((await (await pubDb())?.collection("hotels").doc(uid).collection("stats").doc("demand").get())?.data() || {}) as { clicks?: number; months?: Record<string, Record<string, number>>; building?: number; builtAt?: number; built?: { error?: string } };
+        const stats = ((await (await pubDb())?.collection("hotels").doc(uid).collection("stats").doc("demand").get())?.data() || {}) as { clicks?: number; months?: Record<string, Record<string, number>>; building?: number; builtAt?: number; setupAttempts?: number; built?: { error?: string } };
         const month = new Date().toISOString().slice(0, 7);
         const allEv = slug ? await eventsForHotel(slug, 1000) : [];
         const events = allEv.slice(0, 12).map((e) => ({ slug: e.slug, name: e.name, date: e.date, venue: e.venue, country: e.country || "US", miles: e.hotels.find((h) => h.slug === slug)?.miles ?? null }));
@@ -79,7 +100,7 @@ export async function POST(req: Request) {
         const since = st.buildStart || 0;
         // What the current build has really finished (empty when no build has run since sign-up).
         const stage = { read: !!since && (st.stRead || 0) >= since, write: !!since && (st.stWrite || 0) >= since, photos: !!since && (st.stPhotos || 0) >= since };
-        return NextResponse.json({ stage, descOk: (own.listing.description || "").trim().length >= 200, buildError: stats.built?.error || null, cover: ph && own.listing.slug ? photoUrl(own.listing.slug, ph) : null, town: own.listing.town || "", country: own.listing.country || (own.listing.town ? "US" : ""), months, sources, lastMonth: months[10]?.clicks || 0, eventsCount: allEv.length, building: !!stats.building && Date.now() - stats.building < 3 * 60_000, builtAt: stats.builtAt || null, photos: (own.listing.photos || []).length, problems: own.problems, website: own.listing.website || "", published: !!slug, slug: slug || null, bookingUrl: !!own.listing.bookingUrl, clicksMonth: stats.months?.[month]?.clicks || 0, fromEvents: stats.months?.[month]?.event || 0, clicksTotal: stats.clicks || 0, events });
+        return NextResponse.json({ stage, descOk: (own.listing.description || "").trim().length >= 200, buildError: stats.built?.error || null, cover: ph && own.listing.slug ? photoUrl(own.listing.slug, ph) : null, town: own.listing.town || "", country: own.listing.country || (own.listing.town ? "US" : ""), months, sources, lastMonth: months[10]?.clicks || 0, eventsCount: allEv.length, building: !!stats.building && Date.now() - stats.building < BUILD_LEASE_MS, builtAt: stats.builtAt || null, setupAttempts: stats.setupAttempts || 0, photos: (own.listing.photos || []).length, problems: own.problems, website: own.listing.website || "", published: !!slug, slug: slug || null, bookingUrl: !!own.listing.bookingUrl, clicksMonth: stats.months?.[month]?.clicks || 0, fromEvents: stats.months?.[month]?.event || 0, clicksTotal: stats.clicks || 0, events });
       }
       case "events": {
         const own = await getOwn(uid);

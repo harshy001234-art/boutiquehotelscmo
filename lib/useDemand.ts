@@ -6,6 +6,7 @@ import { regionFor, regionFromTimeZone, type CalendarRegion } from "./calendar";
 export type Demand = {
   building: boolean; problems: string[]; website: string; published: boolean; slug: string | null; bookingUrl: boolean; photos: number;
   clicksMonth: number; eventsCount?: number; fromEvents: number; clicksTotal: number; builtAt: number | null;
+  setupAttempts?: number;
   months?: { month: string; clicks: number; event: number }[];
   sources?: { event: number; page: number; other: number };
   lastMonth?: number;
@@ -37,13 +38,14 @@ export function useDemand(pollMs = 0) {
     if (fresh || !cache || cache.uid !== user.uid || Date.now() - cache.at > 30_000) {
       cache = { at: Date.now(), uid: user.uid, p: (async () => (await post({ action: "demand", idToken: await getToken() })) as Demand | null)() };
     }
-    const v = await cache.p;
+    const v = await cache.p.catch(() => null);
     if (v) subs.forEach((f) => f(v));
   }, [user, getToken]);
   useEffect(() => { subs.add(setD); return () => { subs.delete(setD); }; }, []);
   useEffect(() => { load(tick > 0); }, [load, tick]);
   useEffect(() => { if (!pollMs) return; const t = setInterval(() => setTick((x) => x + 1), pollMs); return () => clearInterval(t); }, [pollMs]);
-  return { d, reload: () => setTick((x) => x + 1) };
+  const reload = useCallback(() => setTick((x) => x + 1), []);
+  return { d, reload };
 }
 
 /** Every upcoming event near the hotel (for the Events calendar and Home). Loads again when `again` changes. */

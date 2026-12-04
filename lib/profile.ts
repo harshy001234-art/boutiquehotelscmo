@@ -41,6 +41,8 @@ export type HotelProfile = HotelBrand & {
   bookingUrl: string;
   /** Hotel homepage, used for "Visit our website" in the footer. */
   website?: string;
+  /** Routes first-run accounts through the setup screen until completion is saved. */
+  onboarding?: { next: string };
   /** Where guest replies and the sent-copy go. */
   replyEmail?: string;
   /** Days before each occasion to send, where the hotel changed the default. */

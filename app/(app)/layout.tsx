@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Logo, LogoMark, Wordmark } from "@/components/Logo";
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
+import { useUiFlags } from "@/lib/ui";
 import { useSeedPhotos } from "@/lib/useSeedPhotos";
 import { leaveSetupFocus, markFocusPage, readSetupFocus } from "@/lib/setupFocus";
 import { BillingBanner, PlanBadge, PlanChip } from "@/components/BillingPanel";
@@ -49,6 +50,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const path = usePathname() || "";
   const { user, loading, signOut, demo, needsVerification, getToken } = useAuth();
   const { profile, ready } = useProfile(user?.uid);
+  const ui = useUiFlags(user?.uid);
   useSeedPhotos(user?.uid, getToken, path, !!needsVerification);
   // A hotel that came from the Stays pages: claim the 30-day, all-features trial once, right after signing up.
   const { billing, refresh: refreshBilling } = useBilling();
@@ -65,8 +67,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     })();
   }, [user, needsVerification, getToken, refreshBilling]);
   // Opened from the setup screen: show only that page, with a way back.
-  const [setupFocus, setSetupFocus] = useState(false);
-  useEffect(() => { const on = readSetupFocus(path); if (on) markFocusPage(path); else markFocusPage(""); setSetupFocus(on); }, [path]);
+  const [focusRoute, setFocusRoute] = useState<{ path: string; active: boolean }>();
+  const setupFocus = focusRoute?.path === path && focusRoute.active;
+  useEffect(() => { const on = readSetupFocus(path); if (on) markFocusPage(path); else markFocusPage(""); setFocusRoute({ path, active: on }); }, [path]);
   const [menu, setMenu] = useState(false);
   const [cmd, setCmd] = useState(false);
   const [mac, setMac] = useState(true);
@@ -111,9 +114,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }, [loading, user, router]);
   useEffect(() => {
     if (user && ready && !profile && !needsVerification) router.replace("/signup");
-  }, [user, ready, profile, router]);
+  }, [user, ready, profile, needsVerification, router]);
 
   const base = "/" + path.split("/")[1];
+  const waitingForSetup = !!profile?.onboarding && !ui.ready;
+  const setupPending = !!profile?.onboarding && ui.ready && !ui.flags.welcomeDone;
+  const mustResumeSetup = setupPending && base !== "/welcome" && !setupFocus;
+  useEffect(() => {
+    if (ready && !needsVerification && mustResumeSetup && focusRoute?.path === path) router.replace("/welcome");
+  }, [ready, needsVerification, mustResumeSetup, focusRoute, path, router]);
   const isActive = (href: string) => path === href || under[base] === href || (href !== "/dashboard" && base === href);
   // The highlight glides to the active link.
   useLayoutEffect(() => {
@@ -122,7 +131,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }, [path, ready, profile, demand?.eventsCount, rail]);
 
   if (user && needsVerification) return <main className="vf-screen"><VerifyEmail /></main>;
-  if (loading || !user || !ready || !profile) {
+  if (loading || !user || !ready || !profile || waitingForSetup || mustResumeSetup) {
     if (closing || leaving.current) return <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}><span className="muted">Closing your studio…</span></div>;
     return (
       <div className="shell" aria-busy="true">
