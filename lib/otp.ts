@@ -46,36 +46,35 @@ export async function userFromToken(idToken?: string) {
   return { uid: u.localId, email: u.email || "", name: u.displayName || "", verified: !!u.emailVerified };
 }
 
-const name0 = (n: string) => (n ? `Hi ${n.split(" ")[0]},` : "Hi,");
-
-function emailHtml(code: string, name: string) {
-  const spaced = `${code.slice(0, 3)}&nbsp;${code.slice(3)}`;
-  const hi = name ? `Hi ${name.replace(/[<>&"]/g, "")},` : "Hi,";
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Your code</title></head>
-<body style="margin:0;padding:0;background:#f4f3ef;-webkit-font-smoothing:antialiased">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">${code} is your code. It expires in 10 minutes.&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f3ef;padding:40px 16px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:460px">
-<tr><td style="padding:0 4px 18px;font:500 17px -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#001f1f;letter-spacing:-0.2px">boutiquehotels<span style="color:#2a8a7f">cmo</span></td></tr>
-<tr><td style="background:#ffffff;border-radius:18px;padding:36px 32px 30px;border:1px solid #e8e5dd;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#22383a">
-<div style="font-size:15px;line-height:1.55;color:#40575a">${hi}</div>
-<div style="padding-top:6px;font-size:15px;line-height:1.55;color:#40575a">Use this code to confirm your email and open your hotel&#8217;s studio.</div>
-<div style="margin:26px 0 22px;background:#f4f8f1;border:1px solid #dcebd5;border-radius:14px;padding:22px 12px;text-align:center;font:600 38px/1 'SF Mono',ui-monospace,Menlo,Consolas,'Courier New',monospace;letter-spacing:8px;color:#001f1f">${spaced}</div>
-<div style="font-size:13.5px;line-height:1.55;color:#5c7070">It expires in 10 minutes and works once. If you didn&#8217;t try to sign up, you can ignore this email; nothing happens without the code.</div>
+function emailHtml(code: string) {
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Verify your email</title></head>
+<body style="margin:0;padding:0;background:#f5f4ee;color:#082a27;font-family:Arial,Helvetica,sans-serif">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Use this code to finish setting up your studio.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f4ee"><tr><td align="center" style="padding:28px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:496px;background:#ffffff;border:1px solid #dbe4d9;border-radius:18px;overflow:hidden">
+<tr><td bgcolor="#082a27" style="background:#082a27;color:#ffffff;padding:20px 25px;font-size:17px;line-height:22px;font-weight:600">boutiquehotels<span style="color:#cdface;font-family:Georgia,serif;font-style:italic">cmo</span></td></tr>
+<tr><td style="padding:24px 25px 26px">
+<h1 style="margin:0 0 10px;font-size:27px;line-height:1.15;letter-spacing:-0.7px;color:#082a27">Verify your email</h1>
+<p style="margin:0 0 18px;font-size:15px;line-height:1.55;color:#405b54">Enter this code on the verification screen to continue setting up your hotel.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#edf5ed;border:1px solid #d9e8da;border-radius:12px"><tr><td align="center" style="padding:14px 8px;font:700 30px/1.25 Consolas,Menlo,monospace;letter-spacing:5px;color:#082a27">${code}</td></tr></table>
+<p style="margin:12px 0 0;font-size:13px;line-height:1.5;color:#46625a">This code expires in 10 minutes. Keep it private.</p>
 </td></tr>
-<tr><td style="padding:18px 4px 0;font:12px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#8a9a99">Sent by boutiquehotelscmo.com because this email was used to start a free pilot. We never ask for this code by phone or email.</td></tr>
+<tr><td style="padding:15px 25px;border-top:1px solid #e1e8df;font-size:12px;line-height:1.5;color:#526663">If you didn’t request this email, you can ignore it.</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
-export async function sendOtp(user: { uid: string; email: string; name: string }) {
+export async function sendOtp(user: { uid: string; email: string }, { reuse = false } = {}) {
   const db = adminDb();
   if (!db || !otpEnabled()) throw new OtpError("Email codes aren't switched on yet.", 503);
   if (!user.email) throw new OtpError("Your account has no email address.");
   if (isDisposable(user.email)) throw new OtpError("Please use your hotel or personal email. Temporary inboxes can't start a free trial.", 400);
   const ref = db.collection("otp").doc(user.uid);
   const snap = await ref.get();
-  const prev = snap.exists ? (snap.data() as { sentAt?: number; sends?: number[] }) : {};
+  const prev = snap.exists ? (snap.data() as { sentAt?: number; sends?: number[]; expiresAt?: number; attempts?: number; deliveryFailed?: boolean }) : {};
   const now = Date.now();
+  if (reuse && !prev.deliveryFailed && (prev.expiresAt ?? 0) > now && (prev.attempts ?? 0) < MAX_ATTEMPTS) {
+    return Math.max(0, Math.ceil(((prev.sentAt ?? 0) + RESEND_AFTER - now) / 1000));
+  }
   if (prev.sentAt && now - prev.sentAt < RESEND_AFTER) throw new OtpError(`Please wait ${Math.ceil((RESEND_AFTER - (now - prev.sentAt)) / 1000)} seconds before asking for a new code.`, 429);
   const sends = (prev.sends || []).filter((t) => now - t < 3_600_000);
   if (sends.length >= MAX_SENDS_PER_HOUR) throw new OtpError("Too many codes in the last hour. Please try again later.", 429);
@@ -83,21 +82,26 @@ export async function sendOtp(user: { uid: string; email: string; name: string }
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   await ref.set({ hash: hash(user.uid, code).toString("hex"), expiresAt: now + CODE_TTL, attempts: 0, sentAt: now, sends: [...sends, now] });
 
-  const first = (user.name || "").split(" ")[0];
   const r = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
+    signal: AbortSignal.timeout(12_000),
     headers: { "api-key": (process.env.BREVO_API_KEY || "").trim(), accept: "application/json", "content-type": "application/json" },
     body: JSON.stringify({
       sender: { name: "boutiquehotelscmo", email: (process.env.BREVO_SENDER_EMAIL || "").trim() },
       to: [{ email: user.email }],
-      subject: `${code} is your boutiquehotelscmo code`,
+      subject: "Verify your email · boutiquehotelscmo",
       replyTo: { email: (process.env.BREVO_SENDER_EMAIL || "").trim(), name: "boutiquehotelscmo" },
-      htmlContent: emailHtml(code, first),
-      textContent: `${name0(user.name)}\n\nYour boutiquehotelscmo code is ${code}.\n\nIt expires in 10 minutes and works once. If you didn't try to sign up, ignore this email.`,
+      htmlContent: emailHtml(code),
+      textContent: `Verify your email\n\nEnter ${code} on the verification screen to continue setting up your hotel.\n\nThis code expires in 10 minutes. Keep it private. If you didn’t request this email, you can ignore it.`,
       tags: ["otp"],
     }),
-  });
-  if (!r.ok) { console.error("otp email", r.status, await r.text().catch(() => "")); throw new OtpError("Couldn't send the code right now. Please try again in a minute.", 502); }
+  }).catch(() => null);
+  if (!r?.ok) {
+    await ref.update({ deliveryFailed: true }).catch(() => undefined);
+    console.error("otp email delivery", r?.status ?? "unreachable");
+    throw new OtpError("Couldn’t send the code. Try resending in a minute.", 502);
+  }
+  return Math.ceil(RESEND_AFTER / 1000);
 }
 
 export async function checkOtp(uid: string, code: string) {

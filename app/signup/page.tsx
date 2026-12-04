@@ -122,7 +122,7 @@ export default function SignupPage() {
   return (
     <div className="auth-shell">
       <AuthHeader prompt="Have an account?" href={loginHref} action="Log in" hideAction={!!user} />
-      <main className={step === 3 ? "su su-setup" : "su"}>
+      <main className={step === 3 ? "su su-setup" : step === 2 ? "su su-verification" : "su"}>
         <div className="su-form">
           <ol className="su-prog" aria-label={`Step ${step} of 3`}>
             {stepNames.map((name, index) => {
@@ -143,7 +143,7 @@ export default function SignupPage() {
           {demo && <p className="notice">Demo mode: any email and password will sign you in on this device only.</p>}
 
           {step === 2 ? (
-            <div key="s2" className="su-verify"><VerifyEmail compact /></div>
+            <VerifyEmail key="s2" compact />
           ) : step === 1 ? (
             <form key="s1" className="su-stack" onSubmit={create} noValidate={false}>
               <div className="su-head">

@@ -121,7 +121,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     setMark(el ? { top: el.offsetTop, h: el.offsetHeight } : null);
   }, [path, ready, profile, demand?.eventsCount, rail]);
 
-  if (user && needsVerification) return <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}><VerifyEmail /></div>;
+  if (user && needsVerification) return <main className="vf-screen"><VerifyEmail /></main>;
   if (loading || !user || !ready || !profile) {
     if (closing || leaving.current) return <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}><span className="muted">Closing your studio…</span></div>;
     return (

@@ -1,135 +1,224 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { LogoMark } from "@/components/Logo";
 
-type Mode = "loading" | "code" | "link";
+type Mode = "code" | "link";
+type Phase = "starting" | "ready" | "sending" | "checking" | "continuing" | "retry-session";
+const connectionError = "Couldn’t connect. Try again in a moment.";
 
-/** Email/password accounts confirm their email with a 6-digit code (or Firebase's link if codes are off). */
 export function VerifyEmail({ compact, onDone }: { compact?: boolean; onDone?: () => void }) {
   const { user, getToken, resendVerification, checkVerified, signOut } = useAuth();
-  const [mode, setMode] = useState<Mode>("loading");
-  const [digits, setDigits] = useState<string[]>(Array(6).fill(""));
-  const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
-  const [busy, setBusy] = useState("");
+  const [mode, setMode] = useState<Mode>("code");
+  const [phase, setPhase] = useState<Phase>("starting");
+  const [code, setCode] = useState("");
+  const [message, setMessage] = useState<{ text: string; error?: boolean; codeField?: boolean }>();
   const [wait, setWait] = useState(0);
-  const boxes = useRef<(HTMLInputElement | null)[]>([]);
-  const started = useRef(false);
+  const [help, setHelp] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const started = useRef<string | undefined>(undefined);
+  const inFlight = useRef(false);
+  const inputId = useId();
+  const helpId = useId();
+  const statusId = useId();
 
-  const api = async (action: string, extra: object = {}) => {
-    const r = await fetch("/api/auth/otp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, idToken: await getToken(), ...extra }) });
-    return { ok: r.ok, ...((await r.json().catch(() => ({}))) as { error?: string; verified?: boolean; enabled?: boolean }) };
-  };
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    heading.current?.focus({ preventScroll: true });
+  }, []);
 
-  const send = async (first = false) => {
-    setBusy("send"); if (!first) setMsg(null);
-    const d = await api("send");
-    if (d.verified) { await checkVerified(); return; }
-    if (d.ok) { setWait(45); setMsg(first ? null : { t: "New code sent. Check your inbox." }); try { sessionStorage.setItem(`bhcmo-otp-${user?.uid}`, String(Date.now())); } catch {} }
-    else setMsg({ t: d.error || "Couldn't send the code.", bad: true });
-    setBusy("");
-  };
+  async function api(action: string, extra: { code?: string } = {}) {
+    const response = await fetch("/api/auth/otp", {
+      method: "POST", headers: { "content-type": "application/json" },
+      signal: AbortSignal.timeout(15_000),
+      body: JSON.stringify({ action, idToken: await getToken(), ...extra }),
+    });
+    const body = await response.json().catch(() => ({})) as {
+      error?: string; verified?: boolean; mode?: Mode; retryAfter?: number;
+    };
+    if (!response.ok) throw new Error(body.error || connectionError);
+    return body;
+  }
 
-  // Pick the method once, and send the first code (or link) automatically.
-  useEffect(() => {
-    if (started.current || !user) return;
-    started.current = true;
-    (async () => {
-      const s = await api("status").catch(() => ({ enabled: false }));
-      if (s.enabled) {
-        setMode("code");
-        let recent = false;
-        try { recent = Date.now() - Number(sessionStorage.getItem(`bhcmo-otp-${user.uid}`) || 0) < 45_000; } catch {}
-        if (!recent) send(true); else setWait(45);
-        setTimeout(() => boxes.current[0]?.focus({ preventScroll: true }), 50);
-      } else {
+  async function refreshSession() {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        checkVerified(),
+        new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), 10_000); }),
+      ]);
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function continueToStudio() {
+    setPhase("continuing");
+    setMessage(undefined);
+    if (await refreshSession()) {
+      onDone?.();
+      return;
+    }
+    setPhase("retry-session");
+    setMessage({ text: "Your code was accepted. Continue to refresh your session." });
+  }
+
+  async function send(action: "start" | "send" | "link") {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setPhase(action === "start" ? "starting" : "sending");
+    setMessage(undefined);
+    try {
+      const result = action === "link" ? { mode: "link" as const } : await api(action);
+      if (result.verified) { await continueToStudio(); return; }
+      if (result.mode === "link") {
+        await resendVerification();
         setMode("link");
-        resendVerification().catch(() => undefined);
         setWait(60);
+      } else {
+        setWait(result.retryAfter ?? 45);
+        if (action === "send") setMessage({ text: "New code sent." });
       }
-    })();
+      setPhase("ready");
+    } catch (error) {
+      setMessage({ text: error instanceof Error && error.name === "Error" ? error.message : connectionError, error: true });
+      setPhase("ready");
+    } finally {
+      inFlight.current = false;
+    }
+  }
+
+  useEffect(() => {
+    if (!user || started.current === user.uid) return;
+    started.current = user.uid;
+    void send("start");
+    // Run once per signed-in account, including when the auth context refreshes its token.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
-  useEffect(() => { const t = setInterval(() => setWait((w) => (w > 0 ? w - 1 : 0)), 1000); return () => clearInterval(t); }, []);
-  // Link mode: notice when they come back after clicking the link.
+  const waiting = wait > 0;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => setWait((seconds) => Math.max(0, seconds - 1)), 1000);
+    return () => clearInterval(timer);
+  }, [waiting]);
+
   useEffect(() => {
     if (mode !== "link") return;
-    const t = setInterval(() => { if (document.visibilityState === "visible") checkVerified().catch(() => undefined); }, 4000);
-    return () => clearInterval(t);
-  }, [mode, checkVerified]);
+    const timer = setInterval(() => {
+      if (document.visibilityState !== "visible" || inFlight.current) return;
+      inFlight.current = true;
+      void refreshSession().then((verified) => {
+        if (!verified) return;
+        void api("publish").catch(() => undefined);
+        onDone?.();
+      }).finally(() => { inFlight.current = false; });
+    }, 4000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, checkVerified, onDone]);
 
-  const verify = async (code: string) => {
-    setBusy("verify"); setMsg(null);
-    const d = await api("verify", { code });
-    if (d.ok) { if (!compact) setMsg({ t: "Email confirmed." }); await checkVerified(); onDone?.(); }
-    else { setMsg({ t: d.error || "That code didn't work.", bad: true }); setDigits(Array(6).fill("")); boxes.current[0]?.focus(); }
-    setBusy("");
-  };
-  const setDigit = (i: number, v: string) => {
-    const clean = v.replace(/\D/g, "");
-    if (clean.length > 1) { // pasted the whole code
-      const next = clean.slice(0, 6).split("").concat(Array(6).fill("")).slice(0, 6);
-      setDigits(next);
-      if (clean.length >= 6) verify(clean.slice(0, 6)); else boxes.current[Math.min(clean.length, 5)]?.focus();
-      return;
+  async function verify(value: string) {
+    if (inFlight.current || phase !== "ready" || value.length !== 6) return;
+    inFlight.current = true;
+    setPhase("checking");
+    setMessage(undefined);
+    try {
+      await api("verify", { code: value });
+      await continueToStudio();
+    } catch (error) {
+      setPhase("ready");
+      setMessage({ text: error instanceof Error && error.name === "Error" ? error.message : connectionError, error: true, codeField: true });
+    } finally {
+      inFlight.current = false;
     }
-    const next = [...digits]; next[i] = clean; setDigits(next);
-    if (clean && i < 5) boxes.current[i + 1]?.focus();
-    if (next.every((d) => d)) verify(next.join(""));
-  };
+  }
 
-  const [help, setHelp] = useState(false);
-  const full = digits.every((d) => d);
-  const submit = () => { if (!full) { setMsg({ t: "Enter all 6 digits from the email.", bad: true }); boxes.current[digits.findIndex((d) => !d)]?.focus(); return; } verify(digits.join("")); };
-  const sendLink = async () => { try { await resendVerification(); setMode("link"); setWait(60); setMsg({ t: "Link sent. Open it, then come back here." }); } catch { setMsg({ t: "Too many tries. Please wait a few minutes.", bad: true }); } };
+  async function checkLink() {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setPhase("checking");
+    setMessage(undefined);
+    try {
+      if (await refreshSession()) {
+        setPhase("continuing");
+        void api("publish").catch(() => undefined);
+        onDone?.();
+      } else {
+        setPhase("ready");
+        setMessage({ text: "Open the link in your email, then try again.", error: true });
+      }
+    } finally {
+      inFlight.current = false;
+    }
+  }
+
+  const busy = phase !== "ready" && phase !== "retry-session";
+  const status = message?.text || (phase === "starting" ? "Preparing your verification email…" : phase === "sending" ? "Sending a new email…" : "");
+  const buttonLabel = phase === "checking" ? "Checking…" : phase === "continuing" ? "Continuing…" : phase === "retry-session" ? "Continue" : mode === "code" ? "Verify email" : "I’ve opened the link";
+  const resend = (method: "send" | "link") => (
+    <button type="button" onClick={() => void send(method)} disabled={busy || wait > 0}>
+      {wait > 0 ? `Resend in 0:${String(wait).padStart(2, "0")}` : "Resend email"}
+    </button>
+  );
 
   return (
     <div className={compact ? "vf" : "card vf vf-page"}>
-      <span className="vf-ic" aria-hidden><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m3.5 7 8.5 6 8.5-6" /></svg></span>
-      <div className="vf-head">
-        <h1>{mode === "link" ? "Check your inbox" : "Enter your code"}</h1>
-        {mode === "loading" && <p>One moment…</p>}
-        {mode === "code" && <p>We sent a 6-digit code to <b>{user?.email}</b>. It expires in 10 minutes.</p>}
-        {mode === "link" && <p>We sent a confirmation link to <b>{user?.email}</b>. Click it, then come back here. This page updates by itself.</p>}
+      {!compact && <LogoMark size={28} />}
+      <header className="vf-head">
+        <h1 ref={heading} tabIndex={-1}>Verify your email</h1>
+        <p>{mode === "code" ? "Enter the six-digit code sent to" : "Open the verification link sent to"} <strong>{user?.email}</strong>.</p>
+      </header>
+      <form className="vf-form" onSubmit={(event) => {
+        event.preventDefault();
+        if (inFlight.current) return;
+        if (phase === "retry-session") {
+          inFlight.current = true;
+          void continueToStudio().finally(() => { inFlight.current = false; });
+          return;
+        }
+        if (mode === "link") { void checkLink(); return; }
+        if (code.length !== 6) {
+          setMessage({ text: "Enter all six digits.", error: true, codeField: true });
+          input.current?.focus({ preventScroll: true });
+          return;
+        }
+        void verify(code);
+      }}>
+        {mode === "code" && <label htmlFor={inputId} className="vf-code-label">
+          Verification code
+          <input id={inputId} ref={input} className="vf-code" inputMode="numeric" autoComplete="one-time-code" spellCheck={false}
+            placeholder="000000" value={code} aria-describedby={statusId} aria-invalid={!!message?.codeField}
+            readOnly={phase === "checking" || phase === "continuing" || phase === "retry-session"}
+            onChange={(event) => {
+              const value = event.target.value.replace(/\D/g, "").slice(0, 6);
+              setCode(value);
+              setMessage(undefined);
+              if (value.length === 6) void verify(value);
+            }} />
+        </label>}
+        <p id={statusId} className={`vf-status${message?.error ? " vf-status-error" : ""}`} role={message?.error ? "alert" : "status"}>{status}</p>
+        <button type="submit" className="btn vf-btn" disabled={busy} aria-busy={phase === "checking" || phase === "continuing"}>
+          {(phase === "checking" || phase === "continuing") && <span className="vf-spin" aria-hidden="true" />}{buttonLabel}
+        </button>
+      </form>
+      <div className="vf-actions">
+        {phase !== "retry-session" && resend(mode === "code" ? "send" : "link")}
+        <button type="button" onClick={() => void signOut().then(() => location.replace("/signup"))}>Use a different email</button>
       </div>
-
-      {mode === "code" && <>
-        <form className="vf-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-          <div className="vf-otp" onPaste={(e) => { const t = e.clipboardData.getData("text").replace(/\D/g, ""); if (t.length >= 6) { e.preventDefault(); setDigit(0, t); } }}>
-            {digits.map((d, i) => (
-              <input key={i} ref={(el) => { boxes.current[i] = el; }} value={d} inputMode="numeric" pattern="[0-9]*" autoComplete={i === 0 ? "one-time-code" : "off"} maxLength={6} aria-label={`Digit ${i + 1} of 6`}
-                className={`vf-box${d ? " on" : ""}${msg?.bad ? " bad" : ""}`}
-                onChange={(e) => { setMsg(null); setDigit(i, e.target.value); }}
-                onFocus={(e) => e.currentTarget.select()}
-                onKeyDown={(e) => {
-                  if (e.key === "Backspace" && !digits[i] && i > 0) boxes.current[i - 1]?.focus();
-                  if (e.key === "ArrowLeft" && i > 0) boxes.current[i - 1]?.focus();
-                  if (e.key === "ArrowRight" && i < 5) boxes.current[i + 1]?.focus();
-                }}
-                disabled={busy === "verify"} />
-            ))}
-          </div>
-          {msg && <p className={msg.bad ? "vf-msg bad" : "vf-msg"} role={msg.bad ? "alert" : "status"}>{msg.t}</p>}
-          <button type="submit" className="btn vf-btn" aria-busy={busy === "verify"}>{busy === "verify" ? <><span className="vf-spin" aria-hidden />Checking…</> : "Confirm email"}</button>
-        </form>
-        <p className="vf-resend">Didn&apos;t get it?{" "}{wait > 0 ? <span>Send a new code in <b>0:{String(wait).padStart(2, "0")}</b></span> : <button type="button" disabled={!!busy} onClick={() => send()}>{busy === "send" ? "Sending…" : "Send a new code"}</button>}</p>
-        <div className={`vf-help${help ? " open" : ""}`}>
-          <button type="button" className="vf-help-t" aria-expanded={help} onClick={() => setHelp((h) => !h)}><span>Code not arriving?</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><path d="m6 9 6 6 6-6" /></svg></button>
-          {help && <ul>
-            <li>Look in spam, junk or promotions for <b>boutiquehotelscmo</b>.</li>
-            <li>On Microsoft 365, Outlook or a company mail server, check <b>Quarantine</b>, or ask whoever runs your email to allow boutiquehotelscmo.com.</li>
-            <li>Still nothing? <button type="button" disabled={!!busy} onClick={sendLink}>Email me a confirmation link instead</button></li>
-          </ul>}
+      {mode === "code" && phase !== "retry-session" && <div className="vf-help">
+        <button type="button" className="vf-help-t" aria-expanded={help} aria-controls={helpId} onClick={() => setHelp(!help)}>
+          Didn’t get the code?
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+        <div id={helpId} className="vf-help-content" hidden={!help}>
+          <p>Check spam or junk, or try a verification link.</p>
+          <button type="button" disabled={busy} onClick={() => void send("link")}>Send a verification link</button>
         </div>
-      </>}
-
-      {mode === "link" && <>
-        {msg && <p className={msg.bad ? "vf-msg bad" : "vf-msg"} role="status">{msg.t}</p>}
-        <button type="button" className="btn vf-btn" onClick={async () => { setBusy("check"); if (!(await checkVerified())) setMsg({ t: "Not confirmed yet. Open the email and click the link.", bad: true }); else { api("publish").catch(() => undefined); onDone?.(); } setBusy(""); }}>{busy === "check" ? <><span className="vf-spin" aria-hidden />Checking…</> : "I've clicked the link"}</button>
-        <p className="vf-resend">Didn&apos;t get it?{" "}{wait > 0 ? <span>Send again in <b>0:{String(wait).padStart(2, "0")}</b></span> : <button type="button" onClick={async () => { try { await resendVerification(); setMsg({ t: "Sent again." }); setWait(60); } catch { setMsg({ t: "Too many tries. Please wait a few minutes.", bad: true }); } }}>Send the email again</button>}</p>
-      </>}
-
-      <p className="vf-foot">Wrong email? <button type="button" onClick={() => signOut().then(() => location.replace("/signup"))}>Start again with a different one</button></p>
+      </div>}
     </div>
   );
 }
