@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { LogoMark } from "@/components/Logo";
@@ -7,12 +8,20 @@ type Mode = "code" | "link";
 type Phase = "starting" | "ready" | "sending" | "checking" | "continuing" | "retry-session";
 const connectionError = "Couldn’t connect. Try again in a moment.";
 
-export function VerifyEmail({ compact, onDone }: { compact?: boolean; onDone?: () => void }) {
+type PendingSignup = {
+  email: string;
+  password: string;
+  continue: () => Promise<void>;
+  changeEmail: () => void;
+  loginHref: string;
+};
+
+export function VerifyEmail({ compact, onDone, signup }: { compact?: boolean; onDone?: () => void; signup?: PendingSignup }) {
   const { user, getToken, resendVerification, checkVerified, signOut } = useAuth();
   const [mode, setMode] = useState<Mode>("code");
   const [phase, setPhase] = useState<Phase>("starting");
   const [code, setCode] = useState("");
-  const [message, setMessage] = useState<{ text: string; error?: boolean; codeField?: boolean }>();
+  const [message, setMessage] = useState<{ text: string; error?: boolean; codeField?: boolean; login?: boolean }>();
   const [wait, setWait] = useState(0);
   const [help, setHelp] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -29,15 +38,17 @@ export function VerifyEmail({ compact, onDone }: { compact?: boolean; onDone?: (
   }, []);
 
   async function api(action: string, extra: { code?: string } = {}) {
-    const response = await fetch("/api/auth/otp", {
+    const response = await fetch(signup ? "/api/auth/signup" : "/api/auth/otp", {
       method: "POST", headers: { "content-type": "application/json" },
       signal: AbortSignal.timeout(15_000),
-      body: JSON.stringify({ action, idToken: await getToken(), ...extra }),
+      body: JSON.stringify(signup
+        ? { action, email: signup.email, ...extra, ...(action === "verify" ? { password: signup.password } : {}) }
+        : { action, idToken: await getToken(), ...extra }),
     });
     const body = await response.json().catch(() => ({})) as {
       error?: string; verified?: boolean; mode?: Mode; retryAfter?: number;
     };
-    if (!response.ok) throw new Error(body.error || connectionError);
+    if (!response.ok) throw Object.assign(new Error(body.error || connectionError), { status: response.status });
     return body;
   }
 
@@ -58,12 +69,13 @@ export function VerifyEmail({ compact, onDone }: { compact?: boolean; onDone?: (
   async function continueToStudio() {
     setPhase("continuing");
     setMessage(undefined);
-    if (await refreshSession()) {
+    const resumed = signup ? await signup.continue().then(() => true, () => false) : await refreshSession();
+    if (resumed) {
       onDone?.();
       return;
     }
     setPhase("retry-session");
-    setMessage({ text: "Your code was accepted. Continue to refresh your session." });
+    setMessage({ text: signup ? "Your account is ready. Select Continue to finish signing in." : "Your code was accepted. Continue to refresh your session." });
   }
 
   async function send(action: "start" | "send" | "link") {
@@ -91,13 +103,14 @@ export function VerifyEmail({ compact, onDone }: { compact?: boolean; onDone?: (
     }
   }
 
+  const verificationKey = signup?.email ?? user?.uid;
   useEffect(() => {
-    if (!user || started.current === user.uid) return;
-    started.current = user.uid;
+    if (!verificationKey || started.current === verificationKey) return;
+    started.current = verificationKey;
     void send("start");
     // Run once per signed-in account, including when the auth context refreshes its token.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
+  }, [verificationKey]);
 
   const waiting = wait > 0;
   useEffect(() => {
@@ -131,7 +144,8 @@ export function VerifyEmail({ compact, onDone }: { compact?: boolean; onDone?: (
       await continueToStudio();
     } catch (error) {
       setPhase("ready");
-      setMessage({ text: error instanceof Error && error.name === "Error" ? error.message : connectionError, error: true, codeField: true });
+      const login = !!signup && (error as { status?: number })?.status === 409;
+      setMessage({ text: error instanceof Error && error.name === "Error" ? error.message : connectionError, error: true, codeField: !login, login });
     } finally {
       inFlight.current = false;
     }
@@ -170,7 +184,7 @@ export function VerifyEmail({ compact, onDone }: { compact?: boolean; onDone?: (
       {!compact && <LogoMark size={28} />}
       <header className="vf-head">
         <h1 ref={heading} tabIndex={-1}>Verify your email</h1>
-        <p>{mode === "code" ? "Enter the six-digit code sent to" : "Open the verification link sent to"} <strong>{user?.email}</strong>.</p>
+        <p>{mode === "code" ? "Enter the six-digit code sent to" : "Open the verification link sent to"} <strong>{signup?.email ?? user?.email}</strong>.</p>
       </header>
       <form className="vf-form" onSubmit={(event) => {
         event.preventDefault();
@@ -200,14 +214,14 @@ export function VerifyEmail({ compact, onDone }: { compact?: boolean; onDone?: (
               if (value.length === 6) void verify(value);
             }} />
         </label>}
-        <p id={statusId} className={`vf-status${message?.error ? " vf-status-error" : ""}`} role={message?.error ? "alert" : "status"}>{status}</p>
+        <p id={statusId} className={`vf-status${message?.error ? " vf-status-error" : ""}`} role={message?.error ? "alert" : "status"}>{status}{message?.login && signup && <> <Link href={signup.loginHref}>Log in</Link></>}</p>
         <button type="submit" className="btn vf-btn" disabled={busy} aria-busy={phase === "checking" || phase === "continuing"}>
           {(phase === "checking" || phase === "continuing") && <span className="vf-spin" aria-hidden="true" />}{buttonLabel}
         </button>
       </form>
       <div className="vf-actions">
         {phase !== "retry-session" && resend(mode === "code" ? "send" : "link")}
-        <button type="button" onClick={() => void signOut().then(() => location.replace("/signup"))}>Use a different email</button>
+        <button type="button" disabled={phase === "checking" || phase === "continuing"} onClick={signup?.changeEmail ?? (() => void signOut().then(() => location.replace("/signup")))}>Use a different email</button>
       </div>
       {mode === "code" && phase !== "retry-session" && <div className="vf-help">
         <button type="button" className="vf-help-t" aria-expanded={help} aria-controls={helpId} onClick={() => setHelp(!help)}>
@@ -215,8 +229,8 @@ export function VerifyEmail({ compact, onDone }: { compact?: boolean; onDone?: (
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
         </button>
         <div id={helpId} className="vf-help-content" hidden={!help}>
-          <p>Check spam or junk, or try a verification link.</p>
-          <button type="button" disabled={busy} onClick={() => void send("link")}>Send a verification link</button>
+          <p>{signup ? "Check your spam or junk folder. If the code hasn’t arrived, resend it or use a different email." : "Check spam or junk, or try a verification link."}</p>
+          {!signup && <button type="button" disabled={busy} onClick={() => void send("link")}>Send a verification link</button>}
         </div>
       </div>}
     </div>

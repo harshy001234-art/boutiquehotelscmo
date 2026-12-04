@@ -2,7 +2,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import {
   GoogleAuthProvider,
-  createUserWithEmailAndPassword,
   isSignInWithEmailLink,
   onAuthStateChanged,
   sendPasswordResetEmail,
@@ -15,7 +14,6 @@ import {
   signInWithPopup,
   signInWithRedirect,
   signOut as fbSignOut,
-  updateProfile,
   sendEmailVerification,
   type User,
 } from "firebase/auth";
@@ -27,7 +25,6 @@ type AuthCtx = {
   user: AppUser | null;
   loading: boolean;
   demo: boolean;
-  signUp: (email: string, password: string, name?: string) => Promise<void>;
   signIn: (email: string, password: string, remember?: boolean) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
@@ -95,19 +92,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       loading,
       demo: !firebaseEnabled,
-      async signUp(email, password, name) {
-        const auth = getFirebaseAuth();
-        if (!auth) return demoLogin(email, name);
-        const cred = await createUserWithEmailAndPassword(auth, email, password);
-        if (name) await updateProfile(cred.user, { displayName: name });
-        // The confirm step (6-digit code by email, or Firebase's link as a fallback) starts on the next screen.
-        setUser(toApp(cred.user));
-      },
       async signIn(email, password, remember = true) {
         const auth = getFirebaseAuth();
         if (!auth) return demoLogin(email);
         await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
-        await signInWithEmailAndPassword(auth, email, password);
+        const credential = await signInWithEmailAndPassword(auth, email, password);
+        setUser(toApp(credential.user));
       },
       async signInWithGoogle() {
         const auth = getFirebaseAuth();

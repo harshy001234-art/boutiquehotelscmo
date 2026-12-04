@@ -30,7 +30,7 @@ function SignupIcon({ name, size = 16 }: { name: keyof typeof iconPaths; size?: 
 
 export default function SignupPage() {
   const router = useRouter();
-  const { user, loading, demo, signUp, signInWithGoogle, needsVerification } = useAuth();
+  const { user, loading, demo, signIn, signInWithGoogle, needsVerification } = useAuth();
   const { profile, ready, save } = useProfile(user?.uid);
   const ui = useUiFlags(user?.uid);
   const [setupError, setSetupError] = useState("");
@@ -39,7 +39,7 @@ export default function SignupPage() {
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [exists, setExists] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState("");
   const [hotel, setHotel] = useState({ name: "", town: "", rooms: "", type: "Boutique hotel", website: "" });
 
   const [picked, setPicked] = useState<string | null>(null);
@@ -69,7 +69,7 @@ export default function SignupPage() {
   const setupTitle = useRef<HTMLHeadingElement>(null);
 
   // 1 account · 2 confirm email (6-digit code; Google accounts are already confirmed) · 3 hotel
-  const step = !user ? 1 : needsVerification ? 2 : 3;
+  const step = user ? (needsVerification ? 2 : 3) : pendingEmail ? 2 : 1;
   useLayoutEffect(() => {
     if (step !== 3) return;
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -80,16 +80,15 @@ export default function SignupPage() {
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErr(""); setExists(false);
+    setErr("");
     if (isDisposable(email)) { setErr("Please use your hotel or personal email. Temporary inboxes can't start a free trial."); return; }
     if ([...pw].length < 8) { setErr("Use at least 8 characters for your password."); return; }
-    setBusy(true);
-    try { await signUp(email.trim(), pw); }
-    catch (x) { const code = (x as { code?: string }).code; if (code === "auth/email-already-in-use") setExists(true); setErr(authMessage(x)); }
-    finally { setBusy(false); }
+    if (pw.length > 4096) { setErr("Use no more than 4,096 characters for your password."); return; }
+    if (demo) { await signIn(email.trim(), pw); setPw(""); return; }
+    setPendingEmail(email.trim().toLowerCase());
   };
   const google = async () => {
-    setErr(""); setExists(false); setBusy(true);
+    setErr(""); setBusy(true);
     try { await signInWithGoogle(); } catch (x) { setErr(authMessage(x)); } finally { setBusy(false); }
   };
   const finish = async (e: React.FormEvent) => {
@@ -161,7 +160,13 @@ export default function SignupPage() {
           {demo && <p className="notice">Demo mode: any email and password will sign you in on this device only.</p>}
 
           {step === 2 ? (
-            <VerifyEmail key="s2" compact />
+            <VerifyEmail key={user?.uid ?? pendingEmail} compact signup={!user ? {
+              email: pendingEmail,
+              password: pw,
+              continue: async () => { await signIn(pendingEmail, pw); setPw(""); setPendingEmail(""); },
+              changeEmail: () => { setPendingEmail(""); setEmail(""); setPw(""); },
+              loginHref,
+            } : undefined} />
           ) : step === 1 ? (
             <form key="s1" className="su-stack" onSubmit={create} noValidate={false}>
               <div className="su-head">
@@ -169,12 +174,12 @@ export default function SignupPage() {
                 <p>Try all features for 30 days. No credit card required.</p>
               </div>
               <label className="field" htmlFor="su-email">Work email
-                <input id="su-email" className="input" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required placeholder="you@yourhotel.com" value={email} onChange={(e) => { setEmail(e.target.value); setExists(false); }} />
+                <input id="su-email" className="input" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required placeholder="you@yourhotel.com" value={email} onChange={(e) => setEmail(e.target.value)} />
               </label>
               {typo && <button type="button" className="su-typo" onClick={() => setEmail(typo)}>Did you mean <b>{typo}</b>?</button>}
               <PasswordField value={pw} onChange={setPw} meter autoComplete="new-password" placeholder="At least 8 characters" />
-              {err && <p className="error" role="alert">{err}{exists && <> <Link href={loginHref} style={{ fontWeight: 600 }}>Log in →</Link></>}</p>}
-              <button type="submit" className="btn" disabled={busy || loading}>{busy ? "Creating your account…" : "Create account"}</button>
+              {err && <p className="error" role="alert">{err}</p>}
+              <button type="submit" className="btn" disabled={busy || loading}>{demo ? "Create account" : "Continue with email"}</button>
               <Divider />
               <GoogleButton onClick={google} busy={busy || loading} label="Sign up with Google" />
               <span className="su-legal">By continuing you agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.</span>
