@@ -3,13 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eventBySlug, upcomingEvents } from "@/lib/eventsServer";
 import { publishedListings } from "@/lib/staysServer";
-import { noCity, countryName, dist, distShort, money, photoUrl, placeName, stateName, stateSlug } from "@/lib/stays";
-import { fmtDay, fmtTime, segColor } from "@/components/stays/EventStays";
-import { jsonLdScript } from "@/lib/seo";
+import { noCity, countryName, dist, distShort, money, photoUrl } from "@/lib/stays";
+import { fmtDay, fmtTime } from "@/components/stays/EventStays";
+import { SITE, jsonLdScript } from "@/lib/seo";
 import { citySlug, eventHubs, homeTeam, venueSlug } from "@/lib/eventHubs";
 
 export const revalidate = 1800;
-const SITE = "https://boutiquehotelscmo.com";
 
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -20,11 +19,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const day = fmtDay(e.date);
   const venue = noCity(e.venue, e.city), evName = noCity(e.name, e.city);
   return {
-    title: `Hotels near ${venue}, ${e.city} for ${evName} (${day.replace(/^\w+, /, "")})`,
+    title: `${evName} at ${venue} | ${day.replace(/^\w+, /, "")}`,
     description: `${evName} on ${day} at ${venue}, ${e.city}. Find event details and nearby independent hotels when available.`.slice(0, 158),
     alternates: { canonical: `/stays/events/${e.slug}` },
     robots: past ? { index: false, follow: true } : undefined,
-    openGraph: { title: `Hotels near ${venue} for ${evName}`, description: `${venue}, ${e.city} · ${day}`, url: `/stays/events/${e.slug}` },
+    openGraph: { title: `${evName} at ${venue}`, description: `${venue}, ${e.city} · ${day}`, url: `/stays/events/${e.slug}` },
   };
 }
 
@@ -41,27 +40,74 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const past = e.at < Date.now();
   const day = fmtDay(e.date);
   const venue = noCity(e.venue, e.city), evName = noCity(e.name, e.city);
-  if (!hotels.length) {
-    return (
-      <section className="container stays-event-empty">
-        <nav className="hx-crumbs" aria-label="Breadcrumb">
-          <Link href="/stays">Stays</Link><span aria-hidden>/</span><Link href="/stays/events">Events</Link>
-        </nav>
-        <span className="st-kicker">{e.segment} · {day}{e.time ? `, ${fmtTime(e.time)}` : ""}</span>
-        <h1>{evName}</h1>
-        <p className="ex-meta">{[venue, e.city, e.state].filter(Boolean).join(", ")}</p>
-        <div className="stays-empty-card">
-          <h2>{past ? "This event has passed" : "No nearby hotels are listed for this event"}</h2>
-          <p>{past ? "See what’s coming up in the events directory." : "Check the event organizer for venue and ticket information, or browse other upcoming events."}</p>
-          <div className="ex-ctas">
-            <Link href="/stays/events" className="btn btn-sm">{past ? "See upcoming events" : "Browse other events"}</Link>
-            {e.ticketUrl && <a href={e.ticketUrl} className="btn btn-o btn-sm" target="_blank" rel="noopener nofollow">Official event listing ↗</a>}
+  const location = [e.city, e.country && e.country !== "US" ? countryName(e.country) : e.state].filter(Boolean).join(", ");
+  const eventUrl = `${SITE}/stays/events/${e.slug}`;
+  const sourceUrl = /^https?:\/\//i.test(e.ticketUrl || "") ? e.ticketUrl : "";
+  const upcoming = (await upcomingEvents()).filter((item) => item.slug !== e.slug && item.at > Date.now());
+  const cityEvents = upcoming.filter((item) => citySlug(item) === citySlug(e));
+  const nearbySlugs = new Set(hotels.map((hotel) => hotel.slug));
+  const more = upcoming.filter((item) => item.hotels.some((hotel) => nearbySlugs.has(hotel.slug))).slice(0, 4);
+  const related = (more.length ? more : cityEvents).slice(0, 4);
+  const startDate = e.time && Number.isFinite(e.at) ? new Date(e.at).toISOString() : e.date;
+  const eventSchema = !past && e.venueAddress && e.city && Number.isFinite(e.at) ? {
+    "@context": "https://schema.org", "@type": "Event", name: evName, url: eventUrl, startDate,
+    location: { "@type": "Place", name: venue, address: {
+      "@type": "PostalAddress", streetAddress: e.venueAddress, addressLocality: e.city,
+      ...(e.state ? { addressRegion: e.state } : {}), addressCountry: e.country || "US",
+    } },
+  } : null;
+  const date = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })
+    .format(new Date(`${e.date}T12:00:00Z`));
+  const venueAddress = [e.venueAddress, location].filter(Boolean).join(", ");
+  const mapHref = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([venue, venueAddress].filter(Boolean).join(", "))}`;
+  const detailHero = (
+    <div className="container">
+      <Link href="/stays/events" className="travel-back"><span aria-hidden>←</span> All events</Link>
+      <header className="travel-hero travel-detail-hero">
+        <div>
+          <span className="travel-kicker">{past ? "Past event" : e.segment}</span>
+          <h1>{evName}</h1>
+          {past && <p>This event has passed.</p>}
+          <div className="travel-hero-actions">
+            {!past && sourceUrl && <a className="btn btn-sm travel-light-btn" href={sourceUrl} target="_blank" rel="noopener">Official event listing <span aria-hidden>↗</span></a>}
+            {hotels.length > 0 && <a className="travel-hero-link" href="#nearby-hotels">See nearby hotels <span aria-hidden>↓</span></a>}
+            {past && <Link className="travel-hero-link" href="/stays/events">See upcoming events <span aria-hidden>→</span></Link>}
           </div>
         </div>
-      </section>
+        <dl className="travel-event-facts">
+          <div><dt>Date and time</dt><dd><time dateTime={startDate}>{date}</time>{e.time && <small>{fmtTime(e.time)} local time</small>}</dd></div>
+          <div><dt>Venue</dt><dd>{venue}<small>{venueAddress}</small><a href={mapHref} target="_blank" rel="noopener">Directions <span aria-hidden>↗</span></a></dd></div>
+        </dl>
+      </header>
+    </div>
+  );
+  const relatedEvents = related.length > 0 && (
+    <section className="container travel-results" aria-labelledby="more-events-title">
+      <div className="travel-section-head"><h2 id="more-events-title">{more.length ? "More events near these hotels" : `More events in ${e.city}`}</h2></div>
+      <div className="travel-event-grid">{related.map((item) => (
+        <Link key={item.slug} href={`/stays/events/${item.slug}`} className="travel-event-card">
+          <time dateTime={item.date}>{fmtDay(item.date)}</time><h3>{noCity(item.name, item.city)}</h3>
+          <p>{noCity(item.venue, item.city)}</p><span>Event details <span aria-hidden>→</span></span>
+        </Link>
+      ))}</div>
+    </section>
+  );
+  if (!hotels.length) {
+    return (
+      <div className="travel-page">
+        {eventSchema && <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(eventSchema)} />}
+        {detailHero}
+        <section className="container travel-results" aria-labelledby="event-stay-title">
+          <div className="stays-empty-card travel-stay-panel">
+            <div><h2 id="event-stay-title">Where to stay near {venue}</h2>
+              <p>There are no independent hotels listed for this venue yet. Browse the hotel directory to look for another area.</p></div>
+            <Link href="/stays#hotels" className="btn btn-sm">Explore hotels <span aria-hidden>→</span></Link>
+          </div>
+        </section>
+        {relatedEvents}
+      </div>
     );
   }
-  const more = (await upcomingEvents()).filter((x) => x.slug !== e.slug && x.at > Date.now() && x.hotels.some((h) => hotels.some((y) => y.slug === h.slug))).slice(0, 6);
   const top = hotels[0]; // featured hotels lead, then nearest
   const nearest = [...hotels].sort((a, b) => a.miles - b.miles)[0];
   const anyFeatured = hotels.some((h) => h.featured);
@@ -69,14 +115,11 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const teamPage = team ? (await eventHubs().catch(() => ({ teams: [] as { slug: string; name: string }[] }))).teams.find((t) => t.name === team) : undefined;
   const checkIn = new Date(`${e.date}T12:00:00Z`), checkOut = new Date(checkIn.getTime() + 864e5);
   const nights = `${checkIn.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })} – ${checkOut.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`;
-  const c = segColor(e.segment);
   const shortN = (d: Date) => d.toISOString().slice(0, 10);
   const inISO = shortN(checkIn), outISO = shortN(checkOut);
   const walk = (mi: number) => Math.max(1, Math.round(mi * 25)); // straight line × 1.25 for streets, at 3 mph
   const ride = (mi: number) => Math.max(5, Math.round(mi * 3.2 + 5)); // city driving, rough
   const howFar = (mi: number) => (mi <= 1.5 ? `about ${walk(mi)} min on foot` : `about ${ride(mi)} min by taxi`);
-  const place = `${e.city}${e.state ? `, ${e.state}` : e.country && e.country !== "US" ? `, ${countryName(e.country)}` : ""}`;
-  const when = `${day}${e.time ? ` at ${fmtTime(e.time)}` : ""}`;
   const cheapest = hotels.filter((h) => h.l.priceFrom).sort((a, b) => (a.l.priceFrom || 0) - (b.l.priceFrom || 0))[0];
   const walkable = hotels.filter((h) => h.miles <= 1.5);
   const faqs = [
@@ -89,45 +132,14 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
     "@context": "https://schema.org", "@type": "ItemList", name: `Hotels near ${venue} for ${evName}`,
     itemListElement: hotels.map((h, i) => ({ "@type": "ListItem", position: i + 1, item: { "@type": "Hotel", name: h.l.name, url: `${SITE}/stays/hotel/${h.slug}`,
       address: { "@type": "PostalAddress", addressLocality: h.l.town, ...(h.l.state ? { addressRegion: h.l.state } : {}), addressCountry: h.l.country || "US" }, ...(h.l.priceFrom ? { priceRange: `From ${money(h.l.priceFrom)}` } : {}) } })),
-  }, { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
-    { "@type": "ListItem", position: 1, name: "Stays", item: `${SITE}/stays` },
-    { "@type": "ListItem", position: 2, name: "Events", item: `${SITE}/stays/events` },
-    { "@type": "ListItem", position: 3, name: evName, item: `${SITE}/stays/events/${e.slug}` },
-  ] }, { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
-  ...(!past ? [{ "@context": "https://schema.org", "@type": "Event", name: evName, startDate: e.time ? `${e.date}T${e.time}` : e.date, eventStatus: "https://schema.org/EventScheduled", eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-    location: { "@type": "Place", name: venue, address: { "@type": "PostalAddress", ...(e.venueAddress ? { streetAddress: e.venueAddress } : {}), addressLocality: e.city, ...(e.state ? { addressRegion: e.state } : {}), addressCountry: e.country || "US" } },
-    ...(e.ticketUrl ? { offers: { "@type": "Offer", url: e.ticketUrl, availability: "https://schema.org/InStock" } } : {}) }] : [])];
+  }, ...(eventSchema ? [eventSchema] : [])];
 
   return (
-    <div className="ex" style={{ ["--ev" as string]: c }}>
+    <div className="ex travel-page">
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(ld)} />
-      <div className="container ex-top">
-        <nav aria-label="Breadcrumb" className="hx-crumbs"><Link href="/stays">Stays</Link><span>/</span><Link href="/stays/events">Events</Link><span>/</span>{e.state && (!e.country || e.country === "US") && <><Link href={`/stays/${stateSlug(e.state)}`}>{stateName(e.state)}</Link><span>/</span></>}<span aria-current="page">{evName}</span></nav>
-      </div>
+      {detailHero}
 
-      <header className={top.l.photos[0] ? "container ex-hero has-pic" : "container ex-hero"}>
-        <div className="ex-head">
-          <span className="ex-kick"><i style={{ background: c }} />{e.genre && e.genre.toLowerCase() !== e.segment.toLowerCase() ? e.genre : e.segment} · {fmtDay(e.date)}{e.time ? `, ${fmtTime(e.time)}` : ""}</span>
-          <h1>{evName}</h1>
-          <p className="ex-meta">{venue}{e.venueAddress ? `, ${e.venueAddress}` : ""}, {place}</p>
-          {past ? <p className="notice">This event has passed. See what&apos;s coming up below.</p> : (
-            <p className="ex-lead">{hotels.length === 1 ? "One independent hotel" : `${hotels.length} independent hotels`} near {venue}. The closest, <Link href={`/stays/hotel/${nearest.slug}`}>{nearest.l.name}</Link>, is {dist(nearest.miles, e.country)} away, {howFar(nearest.miles)}.</p>
-          )}
-          <div className="ex-ctas">
-            {!past && <a className="ex-btn" href={`/go/${top.slug}?from=event&e=${e.slug}&in=${inISO}&out=${outISO}`} target="_blank" rel="noopener nofollow">Book {top.l.name}</a>}
-            {e.ticketUrl && <a className="ex-btn ghost" href={e.ticketUrl} target="_blank" rel="noopener nofollow">{e.source === "espn" ? "Game details" : "Tickets"} ↗</a>}
-          </div>
-        </div>
-        {top.l.photos[0] && (
-          <Link href={`/stays/hotel/${top.slug}`} className="ex-pic">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photoUrl(top.slug, top.l.photos[0])} alt={top.l.photos[0].alt || top.l.name} fetchPriority="high" />
-            <span><b>{top.l.name}</b>{distShort(top.miles, e.country)} from {venue}{top.l.priceFrom ? ` · from ${money(top.l.priceFrom)}` : ""}</span>
-          </Link>
-        )}
-      </header>
-
-      <section className="container ex-sec">
+      <section className="container ex-sec" id="nearby-hotels">
         <div className="ex-sec-h"><h2>Hotels near {venue}</h2><span>{anyFeatured ? "Featured first, then nearest" : "Nearest first"}</span></div>
         <div className="ex-hotels">
           {hotels.map((h, i) => {
@@ -162,11 +174,11 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
 
       <section className="container ex-sec">
         <div className="ex-links">
-          <Link href={`/stays/near/${venueSlug(e)}`}>All hotels near {venue}</Link>
+          {cityEvents.some((item) => venueSlug(item) === venueSlug(e)) && <Link href={`/stays/near/${venueSlug(e)}`}>Explore {venue}</Link>}
           {teamPage && <Link href={`/stays/team/${teamPage.slug}`}>Where to stay for {teamPage.name} games</Link>}
-          <Link href={`/stays/whats-on/${citySlug(e)}`}>What&apos;s on in {e.city}</Link>
+          {cityEvents.length > 0 && <Link href={`/stays/whats-on/${citySlug(e)}`}>What&apos;s on in {e.city}</Link>}
         </div>
-        <p className="ex-src">Distances are straight-line from each hotel to the venue; times are estimates. Event details from {e.source === "espn" ? "ESPN" : e.source === "seatgeek" ? "SeatGeek" : e.source === "ticketmaster" ? "Ticketmaster" : "public listings"}; check the official listing before you travel.</p>
+        <p className="ex-src">Distances are measured in a straight line. Confirm route and travel time before you go.</p>
       </section>
 
       {!past && <div className="hx-bar ex-bar">
@@ -174,13 +186,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         <a href={`/go/${top.slug}?from=event&e=${e.slug}&in=${inISO}&out=${outISO}`} target="_blank" rel="noopener nofollow">Book now</a>
       </div>}
 
-      {more.length > 0 && <section className="container ex-sec">
-        <h2>More events near these hotels</h2>
-        <div className="ex-more">{more.map((x) => (
-          <Link key={x.slug} href={`/stays/events/${x.slug}`} className="ex-ev" style={{ ["--ev" as string]: segColor(x.segment) }}>
-            <span>{fmtDay(x.date)}</span><b>{noCity(x.name, x.city)}</b><small>{noCity(x.venue, x.city)}</small>
-          </Link>))}</div>
-      </section>}
+      {relatedEvents}
     </div>
   );
 }

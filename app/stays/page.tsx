@@ -10,17 +10,22 @@ import { fmtDay, fmtTime, segColor } from "@/components/stays/EventStays";
 import { jsonLdScript } from "@/lib/seo";
 
 export const revalidate = 300;
-export const metadata: Metadata = {
+const metadata: Metadata = {
   title: { absolute: "Independent Boutique Hotels, Booked Direct | boutiquehotelscmo" },
   description: "Hand-picked independent hotels, described by the people who run them. See what's on nearby and book on the hotel's own website, with no middleman.",
   alternates: { canonical: "/stays" },
   openGraph: { title: "Independent hotels, booked direct", description: "Hand-picked boutique hotels, described by the people who run them.", url: "/stays" },
 };
 
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ c?: string; q?: string }> }): Promise<Metadata> {
+  const { c, q } = await searchParams;
+  return c || q ? { ...metadata, robots: { index: false, follow: true } } : metadata;
+}
+
 export default async function StaysHome({ searchParams }: { searchParams: Promise<{ c?: string; q?: string }> }) {
   const [listings, events, hubs, params] = await Promise.all([publishedListings(), upcomingEvents(), eventHubs(), searchParams]);
   const c = typeof params.c === "string" ? params.c : "";
-  const q = typeof params.q === "string" ? params.q.trim() : "";
+  const q = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   const bySlug = new Map(listings.map((l) => [l.slug, l]));
   const soon = events.filter((e) => e.at > Date.now()).map((e) => ({ ...e, hotels: e.hotels.filter((h) => bySlug.has(h.slug)) })).filter((e) => e.hotels.length > 0);
   // One event per name, the soonest, so a long run doesn't fill the list.
@@ -65,10 +70,11 @@ export default async function StaysHome({ searchParams }: { searchParams: Promis
 
       <section className={`container sh-hero${covers.length ? "" : " sh-hero-editorial"}`}>
         <div className="sh-copy">
-          <span className="sh-kick">Independent hotels · Booked direct</span>
-          <h1>Find an independent boutique hotel</h1>
-          <p>Hand-picked boutique hotels, described by the people who run them. Find one near the show, the game or the weekend you have in mind, then book on the hotel&apos;s own website.</p>
+          <span className="sh-kick">Independent hotel directory</span>
+          <h1>Find your next boutique stay</h1>
+          <p>Search independent hotels by city, region or name. When you find the right stay, book directly with the property.</p>
           <StaysSearch key={q} initialQuery={q} suggestions={suggestions} />
+          <div className="sh-guest-actions"><a href="#hotels">Browse hotels <span aria-hidden>↓</span></a><Link href="/stays/events">Find events <span aria-hidden>↗</span></Link></div>
           <div className="sh-proof">
             {listings.length > 0 && <span><b>{listings.length}</b> {listings.length === 1 ? "hotel" : "hotels"}</span>}
             {soon.length > 0 && <span><b>{soon.length}</b> upcoming events nearby</span>}
