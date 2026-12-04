@@ -23,7 +23,7 @@ function Mark({ path, size = 19 }: { path: string; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>;
 }
 
-export function HotelBuild({ status, listing, name, website, error, retry, step, checked, review, ready, footer }: {
+export function HotelBuild({ status, listing, name, website, error, retry, step, checked, review, ready, needsAction, footer }: {
   status?: SetupStatus;
   listing: Partial<Listing>;
   name: string;
@@ -34,6 +34,7 @@ export function HotelBuild({ status, listing, name, website, error, retry, step,
   checked: boolean;
   review?: ReactNode;
   ready: boolean;
+  needsAction: boolean;
   footer?: ReactNode;
 }) {
   const events = status?.events;
@@ -53,7 +54,7 @@ export function HotelBuild({ status, listing, name, website, error, retry, step,
   const place = [listing.town, listing.state].filter(Boolean).join(", ");
 
   return (
-    <div className={styles.build}>
+    <div className={styles.build} data-viewport={review || needsAction || error ? "scroll" : "fixed"}>
       <header className={styles.header}>
         <span className={styles.badge}><Mark path="M12 3c.8 5 3 7.2 8 8-5 .8-7.2 3-8 8-.8-5-3-7.2-8-8 5-.8 7.2-3 8-8Z" size={16} /> Hotel studio</span>
         <h1>Building your booking page.</h1>
@@ -62,7 +63,13 @@ export function HotelBuild({ status, listing, name, website, error, retry, step,
       <div className={styles.workspace}>
         <section className={styles.activity} aria-label="Build activity">
           <div className={styles.current} role="status">
-            <span className={styles.currentMark} data-settled={settled || checked} aria-hidden="true"><Mark path={!review && (ready || checked) && !eventUnavailable ? tickPath : marks[review ? 3 : ready ? 4 : stage]} size={24} /></span>
+            <span className={styles.currentMark} data-settled={settled || checked} aria-hidden="true">
+              {!settled && !checked && !error && <svg className={styles.orbit} viewBox="0 0 56 56" fill="none" aria-hidden="true">
+                <circle cx="28" cy="28" r="26.5" stroke="#cfdfcf" strokeWidth="2" />
+                <circle className={styles.orbitArc} cx="28" cy="28" r="26.5" pathLength="100" stroke="#266547" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="27 73" />
+              </svg>}
+              <Mark path={!review && (ready || checked) && !eventUnavailable ? tickPath : marks[review ? 3 : ready ? 4 : stage]} size={24} />
+            </span>
             <div>
               <p>{review ? "Your input" : ready && !status ? "Hotel studio" : ready || stage === 4 ? "Event Radar · Final step" : "Step " + (stage + 1) + " of " + labels.length}</p>
               <h2 key={title}>{title}</h2>
@@ -93,7 +100,7 @@ export function HotelBuild({ status, listing, name, website, error, retry, step,
           <div className={styles.browser}>
             <div className={styles.browserTop}><span aria-hidden="true"><i /><i /><i /></span><span>{listing.slug ? "/stays/hotel/" + listing.slug : "Booking page draft"}</span></div>
             <div className={styles.hero} data-scan={!settled && !checked && (stage === 0 || stage === 2)}>
-              <div className={styles.art} aria-hidden="true"><WillowArt color="#487058" height={156} /></div>
+              <div className={styles.art} aria-hidden="true"><WillowArt color="#487058" style={{ height: "100%" }} /></div>
               {cover && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img className={styles.photo} key={cover} src={cover} alt={photos[0].alt || ""} />

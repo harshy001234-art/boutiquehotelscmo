@@ -9,7 +9,7 @@
   margin: 0 auto;
   padding: 6px 0 30px;
   color: var(--ink);
-  animation: reveal .34s var(--ease) both;
+  animation: photoIn .34s ease-out both;
 }
 .header { margin-bottom: clamp(22px, 3.6vw, 32px); max-width: 820px; }
 .header h1 { margin: 13px 0 5px; font-size: clamp(34px, 5.7vw, 61px); line-height: 1.02; letter-spacing: -.062em; text-wrap: balance; }
@@ -23,18 +23,14 @@
 .review { min-width: 0; padding: clamp(15px, 3vw, 27px); border: 1px solid var(--line); border-radius: 24px; background: #fff; scroll-margin-top: 24px; }
 .current { min-height: 97px; display: flex; gap: 13px; align-items: center; border: 1px solid #dce9dc; border-radius: 16px; background: #f1f7ee; padding: 10px 12px; }
 .currentMark { width: 48px; height: 48px; flex: none; border-radius: 50%; background: #163e33; color: var(--mint); display: grid; place-items: center; position: relative; }
-.currentMark::after {
-  content: "";
+.orbit {
   position: absolute;
-  inset: -3px;
-  padding: 2px;
-  border-radius: 50%;
-  background: conic-gradient(from 25deg, #b8d6bf 54%, #75ad85 72%, #255d40 100%);
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  animation: sweep 1.45s linear infinite;
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
   pointer-events: none;
 }
-.currentMark[data-settled="true"]::after { display: none; }
+.orbitArc { transform-origin: 50% 50%; transform-box: view-box; animation: sweep 1.5s linear infinite; }
 .currentMark[data-settled="true"] { background: #d5ecd7; color: #1f5b3a; }
 .current p { color: var(--quiet); margin: 0 0 5px; font-size: 12px; font-weight: 600; }
 .current h2 { margin: 0; font-size: clamp(19px, 2.9vw, 27px); line-height: 1.12; letter-spacing: -.045em; animation: reveal .56s var(--ease) both; text-wrap: balance; }
@@ -122,9 +118,71 @@
   .workspace:has(.review) .canvas { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 16px; }
   .review { grid-column: 1; }
 }
+
+/* Only lock the processing view. The editor and short viewports can scroll normally. */
+@media (min-width: 761px) and (min-height: 600px), (max-width: 760px) and (min-height: 620px) {
+  :global(.focus-setup):has(.build[data-viewport="fixed"]) {
+    block-size: 100dvh;
+    min-block-size: 0;
+    overflow: clip;
+  }
+  :global(.focus-setup):has(.build[data-viewport="fixed"]) > :global(.focus-top) {
+    flex: none;
+    padding-block: 12px 4px;
+  }
+  :global(.focus-setup):has(.build[data-viewport="fixed"]) > :global(.focus-main) {
+    display: flex;
+    min-block-size: 0;
+    flex: 1;
+    padding-block: 8px 16px;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  .build[data-viewport="fixed"] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    width: 100%;
+    block-size: min(100%, 660px);
+    padding: 0;
+  }
+  .build[data-viewport="fixed"] .header { margin-bottom: clamp(10px, 2dvh, 20px); }
+  .build[data-viewport="fixed"] .header h1 { font-size: clamp(28px, min(5.1vw, 7dvh), 54px); margin-block: 8px 5px; }
+  .build[data-viewport="fixed"] .header p { font-size: 13px; }
+  .build[data-viewport="fixed"] .workspace { min-block-size: 0; align-items: stretch; }
+  .build[data-viewport="fixed"] :is(.activity, .canvas) { min-block-size: 0; padding: clamp(12px, 2.2dvh, 24px); }
+  .build[data-viewport="fixed"] .current { min-height: 72px; }
+  .build[data-viewport="fixed"] .current h2 { font-size: clamp(18px, 2.3vw, 25px); }
+  .build[data-viewport="fixed"] .track { margin-block: 12px 8px; }
+  .build[data-viewport="fixed"] .steps li { min-height: 44px; padding-block: 4px; }
+  .build[data-viewport="fixed"] .canvas { grid-template-rows: auto minmax(0, 1fr) 38px 57px; align-content: stretch; gap: 8px; }
+  .build[data-viewport="fixed"] .browser { min-block-size: 0; display: grid; grid-template-rows: 26px minmax(65px, 1fr) auto; }
+  .build[data-viewport="fixed"] .browserTop { height: auto; }
+  .build[data-viewport="fixed"] .hero { height: auto; }
+  .build[data-viewport="fixed"] .page { padding-block: 8px; }
+  .build[data-viewport="fixed"] .identity { min-height: 34px; }
+  .build[data-viewport="fixed"] .identity h2 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .build[data-viewport="fixed"] .identity p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .build[data-viewport="fixed"] .copy { min-height: 32px; }
+  .build[data-viewport="fixed"] .copy p { -webkit-line-clamp: 2; }
+  .build[data-viewport="fixed"] .slot { height: 100%; }
+  .build[data-viewport="fixed"] .eventPanel { grid-template-columns: 34px minmax(0, 1fr); gap: 9px; min-height: 0; padding-block: 6px; }
+  .build[data-viewport="fixed"] :is(.previewMark, .radar) { width: 34px; }
+  .build[data-viewport="fixed"] .eventPanel :is(strong, p) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+@media (max-width: 760px) and (min-height: 620px) {
+  :global(.focus-setup):has(.build[data-viewport="fixed"]) > :global(.focus-main) { padding-inline: 10px; }
+  .build[data-viewport="fixed"] .workspace { grid-template-rows: auto minmax(0, 1fr); }
+  .build[data-viewport="fixed"] .steps { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .build[data-viewport="fixed"] .steps li { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; text-align: center; gap: 4px; padding: 4px 2px; }
+  .build[data-viewport="fixed"] .steps strong { font-size: 10px; overflow-wrap: anywhere; }
+  .build[data-viewport="fixed"] .steps :is(p, small) { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+  .build[data-viewport="fixed"] .stepMark { width: 24px; height: 24px; border-radius: 7px; }
+  .build[data-viewport="fixed"] .canvas { grid-template-rows: auto minmax(0, 1fr) 30px 53px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .build, .build *, .build *::before, .build *::after { animation: none; transition: none; }
-  .currentMark::after, .hero[data-scan="true"] .scan, .copy[data-writing="true"]::after { display: none; }
+  .orbit, .hero[data-scan="true"] .scan, .copy[data-writing="true"]::after { display: none; }
   .steps li[data-state="done"] .stepMark path { stroke-dashoffset: 0; }
   .art svg g:first-child > :is(path, circle) { stroke-dashoffset: 0; }
 }

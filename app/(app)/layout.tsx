@@ -132,7 +132,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   if (user && needsVerification) return <main className="vf-screen"><VerifyEmail /></main>;
   if (base === "/welcome") return (
-    <div className="focus">
+    <div className="focus focus-setup">
       <header className="focus-top"><Logo href="/welcome" size={18} /></header>
       <main className="focus-main focus-mid">{children}</main>
     </div>

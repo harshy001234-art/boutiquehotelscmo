@@ -206,7 +206,8 @@ export default function Welcome() {
   const ready = done && !playback.visible && !eventsPending;
   return (
     <HotelBuild status={status} listing={listing} name={name} website={website} error={connectionError}
-      step={playback.step} checked={playback.checked} ready={ready} retry={() => setRetry((count) => count + 1)}
+      step={playback.step} checked={playback.checked} ready={ready} needsAction={ready && (eventUnavailable || launchError)}
+      retry={() => setRetry((count) => count + 1)}
       footer={showReview ? (
         <div className={styles.workspaceFooter}><a className="btn btn-sm" href="#setup-review">Review details <Icon type="arrow" /></a></div>
       ) : ready ? (
