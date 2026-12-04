@@ -59,7 +59,7 @@ export default async function HotelPage({ params }: { params: Promise<{ slug: st
     <div className="hx">
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(ld)} />
       <div className="container hx-top">
-        <nav aria-label="Breadcrumb" className="hx-crumbs"><Link href="/stays">Stays</Link><span>/</span><Link href={regionHref(l)}>{regionName(l)}</Link><span>/</span><span aria-current="page">{l.name}</span></nav>
+        <Link href="/stays#hotels" className="travel-back hotel-directory-back"><span aria-hidden>←</span> Browse hotels</Link>
         <div className="hx-head">
           <div>
             <h1>{l.name}</h1>

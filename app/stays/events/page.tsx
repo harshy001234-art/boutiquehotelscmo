@@ -6,6 +6,8 @@ import { upcomingEvents } from "@/lib/eventsServer";
 import { countryName, stateName, noCity } from "@/lib/stays";
 import { fmtDay, fmtTime } from "@/components/stays/EventStays";
 import { eventHubs } from "@/lib/eventHubs";
+import { eventSearchText, normalizeEventQuery } from "@/lib/eventSearch";
+import { StaysSearch } from "@/components/stays/StaysSearch";
 
 export const revalidate = 1800;
 
@@ -42,10 +44,10 @@ export default async function EventsHub({ searchParams }: { searchParams: Promis
   const bookingSlugs = new Set(listings.filter((listing) => listing.bookingUrl).map((listing) => listing.slug));
   const hasBooking = (event: typeof all[number]) => event.hotels.some((hotel) => bookingSlugs.has(hotel.slug));
   const canFilterByBooking = onlyBookable || all.some(hasBooking);
-  const terms = q.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const terms = normalizeEventQuery(q).split(" ").filter(Boolean);
   const list = all.filter((event) => {
     if ((s && region(event) !== s) || (category && event.segment !== category)) return false;
-    const searchable = [event.name, event.venue, event.city, regionName(region(event)), event.segment].join(" ").toLocaleLowerCase();
+    const searchable = terms.length ? eventSearchText(event) : "";
     return (!onlyBookable || hasBooking(event)) && terms.every((term) => searchable.includes(term));
   });
   const pages = Math.max(1, Math.ceil(list.length / pageSize));
@@ -73,13 +75,17 @@ export default async function EventsHub({ searchParams }: { searchParams: Promis
           </div>
           <Link href="/stays" className="travel-hero-link">Explore boutique hotels <span aria-hidden>↗</span></Link>
         </header>
-        <form className="travel-filters" action="/stays/events#event-results" role="search" aria-label="Find events">
-          <label>Event, city or venue<input name="q" type="search" defaultValue={q} maxLength={100} placeholder="e.g. New York or Madison Square Garden" /></label>
-          <label>Region<select name="s" defaultValue={s}><option value="">All regions</option>{s && !regions.includes(s) && <option value={s}>{regionName(s)}</option>}{regions.map((item) => <option key={item} value={item}>{regionName(item)}</option>)}</select></label>
-          <label>Category<select name="category" defaultValue={category}><option value="">All categories</option>{categories.map((item) => <option key={item}>{item}</option>)}</select></label>
-          {onlyBookable && <input type="hidden" name="stay" value="bookable" />}
-          <button type="submit" className="btn">Find events</button>
-        </form>
+        <div className="travel-event-search">
+          <StaysSearch key={`${q}:${s}:${category}:${onlyBookable}`} initialQuery={q} action="/stays/events#event-results"
+            label="Search events, cities or venues" button="Find events" title="Explore these cities" lookupUrl="/api/event-suggestions"
+            suggestions={cities.slice(0, 5).map((city) => ({ label: city.name, detail: city.label, href: `/stays/whats-on/${city.slug}` }))}>
+            <div className="travel-event-selects">
+              <label><span>Region</span><select name="s" defaultValue={s}><option value="">All regions</option>{s && !regions.includes(s) && <option value={s}>{regionName(s)}</option>}{regions.map((item) => <option key={item} value={item}>{regionName(item)}</option>)}</select></label>
+              <label><span>Category</span><select name="category" defaultValue={category}><option value="">All categories</option>{categories.map((item) => <option key={item}>{item}</option>)}</select></label>
+            </div>
+            {onlyBookable && <input type="hidden" name="stay" value="bookable" />}
+          </StaysSearch>
+        </div>
       </section>
       <section className="container travel-results" id="event-results" aria-labelledby="travel-results-title">
         <div className="travel-section-head">

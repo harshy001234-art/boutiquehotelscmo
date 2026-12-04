@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { publishedListings } from "@/lib/staysServer";
 import { upcomingEvents } from "@/lib/eventsServer";
-import { COLLECTIONS, FOCUS_STATES, noCity, countryName, countrySlug, money, photoUrl, placeName, stateName, stateSlug } from "@/lib/stays";
+import { COLLECTIONS, FOCUS_STATES, noCity, countryName, countrySlug, distShort, photoUrl, placeName, stateName, stateSlug } from "@/lib/stays";
 import { Browse } from "@/components/stays/Browse";
 import { StaysSearch, type StaySuggestion } from "@/components/stays/StaysSearch";
 import { eventHubs } from "@/lib/eventHubs";
@@ -70,16 +70,11 @@ export default async function StaysHome({ searchParams }: { searchParams: Promis
 
       <section className={`container sh-hero${covers.length ? "" : " sh-hero-editorial"}`}>
         <div className="sh-copy">
-          <span className="sh-kick">Independent hotel directory</span>
-          <h1>Find your next boutique stay</h1>
-          <p>Search independent hotels by city, region or name. When you find the right stay, book directly with the property.</p>
+          <h1>Find a boutique hotel. <span>Book it direct.</span></h1>
+          <p>Find independent hotels for a weekend away or a night out. Check rates and book on the hotel’s own website.</p>
           <StaysSearch key={q} initialQuery={q} suggestions={suggestions} />
-          <div className="sh-guest-actions"><a href="#hotels">Browse hotels <span aria-hidden>↓</span></a><Link href="/stays/events">Find events <span aria-hidden>↗</span></Link></div>
-          <div className="sh-proof">
-            {listings.length > 0 && <span><b>{listings.length}</b> {listings.length === 1 ? "hotel" : "hotels"}</span>}
-            {soon.length > 0 && <span><b>{soon.length}</b> upcoming events nearby</span>}
-            <span><b>0</b> fees added by us</span>
-          </div>
+          <div className="sh-guest-actions"><a href="#hotels">Browse hotels <span aria-hidden>↓</span></a><Link href="/stays/events">Plan around an event <span aria-hidden>↗</span></Link></div>
+          <p className="stay-directory-fees">No booking fee from us.</p>
         </div>
         {covers.length > 0 ? (
           <div className={`sh-pics n${covers.length}`}>
@@ -87,7 +82,7 @@ export default async function StaysHome({ searchParams }: { searchParams: Promis
               <Link key={l.slug} href={`/stays/hotel/${l.slug}`} className="sh-pic">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={photoUrl(l.slug, l.photos[0])} alt={l.photos[0].alt || l.name} {...(i === 0 ? { fetchPriority: "high" as const } : { loading: "lazy" as const })} />
-                <span><b>{l.name}</b>{placeName(l)}{l.priceFrom ? ` · from ${money(l.priceFrom)}` : ""}</span>
+                <span><b>{l.name}</b>{placeName(l)}</span>
               </Link>
             ))}
           </div>
@@ -117,7 +112,7 @@ export default async function StaysHome({ searchParams }: { searchParams: Promis
                   <span className="sh-ev-t">
                     <small>{fmtDay(e.date)}{e.time ? ` · ${fmtTime(e.time)}` : ""}</small>
                     <b>{noCity(e.name, e.city)}</b>
-                    <em>{noCity(e.venue, e.city)} · stay at {h.name}, {e.hotels[0].miles} mi</em>
+                    <em>{noCity(e.venue, e.city)} · stay at {h.name}, {distShort(e.hotels[0].miles, e.country)}</em>
                   </span>
                   <span className="sh-ev-go" aria-hidden>→</span>
                 </Link>
@@ -145,8 +140,8 @@ export default async function StaysHome({ searchParams }: { searchParams: Promis
 
       <section className="container sh-sec">
         <div className="sh-how">
-          {[["1", "Pick a place", "Every page is written by the hotel: the rooms, the street, the people. No stock photos of somewhere else."],
-            ["2", "Book on their website", "Book now takes you to the hotel's own booking page, so your reservation and payment go to them."],
+          {[["1", "Pick a place", "Compare hotels by location, rooms and what’s nearby."],
+            ["2", "Check the direct rate", "The hotel sets its room prices and confirms your reservation."],
             ["3", "Talk to real people", "Ask about late check-in, a quiet room or the dog. Your question lands with the hotel team, who reply by email."]].map(([n, t, d]) => (
             <div key={n}><span>{n}</span><b>{t}</b><p>{d}</p></div>
           ))}

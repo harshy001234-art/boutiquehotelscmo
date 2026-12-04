@@ -6,6 +6,7 @@ import { countryFromSlug, countryName } from "@/lib/stays";
 import { Browse } from "@/components/stays/Browse";
 import { RegionEmpty } from "@/components/stays/RegionEmpty";
 import { EventStays } from "@/components/stays/EventStays";
+import { RegionHeader } from "@/components/stays/RegionHeader";
 
 export const revalidate = 300;
 
@@ -30,18 +31,13 @@ export default async function CountryPage({ params }: { params: Promise<{ countr
   if (cc === "US") return (<section className="container" style={{ padding: 40 }}><Link href="/stays">Browse US states →</Link></section>);
   const name = countryName(cc);
   const listings = (await publishedListings()).filter((l) => l.country === cc);
-  const towns = [...new Set(listings.map((l) => l.area || l.town).filter(Boolean))] as string[];
+  const eventsHref = `/stays/events?${new URLSearchParams({ s: `c-${cc}` })}#event-results`;
   return (
     <>
-      <section className="container" style={{ padding: "40px 24px 26px", display: "flex", flexDirection: "column", gap: 14 }}>
-        <Link href="/stays" className="travel-back region-back"><span aria-hidden>←</span> All destinations</Link>
-        <h1 className="region-title">Boutique hotels in {name}</h1>
-        <p className="lead" style={{ maxWidth: 620 }}>Small, independent places to stay in {name}, each page written by the hotel itself. Book on the hotel&apos;s own website, with no booking fees.</p>
-        <span className="st-kicker">{listings.length ? `${listings.length} hotel${listings.length === 1 ? "" : "s"} · book direct` : "Hotels joining soon"}{towns.length > 1 ? ` · ${towns.slice(0, 6).join(" · ")}` : ""}</span>
-      </section>
-      <section className="container" style={{ paddingBottom: 40 }}>
+      <RegionHeader name={name} listings={listings} intro={listings.length ? `Discover independent hotels in ${name}. Compare locations and book directly with the property.` : `Planning a trip to ${name}? Browse upcoming events for dates and venue details.`} />
+      <section className="container destination-results">
         {listings.length ? <Browse listings={listings} /> : (
-          <RegionEmpty name={name} />
+          <RegionEmpty name={name} eventsHref={eventsHref} />
         )}
         <EventStays country={cc} title={`Coming up in ${name}`} />
       </section>
