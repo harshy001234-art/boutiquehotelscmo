@@ -2,24 +2,20 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { WillowArt } from "@/components/WillowArt";
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
 import { leaveSetupFocus } from "@/lib/setupFocus";
-import type { SetupStatus } from "@/lib/setupStatus";
+import { setupCanFinish, type SetupStatus } from "@/lib/setupStatus";
 import { shrinkHotelPhoto } from "@/lib/shrinkHotelPhoto";
 import { COLLECTIONS, COUNTRIES, STATES, photoUrl, publishProblems, type Listing } from "@/lib/stays";
 import { useUiFlags } from "@/lib/ui";
 import { forgetDemand } from "@/lib/useDemand";
+import { HotelBuild } from "./HotelBuild";
 import styles from "./setup.module.css";
 
 const destinations = new Set(["/dashboard", "/inbox", "/hotel-page", "/campaigns/journey", "/settings", "/billing?start=essential", "/billing?start=pro"]);
-const steps = [
-  ["Read your website", "Find the details you already share with guests."],
-  ["Prepare your description", "Put the property details into a draft."],
-  ["Collect property photos", "Look for images for your cover and gallery."],
-];
 
 function Icon({ type }: { type: "spark" | "check" | "arrow" | "upload" }) {
   const paths = {
@@ -34,7 +30,7 @@ function Icon({ type }: { type: "spark" | "check" | "arrow" | "upload" }) {
 export default function Welcome() {
   const router = useRouter();
   const { user, getToken, demo, needsVerification } = useAuth();
-  const { profile } = useProfile(user?.uid);
+  const { profile, ready: profileReady } = useProfile(user?.uid);
   const ui = useUiFlags(user?.uid);
   const [status, setStatus] = useState<SetupStatus>();
   const [draft, setDraft] = useState<Partial<Listing>>();
@@ -43,7 +39,10 @@ export default function Welcome() {
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState("");
   const [retry, setRetry] = useState(0);
+  const [launchError, setLaunchError] = useState(false);
+  const [settling, setSettling] = useState(false);
   const actionInFlight = useRef(false);
+  const navigating = useRef(false);
 
   const api = useCallback(async <T,>(action: string, data: object = {}) => {
     const idToken = await getToken();
@@ -64,10 +63,16 @@ export default function Welcome() {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
     let startRequested = false;
+    let sawBuild = false;
     const poll = async () => {
       try {
         const next = await api<SetupStatus>("setup-status");
         if (cancelled) return;
+        if (next.phase === "building") sawBuild = true;
+        if (sawBuild && next.phase === "review" && next.stage.every(Boolean) && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          setSettling(true);
+          timer = setTimeout(() => setSettling(false), 420);
+        }
         setStatus(next);
         setConnectionError("");
         if (next.phase === "review" || next.phase === "live") {
@@ -95,10 +100,8 @@ export default function Welcome() {
   const photos = listing.photos || [];
   const cover = listing.slug && photos[0] ? photoUrl(listing.slug, photos[0]) : "";
   const live = status?.phase === "live";
-  const review = status?.phase === "review" && !!draft;
-  const building = status?.phase === "building";
-  const done = live || demo;
-  const completed = status?.stage.filter(Boolean).length ?? 0;
+  const done = demo || setupCanFinish(status);
+  const review = status?.phase === "review" && !!draft && !done;
   const missing = publishProblems(listing);
   const set = (patch: Partial<Listing>) => setDraft((current) => ({ ...current, ...patch }));
   const saveDraft = async () => {
@@ -163,20 +166,42 @@ export default function Welcome() {
   }
 
   function finish() {
+    if (navigating.current) return;
     void run("Opening your studio…", async () => {
-      await ui.set({ welcomeDone: true });
+      setLaunchError(false);
+      try {
+        await ui.set({ welcomeDone: true });
+      } catch {
+        setLaunchError(true);
+        throw new Error("Your draft is saved. Try opening your studio again.");
+      }
       forgetDemand();
+      navigating.current = true;
       const next = profile?.onboarding?.next || "/dashboard";
       router.replace(destinations.has(next) ? next : "/dashboard");
     });
+  }
+
+  const openStudio = useEffectEvent(finish);
+  const destination = profile?.onboarding?.next || "/dashboard";
+  useEffect(() => {
+    if (!done || settling || !profileReady || !ui.ready || busy || launchError || navigating.current) return;
+    router.prefetch(destinations.has(destination) ? destination : "/dashboard");
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = setTimeout(openStudio, reduced ? 0 : 850);
+    return () => clearTimeout(timer);
+  }, [done, settling, profileReady, ui.ready, busy, launchError, destination, router]);
+
+  if (status && (status.phase === "building" || settling)) {
+    return <HotelBuild status={status} name={name} website={website} error={connectionError} settled={settling} retry={() => setRetry((count) => count + 1)} />;
   }
 
   return (
     <div className={styles.shell}>
       <header className={styles.header}>
         <span className={styles.badge}><Icon type={done ? "check" : "spark"} /> Hotel page setup</span>
-        <h1>{live ? "Your hotel page is live." : demo ? "Your studio is ready." : review ? "Make this page yours." : building ? "Preparing your hotel page." : "Opening hotel setup."}</h1>
-        <p>{live ? "Guests can find your property in Stays and book direct when you’ve added a booking link." : demo ? "Explore the studio with your sample property." : review ? "Review what we found and add anything missing. You can publish right here." : building ? "We’re checking your website for the details and photos that belong on your booking page." : "We’ll pick up from your saved progress."}</p>
+        <h1>{live ? "Your hotel page is live." : done ? "Your studio is ready." : review ? "Finish your booking page." : "Opening hotel setup."}</h1>
+        <p>{live ? "Your property is now listed in Stays." : demo ? "Explore the studio with your sample property." : done ? "Your booking page draft is saved and ready to review in your studio." : review ? "Add the details we couldn’t find. Your preview updates here as you go." : "We’ll pick up from your saved progress."}</p>
       </header>
 
       <div className={styles.grid}>
@@ -184,13 +209,12 @@ export default function Welcome() {
           {done ? (
             <div className={styles.ready}>
               <span className={styles.bigIcon}><Icon type="check" /></span>
-              <h2>{live ? name + " is on Stays" : "Open your studio"}</h2>
-              <p>{live ? "Event matching runs in the background. You can head to your studio now." : "Your demo is ready to explore."}</p>
+              <h2>{launchError ? "Continue to your studio" : "Opening your studio…"}</h2>
+              <p>{live ? "We’ll match local events in the background." : demo ? "Your demo is ready to explore." : "You can review and publish your draft from the studio."}</p>
               <div className={styles.actions}>
-                <button type="button" className="btn" onClick={finish} disabled={!!busy || !ui.ready}>Open studio <Icon type="arrow" /></button>
+                {launchError && <button type="button" className="btn" onClick={finish} disabled={!!busy || !ui.ready}>Open studio <Icon type="arrow" /></button>}
                 {live && listing.slug && <Link className="btn btn-o" href={"/stays/hotel/" + listing.slug} target="_blank" rel="noopener">View live page</Link>}
               </div>
-              {busy && <p className={styles.notice} role="status">{busy}</p>}
               {actionError && <p className={styles.error} role="alert">{actionError}</p>}
             </div>
           ) : review ? (
@@ -256,24 +280,6 @@ export default function Welcome() {
                 {actionError && <p className={styles.error} role="alert">{actionError}</p>}
               </div>
             </form>
-          ) : building ? (
-            <div className={styles.progress}>
-              <div className={styles.progressTop}><h2>Preparing your draft</h2><span>{completed} of {steps.length}</span></div>
-              <progress value={completed} max={steps.length} aria-label="Draft progress" />
-              <ol className={styles.steps}>
-                {steps.map(([title, detail], index) => {
-                  const complete = !!status?.stage[index];
-                  const active = !complete && index === completed;
-                  return <li key={title} data-state={complete ? "done" : active ? "active" : "waiting"} aria-current={active ? "step" : undefined}>
-                    <span className={styles.stepIcon}>{complete ? <Icon type="check" /> : active ? <i className={styles.spinner} /> : index + 1}</span>
-                    <div><strong>{title}</strong><p>{detail}</p></div>
-                    <small>{complete ? "Done" : active ? "In progress" : "Pending"}</small>
-                  </li>;
-                })}
-              </ol>
-              <p className={styles.notice} role="status">{connectionError || "You can leave and come back to this step."}</p>
-              {connectionError && <button className="btn btn-o btn-sm" type="button" onClick={() => setRetry((count) => count + 1)}>Check again</button>}
-            </div>
           ) : (
             <div className={styles.ready}>
               <span className={styles.bigIcon} aria-hidden="true"><i className={styles.spinner} /></span>

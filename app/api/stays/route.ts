@@ -49,7 +49,7 @@ export async function POST(req: Request) {
         const status = setupProgress(progress.data() || {}, !!own.listing.published, !!profile?.onboarding);
         if (b.action === "setup-status") {
           const address = own.listing.address || "";
-          return NextResponse.json({ ...status, listing: { ...own.listing, address: /^Your street address|Example Lane/i.test(address) ? "" : address } });
+          return NextResponse.json({ ...status, aiAvailable: !!process.env.GROQ_API_KEY, listing: { ...own.listing, address: /^Your street address|Example Lane/i.test(address) ? "" : address } });
         }
         if (status.phase !== "review") throw new InboxError("Your draft isn’t ready for edits yet.", 409);
         const input = (b.listing || {}) as Partial<Listing>;

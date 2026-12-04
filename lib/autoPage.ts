@@ -218,7 +218,7 @@ export async function autoBuildPage(uid: string, websiteIn: string, opts: { forc
   const townHint = opts.hints?.town || profTown || cur.town || "";
   // Each real step is recorded as it finishes, so the setup screen ticks only what has actually happened.
   const stageRef = (await pubDb())?.collection("hotels").doc(uid).collection("stats").doc("demand");
-  const mark = (k: "stRead" | "stWrite" | "stPhotos") => stageRef?.set({ [k]: Date.now() }, { merge: true }).catch(() => undefined);
+  const mark = (k: "stRead" | "stDraft" | "stWrite") => stageRef?.set({ [k]: Date.now() }, { merge: true }).catch(() => undefined);
   try { s = await scrapeHotelSite(website, townHint); } catch (e) { console.error("autopage scrape", (e as Error).message); }
   await mark("stRead");
   const prof = { ...(((await adminDb()?.collection("hotels").doc(uid).get())?.data()?.profile || {}) as { name?: string; town?: string; rooms?: string; type?: string; loves?: string }), ...Object.fromEntries(Object.entries(opts.hints || {}).filter(([, v]) => v)) } as { name?: string; town?: string; rooms?: string; type?: string; loves?: string };
@@ -240,7 +240,11 @@ export async function autoBuildPage(uid: string, websiteIn: string, opts: { forc
   const state = country !== "US" ? "" : cur.state || s?.state || found?.state || STATES.find(([c, n]) => new RegExp(`\\b(${c}|${n})\\b`, "i").test(prof.town || ""))?.[0] || "";
   const fallback = `${name} is a ${prof.rooms ? `${prof.rooms}-room ` : ""}${(prof.type || "boutique hotel").toLowerCase()} in ${town}${state ? `, ${state}` : country !== "US" ? `, ${COUNTRIES.find(([c]) => c === country)?.[1] || ""}` : ""}.${prof.loves && !/Vineyard views, wood-fired/.test(prof.loves) ? ` Guests come for ${prof.loves.replace(/\.$/, "")}.` : ""} Book directly with the hotel for the best rate, with no booking fees and no middleman, or send the team a question from this page: they read every message and reply personally, usually the same day.`;
   const source = s?.description || "";
-  const aiDraft = opts.setup ? await draftSetupDescription(source, { name, town }) : "";
+  let aiDraft = "";
+  if (opts.setup && process.env.GROQ_API_KEY && source.trim().length >= 100) {
+    await mark("stDraft");
+    aiDraft = await draftSetupDescription(source, { name, town });
+  }
   const description = (opts.setup ? aiDraft || source : source.length >= 200 ? source : [source, fallback].filter(Boolean).join("\n\n")).slice(0, 3000);
   const hay = `${description} ${prof.type || ""}`;
   const collections = KINDS.filter(([, r]) => r.test(hay)).map(([k]) => k).slice(0, 3);
