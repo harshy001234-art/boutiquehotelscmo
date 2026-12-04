@@ -39,9 +39,11 @@ const messages: Record<string, string> = {
   "auth/missing-email": "Enter your email first.",
   "auth/network-request-failed": "We couldn't reach the server. Check your connection.",
   "auth/invalid-action-code": "This link has expired or was already used. Request a new one.",
+  "auth/expired-action-code": "This link has expired. Request a new one.",
 };
 
 export function authMessage(err: unknown): string {
   const code = (err as { code?: string })?.code ?? "";
+  if (code === "studio/email-link-request" && err instanceof Error) return err.message;
   return code in messages ? messages[code] : "Something went wrong. Please try again.";
 }

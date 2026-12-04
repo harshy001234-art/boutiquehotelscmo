@@ -4,8 +4,6 @@ import {
   GoogleAuthProvider,
   isSignInWithEmailLink,
   onAuthStateChanged,
-  sendPasswordResetEmail,
-  sendSignInLinkToEmail,
   setPersistence,
   browserLocalPersistence,
   browserSessionPersistence,
@@ -18,6 +16,7 @@ import {
   type User,
 } from "firebase/auth";
 import { firebaseEnabled, getFirebaseAuth } from "./firebase";
+import { emailLinkCode } from "./authLinks";
 
 export type AppUser = { uid: string; email: string | null; name: string | null; emailVerified?: boolean };
 
@@ -28,8 +27,7 @@ type AuthCtx = {
   signIn: (email: string, password: string, remember?: boolean) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
-  sendLoginLink: (email: string) => Promise<void>;
-  /** Finishes a sign-in link. Throws { code: "needs-email" } when opened on another device: ask for the email, then call again with it. */
+  sendLoginLink: (email: string, next?: string) => Promise<void>;
   completeLinkSignIn: (url: string, email?: string) => Promise<boolean>;
   signOut: () => Promise<void>;
   /** Firebase ID token for server calls; null in demo mode. */
@@ -44,6 +42,27 @@ type AuthCtx = {
 const Ctx = createContext<AuthCtx | null>(null);
 const DEMO_KEY = "bhcmo-demo-user";
 const LINK_EMAIL_KEY = "bhcmo-link-email";
+
+export function rememberedLinkEmail() {
+  try { return localStorage.getItem(LINK_EMAIL_KEY) || ""; } catch { return ""; }
+}
+
+export function isLoginEmailLink(url: string) {
+  const auth = getFirebaseAuth();
+  return !!auth && (!!emailLinkCode(url) || isSignInWithEmailLink(auth, url));
+}
+
+async function requestEmailLink(kind: "reset" | "magic", email: string, next?: string) {
+  if (!getFirebaseAuth()) return;
+  const response = await fetch("/api/auth/email-link", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ kind, email, next }), signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw Object.assign(new Error(body?.error || "We couldn’t request an email link. Please try again."), { code: "studio/email-link-request" });
+  }
+}
 
 function readDemo(): AppUser | null {
   try {
@@ -113,24 +132,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       },
       async resetPassword(email) {
-        const auth = getFirebaseAuth();
-        if (!auth) return;
-        await sendPasswordResetEmail(auth, email);
+        await requestEmailLink("reset", email);
       },
-      async sendLoginLink(email) {
-        const auth = getFirebaseAuth();
-        if (!auth) return;
-        await sendSignInLinkToEmail(auth, email, { url: `${window.location.origin}/login?link=1`, handleCodeInApp: true });
+      async sendLoginLink(email, next) {
+        await requestEmailLink("magic", email, next);
         try { localStorage.setItem(LINK_EMAIL_KEY, email); } catch {}
       },
       async completeLinkSignIn(url, given) {
         const auth = getFirebaseAuth();
-        if (!auth || !isSignInWithEmailLink(auth, url)) return false;
-        let email: string | null = given || null;
-        if (!email) try { email = localStorage.getItem(LINK_EMAIL_KEY); } catch {}
+        if (!auth || !isLoginEmailLink(url)) return false;
+        const email = given || rememberedLinkEmail();
         if (!email) throw Object.assign(new Error("needs-email"), { code: "needs-email" });
-        await signInWithEmailLink(auth, email, url);
+        const code = emailLinkCode(url);
+        const action = code ? new URLSearchParams({ apiKey: auth.config.apiKey, mode: "signIn", oobCode: code }) : null;
+        const credential = await signInWithEmailLink(auth, email, action ? `${new URL(url).origin}/login?${action}` : url);
         try { localStorage.removeItem(LINK_EMAIL_KEY); } catch {}
+        setUser(toApp(credential.user));
         return true;
       },
       needsVerification: !!user && !!firebaseEnabled && user.emailVerified === false,
