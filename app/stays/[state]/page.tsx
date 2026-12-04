@@ -5,6 +5,7 @@ import { publishedListings } from "@/lib/staysServer";
 import { stateFromSlug, stateName } from "@/lib/stays";
 import { stateIntro } from "@/lib/staysCopy";
 import { Browse } from "@/components/stays/Browse";
+import { RegionEmpty } from "@/components/stays/RegionEmpty";
 import { Art, STATE_SCENE } from "@/components/stays/Art";
 
 export const revalidate = 300;
@@ -35,8 +36,8 @@ export default async function StatePage({ params }: { params: Promise<{ state: s
     <>
       <section className="container st-hero" style={{ paddingTop: 36, paddingBottom: 36 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          <nav aria-label="Breadcrumb" className="muted" style={{ fontSize: 13 }}><Link href="/stays">Stays</Link> / {name}</nav>
-          <h1 style={{ fontFamily: "var(--display)", fontWeight: 652, letterSpacing: "-0.03em", fontSize: "clamp(40px,5.4vw,68px)", lineHeight: 1 }}>Boutique hotels in {name}</h1>
+          <Link href="/stays" className="travel-back region-back"><span aria-hidden>←</span> All destinations</Link>
+          <h1 className="region-title">Boutique hotels in {name}</h1>
           <p className="lead" style={{ maxWidth: 620 }}>{stateIntro(code, name)}</p>
           <span className="st-kicker">{listings.length ? `${listings.length} hotel${listings.length === 1 ? "" : "s"} · book direct` : "Hotels joining soon"}{areas.length > 1 ? ` · ${areas.join(" · ")}` : ""}</span>
         </div>
@@ -44,11 +45,7 @@ export default async function StatePage({ params }: { params: Promise<{ state: s
       </section>
       <section className="container" style={{ paddingBottom: 40 }}>
         {listings.length ? <Browse listings={listings} /> : (
-          <div className="card" style={{ padding: 28, maxWidth: 720, display: "flex", flexDirection: "column", gap: 10 }}>
-            <b style={{ fontWeight: 500, fontSize: 19 }}>No hotels in {name} yet</b>
-            <p className="muted">Hotels publish their own pages here. If you run a boutique hotel in {name}, you can list it for free.</p>
-            <span style={{ display: "flex", gap: 10, flexWrap: "wrap" }}><Link href="/signup?from=stays" className="btn">List your hotel free</Link><Link href="/stays" className="btn btn-o">Browse all stays</Link></span>
-          </div>
+          <RegionEmpty name={name} />
         )}
       </section>
     </>

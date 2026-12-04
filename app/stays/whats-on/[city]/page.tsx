@@ -3,7 +3,7 @@ import { noCity } from "@/lib/stays";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eventHubs, hotelsNear, venueSlug } from "@/lib/eventHubs";
-import { EventList, HotelsByDistance, serif } from "@/components/stays/HubParts";
+import { EventList, HotelsByDistance } from "@/components/stays/HubParts";
 
 export const revalidate = 1800;
 const find = async (slug: string) => (await eventHubs()).cities.find((c) => c.slug === slug) || null;
@@ -29,11 +29,11 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
   const venues = [...new Map(c.events.map((e) => [e.venue, e])).values()].slice(0, 12);
   return (
     <>
-      <section className="container" style={{ padding: "34px 24px 20px", display: "flex", flexDirection: "column", gap: 14 }}>
-        <nav aria-label="Breadcrumb" className="muted" style={{ fontSize: 13 }}><Link href="/stays">Stays</Link> / <Link href="/stays/events">Events</Link> / {c.name}</nav>
-        <h1 style={{ ...serif, fontSize: "clamp(34px,4.8vw,58px)", lineHeight: 1.02 }}>What&apos;s on in {c.name}</h1>
+      <section className="container region-heading">
+        <Link href="/stays/events" className="travel-back region-back"><span aria-hidden>←</span> All events</Link>
+        <h1 className="region-title">What&apos;s on in {c.name}</h1>
         <p className="lead" style={{ maxWidth: 680 }}>{c.events.length} concerts, games and shows coming up in {c.label}, from {month(c.events[0].date)}. Pick an event to see the closest independent hotels.</p>
-        <div className="chips">{venues.map((e) => <Link key={e.venue} href={`/stays/near/${venueSlug(e)}`} className="pill" style={{ background: "#f0ece2", textDecoration: "none" }}>Hotels near {noCity(e.venue, e.city)}</Link>)}</div>
+        <div className="travel-directory-links region-links">{venues.map((e) => <Link key={e.venue} href={`/stays/near/${venueSlug(e)}`}>Hotels near {noCity(e.venue, e.city)}</Link>)}</div>
       </section>
       {groups.map(([seg, title]) => { const ev = c.events.filter((e) => e.segment === seg); return ev.length ? (
         <section key={seg} className="container" style={{ padding: "0 24px 30px" }}>

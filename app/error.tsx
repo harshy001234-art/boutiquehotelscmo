@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect } from "react";
 
 /** Shown instead of a blank page if something on a page crashes. Retries once by itself. */
@@ -16,12 +17,12 @@ export default function PageError({ error, reset }: { error: Error & { digest?: 
     return () => clearTimeout(t);
   }, [error, reset]);
   return (
-    <div style={{ minHeight: "70vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
-      <div className="card" style={{ maxWidth: 440, padding: 32, display: "flex", flexDirection: "column", gap: 12, textAlign: "center", alignItems: "center" }}>
-        <h1 style={{ fontSize: 28 }}>Something didn&apos;t load</h1>
-        <p className="muted">Please reload the page. If you use a translation or grammar extension, try turning it off for this site.</p>
-        <button type="button" className="btn" onClick={() => location.reload()}>Reload page</button>
+    <section className="page-recovery">
+      <div className="page-recovery-card">
+        <h1>Something didn&apos;t load</h1>
+        <p className="muted">Try reloading the page, or return to the homepage.</p>
+        <div className="region-actions"><button type="button" className="btn btn-sm" onClick={() => location.reload()}>Reload page</button><Link href="/" className="btn btn-o btn-sm">Go to homepage</Link></div>
       </div>
-    </div>
+    </section>
   );
 }

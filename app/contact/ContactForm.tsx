@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { emailTypo } from "@/lib/emailHints";
 
 /** Must match the topics the /api/contact route accepts. */
@@ -16,6 +16,8 @@ export function ContactForm() {
   const [topic, setTopic] = useState<(typeof TOPICS)[number]>(TOPICS[0]);
   const [f, setF] = useState({ name: "", email: "", hotel: "", message: "", website: "" });
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const successHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (state === "sent") successHeading.current?.focus(); }, [state]);
   const [tried, setTried] = useState(false);
   const [err, setErr] = useState("");
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF((o) => ({ ...o, [k]: e.target.value }));
@@ -40,16 +42,16 @@ export function ContactForm() {
   };
 
   if (state === "sent") return (
-    <div className="ct-card ct-sent" role="status">
+    <div className="ct-card ct-sent">
       <span aria-hidden className="ct-tick"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
-      <h2>Message sent</h2>
+      <h2 ref={successHeading} tabIndex={-1}>Message sent</h2>
       <p>Thank you{f.name.trim() ? `, ${f.name.trim().split(/\s+/)[0]}` : ""}. A person on our team will reply to <b>{f.email.trim()}</b>.</p>
       <div className="ct-sent-row"><Link href="/guide" className="btn btn-o btn-sm">Read the studio guide</Link><Link href="/" className="ct-link">Back to home</Link></div>
     </div>
   );
 
   return (
-    <form onSubmit={send} noValidate className="ct-card ct-form">
+    <form onSubmit={send} aria-busy={state === "sending"} noValidate className="ct-card ct-form">
       <fieldset className="ct-topics">
         <legend>What is it about?</legend>
         <div className="ct-chips">

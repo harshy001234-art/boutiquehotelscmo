@@ -4,8 +4,6 @@ import { reach } from "@/lib/eventHubs";
 import type { StayEvent } from "@/lib/eventsServer";
 import { fmtDay, fmtTime, segColor } from "./EventStays";
 
-export const serif = { fontFamily: "var(--display)", fontWeight: 652, letterSpacing: "-0.03em" } as const;
-
 export function HotelsByDistance({ hotels, from, from2, track }: { hotels: { h: Listing; mi: number }[]; from: string; from2?: string; track: string }) {
   return (
     <div className="ev-hotels">
@@ -37,11 +35,11 @@ export function HotelsByDistance({ hotels, from, from2, track }: { hotels: { h: 
 
 export function EventList({ events, showVenue = true }: { events: StayEvent[]; showVenue?: boolean }) {
   return (
-    <div className="ev-list">{events.map((e) => (
+    <div className="ev-list regional-event-list">{events.map((e) => (
       <Link key={e.slug} href={`/stays/events/${e.slug}`} className="ev-line" style={{ ["--ev" as string]: segColor(e.segment) }}>
-        <span className="ev-when"><b>{fmtDay(e.date)}</b>{e.time && <small>{fmtTime(e.time)}</small>}</span>
+        <time className="ev-when" dateTime={e.date}><b>{fmtDay(e.date)}</b>{e.time && <small>{fmtTime(e.time)}</small>}</time>
         <span className="ev-what"><b>{noCity(e.name, e.city)}</b><small className="muted">{showVenue ? `${noCity(e.venue, e.city)}, ${e.city}` : e.genre && e.genre.toLowerCase() !== e.segment.toLowerCase() ? `${e.segment} · ${e.genre}` : e.segment}</small></span>
-        <span className="ev-n">Where to stay →</span>
+        <span className="ev-n">Event details <span aria-hidden>→</span></span>
       </Link>))}
     </div>
   );

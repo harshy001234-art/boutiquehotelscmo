@@ -3982,3 +3982,59 @@ body[data-motion-hidden] *, body[data-motion-hidden] *::before, body[data-motion
   .travel-hero-actions { align-items: flex-start; flex-direction: column; }
   .travel-page > .container + .container { margin-top: 22px; }
 }
+
+/* Recipient-facing layouts reuse the landing page's palette and controls. */
+.region-heading { display: grid; justify-items: start; gap: 12px; padding-block: clamp(24px, 4vw, 48px) 24px; }
+.region-back { margin: 0; padding-block: 4px; }
+.region-title { font-family: var(--display); font-size: clamp(33px, 5vw, 61px); line-height: 1.05; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.region-heading .lead { margin: 0; }
+.region-links { min-width: 0; width: 100%; }
+.region-links a { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+.region-empty { display: flex; gap: 14px 22px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.region-empty p { margin: 0; }
+.region-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.region-search { display: grid; gap: 6px; width: min(100%, 500px); font-size: 14px; font-weight: 600; }
+.region-search .input { border-radius: 11px; }
+.regional-event-list .ev-line { border: 1px solid var(--line); grid-template-columns: minmax(92px, .7fr) minmax(0, 4fr) auto; gap: 12px; }
+.regional-event-list .ev-line:hover { border-color: #87a89a; background: #f7faf6; }
+.regional-event-list .ev-when { color: #386853; }
+.regional-event-list .ev-what { gap: 3px; }
+.regional-event-list .ev-what b { overflow: visible; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+.regional-event-list .ev-n { color: #285b49; }
+.region-links a:focus-visible, .regional-event-list a:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+.guide-local-nav { position: sticky; top: 96px; min-width: 0; }
+.guide-local-nav .guide-toc { position: static; max-height: calc(100svh - 112px); overflow: auto; padding: 2px 8px 3px 2px; }
+.guide-toc-toggle { display: none; }
+.page-recovery { min-height: min(70svh, 560px); padding: 24px; display: grid; place-items: center; }
+.page-recovery-card { display: grid; gap: 11px; max-width: 460px; padding: clamp(20px, 5vw, 36px); border: 1px solid var(--line); border-radius: 20px; background: #fff; }
+.page-recovery-card h1 { font-size: clamp(25px, 4vw, 33px); }
+.page-recovery-card p { margin: 0 0 6px; line-height: 1.5; }
+.guest-enquiry-form { display: grid; gap: 13px; }
+.guest-enquiry-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.guest-enquiry-form .field { min-width: 0; }
+.guest-enquiry-form .input { min-width: 0; }
+.guest-enquiry-form textarea { padding-block: 10px; resize: vertical; }
+.guest-enquiry-form .btn { min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
+.guest-enquiry-status { display: grid; gap: 8px; background: #edf6ee; border: 1px solid #d8e5d9; border-radius: 14px; padding: 18px; line-height: 1.5; overflow-wrap: anywhere; }
+.guest-enquiry-status h3 { font-size: 18px; }
+@media (max-width: 900px) {
+  .guide-local-nav { position: static; }
+  .guide-local-nav .guide-toc { max-height: none; padding: 8px; border-right: 0; overflow: visible; }
+  .guide-local-nav .guide-toc[data-open="false"], .guide-local-nav .guide-toc > .label { display: none; }
+  .guide-toc-toggle { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); padding: 8px 14px; font: 600 14px var(--sans); cursor: pointer; }
+  .guide-toc-toggle:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+}
+@media (max-width: 640px) {
+  .regional-event-list .ev-line { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .regional-event-list .ev-when { flex-direction: row; gap: 8px; align-items: baseline; }
+}
+@media (max-width: 560px) {
+  .ct { padding-top: 22px; gap: 24px; }
+  .ct-head { gap: 9px; }
+  .ct-head h1 { font-size: clamp(33px, 8vw, 44px); }
+  .ct-head p { font-size: 16px; margin: 0; }
+  .ct-form { padding: 16px; gap: 15px; }
+  .ct-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .ct-chip { padding: 6px 8px; gap: 5px; font-size: 13px; line-height: 1.28; }
+  .guest-enquiry-row { grid-template-columns: minmax(0, 1fr); }
+}

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { eventHubs, hotelsNear, reach } from "@/lib/eventHubs";
 import { dist } from "@/lib/stays";
 import { fmtDay } from "@/components/stays/EventStays";
-import { EventList, Faq, HotelsByDistance, faqLd, serif } from "@/components/stays/HubParts";
+import { EventList, Faq, HotelsByDistance, faqLd } from "@/components/stays/HubParts";
 import { jsonLdScript } from "@/lib/seo";
 
 export const revalidate = 1800;
@@ -33,9 +33,9 @@ export default async function TeamPage({ params }: { params: Promise<{ team: str
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript([faqLd(faq)])} />
-      <section className="container" style={{ padding: "34px 24px 20px", display: "flex", flexDirection: "column", gap: 14 }}>
-        <nav aria-label="Breadcrumb" className="muted" style={{ fontSize: 13 }}><Link href="/stays">Stays</Link> / <Link href="/stays/events">Events</Link> / <Link href={`/stays/near/${t.venueSlug}`}>{t.venue}</Link> / {t.name}</nav>
-        <h1 style={{ ...serif, fontSize: "clamp(34px,4.8vw,58px)", lineHeight: 1.02 }}>Where to stay for {t.name} home games</h1>
+      <section className="container region-heading">
+        <Link href={`/stays/near/${t.venueSlug}`} className="travel-back region-back"><span aria-hidden>←</span> {t.venue}</Link>
+        <h1 className="region-title">Where to stay for {t.name} home games</h1>
         <p className="lead" style={{ maxWidth: 680 }}>{t.events.length} upcoming {t.league ? `${t.league} ` : ""}home games at {t.venue}, {t.city}.{near[0] ? ` The closest independent hotel is ${dist(near[0].mi, e0.country)} away.` : ""}</p>
       </section>
       <section className="container" style={{ padding: "0 24px 34px" }}>

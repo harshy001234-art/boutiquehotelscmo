@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { eventHubs, homeTeam, hotelsNear, reach } from "@/lib/eventHubs";
 import { dist } from "@/lib/stays";
 import { fmtDay } from "@/components/stays/EventStays";
-import { EventList, Faq, HotelsByDistance, faqLd, serif } from "@/components/stays/HubParts";
+import { EventList, Faq, HotelsByDistance, faqLd } from "@/components/stays/HubParts";
 import { jsonLdScript } from "@/lib/seo";
 
 export const revalidate = 1800;
@@ -43,11 +43,11 @@ export default async function VenuePage({ params }: { params: Promise<{ venue: s
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(ld)} />
-      <section className="container" style={{ padding: "34px 24px 20px", display: "flex", flexDirection: "column", gap: 14 }}>
-        <nav aria-label="Breadcrumb" className="muted" style={{ fontSize: 13 }}><Link href="/stays">Stays</Link> / <Link href="/stays/events">Events</Link> / {v.name}</nav>
-        <h1 style={{ ...serif, fontSize: "clamp(34px,4.8vw,58px)", lineHeight: 1.02 }}>Hotels near {v.name}</h1>
+      <section className="container region-heading">
+        <Link href="/stays/events" className="travel-back region-back"><span aria-hidden>←</span> All events</Link>
+        <h1 className="region-title">Hotels near {v.name}</h1>
         <p className="lead" style={{ maxWidth: 680 }}>{v.address ? `${v.address}, ` : ""}{v.city}. {near.length ? `${near.length} independent hotel${near.length === 1 ? "" : "s"} within ${dist(Math.ceil(near[near.length - 1].mi), v.country)}, the closest ${dist(near[0].mi, v.country)} away.` : ""} {v.events.length} upcoming event{v.events.length === 1 ? "" : "s"} here.</p>
-        {teamPages.length > 0 && <div className="chips">{teamPages.map((t) => <Link key={t.slug} href={`/stays/team/${t.slug}`} className="pill" style={{ background: "#f0ece2", textDecoration: "none" }}>{t.name} home games</Link>)}</div>}
+        {teamPages.length > 0 && <div className="travel-directory-links region-links">{teamPages.map((t) => <Link key={t.slug} href={`/stays/team/${t.slug}`}>{t.name} home games</Link>)}</div>}
       </section>
       {near.length > 0 && <section className="container" style={{ padding: "0 24px 34px" }}>
         <h2 className="stay-h2" style={{ marginBottom: 14 }}>Closest hotels</h2>
