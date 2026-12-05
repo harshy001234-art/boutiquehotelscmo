@@ -1,0 +1,29 @@
+.card { display: grid; gap: 16px; margin: 0 0 24px; padding: clamp(16px, 3vw, 27px); scroll-margin-top: 96px; border: 1px solid #cbdccd; border-radius: 22px; background: #f2f6ed; color: #0d3029; }
+.compact { gap: 10px; padding-block: 15px; }
+.header, .next, .tasks li { display: flex; align-items: center; justify-content: space-between; gap: 14px 20px; }
+.header h2 { margin: 0; font-size: clamp(1.35rem, 2.5vw, 1.85rem); line-height: 1.1; letter-spacing: -.04em; }
+.count { display: block; margin-top: 6px; color: #496257; font-size: .84rem; font-variant-numeric: tabular-nums; }
+.progress { appearance: none; border: 0; width: 100%; height: 6px; background: #dce8d9; border-radius: 8px; overflow: hidden; color: #39745b; }
+.progress::-webkit-progress-bar { background: #dce8d9; }
+.progress::-webkit-progress-value { background: #39745b; border-radius: 8px; }
+.progress::-moz-progress-bar { background: #39745b; border-radius: 8px; }
+.next { padding: 15px 17px; border-radius: 14px; border: 1px solid #d6e3d7; background: #fffefa; }
+.kicker { color: #386451; font-size: .76rem; font-weight: 680; }
+.next h3 { margin: 5px 0; font-size: 1.09rem; letter-spacing: -.025em; }
+.next p, .tasks p { margin: 0; color: #475f54; font-size: .86rem; line-height: 1.45; }
+.next a { flex: none; min-height: 42px; }
+.textButton { justify-self: start; border: 0; background: transparent; font: inherit; font-size: .82rem; font-weight: 640; text-align: left; min-height: 36px; color: #285c48; padding: 0 4px; text-decoration: underline; text-underline-offset: .24em; cursor: pointer; }
+.textButton:hover { color: #092e28; }
+.tasks { list-style: none; margin: -5px 0 0; padding: 0; }
+.tasks li { padding: 10px 0; border-top: 1px solid #dbe5d8; }
+.tasks li > div { margin-right: auto; }
+.tasks strong, .tasks a { font-size: .89rem; }
+.tasks a { color: #285c48; text-underline-offset: .2em; }
+.status { display: grid; place-items: center; flex: 0 0 27px; height: 27px; border-radius: 50%; color: #376b55; }
+.status[data-done="true"] { background: #d8ebd8; }
+@media (max-width: 590px) {
+  .header { flex-wrap: wrap; align-items: start; gap: 5px; }
+  .next { align-items: flex-start; flex-direction: column; }
+  .tasks li { gap: 8px 10px; }
+  .tasks li a { max-width: 35%; text-align: right; }
+}

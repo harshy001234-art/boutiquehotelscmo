@@ -152,23 +152,19 @@ export function DemandTable({ events, count, ready, state }: { events: NearEvent
 }
 
 /* ---------- Setup / to-do ---------- */
-export type Step = { title: string; sub: string; href: string; done?: boolean; hot?: boolean };
-export function SetupCard({ steps, todos, loading = false }: { steps: Step[]; todos: Step[]; loading?: boolean }) {
+export type Step = { title: string; sub: string; href: string; hot?: boolean };
+export function TodoCard({ todos, loading = false }: { todos: Step[]; loading?: boolean }) {
   if (loading) return <section className="ov-card ov-pad" aria-busy="true"><span className="ov-sk" style={{ width: 90, height: 16 }} /><div className="ov-rows-sk" style={{ padding: "16px 0 0" }}>{[0, 1, 2, 3].map((i) => <span key={i} className="ov-sk" style={{ height: 38 }} />)}</div></section>;
-  const done = steps.filter((s) => s.done).length;
-  const setup = done < steps.length;
-  const list = setup ? steps : todos;
   return (
     <section className="ov-card ov-pad">
-      <div className="ov-head" style={{ alignItems: "baseline" }}><h2 className="ov-h">{setup ? "Setup" : "To do"}</h2>{setup ? <span className="ov-sub ov-num">{done} of {steps.length}</span> : todos.length ? <span className="ov-sub ov-num">{todos.length}</span> : null}</div>
-      {setup && <div className="ov-prog" role="progressbar" aria-label="Setup progress" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done}><i style={{ width: `${(done / steps.length) * 100}%` }} /></div>}
-      {list.length === 0 ? <div className="ov-clear"><span aria-hidden>✓</span><b>You're all caught up</b><span>New enquiries, due emails and reviews show here.</span></div> : (
+      <div className="ov-head" style={{ alignItems: "baseline" }}><h2 className="ov-h">To do</h2>{todos.length > 0 && <span className="ov-sub ov-num">{todos.length}</span>}</div>
+      {todos.length === 0 ? <div className="ov-clear"><span aria-hidden>✓</span><b>You're all caught up</b><span>New enquiries, due emails and reviews show here.</span></div> : (
         <div className="ov-steps">
-          {list.map((s, i) => (
-            <Link key={s.title} href={s.href} className={s.done ? "ov-step done" : setup && i === list.findIndex((x) => !x.done) ? "ov-step next" : "ov-step"}>
-              <span className={s.done ? "ov-tick on" : s.hot ? "ov-tick hot" : "ov-tick"} aria-hidden>{s.done && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5 9-10" /></svg>}</span>
+          {todos.map((s) => (
+            <Link key={s.title} href={s.href} className="ov-step">
+              <span className={s.hot ? "ov-tick hot" : "ov-tick"} aria-hidden />
               <span className="ov-step-t"><b>{s.title}</b><span>{s.sub}</span></span>
-              {!s.done && (setup && i === list.findIndex((x) => !x.done) ? <span className="ov-start">Start</span> : <span className="ov-chev" aria-hidden>›</span>)}
+              <span className="ov-chev" aria-hidden>›</span>
             </Link>
           ))}
         </div>

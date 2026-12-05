@@ -185,7 +185,7 @@ export default function Welcome() {
     void run("Opening your studio…", async () => {
       setLaunchError(false);
       try {
-        await ui.set({ welcomeDone: true, studioTour: ui.flags.studioTour ?? "pending" });
+        await ui.set({ welcomeDone: true });
       } catch {
         setLaunchError(true);
         throw new Error("Your draft is saved. Try opening your studio again.");
