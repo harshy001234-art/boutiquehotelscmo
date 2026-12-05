@@ -3155,6 +3155,9 @@ div.sb-mebtn:hover { background: #e9e6de; }
 
 /* The sidebar (and its account menu) sits above the page content, which is positioned for the plan chip. */
 .shell .sb { z-index: 30; }
+.shell [data-tour-nav][data-tour-highlight] { color: #0b322c; background: #d9eed9; box-shadow: inset 0 0 0 2px #589476; }
+.shell [data-tour-nav][data-tour-highlight]:focus-visible { outline: 2px solid #225d47; outline-offset: -2px; }
+@media (forced-colors: active) { .shell [data-tour-nav][data-tour-highlight] { outline: 2px solid Highlight; outline-offset: -2px; } }
 /* ---------- Stays: refined type (lighter display weights, calmer rhythm) ---------- */
 .stays h1, .stays h2 { font-weight: var(--hw) !important; letter-spacing: -0.03em; }
 .stays { font-size: 16px; }

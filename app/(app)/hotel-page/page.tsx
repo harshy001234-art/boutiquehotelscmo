@@ -131,7 +131,7 @@ export default function HotelPageEditor() {
       <div className="hp-wrap">
       <div className="hp-main">
       <section id="hotel-basics" className="card hp-card">
-        <div className="hp-h" data-tour-target="hotel-details"><h2>Basics</h2><p>What travellers see first.</p></div>
+        <div className="hp-h"><h2>Basics</h2><p>What travellers see first.</p></div>
         <div className="hp-grid">
           <label className="field">Hotel name<input className="input" value={l.name || ""} onChange={(e) => set({ name: e.target.value })} /></label>
           <label className="field">Town<input className="input" value={l.town || ""} onChange={(e) => set({ town: e.target.value })} placeholder="Stowe" /></label>

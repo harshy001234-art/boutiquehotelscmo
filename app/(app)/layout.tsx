@@ -247,7 +247,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         setMenu(false);
         setCmd(false);
         setTourOwner(user.uid);
-        if (path !== "/dashboard") router.push("/dashboard");
       }}>
         <Ico d={I.help} s={16} />Product tour
       </button>
@@ -293,7 +292,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 {g.items.map((it) => {
                   const b = badge(it.badge);
                   return (
-                    <Link key={it.href} href={it.href} className={b ? "sb-link has-dot" : "sb-link"} data-hot={it.badge === "inbox" ? "1" : undefined} data-tip={it.label} aria-current={isActive(it.href) ? "page" : undefined}>
+                    <Link key={it.href} href={it.href} className={b ? "sb-link has-dot" : "sb-link"} data-tour-nav={it.href} data-hot={it.badge === "inbox" ? "1" : undefined} data-tip={it.label} aria-current={isActive(it.href) ? "page" : undefined}>
                       <Ico d={it.icon} s={19} /><span className="sb-label sb-fade">{it.label}</span>{b && <span className="sb-fade">{b}</span>}
                     </Link>
                   );
@@ -334,7 +333,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <Logo href="/" size={17} />
         <button type="button" className="mb-search" onClick={() => setCmd(true)} aria-label="Search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg></button>
         <div data-acct style={{ position: "relative" }}>
-          <button type="button" className="acct-btn" onClick={toggleAccount} aria-controls={menu ? "studio-account-mobile" : undefined} aria-expanded={menu} aria-label="Account menu">
+          <button type="button" className="acct-btn" data-tour-nav="/hotel-page" onClick={toggleAccount} aria-controls={menu ? "studio-account-mobile" : undefined} aria-expanded={menu} aria-label="Account menu">
             <PlanBadge billing={billing} />{avatar(32)}
           </button>
           {menu && <div className="mb-menu">{menuBox("studio-account-mobile")}</div>}
@@ -342,11 +341,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="shell-main"><div className="dt-only"><BillingBanner billing={billing} /></div><div className="plan-chip-at dt-only"><PlanChip billing={billing} /></div><div key={base} className="page-in">{children}</div></main>
-      {tourOpen ? <StudioTour key={user.uid} path={path} onDismiss={dismissTour} /> : <CommandMenu open={cmd} setOpen={setCmd} />}
+      {tourOpen ? <StudioTour key={user.uid} onDismiss={dismissTour} /> : <CommandMenu open={cmd} setOpen={setCmd} />}
 
       <nav className="mb-tabs" aria-label="App">
         {tabs.map((it) => (
-          <Link key={it.href} href={it.href} aria-current={isActive(it.href) ? "page" : undefined}>
+          <Link key={it.href} href={it.href} data-tour-nav={it.href} aria-current={isActive(it.href) ? "page" : undefined}>
             <span className="mb-ico"><Ico d={it.icon} s={20} />{it.badge === "inbox" && waiting > 0 && <i />}</span>{it.label}
           </Link>
         ))}

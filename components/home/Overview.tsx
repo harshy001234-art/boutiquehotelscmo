@@ -23,7 +23,7 @@ function Spark({ data }: { data: number[] }) {
 export function KpiStrip({ items, loading = false }: { items: Metric[]; loading?: boolean }) {
   if (loading) return (
     <section className="ov-card ov-kpis" aria-label="Key numbers" aria-busy="true" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-      {items.map((k) => <div key={k.label} className="ov-kpi" data-tour-target={k.label === "Booking clicks" ? "booking-clicks" : undefined}><span className="ov-kpi-h"><span>{k.label}</span></span><span className="ov-sk" style={{ width: 64, height: 30 }} /><span className="ov-sk" style={{ width: "70%", height: 12 }} /></div>)}
+      {items.map((k) => <div key={k.label} className="ov-kpi"><span className="ov-kpi-h"><span>{k.label}</span></span><span className="ov-sk" style={{ width: 64, height: 30 }} /><span className="ov-sk" style={{ width: "70%", height: 12 }} /></div>)}
     </section>
   );
   return (
@@ -36,8 +36,8 @@ export function KpiStrip({ items, loading = false }: { items: Metric[]; loading?
           <svg className="ov-kpi-go" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M7 17 17 7M9 7h8v8" /></svg>
         </>;
         return k.open
-          ? <button key={k.label} type="button" className="ov-kpi" data-tour-target={k.label === "Booking clicks" ? "booking-clicks" : undefined} onClick={k.open} aria-haspopup="dialog" aria-label={`${k.label}: ${k.value == null ? "not available yet" : n(k.value)}. Open details`}>{body}</button>
-          : <Link key={k.label} href={k.href} className="ov-kpi" data-tour-target={k.label === "Booking clicks" ? "booking-clicks" : undefined}>{body}</Link>;
+          ? <button key={k.label} type="button" className="ov-kpi" onClick={k.open} aria-haspopup="dialog" aria-label={`${k.label}: ${k.value == null ? "not available yet" : n(k.value)}. Open details`}>{body}</button>
+          : <Link key={k.label} href={k.href} className="ov-kpi">{body}</Link>;
       })}
     </section>
   );

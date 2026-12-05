@@ -108,7 +108,7 @@ export default function CampaignsPage() {
           {sent.length > 0 && <button type="button" className="ov-ghost cp-refresh" onClick={refresh} disabled={statsState === "loading"} aria-label="Refresh open and click stats">
             <svg className={statsState === "loading" ? "spin" : undefined} width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4" /></svg>
             {statsState === "loading" ? "Updating…" : "Refresh stats"}</button>}
-          <Link href="/campaigns/new" className="btn btn-sm btn-teal" data-tour-target="new-email" aria-keyshortcuts="N" title="New email (N)">New email<kbd className="ov-kbd" aria-hidden>N</kbd></Link>
+          <Link href="/campaigns/new" className="btn btn-sm btn-teal" aria-keyshortcuts="N" title="New email (N)">New email<kbd className="ov-kbd" aria-hidden>N</kbd></Link>
         </>}>
         <CampaignTabs />
       </PageHeader>
