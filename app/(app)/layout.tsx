@@ -219,6 +219,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <span>
           <b>{user.name || profile.name}</b>
           <small>{user.email}</small>
+          <PlanBadge billing={billing} />
         </span>
       </div>
       <div className="sb-menu-more">
@@ -308,13 +309,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <button type="button" className="mb-search" onClick={() => setCmd(true)} aria-label="Search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg></button>
         <div data-acct style={{ position: "relative" }}>
           <button type="button" className="acct-btn" onClick={toggleAccount} aria-controls={menu ? "studio-account-mobile" : undefined} aria-expanded={menu} aria-label="Account menu">
-            <PlanBadge billing={billing} />{avatar(32)}
+            {avatar(32)}
           </button>
           {menu && <div className="mb-menu">{menuBox("studio-account-mobile")}</div>}
         </div>
       </header>
 
-      <main className="shell-main"><div className="dt-only"><BillingBanner billing={billing} /></div><div className="plan-chip-at dt-only"><PlanChip billing={billing} /></div><div key={base} className="page-in">{children}</div></main>
+      <main className="shell-main"><div className="dt-only"><BillingBanner billing={billing} /></div>{billing?.enabled && <div className="plan-chip-at"><PlanChip billing={billing} /></div>}<div key={base} className="page-in">{children}</div></main>
       <CommandMenu open={cmd} setOpen={setCmd} />
 
       <nav className="mb-tabs" aria-label="App">

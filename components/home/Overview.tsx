@@ -132,15 +132,24 @@ export function DemandTable({ events, count, ready, state }: { events: NearEvent
       ) : (
         <div className="ov-tscroll">
           <table>
-            <thead><tr><th className="ov-hide-s">Date</th><th>Event</th><th className="ov-hide-s">Venue</th><th className="ov-hide-s" style={{ textAlign: "right" }}>Distance</th><th><span className="sr-only">Action</span></th></tr></thead>
+            <thead><tr><th className="ov-hide-s">Date</th><th>Event</th><th className="ov-hide-s">Venue</th><th className="ov-hide-s" style={{ textAlign: "right" }}>Distance</th><th className="ov-demand-action"><span className="sr-only">Action</span></th></tr></thead>
             <tbody>
               {rows.map((e) => (
                 <tr key={e.slug}>
                   <td className="ov-num ov-dim ov-hide-s" style={{ whiteSpace: "nowrap" }}>{dayLabel(e.date)}{e.time ? ` · ${clock(e.time)}` : ""}</td>
-                  <td className="ov-evc">{e.publicSlug ? <a href={`/stays/events/${e.publicSlug}?from=studio&back=/dashboard`} target="_blank" rel="noopener" className="ov-ev" title={e.name} aria-label={`${e.name}, open the event page in a new tab`}>{e.name}</a> : <span className="ov-ev" title={e.name}>{e.name}</span>}<span className="ov-evm"><span className="ov-tag">{kind(e.segment)}</span><span className="ov-mob">{[dayLabel(e.date), e.miles != null ? distShort(e.miles, e.country) : ""].filter(Boolean).join(" · ")}</span></span></td>
+                  <td className="ov-evc">
+                    {e.publicSlug ? <a href={`/stays/events/${e.publicSlug}?from=studio&back=/dashboard`} target="_blank" rel="noopener" className="ov-ev" title={e.name} aria-label={`${e.name}, open the event page in a new tab`}>{e.name}</a> : <span className="ov-ev" title={e.name}>{e.name}</span>}
+                    <span className="ov-evm">
+                      <span className="ov-tag">{kind(e.segment)}</span>
+                      <span className="ov-mob">
+                        <span>{dayLabel(e.date)}</span>
+                        {e.miles != null && <span>{distShort(e.miles, e.country)}</span>}
+                      </span>
+                    </span>
+                  </td>
                   <td className="ov-dim ov-venue ov-hide-s" title={e.venue}>{e.venue}</td>
                   <td className="ov-num ov-dim ov-hide-s" style={{ textAlign: "right", whiteSpace: "nowrap" }}>{e.miles != null ? distShort(e.miles, e.country) : "—"}</td>
-                  <td style={{ textAlign: "right" }}><Link href={eventEmailHref(e)} className="ov-ghost ov-ghost-s" aria-label={`Draft an email about ${e.name}`}>Draft email</Link></td>
+                  <td className="ov-demand-action"><Link href={eventEmailHref(e)} className="ov-ghost ov-ghost-s" aria-label={`Draft an email about ${e.name}`}>Draft email</Link></td>
                 </tr>
               ))}
             </tbody>
