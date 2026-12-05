@@ -56,11 +56,15 @@ export function TemplateEmail({ t, c, brand, fontId, accent, photos, greeting = 
   const ctx: Ctx = { t, p, f, c, b: brand, greet: exp ? "{{first_name}}" : greeting, book: exp ? bookingUrl || "#" : "#", site: exp ? websiteUrl || bookingUrl || "#" : "#", unsub: exp ? "{{unsubscribe_url}}" : "#", exp, img };
   const L = layouts[t.layout];
   return (
-    <div style={{ background: p.page, padding: exp ? "24px 0" : "28px 0", width: "100%" }}>
-      <div style={{ maxWidth: 600, margin: "0 auto", background: p.paper, color: p.ink, fontFamily: f.body, textAlign: "left", WebkitFontSmoothing: "antialiased" } as CSSProperties}>
-        <L {...ctx} />
-      </div>
-    </div>
+    <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} style={{ background: p.page }}>
+      <tbody><tr><td align="center" style={{ padding: "22px 10px" }}>
+        <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} style={{ maxWidth: 600, tableLayout: "fixed", background: p.paper, border: `1px solid ${p.line}`, borderRadius: 14, overflow: "hidden" }}>
+          <tbody><tr><td style={{ color: p.ink, fontFamily: f.body, textAlign: "left", WebkitFontSmoothing: "antialiased", overflowWrap: "anywhere" }}>
+            <L {...ctx} />
+          </td></tr></tbody>
+        </table>
+      </td></tr></tbody>
+    </table>
   );
 }
 
@@ -68,7 +72,7 @@ export function TemplateEmail({ t, c, brand, fontId, accent, photos, greeting = 
 const Para = ({ children, style }: { children: ReactNode; style?: CSSProperties }) => <p style={{ margin: "0 0 16px", fontSize: 16, lineHeight: 1.65, ...style }}>{children}</p>;
 const Label = ({ children, color, style }: { children: ReactNode; color: string; style?: CSSProperties }) => <div style={{ fontFamily: LBL, fontSize: 11, letterSpacing: ".22em", textTransform: "uppercase", color, ...style }}>{children}</div>;
 function Btn({ x, label, bg, color, border, radius = 0, font = LBL }: { x: Ctx; label: string; bg: string; color: string; border?: string; radius?: number; font?: string }) {
-  return <a href={x.book} style={{ display: "inline-block", background: bg, color, border: border ? `1.5px solid ${border}` : "0", padding: "15px 30px", fontFamily: font, fontSize: 12, letterSpacing: ".18em", fontWeight: 600, textDecoration: "none", borderRadius: radius, textTransform: "uppercase" }}>{label}</a>;
+  return <a href={x.book} style={{ display: "inline-block", background: bg, color, border: border ? `1.5px solid ${border}` : "0", padding: "13px 20px", fontFamily: font, fontSize: 14, lineHeight: 1.35, letterSpacing: ".02em", fontWeight: 650, textDecoration: "none", borderRadius: radius || 6 }}>{label}</a>;
 }
 function Items({ x, big = 24, color, divider, font }: { x: Ctx; big?: number; color: string; divider: string; font?: string }) {
   const items = x.c.offerItems ?? [];
@@ -87,11 +91,11 @@ function Items({ x, big = 24, color, divider, font }: { x: Ctx; big?: number; co
 function Foot({ x, bg, color, align = "center" }: { x: Ctx; bg?: string; color?: string; align?: "center" | "left" }) {
   const col = color ?? x.p.muted;
   return (
-    <div style={{ background: bg ?? x.p.soft, padding: "28px 40px 34px", textAlign: align, fontFamily: LBL, fontSize: 12, lineHeight: 1.75, color: col }}>
-      <div style={{ fontFamily: x.f.head, fontSize: 17, color: x.t.layout === "invitation" && x.p.page === "#0d0d0d" ? x.p.ink : x.p.ink, marginBottom: 6, fontWeight: x.f.headWeight }}>{x.b.name}</div>
-      {x.b.address}<br />
-      You&apos;re receiving this because you stayed with us or asked to hear from us.<br />
-      <a href={x.unsub} style={{ color: col, textDecoration: "underline" }}>Unsubscribe</a> · <a href={x.site} style={{ color: col, textDecoration: "underline" }}>Visit our website</a>
+    <div style={{ background: bg ?? x.p.soft, padding: "23px 20px 27px", borderTop: `1px solid ${x.p.line}`, textAlign: align, fontFamily: LBL, fontSize: 13, lineHeight: 1.55, color: col }}>
+      <div style={{ fontFamily: x.f.head, fontSize: 19, color: x.p.ink, marginBottom: 4, fontWeight: x.f.headWeight }}>{x.b.name}</div>
+      <div style={{ marginBottom: 9 }}>{x.b.address}</div>
+      <div style={{ marginBottom: 8 }}>You&apos;re receiving this because you stayed with us or asked to hear from us.</div>
+      <a href={x.site} style={{ color: col, fontWeight: 600, textDecoration: "underline" }}>Hotel website</a> &nbsp;·&nbsp; <a href={x.unsub} style={{ color: col, textDecoration: "underline" }}>Unsubscribe</a>
     </div>
   );
 }
@@ -112,7 +116,7 @@ const layouts: Record<Template["layout"], (x: Ctx) => ReactNode> = {
           <div style={{ fontFamily: f.head, fontStyle: "italic", fontSize: 32, color: p.accent, fontWeight: f.headWeight }}>{b.name}</div>
           <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} style={{ marginTop: 8 }}><tbody><tr>
             <td style={{ borderTop: `1px solid ${p.line}` }} />
-            <td width="1%" style={{ whiteSpace: "nowrap", padding: "0 12px" }}><Label color={p.muted} style={{ fontSize: 10 }}>A letter from {townOnly(b)}</Label></td>
+            <td width="65%" style={{ padding: "0 8px" }}><Label color={p.muted} style={{ fontSize: 10 }}>A letter from {townOnly(b)}</Label></td>
             <td style={{ borderTop: `1px solid ${p.line}` }} />
           </tr></tbody></table>
         </div>
@@ -134,8 +138,8 @@ const layouts: Record<Template["layout"], (x: Ctx) => ReactNode> = {
           </div>
         )}
         <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} style={{ margin: "30px 0 34px" }}><tbody><tr>
-          <td style={{ fontStyle: "italic", fontSize: 15, color: p.muted, verticalAlign: "bottom", paddingLeft: 48 }}>Until then, warmly,<br />from all of us in {townOnly(b)}.</td>
-          <td align="right" style={{ paddingRight: 48, verticalAlign: "bottom" }}><div style={{ fontFamily: scriptFont, fontSize: b.signer.length > 8 ? 32 : 42, color: p.accent, lineHeight: 1, whiteSpace: "nowrap" }}>{b.signer}</div><Label color={p.muted} style={{ fontSize: 9 }}>{b.signerRole}</Label></td>
+          <td width="50%" style={{ fontStyle: "italic", fontSize: 15, color: p.muted, verticalAlign: "bottom", padding: "0 10px 0 23px" }}>Until then, warmly,<br />from all of us in {townOnly(b)}.</td>
+          <td width="50%" align="right" style={{ padding: "0 23px 0 10px", verticalAlign: "bottom" }}><div style={{ fontFamily: scriptFont, fontSize: b.signer.length > 8 ? 30 : 37, color: p.accent, lineHeight: 1.1 }}>{b.signer}</div><Label color={p.muted} style={{ fontSize: 9 }}>{b.signerRole}</Label></td>
         </tr></tbody></table>
         {c.ps && <div style={{ padding: "0 48px 28px", fontSize: 14, color: p.muted, fontStyle: "italic" }}>P.S. {c.ps}</div>}
         <Foot x={x} />
@@ -312,15 +316,15 @@ const layouts: Record<Template["layout"], (x: Ctx) => ReactNode> = {
           <H x={x} size={36} style={{ fontStyle: "italic", marginBottom: 20 }}>{c.headline}</H>
           {c.paragraphs.map((r, i) => <Para key={i} style={{ color: p.muted }}>{i === 0 ? `Dear ${x.greet}, ${r.charAt(0).toLowerCase()}${r.slice(1)}` : r}</Para>)}
         </div>
-        <div style={{ margin: "12px 54px 0", padding: "26px 28px", background: p.soft, textAlign: "center" }}>
+        <div style={{ margin: "12px 22px 0", padding: "20px 15px", background: p.soft, textAlign: "center" }}>
           <Label color={p.accent} style={{ marginBottom: 6 }}>{c.offerTitle ?? "The offer"}</Label>
           {c.offerHeadline && <div style={{ fontFamily: f.head, fontSize: 21, fontStyle: "italic", color: p.ink, marginBottom: 16 }}>{c.offerHeadline}</div>}
           <table role="presentation" width="100%" cellPadding={0} cellSpacing={0}><tbody>
             {(c.offerItems ?? []).map(([a, bb], i) => (
               <tr key={i}>
-                <td style={{ whiteSpace: "nowrap", padding: "9px 0 3px", fontFamily: f.head, fontSize: 19, color: p.ink, textAlign: "left" }}>{bb}</td>
-                <td width="100%" style={{ borderBottom: `2px dotted ${p.line}`, padding: "0 8px" }} />
-                <td style={{ whiteSpace: "nowrap", padding: "9px 0 3px", fontFamily: f.head, fontSize: 19, color: p.accent, textAlign: "right", fontWeight: f.headWeight }}>{a}</td>
+                <td width="63%" style={{ padding: "9px 5px 3px 0", fontFamily: f.head, fontSize: 17, color: p.ink, textAlign: "left" }}>{bb}</td>
+                <td width="7%" style={{ borderBottom: `2px dotted ${p.line}` }} />
+                <td width="30%" style={{ padding: "9px 0 3px 5px", fontFamily: f.head, fontSize: 18, color: p.accent, textAlign: "right", fontWeight: f.headWeight }}>{a}</td>
               </tr>
             ))}
           </tbody></table>
@@ -336,7 +340,7 @@ const layouts: Record<Template["layout"], (x: Ctx) => ReactNode> = {
     const { p, f, c, b } = x;
     return (
       <>
-        <table role="presentation" className={x.exp ? undefined : "email-split-masthead"} width="100%" cellPadding={0} cellSpacing={0} style={{ background: p.accent }}><tbody><tr>
+        <table role="presentation" className="email-split-masthead" width="100%" cellPadding={0} cellSpacing={0} style={{ background: p.accent }}><tbody><tr>
           <td style={{ padding: "16px 26px" }}><span style={{ fontFamily: f.head, fontSize: 18, color: p.onAccent, letterSpacing: ".04em" }}>{b.name}</span></td>
           <td align="right" style={{ padding: "16px 26px" }}><Label color={p.onAccent} style={{ opacity: 0.75, fontSize: 10 }}>{townOnly(b)}</Label></td>
         </tr></tbody></table>

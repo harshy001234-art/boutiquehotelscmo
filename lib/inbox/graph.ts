@@ -1,3 +1,4 @@
+import { replyEmail } from "../serviceEmail";
 /**
  * Outlook / Microsoft 365 mailboxes through Microsoft Graph (free). The hotel signs in with
  * Microsoft once; we keep an encrypted refresh token. Needs MS_CLIENT_ID and MS_CLIENT_SECRET
@@ -89,15 +90,14 @@ export async function msReadMailbox(access: string, me: string, days: number, is
   return { msgs, scanned: inbox.length };
 }
 
-const html = (body: string, footer = "") => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a">${body.trim().split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${p.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!).replace(/\n/g, "<br>")}</p>`).join("")}${footer ? `<p style="margin:22px 0 0;font-size:12px;color:#8a9a99">${footer.replace(/[&<>]/g, "")}</p>` : ""}</div>`;
 const marker = (auto?: string) => (auto ? [{ name: "X-BHCMO-Auto", value: auto }] : undefined);
 
 /** Reply in the guest's thread (Outlook keeps it in Sent Items). */
 export async function msReply(access: string, graphId: string, body: string, auto?: string) {
-  await graph(access, `/me/messages/${encodeURIComponent(graphId)}/reply`, { method: "POST", body: JSON.stringify({ message: { body: { contentType: "HTML", content: html(body) }, internetMessageHeaders: marker(auto) } }) });
+  await graph(access, `/me/messages/${encodeURIComponent(graphId)}/reply`, { method: "POST", body: JSON.stringify({ message: { body: { contentType: "HTML", content: replyEmail(body) }, internetMessageHeaders: marker(auto) } }) });
 }
 
 /** A new email from the hotel's Outlook mailbox. */
 export async function msSend(access: string, to: string, subject: string, body: string, footer = "", auto?: string) {
-  await graph(access, "/me/sendMail", { method: "POST", body: JSON.stringify({ message: { subject, body: { contentType: "HTML", content: html(body, footer) }, toRecipients: [{ emailAddress: { address: to } }], internetMessageHeaders: marker(auto) }, saveToSentItems: true }) });
+  await graph(access, "/me/sendMail", { method: "POST", body: JSON.stringify({ message: { subject, body: { contentType: "HTML", content: replyEmail(body, footer) }, toRecipients: [{ emailAddress: { address: to } }], internetMessageHeaders: marker(auto) }, saveToSentItems: true }) });
 }

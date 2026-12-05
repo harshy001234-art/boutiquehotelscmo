@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { BillingError, billingEnabled, billingFor, checkSendAllowed, verifyFirebaseUser, type BillingStatus } from "@/lib/billing";
 import { demoMode, firebaseConfig } from "@/lib/firebaseConfig";
 import { putImage } from "@/lib/imageCache";
+import { escapeEmail } from "@/lib/serviceEmail";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -223,8 +224,8 @@ export async function POST(req: Request) {
       // 4. A copy for the hotel's own inbox
       if (replyTo) {
         const when = b.scheduledAt ? `scheduled for ${new Date(b.scheduledAt).toUTCString()}` : "sent just now";
-        const note = `<div style="font-family:Helvetica,Arial,sans-serif;font-size:14px;color:#33413f;background:#e8f7e1;padding:14px 18px;margin:0 0 0;border-bottom:1px solid #cfe7c4">Your email <b>&ldquo;${b.subject.replace(/</g, "&lt;")}&rdquo;</b> was ${when} to <b>${contacts.length.toLocaleString("en-US")}</b> guest${contacts.length === 1 ? "" : "s"}. This is your copy. Opens and clicks are on your Campaigns page.</div>`;
-        const copy = html.replace(/\{\{ contact\.FIRSTNAME \| default : 'friend' \}\}/g, "friend").replace(/\{\{ unsubscribe \}\}/g, "#").replace(/<body([^>]*)>/, `<body$1>${note}`);
+        const note = `<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px"><tr><td bgcolor="#eaf4e9" style="padding:14px 18px;border:1px solid #d4e5d7;border-radius:10px;color:#173e33;font:14px/1.5 Arial,sans-serif"><strong>Campaign copy</strong><br>“${escapeEmail(b.subject)}” was ${escapeEmail(when)} to ${contacts.length.toLocaleString("en-US")} guest${contacts.length === 1 ? "" : "s"}. Your Campaigns page shows delivery and engagement.</td></tr></table>`;
+        const copy = html.replace(/\{\{ contact\.FIRSTNAME \| default : 'friend' \}\}/g, "friend").replace(/\{\{ unsubscribe \}\}/g, "#").replace(/<body[^>]*>/, (tag) => tag + note);
         const copyHtml = uniquify(copy);
         await brevo(key, "/smtp/email", { method: "POST", body: JSON.stringify({ sender, to: [{ email: replyTo }], subject: `[Sent] ${b.subject}`, htmlContent: copyHtml, tags: [`hotel-${uid}`, "sent-copy"] }) }).catch(() => undefined);
       }

@@ -58,9 +58,11 @@ export async function exportTemplateHtml(o: Opts) {
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting">
 <title>${esc(o.c.subject)}</title>
 <link href="${googleFontsHref}" rel="stylesheet">
-<style>body{margin:0;padding:0}img{border:0;line-height:100%;outline:none}a{text-decoration:none}@media (max-width:620px){h1{font-size:30px!important}}</style>
+<style>body{margin:0;padding:0}img{border:0;line-height:100%;outline:none}a{text-decoration:none}@media (max-width:620px){h1{font-size:30px!important}}@media (max-width:420px){.email-split-masthead td{padding-left:12px!important;padding-right:12px!important}}</style>
 </head><body style="margin:0;padding:0;background:${o.t.p.page}">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(o.c.preheader)}</div>
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">${esc(o.c.preheader)}</div>
+<!--[if mso]><table role="presentation" align="center" width="622" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
 ${body}
+<!--[if mso]></td></tr></table><![endif]-->
 </body></html>` };
 }

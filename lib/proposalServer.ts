@@ -1,3 +1,4 @@
+import { serviceEmail } from "./serviceEmail";
 /** Proposals on the server: stored in Firestore proposals/{id} (no client access), shown publicly by unguessable id. */
 import { randomBytes } from "crypto";
 import { adminDb } from "./firebaseAdmin";
@@ -86,8 +87,18 @@ export async function sendProposal(uid: string, id: string, site: string) {
   const hasInbox = (await db().collection("inboxes").doc(uid).get()).exists;
   if (lead && hasInbox) await sendToGuest(uid, lead, lead.subject, body);
   else if (!(await sendFromHotel(uid, p.guestEmail, subject, body))) {
-    const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a">${body.split(/\n{2,}/).map((x) => `<p style="margin:0 0 14px">${x.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!).replace(link, `<a href="${link}">${link}</a>`).replace(/\n/g, "<br>")}</p>`).join("")}</div>`;
-    await brevoSend(p.guestEmail, subject, html, { name: p.hotel.name, replyTo: p.hotel.email });
+    await brevoSend(p.guestEmail, subject, serviceEmail({
+      title: "Your stay proposal is ready", category: "Stay proposal", brand: p.hotel.name,
+      intro: name ? `Hi ${name}, here are the details for your stay at ${p.hotel.name}.` : `Here are the details for your stay at ${p.hotel.name}.`,
+      sections: [{ label: "Proposal details", rows: [
+        ["Proposal", p.title],
+        ...(p.arrival ? [["Arrival", longDay(p.arrival)] as [string, string]] : []),
+        ["Total", money(proposalTotal(p), p.currency)],
+        ...(p.validUntil ? [["Valid until", longDay(p.validUntil)] as [string, string]] : []),
+      ] }],
+      action: { label: "Review your proposal", href: link },
+      note: "You can reply to this email if you have any questions.",
+    }), { name: p.hotel.name, replyTo: p.hotel.email });
   }
   const now = Date.now();
   await s.ref.set({ status: p.status === "viewed" ? "viewed" : "sent", sentAt: now }, { merge: true });
@@ -122,9 +133,20 @@ export async function respond(id: string, accept: boolean, name: string, note: s
   const meta = (await hotelRef.collection("meta").doc("inbox").get()).data() as { automation?: { briefingTo?: string }; email?: string } | undefined;
   const to = meta?.automation?.briefingTo || p.hotel.email || meta?.email;
   if (to) {
-    const total = money(proposalTotal(p), p.currency);
-    const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a"><p style="font-size:22px;color:#001f1f;margin:0 0 10px">${accept ? "🎉 Proposal accepted" : "Proposal declined"}</p><p>${p.guestName} (${p.guestEmail}) ${accept ? `accepted <b>${p.title}</b> (${total})` : `declined <b>${p.title}</b>`}${p.arrival ? ` for ${longDay(p.arrival)}` : ""}.</p>${accept && p.hotel.bookingUrl ? `<p>They've been sent to your booking engine to book and pay. When the reservation comes in, open the proposal and press <b>Booking received</b> to mark it Confirmed.</p>` : ""}${note ? `<p style="background:#f7f6f2;padding:12px;border-radius:10px">“${note.replace(/[<>&]/g, "")}”</p>` : ""}<p><a href="${site}/inbox">Open your inbox</a></p></div>`;
-    await brevoSend(to, `${p.guestName} ${accept ? "accepted" : "declined"} your proposal`, html).catch((e) => console.error("proposal notify", e));
+    await brevoSend(to, `${p.guestName} ${accept ? "accepted" : "declined"} your proposal`, serviceEmail({
+      title: accept ? "Proposal accepted" : "Proposal declined", category: "Hotel inbox",
+      intro: `${p.guestName} ${accept ? "accepted" : "declined"} “${p.title}”.`,
+      sections: [{ label: "Proposal details", rows: [
+        ["Guest", p.guestName],
+        ["Email", p.guestEmail],
+        ["Total", money(proposalTotal(p), p.currency)],
+        ...(p.arrival ? [["Arrival", longDay(p.arrival)] as [string, string]] : []),
+      ] }, ...(note ? [{ label: "Guest note", text: note }] : [])],
+      action: { label: "Open hotel inbox", href: `${site}/inbox` },
+      note: accept && p.hotel.bookingUrl
+        ? "The guest continued to your booking engine. Select Booking received once the reservation arrives."
+        : undefined,
+    })).catch((e) => console.error("proposal notify", e));
   }
   return { ok: true, status: accept ? "accepted" : "declined" };
 }

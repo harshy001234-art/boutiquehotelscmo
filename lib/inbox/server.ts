@@ -1,3 +1,4 @@
+import { replyEmail } from "../serviceEmail";
 /**
  * Hotel inbox over IMAP (read) and SMTP (send), server only.
  * The password is encrypted (AES-256-GCM) and stored in Firestore inboxes/{uid},
@@ -137,7 +138,6 @@ async function gAccess(uid: string, c: GoogleCreds) {
     throw new InboxError("Your Google connection has expired. Please connect your inbox again.", 409);
   }
 }
-const mailHtml = (body: string, footer = "") => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a">${body.trim().split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}${footer ? `<p style="margin:22px 0 0;font-size:12px;color:#8a9a99">${esc(footer)}</p>` : ""}</div>`;
 
 async function creds(uid: string): Promise<Creds> {
   const snap = await docs().collection("inboxes").doc(uid).get();
@@ -332,7 +332,6 @@ async function saveLeads(uid: string, leads: Lead[], since: number) {
 const sortKeys = (v: unknown): unknown => (Array.isArray(v) ? v.map(sortKeys) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v as object).sort().map((k) => [k, sortKeys((v as Record<string, unknown>)[k])])) : v);
 const same = (a: unknown, b: unknown) => JSON.stringify(sortKeys(a)) === JSON.stringify(sortKeys(b));
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
 
 /** Send a reply from the hotel's own mailbox, in the guest's thread. */
 export async function sendReply(uid: string, leadId: string, subject: string, body: string) {
@@ -367,11 +366,11 @@ export async function sendToGuest(uid: string, lead: Lead, subject: string, body
   }
   if (c.kind === "google") {
     const access = await gAccess(uid, c);
-    try { await gSend(access, { from: c.email, to: lead.guestEmail, subject: subj, text: body.trim(), html: mailHtml(body), inReplyTo: lead.lastInMessageId || undefined, references: lead.references, threadId: lead.lastInGraphId || undefined, auto }); }
+    try { await gSend(access, { from: c.email, to: lead.guestEmail, subject: subj, text: body.trim(), html: replyEmail(body), inReplyTo: lead.lastInMessageId || undefined, references: lead.references, threadId: lead.lastInGraphId || undefined, auto }); }
     catch (e) { console.error("gmail send", (e as Error).message); throw new InboxError("Couldn't send from your Gmail. Please try again.", 502); }
     return;
   }
-  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a">${body.trim().split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}</div>`;
+  const html = replyEmail(body);
   // Our own marker only: an "Auto-Submitted" header makes Gmail split the message into its own thread.
   const headers = auto ? { "X-BHCMO-Auto": auto } : undefined;
   const transport = nodemailer.createTransport({ host: c.smtpHost, port: c.smtpPort, secure: c.smtpPort === 465, auth: { user: c.email, pass: c.password }, connectionTimeout: 20_000 });
@@ -444,8 +443,8 @@ export async function sendFromHotel(uid: string, to: string, subject: string, bo
   let c = await creds(uid);
   if (c.kind === "forward") { if (!c.send) return false; c = c.send; }
   if (c.kind === "ms") { await msSend(await msAccess(uid, c), to, subject, body, footer, "journey"); return true; }
-  if (c.kind === "google") { await gSend(await gAccess(uid, c), { from: c.email, to, subject, text: body.trim() + (footer ? `\n\n${footer}` : ""), html: mailHtml(body, footer), auto: "journey" }); return true; }
-  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a">${body.trim().split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}${footer ? `<p style="margin:22px 0 0;font-size:12px;color:#8a9a99">${esc(footer)}</p>` : ""}</div>`;
+  if (c.kind === "google") { await gSend(await gAccess(uid, c), { from: c.email, to, subject, text: body.trim() + (footer ? `\n\n${footer}` : ""), html: replyEmail(body, footer), auto: "journey" }); return true; }
+  const html = replyEmail(body, footer);
   const transport = nodemailer.createTransport({ host: c.smtpHost, port: c.smtpPort, secure: c.smtpPort === 465, auth: { user: c.email, pass: c.password }, connectionTimeout: 20_000 });
   const info = await transport.sendMail({ from: c.email, to, subject, text: body.trim() + (footer ? `\n\n${footer}` : ""), html, headers: { "X-BHCMO-Auto": "journey" } });
   if (!info.accepted?.length) throw new Error("not accepted");

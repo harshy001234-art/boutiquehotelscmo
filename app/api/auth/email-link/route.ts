@@ -4,9 +4,9 @@ import { after, NextResponse } from "next/server";
 import { adminAuth, adminDb } from "@/lib/firebaseAdmin";
 import { loginDestination } from "@/lib/authLinks";
 import { SITE } from "@/lib/seo";
+import { serviceEmail } from "@/lib/serviceEmail";
 
 const hour = 3_600_000;
-const esc = (value: string) => value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const emailCopy = {
   magic: {
     title: "Sign in to your studio",
@@ -23,22 +23,10 @@ const emailCopy = {
 function emailContent(kind: keyof typeof emailCopy, link: string) {
   const { title, intro, button } = emailCopy[kind];
   const note = "If you didn’t request this email, you can ignore it.";
-  return {
-    subject: title,
-    textContent: `${intro}\n\n${button}: ${link}\n\n${note}\n\nboutiquehotelscmo`,
-    htmlContent: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title></head>
-<body style="margin:0;background:#f5f4ee;font-family:Arial,Helvetica,sans-serif;color:#082a27">
-<div style="display:none;overflow:hidden;max-height:0;opacity:0;mso-hide:all">${intro}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f5f4ee"><tr><td align="center" style="padding:30px 14px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:500px;border:1px solid #dbe4d9;border-radius:16px">
-<tr><td bgcolor="#082a27" style="border-radius:15px 15px 0 0;padding:17px 23px;color:#fff;font-size:17px;font-weight:600">boutiquehotels<span style="font-family:Georgia,serif;color:#cdf7d0;font-style:italic">cmo</span></td></tr>
-<tr><td style="padding:26px 23px">
-<h1 style="margin:0 0 11px;font-size:25px;line-height:1.2;color:#082a27">${title}</h1>
-<p style="margin:0 0 20px;font-size:15px;line-height:1.55;color:#3c5a51">${intro}</p>
-<table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#082a27" style="border-radius:10px"><a href="${esc(link)}" style="display:inline-block;padding:13px 17px;color:#fff;text-decoration:none;font-size:15px;font-weight:600">${button}</a></td></tr></table>
-</td></tr><tr><td style="padding:15px 23px;border-top:1px solid #e1e8df;color:#526663;font-size:13px;line-height:1.5">${note}</td></tr>
-</table></td></tr></table></body></html>`,
-  };
+  const { html, text } = serviceEmail({
+    title, category: "Account security", intro, action: { label: button, href: link }, note,
+  });
+  return { subject: title, htmlContent: html, textContent: text };
 }
 
 export async function POST(req: Request) {

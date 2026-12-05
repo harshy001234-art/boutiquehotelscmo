@@ -1,9 +1,9 @@
+import { serviceEmail } from "@/lib/serviceEmail";
 import { NextResponse } from "next/server";
 
 const TO = (process.env.CONTACT_TO || "send@boutiquehotelscmo.com").trim();
 const TOPICS = ["Help with my account", "Pricing for a hotel group", "Partnership", "Something else"];
 const hits = new Map<string, number[]>();
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 /** Contact form: sends the message to our inbox, with Reply-To set to the visitor. */
 export async function POST(req: Request) {
@@ -25,13 +25,16 @@ export async function POST(req: Request) {
 
   const key = (process.env.BREVO_API_KEY || "").trim(), sender = (process.env.BREVO_SENDER_EMAIL || "").trim();
   if (!key || !sender) return NextResponse.json({ error: `Sending isn't available right now. Please email ${TO}.` }, { status: 503 });
-  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#001f1f">
-    <p><b>${esc(topic)}</b></p>
-    <p>From: ${esc(name || "(no name)")} &lt;${esc(email)}&gt;${hotel ? `<br>Hotel: ${esc(hotel)}` : ""}</p>
-    <p style="white-space:pre-wrap;border-top:1px solid #e7e3da;padding-top:12px">${esc(message)}</p></div>`;
+  const rows: [string, string][] = [["From", name || "Name not provided"], ["Email", email]];
+  if (hotel) rows.push(["Hotel", hotel]);
+  const { html, text } = serviceEmail({
+    title: topic, category: "Website contact",
+    sections: [{ rows }, { label: "Message", text: message }],
+    note: "Reply to this email to respond to the sender.",
+  });
   const r = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST", headers: { "api-key": key, accept: "application/json", "content-type": "application/json" },
-    body: JSON.stringify({ sender: { name: "boutiquehotelscmo contact form", email: sender }, replyTo: { email, name: name || undefined }, to: [{ email: TO }], subject: `[Contact] ${topic}${hotel ? ` · ${hotel}` : ""}`, htmlContent: html, tags: ["contact"] }),
+    body: JSON.stringify({ sender: { name: "boutiquehotelscmo contact form", email: sender }, replyTo: { email, name: name || undefined }, to: [{ email: TO }], subject: `[Contact] ${topic}${hotel ? ` · ${hotel}` : ""}`, htmlContent: html, textContent: text, tags: ["contact"] }),
   }).catch(() => null);
   if (!r || !r.ok) return NextResponse.json({ error: `Your message didn't send. Please try again or email ${TO}.` }, { status: 502 });
   return NextResponse.json({ ok: true });

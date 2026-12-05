@@ -1,3 +1,4 @@
+import { serviceEmail } from "./serviceEmail";
 /** Stays on the server: listings in Firestore listings/{slug} (written only here), photos in listings/{slug}/photos/{id}. */
 import { pubDb } from "./sqlDb";
 import { roomList } from "./rooms";
@@ -188,7 +189,6 @@ function limited(key: string, max: number, windowMs: number) {
 export type EnquiryInput = { slug: string; name: string; email: string; arrival?: string; departure?: string; guests?: number; rooms?: number; occasion?: string; message: string; website?: string; startedAt?: number };
 const OCC: Record<string, Lead["type"]> = { stay: "booking", wedding: "wedding", group: "group", corporate: "corporate", other: "general" };
 const iso = (s?: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s || "") ? s! : null);
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 export async function enquire(input: EnquiryInput, ip: string, site: string) {
   // Bots fill hidden fields and submit instantly; people don't.
@@ -240,9 +240,27 @@ export async function enquire(input: EnquiryInput, ip: string, site: string) {
   const meta = (await db().collection("hotels").doc(l.uid).collection("meta").doc("inbox").get()).data() as { automation?: { briefingTo?: string }; email?: string } | undefined;
   let to = meta?.automation?.briefingTo || profile.replyEmail || meta?.email || "";
   if (!to) { try { to = (await adminAuth()?.getUser(l.uid))?.email || ""; } catch { /* no owner email */ } }
-  const lines = [summary, input.occasion && input.occasion !== "stay" ? `Occasion: ${input.occasion}` : ""].filter(Boolean).join("<br>");
-  if (to) await brevoSend(to, `New enquiry from ${name} on your hotel page`, `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a"><p style="font-size:20px;color:#001f1f;margin:0 0 10px">New enquiry for ${esc(l.name)}</p><p><b>${esc(name)}</b> (${esc(email)})</p>${lines ? `<p>${lines}</p>` : ""}<p style="background:#f7f6f2;padding:12px;border-radius:10px;white-space:pre-wrap">${esc(message)}</p><p><a href="${site}/inbox">Reply from your inbox</a> or simply reply to ${esc(email)}.</p></div>`).catch((e) => console.error("stays notify", e));
-  await brevoSend(email, `Your enquiry to ${l.name}`, `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2a2a"><p>Hi ${esc(name.split(" ")[0])},</p><p>Your enquiry has been sent to <b>${esc(l.name)}</b> in ${esc(placeName(l))}. They'll reply to you directly at this address.</p>${lines ? `<p>${lines}</p>` : ""}<p style="background:#f7f6f2;padding:12px;border-radius:10px;white-space:pre-wrap">${esc(message)}</p><p style="font-size:13px;color:#5c7070">Sent from <a href="${site}/stays/hotel/${l.slug}">${esc(l.name)}'s page</a> on boutiquehotelscmo. We never charge a booking fee.</p></div>`, { name: l.name, replyTo: profile.replyEmail || to || undefined }).catch((e) => console.error("stays confirm", e));
+  const facts: [string, string][] = [];
+  if (dates) facts.push(["Dates", dates]);
+  if (guests) facts.push(["Guests", String(guests)]);
+  if (input.rooms) facts.push(["Rooms", String(rooms)]);
+  const topics: Record<string, string> = { wedding: "Wedding", group: "Group trip", corporate: "Work trip or retreat", other: "General question" };
+  const topic = topics[input.occasion || ""];
+  if (typeof topic === "string") facts.push(["Topic", topic]);
+  const messageSection = { label: "Guest message", text: message };
+  if (to) await brevoSend(to, `New enquiry from ${name}`, serviceEmail({
+    title: "New guest enquiry", category: "Hotel inbox", intro: `${name} sent a message from your ${l.name} hotel page.`,
+    sections: [{ label: "Enquiry details", rows: [["From", name], ["Email", email], ...facts] }, messageSection],
+    action: { label: "Open hotel inbox", href: `${site}/inbox` },
+    note: "Reply from your studio inbox to keep the conversation with the enquiry.",
+  })).catch((e) => console.error("stays notify", e));
+  await brevoSend(email, `Your enquiry to ${l.name}`, serviceEmail({
+    title: "Your enquiry has been sent", category: "Enquiry copy", brand: l.name,
+    intro: `Hi ${name.split(/\s+/)[0]}, your message went to the team at ${l.name}. They can reply to you by email.`,
+    sections: [...(facts.length ? [{ label: "Stay details", rows: facts }] : []), messageSection],
+    action: { label: "View hotel page", href: `${site}/stays/hotel/${l.slug}` },
+    note: "This email is a copy of your enquiry. The hotel will confirm any reservation separately.",
+  }), { name: l.name, replyTo: profile.replyEmail || to || undefined }).catch((e) => console.error("stays confirm", e));
   return { ok: true };
 }
 

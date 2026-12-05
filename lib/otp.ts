@@ -8,6 +8,7 @@ import { createHash, createHmac, randomInt, randomUUID, timingSafeEqual } from "
 import { adminAuth, adminDb } from "./firebaseAdmin";
 import { firebaseConfig } from "./firebaseConfig";
 import { isDisposable } from "./emailHints";
+import { serviceEmail } from "./serviceEmail";
 
 export class OtpError extends Error { constructor(msg: string, public status = 400) { super(msg); } }
 
@@ -46,21 +47,13 @@ export async function userFromToken(idToken?: string) {
   return { uid: u.localId, email: u.email || "", name: u.displayName || "", verified: !!u.emailVerified };
 }
 
-function emailHtml(code: string) {
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Verify your email</title></head>
-<body style="margin:0;padding:0;background:#f5f4ee;color:#082a27;font-family:Arial,Helvetica,sans-serif">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">Use this code to finish setting up your studio.</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f4ee"><tr><td align="center" style="padding:28px 16px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:496px;background:#ffffff;border:1px solid #dbe4d9;border-radius:18px;overflow:hidden">
-<tr><td bgcolor="#082a27" style="background:#082a27;color:#ffffff;padding:20px 25px;font-size:17px;line-height:22px;font-weight:600">boutiquehotels<span style="color:#cdface;font-family:Georgia,serif;font-style:italic">cmo</span></td></tr>
-<tr><td style="padding:24px 25px 26px">
-<h1 style="margin:0 0 10px;font-size:27px;line-height:1.15;letter-spacing:-0.7px;color:#082a27">Verify your email</h1>
-<p style="margin:0 0 18px;font-size:15px;line-height:1.55;color:#405b54">Enter this code on the verification screen to continue setting up your hotel.</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#edf5ed;border:1px solid #d9e8da;border-radius:12px"><tr><td align="center" style="padding:14px 8px;font:700 30px/1.25 Consolas,Menlo,monospace;letter-spacing:5px;color:#082a27">${code}</td></tr></table>
-<p style="margin:12px 0 0;font-size:13px;line-height:1.5;color:#46625a">This code expires in 10 minutes. Keep it private.</p>
-</td></tr>
-<tr><td style="padding:15px 25px;border-top:1px solid #e1e8df;font-size:12px;line-height:1.5;color:#526663">If you didn’t request this email, you can ignore it.</td></tr>
-</table></td></tr></table></body></html>`;
+function verificationEmail(code: string) {
+  return serviceEmail({
+    title: "Verify your email", category: "Account security",
+    intro: "Enter this code on the verification screen to continue setting up your hotel.",
+    code,
+    note: "This code expires in 10 minutes. Keep it private. If you didn’t request an email, you can ignore this message.",
+  });
 }
 
 export async function sendOtp(user: { uid: string; email: string }, { reuse = false } = {}) {
@@ -91,6 +84,7 @@ export async function sendOtp(user: { uid: string; email: string }, { reuse = fa
 }
 
 async function deliverOtp(email: string, code: string) {
+  const { html, text } = verificationEmail(code);
   const r = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     signal: AbortSignal.timeout(12_000),
@@ -100,8 +94,8 @@ async function deliverOtp(email: string, code: string) {
       to: [{ email }],
       subject: "Verify your email · boutiquehotelscmo",
       replyTo: { email: (process.env.BREVO_SENDER_EMAIL || "").trim(), name: "boutiquehotelscmo" },
-      htmlContent: emailHtml(code),
-      textContent: `Verify your email\n\nEnter ${code} on the verification screen to continue setting up your hotel.\n\nThis code expires in 10 minutes. Keep it private. If you didn’t request this email, you can ignore it.`,
+      htmlContent: html,
+      textContent: text,
       tags: ["otp"],
     }),
   }).catch(() => null);
