@@ -212,10 +212,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     </div>
   );
   const avatar = (s: number) => <span className="sb-av" style={{ width: s, height: s, background: profile.color || "var(--forest)", fontSize: s * 0.46 }}>{hotelInitial}</span>;
-  const openChecklist = () => {
-    setMenu(false);
-    window.dispatchEvent(new Event("studio-setup:open"));
-  };
   const menuBox = (id: string) => (
     <div id={id} role="group" aria-label="Account options" className="acct-menu sb-menu">
       <div className="sb-menu-me sb-menu-account">
@@ -228,9 +224,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="sb-menu-more">
         {[groups[0].items[2], groups[0].items[3], groups[1].items[2], groups[1].items[4], ...groups[2].items].map((it) => <Link key={it.href} href={it.href} onClick={() => setMenu(false)}><Ico d={it.icon} s={17} />{it.label}</Link>)}
       </div>
-      <Link href="/dashboard#studio-setup" onNavigate={openChecklist}>
-        <Ico d={I.help} s={16} />Setup checklist
-      </Link>
       <div className="sb-menu-session">
         <button type="button" className="sb-signout" onClick={logOut} disabled={closing}>
           <Ico d={I.out} s={16} />{closing ? "Signing out…" : "Sign out"}
@@ -282,9 +275,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             ))}
           </nav>
           <div className="sb-foot">
-            <Link href="/dashboard#studio-setup" onNavigate={openChecklist} className="sb-link sb-setup-link" data-tip="Setup checklist" aria-label="Setup checklist">
-              <Ico d="M5 6h2M5 12h2M5 18h2M11 6h8M11 12h8M11 18h8" /><span className="sb-fade">Setup checklist</span>
-            </Link>
             {plan && (
               <>
                 <div className="sb-plancard sb-fade">

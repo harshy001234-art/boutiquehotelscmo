@@ -3155,8 +3155,6 @@ div.sb-mebtn:hover { background: #e9e6de; }
 
 /* The sidebar (and its account menu) sits above the page content, which is positioned for the plan chip. */
 .shell .sb { z-index: 30; }
-.shell .sb-setup-link { background: #e6eee3; color: #123f34; }
-.shell .sb-setup-link:hover { background: #dceade; }
 /* ---------- Stays: refined type (lighter display weights, calmer rhythm) ---------- */
 .stays h1, .stays h2 { font-weight: var(--hw) !important; letter-spacing: -0.03em; }
 .stays { font-size: 16px; }

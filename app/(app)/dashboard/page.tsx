@@ -6,13 +6,12 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { fmtDate, upcoming, type Occasion } from "@/lib/calendar";
 import { useProfile } from "@/lib/profile";
-import { useCampaigns, useGuests, useLeads, useReviews } from "@/lib/store";
+import { useCampaigns, useGuests, useLeads, useReviews, type Campaign } from "@/lib/store";
 import { useHotelDoc } from "@/lib/db";
+import { PageHeader } from "@/components/PageHeader";
 import { DemandEngine } from "@/components/DemandEngine";
 import { useDemand, useNearEvents, useCalendarRegion, nearbyEmptyMessage } from "@/lib/useDemand";
-import { ClicksChart, ComingUp, DemandTable, KpiStrip, MetricDrawer, TodoCard, Sources, type Metric, type Step, type Upcoming } from "@/components/home/Overview";
-import { StudioSetup, type SetupTask } from "@/components/home/StudioSetup";
-import { useUiFlags } from "@/lib/ui";
+import { ClicksChart, ComingUp, DemandTable, KpiStrip, MetricDrawer, SetupCard, Sources, type Metric, type Step, type Upcoming } from "@/components/home/Overview";
 
 const dayMs = 86_400_000;
 const n = (v: number) => v.toLocaleString("en-US");
@@ -22,19 +21,11 @@ export default function Dashboard() {
   const { user } = useAuth();
   const region = useCalendarRegion();
   const { profile } = useProfile(user?.uid);
-  const [guests, , guestState] = useGuests(user?.uid);
-  const [campaigns, , campaignState] = useCampaigns(user?.uid);
+  const [guests] = useGuests(user?.uid);
+  const [campaigns] = useCampaigns(user?.uid);
   const [reviews] = useReviews(user?.uid);
   const [leads] = useLeads(user?.uid);
-  const { value: inbox, ready: inboxReady } = useHotelDoc<{ email?: string; imapHost?: string; lastInboundAt?: number }>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
-  const ui = useUiFlags(user?.uid);
-  const [checklistOverride, setChecklistOverride] = useState<boolean>();
-  useEffect(() => {
-    const openChecklist = () => setChecklistOverride(false);
-    if (window.location.hash === "#studio-setup") openChecklist();
-    window.addEventListener("studio-setup:open", openChecklist);
-    return () => window.removeEventListener("studio-setup:open", openChecklist);
-  }, []);
+  const { value: inbox, ready: inboxReady } = useHotelDoc<{ email?: string }>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
   // Right after a page goes live, events are still being matched: keep asking until they arrive
   // (every 5 seconds, for up to 3 minutes), so they appear without a refresh.
   const [poll, setPoll] = useState(0);
@@ -70,6 +61,8 @@ export default function Dashboard() {
   const first = (user?.name || "").split(" ")[0];
   const hour = new Date().getHours();
   const greet = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const emailsSent = sentList.filter((c) => c.status === "sent").reduce((a, c) => a + (c.recipients ?? 0), 0);
+  const lastSent = sentList.map((c) => c.sentAt!).filter(Boolean).sort().pop();
   const drafts = campaigns.filter((c) => !c.status || c.status === "draft").length;
   const toPost = reviews.filter((r) => r.status !== "posted").length;
   const live = !!demand?.published;
@@ -92,12 +85,12 @@ export default function Dashboard() {
       foot: !inbox?.email ? <>Inbox not connected. <span className="ov-link">Connect</span></> : waiting.length ? (waitingValue ? `About $${n(Math.round(waitingValue))} waiting` : "Drafts ready to check") : "All answered" },
   ];
   const holiday = due[0] || next;
-  const tasks: SetupTask[] = [
-    { title: "Add your direct booking link", detail: "Paste the link customers use to check dates and rates, then save it in Hotel page.", action: "Add booking link", href: "/hotel-page#booking", done: demand?.bookingUrl },
-    { title: "Publish your hotel page", detail: "Review the draft we prepared, add any missing photos or details, then publish when it’s ready.", action: "Review hotel page", href: "/hotel-page", done: demand?.published },
-    { title: "Connect your reservations inbox", detail: "Use the mailbox that receives booking enquiries so your team can review draft replies in one place.", action: "Open Inbox", href: "/inbox", done: inboxReady ? !!inbox?.email && (inbox.imapHost !== "forward" || !!inbox.lastInboundAt) : undefined, optional: true },
-    { title: "Import past guests", detail: "Upload a guest CSV from your property system or booking engine.", action: "Import guests", href: "/guests", done: guestState.ready ? guests.length > 0 : undefined, optional: true },
-    { title: "Prepare your first guest email", detail: "Pick an occasion and save a draft to review before sending.", action: "Write a draft", href: holiday ? `/campaigns/new?occasion=${encodeURIComponent(holiday.name)}` : "/campaigns/new", done: campaignState.ready ? campaigns.length > 0 : undefined, optional: true },
+  const steps: Step[] = [
+    { title: "Hotel page published", sub: live ? "Live and open to search engines" : demand?.building ? "Building from your website…" : demand?.builtAt ? demand.problems?.[0] || "Draft ready to publish" : "Build it from your website", href: "/hotel-page", done: live },
+    { title: "Booking link added", sub: demand?.bookingUrl ? "Clicks go straight to your booking engine" : "So travellers can book you directly", href: "/hotel-page#booking", done: !!demand?.bookingUrl },
+    { title: "Connect your inbox", sub: "Find enquiries that never got a reply", href: "/inbox", done: !!inbox?.email },
+    { title: "Import past guests", sub: "CSV from your PMS or booking engine", href: "/guests", done: guests.length > 0 },
+    { title: "Send your first email", sub: drafts ? `${drafts} draft${drafts === 1 ? "" : "s"} ready to finish` : holiday ? `${holiday.name} is coming up` : "Pick an occasion and we draft it", href: drafts ? "/campaigns" : holiday ? `/campaigns/new?occasion=${encodeURIComponent(holiday.name)}` : "/campaigns/new", done: emailsSent > 0 },
   ];
   const todos: Step[] = [];
   if (waiting.length) todos.push({ title: `${waiting.length} enquir${waiting.length === 1 ? "y" : "ies"} waiting`, sub: waitingValue ? `About $${n(Math.round(waitingValue))} · replies drafted` : "Replies drafted", href: "/inbox", hot: true });
@@ -120,10 +113,6 @@ export default function Dashboard() {
           <Link href="/guests" className="btn btn-o btn-sm">Import guests</Link><Link href="/campaigns/new" className="btn btn-sm" aria-keyshortcuts="N" title="New email (N)">New email<kbd className="ov-kbd" aria-hidden>N</kbd></Link></div>
       </header>
 
-      <StudioSetup tasks={tasks} hidden={checklistOverride ?? !!ui.flags.gettingStartedHidden} onHidden={(hidden) => {
-        setChecklistOverride(hidden);
-        void ui.set({ gettingStartedHidden: hidden }).catch(() => {});
-      }} />
       {demand && (demand.building || (!live && !demand.builtAt)) && <DemandEngine />}
 
       <KpiStrip items={metrics} loading={loading} />
@@ -134,7 +123,7 @@ export default function Dashboard() {
           <DemandTable events={eventFeed?.events || demand?.events || []} count={eventCount} ready={!!eventFeed || !!demand} state={eventState} />
         </div>
         <div className="ov-col">
-          <TodoCard todos={todos} loading={loading} />
+          <SetupCard steps={steps} todos={todos} loading={loading} />
           <ComingUp items={coming} />
           <Sources sources={demand?.sources || { event: 0, page: 0, other: 0 }} slug={demand?.slug || null} />
         </div>
