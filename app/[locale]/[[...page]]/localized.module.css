@@ -11,9 +11,10 @@
 .main h2 { font-size: clamp(1.65rem, 3vw, 2.6rem); margin-bottom: 16px; letter-spacing: -.035em; }
 .main h3 { font-size: clamp(1.2rem, 2vw, 1.45rem); letter-spacing: -.025em; }
 .main p, .main dd { line-height: 1.55; margin: 0; }
+.main :global(.btn) { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; }
 .productHero { text-align: center; display: grid; justify-items: center; align-content: center; gap: 24px; min-height: 640px; padding: 70px 24px 148px; margin-bottom: 62px; background: url("/landing-hotel-corners.webp") center bottom / min(100%, 1720px) auto no-repeat; }
 .productHero p, .travelHero p { max-width: 56ch; font-size: clamp(1.02rem, 1.65vw, 1.25rem); }
-.actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px 16px; }
+.actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px 16px; max-width: 100%; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px; }
 .grid.hotelGrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
 .card, .empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; background: #fffefa; border: 1px solid #dbe5dc; border-radius: 21px; padding: clamp(16px, 2.6vw, 28px); }
@@ -39,6 +40,7 @@
 .results > p { margin-bottom: 13px; }
 .results > nav { margin-top: 22px; }
 @media (max-width: 620px) {
+  .productHero, .travelHero { grid-template-columns: minmax(0, 1fr); }
   .productHero { min-height: 0; padding-bottom: 90px; }
   .finder .searchInput, .finder button { flex-basis: 100%; }
   .headerInner { justify-content: flex-start; }
