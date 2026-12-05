@@ -2129,7 +2129,7 @@ button.ov-kpi:first-child { border-left: 0; }
 
 /* Responsive */
 @media (max-width: 1100px) { .ov-cols > .ov-col:last-child { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } .ov-cols > .ov-col:last-child > :first-child { grid-row: span 2; } }
-@media (max-width: 720px) { .ov-cols > .ov-col:last-child { display: flex; } }
+@media (max-width: 720px) { .ov-cols > .ov-col:last-child { display: flex; align-items: stretch; } }
 @media (max-width: 640px) {
   .ov { gap: 16px; }
   .ov-top { align-items: flex-start; }
@@ -2144,6 +2144,8 @@ button.ov-kpi:first-child { border-left: 0; }
   .ov-kpi-v .ov-num { font-size: 26px; }
   .ov-kpi .ov-kpi-f { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
   .ov-pad { padding: 18px; }
+  .ov-head { flex-wrap: wrap; }
+  .ov-up-t b { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
   .ov-chart .ov-plot { margin-left: 4px; margin-right: 4px; }
   .ov-table table { min-width: 0; table-layout: fixed; }
   .ov-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
