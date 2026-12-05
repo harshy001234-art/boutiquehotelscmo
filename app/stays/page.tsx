@@ -9,7 +9,6 @@ import { eventHubs } from "@/lib/eventHubs";
 import { fmtDay, fmtTime, segColor } from "@/components/stays/EventStays";
 import { jsonLdScript } from "@/lib/seo";
 import { localizedAlternates } from "@/lib/locales";
-import { LanguageLinks } from "@/components/LanguageLinks";
 
 export const revalidate = 300;
 const metadata: Metadata = {
@@ -71,7 +70,6 @@ export default async function StaysHome({ searchParams }: { searchParams: Promis
 
   return (
     <div className="shm">
-      <div className="container stays-language-switch"><LanguageLinks path="/stays" /></div>
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(ld)} />
 
       <section className="container sh-hero" aria-labelledby="stays-title">
@@ -88,7 +86,7 @@ export default async function StaysHome({ searchParams }: { searchParams: Promis
         {featured && cover ? (
           <Link href={`/stays/hotel/${featured.slug}`} className="sh-pic">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photoUrl(featured.slug, cover)} alt={cover.alt === featured.name ? "" : cover.alt || ""} fetchPriority="high" />
+            <img src={photoUrl(featured.slug, cover)} alt={cover.alt === featured.name ? "" : cover.alt || ""} loading="lazy" />
             <span className="sh-pic-info">
               <span><small>{placeName(featured)}</small><b>{featured.name}</b></span>
               <span className="sh-pic-arrow" aria-hidden>↗</span>

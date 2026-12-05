@@ -93,30 +93,40 @@ export function SmoothScroll() {
   // Blocks below the fold rise into place the first time they scroll into view.
   useEffect(() => {
     if (path === "/" || inApp || typeof IntersectionObserver === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const observed = new Map<HTMLElement, number | undefined>();
     const io = new IntersectionObserver((es) => es.forEach((e) => {
       if (!e.isIntersecting) return;
       const el = e.target as HTMLElement;
       el.dataset.reveal = "in";
       io.unobserve(el);
       // Hand the element back to its own hover transitions once it has arrived.
-      setTimeout(() => { el.dataset.reveal = "done"; el.style.transitionDelay = ""; }, 1000);
-    }), { threshold: 0.08, rootMargin: "0px 0px -40px 0px" });
+      observed.set(el, window.setTimeout(() => { el.dataset.reveal = "done"; el.style.transitionDelay = ""; }, 1000));
+    }), { rootMargin: "0px 0px -16px 0px" });
     const t = setTimeout(() => {
-      const items: HTMLElement[] = [];
-      document.querySelectorAll<HTMLElement>("main > section > *, body > footer > *, body footer > div").forEach((el) => {
-        const cards = el.matches(".grid-2") ? Array.from(el.children).filter((c): c is HTMLElement => c.tagName === "ARTICLE") : [];
-        if (cards.length) cards.forEach((c, k) => { c.style.transitionDelay = `${(k % 2) * 0.12}s`; items.push(c); });
-        else items.push(el);
-      });
-      items.forEach((el) => {
+      const revealWhenVisible = (el: HTMLElement, delay = 0) => {
         const r = el.getBoundingClientRect();
         // Very tall blocks would cost a big repaint to fade; their inner cards move on their own instead.
         if (el.dataset.reveal || r.top < window.innerHeight || r.height > window.innerHeight * 1.1) return;
+        if (delay) el.style.transitionDelay = `${delay}s`;
         el.dataset.reveal = "wait";
+        observed.set(el, undefined);
         io.observe(el);
+      };
+      document.querySelectorAll<HTMLElement>("main > section > *").forEach((el) => {
+        const cards = el.matches(".grid-2") ? Array.from(el.children).filter((c): c is HTMLElement => c.tagName === "ARTICLE") : [];
+        if (cards.length) cards.forEach((card, index) => revealWhenVisible(card, (index % 2) * 0.12));
+        else revealWhenVisible(el);
       });
     }, 60);
-    return () => { clearTimeout(t); io.disconnect(); };
+    return () => {
+      clearTimeout(t);
+      io.disconnect();
+      for (const [el, timer] of observed) {
+        window.clearTimeout(timer);
+        delete el.dataset.reveal;
+        el.style.transitionDelay = "";
+      }
+    };
   }, [path, inApp]);
   return null;
 }

@@ -1,5 +1,5 @@
 .shell { background: #f7f6f2; color: var(--ink); min-height: 100svh; overflow-wrap: anywhere; }
-.header { border-bottom: 1px solid #dbe3db; }
+.header { position: relative; z-index: 3; border-bottom: 1px solid #dbe3db; }
 .headerInner { display: flex; align-items: center; justify-content: space-between; gap: 14px 24px; flex-wrap: wrap; padding-block: 18px; }
 .headerInner nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .headerInner a { text-underline-offset: .24em; }
@@ -31,7 +31,8 @@
 .finder { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: clamp(14px, 2.5vw, 24px); margin-top: 16px; background: #fffefa; border: 1px solid #dbe5dc; border-radius: 21px; }
 .finder label { display: grid; gap: 6px; flex: 1 1 125px; font-size: .9rem; font-weight: 600; min-width: 0; }
 .finder .searchInput { flex: 6 1 240px; }
-.finder input, .finder select { width: 100%; height: 48px; border: 1px solid #b1c4bc; border-radius: 11px; background: white; font: inherit; color: var(--ink); padding: 0 12px; font-size: 1rem; }
+.finder input, .finder select { width: 100%; height: 48px; border: 1px solid #b1c4bc; border-radius: 11px; background-color: white; font: inherit; color: var(--ink); padding: 0 12px; font-size: 1rem; }
+.finder select { padding-inline-end: 30px; }
 .finder button { min-height: 48px; }
 .results { margin-top: 38px; scroll-margin-top: 18px; }
 .results h2 small { font-size: .58em; font-variant-numeric: tabular-nums; }
@@ -41,4 +42,7 @@
   .productHero { min-height: 0; padding-bottom: 90px; }
   .finder .searchInput, .finder button { flex-basis: 100%; }
   .headerInner { justify-content: flex-start; }
+  .header .headerInner { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .header .headerInner > nav { grid-column: 1 / -1; grid-row: 2; }
+  .header .headerInner > details { grid-column: 2; grid-row: 1; }
 }

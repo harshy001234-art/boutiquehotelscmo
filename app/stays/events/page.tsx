@@ -9,7 +9,6 @@ import { eventHubs } from "@/lib/eventHubs";
 import { eventSearchText, normalizeEventQuery } from "@/lib/eventSearch";
 import { StaysSearch } from "@/components/stays/StaysSearch";
 import { localizedAlternates } from "@/lib/locales";
-import { LanguageLinks } from "@/components/LanguageLinks";
 
 export const revalidate = 1800;
 
@@ -86,7 +85,7 @@ export default async function EventsHub({ searchParams }: { searchParams: Promis
               <div className="travel-event-selects">
                 <label>
                   <span>Region</span>
-                  <select name="s" defaultValue={s}>
+                  <select className="travel-select" name="s" defaultValue={s}>
                     <option value="">All regions</option>
                     {s && !regions.includes(s) && <option value={s}>{regionName(s)}</option>}
                     {regions.map((item) => <option key={item} value={item}>{regionName(item)}</option>)}
@@ -94,7 +93,7 @@ export default async function EventsHub({ searchParams }: { searchParams: Promis
                 </label>
                 <label>
                   <span>Category</span>
-                  <select name="category" defaultValue={category}>
+                  <select className="travel-select" name="category" defaultValue={category}>
                     <option value="">All categories</option>
                     {categories.map((item) => <option key={item}>{item}</option>)}
                   </select>
@@ -118,7 +117,6 @@ export default async function EventsHub({ searchParams }: { searchParams: Promis
           )}
         </div>
       </section>
-      <div className="container stays-language-switch"><LanguageLinks path="/stays/events" page={q || s || category || onlyBookable ? 1 : current} /></div>
       <section className="container travel-results" id="event-results" aria-labelledby="travel-results-title">
         <div className="travel-section-head">
           <div><h2 id="travel-results-title">{q ? `Events matching “${q}”` : "Upcoming events"}</h2>

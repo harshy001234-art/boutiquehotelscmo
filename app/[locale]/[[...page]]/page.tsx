@@ -194,13 +194,13 @@ async function Events({ locale, copy, query }: { locale: Locale; copy: Copy; que
       <TravelHeading title={copy.eventsTitle} description={copy.eventsIntro} href={languagePath(locale, "/stays")} label={copy.hotelDirectory} />
       <Search copy={copy} path={path} query={search} suggestions={choices([...new Set(events.map((event) => event.city)), ...events.flatMap((event) => [event.name, event.venue])])}>
         <label>{copy.region}
-          <select name="s" defaultValue={selectedRegion}>
+          <select className="travel-select" name="s" defaultValue={selectedRegion}>
             <option value="">{copy.anyRegion}</option>
             {[...new Set(events.map(region))].filter(Boolean).sort((a, b) => regionName(a).localeCompare(regionName(b), locale)).map((value) => <option key={value} value={value}>{regionName(value)}</option>)}
           </select>
         </label>
         <label>{copy.category}
-          <select name="category" defaultValue={selectedCategory}>
+          <select className="travel-select" name="category" defaultValue={selectedCategory}>
             <option value="">{copy.anyCategory}</option>
             {[...new Set(events.map((event) => event.segment))].filter(Boolean).sort((a, b) => categoryName(a).localeCompare(categoryName(b), locale)).map((value) => <option key={value} value={value}>{categoryName(value)}</option>)}
           </select>
@@ -252,7 +252,7 @@ export default async function LocalizedPage({ params, searchParams }: Props) {
             {[["/", copy.home], ["/stays", copy.stays], ["/stays/events", copy.events]].map(([target, label]) =>
               <Link key={target} aria-current={target === path ? "page" : undefined} href={languagePath(locale, target as LocalizedPath)}>{label}</Link>)}
           </nav>
-          <LanguageLinks path={path} current={locale} label={copy.language} page={page} />
+          <LanguageLinks path={path} current={locale} label={copy.language} page={page} compact />
         </div>
       </header>
       <main className={styles.main}>
@@ -263,7 +263,6 @@ export default async function LocalizedPage({ params, searchParams }: Props) {
           <span>© {new Date().getUTCFullYear()} {BRAND}</span>
           <Link href="/contact">{copy.contact} <small>({copy.english})</small></Link>
           <Link href="/login">{copy.signIn} <small>({copy.english})</small></Link>
-          <LanguageLinks path={path} current={locale} label={copy.language} page={page} />
         </div>
       </footer>
     </div>

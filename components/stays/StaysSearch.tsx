@@ -101,7 +101,7 @@ export function StaysSearch({
       }}>
       <div className="sh-search">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-        <input name="q" value={query} placeholder={label} aria-label={label}
+        <input name="q" value={query} placeholder={children ? label : "City or hotel name"} aria-label={label}
           type="search" maxLength={100} autoComplete="off" role="combobox" aria-autocomplete="list" aria-expanded={showOptions}
           aria-controls={showOptions ? listId : undefined} aria-activedescendant={selected ? `${listId}-${active}` : undefined}
           onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={keys}
