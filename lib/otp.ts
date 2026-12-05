@@ -27,7 +27,8 @@ export async function adminCheck() {
   return out;
 }
 
-export const otpEnabled = () => !!adminAuth() && !!process.env.BREVO_API_KEY && !!process.env.BREVO_SENDER_EMAIL;
+const brevoSetting = (value?: string) => (value || "").trim().replace(/^["']|["']$/g, "");
+export const otpEnabled = () => !!adminAuth() && !!brevoSetting(process.env.BREVO_API_KEY) && !!brevoSetting(process.env.BREVO_SENDER_EMAIL);
 
 const hash = (uid: string, code: string) => createHash("sha256").update(`${uid}:${code}:${process.env.FIREBASE_SERVICE_ACCOUNT?.slice(-24) || "salt"}`).digest();
 
@@ -85,15 +86,16 @@ export async function sendOtp(user: { uid: string; email: string }, { reuse = fa
 
 async function deliverOtp(email: string, code: string) {
   const { html, text } = verificationEmail(code);
+  const sender = brevoSetting(process.env.BREVO_SENDER_EMAIL).toLowerCase();
   const r = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     signal: AbortSignal.timeout(12_000),
-    headers: { "api-key": (process.env.BREVO_API_KEY || "").trim(), accept: "application/json", "content-type": "application/json" },
+    headers: { "api-key": brevoSetting(process.env.BREVO_API_KEY), accept: "application/json", "content-type": "application/json" },
     body: JSON.stringify({
-      sender: { name: "boutiquehotelscmo", email: (process.env.BREVO_SENDER_EMAIL || "").trim() },
+      sender: { name: "boutiquehotelscmo", email: sender },
       to: [{ email }],
       subject: "Verify your email · boutiquehotelscmo",
-      replyTo: { email: (process.env.BREVO_SENDER_EMAIL || "").trim(), name: "boutiquehotelscmo" },
+      replyTo: { email: sender, name: "boutiquehotelscmo" },
       htmlContent: html,
       textContent: text,
       tags: ["otp"],
@@ -151,7 +153,7 @@ export async function sendSignupOtp(email: string, ip: string, reuse: boolean) {
     await db.runTransaction(async (tx) => {
       const current = (await tx.get(ref)).data() as SignupOtp | undefined;
       if (current?.sentAt === now && !current.claim) tx.update(ref, { hash: "", expiresAt: 0, sentAt: 0 });
-    });
+    }).catch(() => console.error("signup OTP failed-delivery cleanup"));
     throw new OtpError("Couldn’t send the code. Please try resending.", 502);
   }
   return result.wait;

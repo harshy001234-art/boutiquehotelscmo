@@ -7,7 +7,7 @@ import { WillowArt } from "@/components/WillowArt";
 import { Divider, GoogleButton, PasswordField } from "@/components/auth/PasswordField";
 import { VerifyEmail } from "@/components/auth/VerifyEmail";
 import { useAuth } from "@/lib/auth";
-import { authMessage } from "@/lib/firebase";
+import { googleAuthMessage } from "@/lib/firebase";
 import { emailTypo, isDisposable } from "@/lib/emailHints";
 import { defaultProfile, useProfile } from "@/lib/profile";
 import { useUiFlags } from "@/lib/ui";
@@ -90,7 +90,7 @@ export default function SignupPage() {
   };
   const google = async () => {
     setErr(""); setBusy(true);
-    try { await signInWithGoogle(); } catch (x) { setErr(authMessage(x)); } finally { setBusy(false); }
+    try { await signInWithGoogle(); } catch (x) { setErr(googleAuthMessage(x)); } finally { setBusy(false); }
   };
   const finish = async (e: React.FormEvent) => {
     e.preventDefault();

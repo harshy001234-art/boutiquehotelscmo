@@ -34,6 +34,10 @@ const messages: Record<string, string> = {
   "auth/popup-closed-by-user": "",
   "auth/cancelled-popup-request": "",
   "auth/user-cancelled": "",
+  "auth/popup-blocked": "This browser blocked the Google sign-in window. Continue with email, or open this page in Chrome or Safari to use Google.",
+  "auth/operation-not-supported-in-environment": "Google sign-in is unavailable in this browser. Continue with email, or open this page in Chrome or Safari.",
+  "auth/web-storage-unsupported": "This browser is blocking storage needed for sign-in. Open the page in Chrome or Safari and try again.",
+  "auth/operation-not-allowed": "Google sign-in is temporarily unavailable. Continue with email.",
   "auth/unauthorized-domain": "Google sign-in isn't set up for this web address yet. Use your email and password instead.",
   "auth/account-exists-with-different-credential": "This email already has an account. Log in with your password or a sign-in link.",
   "auth/missing-email": "Enter your email first.",
@@ -46,4 +50,12 @@ export function authMessage(err: unknown): string {
   const code = (err as { code?: string })?.code ?? "";
   if (code === "studio/email-link-request" && err instanceof Error) return err.message;
   return code in messages ? messages[code] : "Something went wrong. Please try again.";
+}
+
+export function googleAuthMessage(err: unknown): string {
+  const message = authMessage(err);
+  if (message !== "Something went wrong. Please try again.") return message;
+  const code = (err as { code?: string })?.code;
+  console.warn("Google sign-in failed", typeof code === "string" && /^auth\/[a-z-]+$/.test(code) ? code : "unknown");
+  return "Google couldn’t complete sign-in. Try again or continue with email.";
 }

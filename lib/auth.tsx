@@ -126,8 +126,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try { await signInWithPopup(auth, provider); }
         catch (e) {
           const code = (e as { code?: string }).code || "";
-          // Popups blocked (some phones, in-app browsers, strict settings): use a full-page redirect instead.
-          if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-environment" || code === "auth/web-storage-unsupported") { await signInWithRedirect(auth, provider); return; }
+          // Cross-origin Firebase redirects rely on storage that modern browsers can block.
+          if (code === "auth/popup-blocked" && auth.config.authDomain === window.location.host) {
+            await signInWithRedirect(auth, provider);
+            return;
+          }
           throw e;
         }
       },

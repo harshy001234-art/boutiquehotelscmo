@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { OtpError, sendSignupOtp, verifySignupOtp } from "@/lib/otp";
 
 export async function POST(req: Request) {
+  let step = "validate";
   try {
     const body = await req.json().catch(() => null);
     const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
@@ -10,12 +11,14 @@ export async function POST(req: Request) {
     }
 
     if (body.action === "start" || body.action === "send") {
+      step = "send-code";
       const ip = req.headers.get("x-real-ip")?.trim() || req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "unknown";
       const retryAfter = await sendSignupOtp(email, ip, body.action === "start");
       return NextResponse.json({ retryAfter });
     }
 
     if (body.action === "verify") {
+      step = "verify-code";
       if (typeof body.code !== "string" || !/^\d{6}$/.test(body.code)) {
         throw new OtpError("Enter the six-digit code from your email.");
       }
@@ -28,7 +31,10 @@ export async function POST(req: Request) {
     throw new OtpError("Unknown signup action.");
   } catch (error) {
     if (error instanceof OtpError) return NextResponse.json({ error: error.message }, { status: error.status });
-    console.error("signup verification failed", (error as { code?: string })?.code ?? "unexpected error");
-    return NextResponse.json({ error: "We couldn’t finish verification. Please try again." }, { status: 500 });
+    const code = (error as { code?: string })?.code;
+    console.error("signup failed", step, typeof code === "string" && /^[a-z0-9_/-]+$/i.test(code) ? code : "unexpected error");
+    const message = step === "send-code" ? "We couldn’t request your code. Select Resend email to try again."
+      : "We couldn’t check your code. Try again in a moment.";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -21,6 +21,7 @@ export function VerifyEmail({ compact, onDone, signup }: { compact?: boolean; on
   const [mode, setMode] = useState<Mode>("code");
   const [phase, setPhase] = useState<Phase>("starting");
   const [code, setCode] = useState("");
+  const [codeRequested, setCodeRequested] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean; codeField?: boolean; login?: boolean }>();
   const [wait, setWait] = useState(0);
   const [help, setHelp] = useState(false);
@@ -38,18 +39,24 @@ export function VerifyEmail({ compact, onDone, signup }: { compact?: boolean; on
   }, []);
 
   async function api(action: string, extra: { code?: string } = {}) {
-    const response = await fetch(signup ? "/api/auth/signup" : "/api/auth/otp", {
-      method: "POST", headers: { "content-type": "application/json" },
-      signal: AbortSignal.timeout(15_000),
-      body: JSON.stringify(signup
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20_000);
+    try {
+      const payload = signup
         ? { action, email: signup.email, ...extra, ...(action === "verify" ? { password: signup.password } : {}) }
-        : { action, idToken: await getToken(), ...extra }),
-    });
-    const body = await response.json().catch(() => ({})) as {
-      error?: string; verified?: boolean; mode?: Mode; retryAfter?: number;
-    };
-    if (!response.ok) throw Object.assign(new Error(body.error || connectionError), { status: response.status });
-    return body;
+        : { action, idToken: await getToken(), ...extra };
+      const response = await fetch(signup ? "/api/auth/signup" : "/api/auth/otp", {
+        method: "POST", headers: { "content-type": "application/json" },
+        signal: controller.signal, body: JSON.stringify(payload),
+      });
+      const body = await response.json().catch(() => ({})) as {
+        error?: string; verified?: boolean; mode?: Mode; retryAfter?: number;
+      };
+      if (!response.ok) throw Object.assign(new Error(body.error || connectionError), { status: response.status });
+      return body;
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
   async function refreshSession() {
@@ -91,6 +98,7 @@ export function VerifyEmail({ compact, onDone, signup }: { compact?: boolean; on
         setMode("link");
         setWait(60);
       } else {
+        setCodeRequested(true);
         setWait(result.retryAfter ?? 45);
         if (action === "send") setMessage({ text: "New code sent." });
       }
@@ -184,7 +192,7 @@ export function VerifyEmail({ compact, onDone, signup }: { compact?: boolean; on
       {!compact && <LogoMark size={28} />}
       <header className="vf-head">
         <h1 ref={heading} tabIndex={-1}>Verify your email</h1>
-        <p>{mode === "code" ? "Enter the six-digit code sent to" : "Open the verification link sent to"} <strong>{signup?.email ?? user?.email}</strong>.</p>
+      <p>{mode === "link" ? "Open the verification link sent to" : codeRequested ? "Enter the six-digit code sent to" : "Verify the address"} <strong>{signup?.email ?? user?.email}</strong>.</p>
       </header>
       <form className="vf-form" onSubmit={(event) => {
         event.preventDefault();
