@@ -31,7 +31,7 @@ const I = {
   template: "M4 4h16v16H4zM4 9h16M9 9v11",
   help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.5V14M12 17.5v.01",
   site: "M3 11l9-7 9 7M5 10v10h14V10",
-  out: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10",
+  out: "M11 4H5v16h6M9 12h11m-4-4 4 4-4 4",
   more: "M5 12h.01M12 12h.01M19 12h.01",
 };
 const Ico = ({ d, s = 18 }: { d: string; s?: number }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden style={{ flex: "none" }}><path d={d} /></svg>;
@@ -86,31 +86,66 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [leads] = useLeads(user?.uid);
   const [guests] = useGuests(user?.uid);
   const acct = useRef<HTMLDivElement>(null);
-  // The account menu opens beside the account row, outside the sidebar, so it never covers the plan card.
+  const accountTrigger = useRef<HTMLButtonElement>(null);
   const [side, setSide] = useState<{ left: number; bottom: number } | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!menu) { setSide(null); return; }
+    const row = acct.current;
+    const sidebar = row?.closest(".sb");
+    if (!row || !sidebar) return;
     const place = () => {
-      const row = acct.current; if (!row) return;
-      // On a short screen the account row can sit below the fold of a scrolling sidebar: bring it into view first.
-      if (row.getBoundingClientRect().bottom > window.innerHeight - 8) row.scrollIntoView({ block: "nearest" });
-      const r = row.getBoundingClientRect(); const sb = row.closest(".sb")?.getBoundingClientRect();
-      if (r.width) setSide({ left: Math.round((sb?.right ?? r.right) + 10), bottom: Math.max(12, Math.round(window.innerHeight - r.bottom)) });
+      const anchor = row.getBoundingClientRect();
+      const frame = sidebar.getBoundingClientRect();
+      if (!anchor.width) { setSide(null); return; }
+      if (anchor.bottom <= Math.max(0, frame.top) || anchor.top >= Math.min(frame.bottom, window.innerHeight)) {
+        setMenu(false);
+        return;
+      }
+      const left = Math.round(frame.right + 10);
+      const bottom = Math.max(12, Math.min(window.innerHeight - 160, Math.round(window.innerHeight - Math.min(anchor.bottom, frame.bottom))));
+      setSide((current) => current?.left === left && current.bottom === bottom ? current : { left, bottom });
     };
     place();
     window.addEventListener("resize", place); window.addEventListener("scroll", place, true);
     return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
-  }, [menu]);
+  }, [menu, rail]);
   const navRef = useRef<HTMLElement>(null);
   const [mark, setMark] = useState<{ top: number; h: number } | null>(null);
   const leaving = useRef(false);
   const [closing, setClosing] = useState(false);
-  const logOut = async () => { leaving.current = true; setClosing(true); setMenu(false); try { await signOut(); } finally { window.location.replace("/"); } };
+  const [signOutError, setSignOutError] = useState(false);
+  const toggleAccount = (event: React.MouseEvent<HTMLButtonElement>) => {
+    accountTrigger.current = event.currentTarget;
+    setSignOutError(false);
+    setMenu((open) => !open);
+  };
+  const logOut = async () => {
+    if (leaving.current) return;
+    leaving.current = true;
+    setClosing(true);
+    setSignOutError(false);
+    try {
+      await signOut();
+      window.location.replace("/");
+    } catch {
+      leaving.current = false;
+      setClosing(false);
+      setSignOutError(true);
+    }
+  };
   useEffect(() => {
     if (!menu) return;
-    const close = (e: MouseEvent | KeyboardEvent) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : !(e.target as Element).closest?.("[data-acct]")) setMenu(false); };
-    document.addEventListener("mousedown", close); document.addEventListener("keydown", close);
-    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Element && !event.target.closest("[data-acct]")) setMenu(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      setMenu(false);
+      accountTrigger.current?.focus({ preventScroll: true });
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
   }, [menu]);
   useEffect(() => setMenu(false), [path]);
   useEffect(() => {
@@ -150,7 +185,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     </div>
   );
   if (loading || !user || !ready || !profile || waitingForSetup || mustResumeSetup) {
-    if (closing || leaving.current) return <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}><span className="muted">Closing your studio…</span></div>;
+    if (closing || leaving.current) return <div className="studio-signout-status" role="status">Signing out…</div>;
     return (
       <div className="shell" aria-busy="true">
         <aside className="sb sk-side" aria-hidden><span className="sk" style={{ width: 150, height: 22 }} /><span className="sk" style={{ height: 54, borderRadius: 16 }} />{[0, 1, 2, 3, 4, 5, 6].map((i) => <span key={i} className="sk" style={{ height: 18, width: `${60 + (i % 3) * 12}%`, margin: "8px 12px" }} />)}</aside>
@@ -196,26 +231,27 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     try { localStorage.setItem("bhcmo-studio-tour-" + user.uid, outcome); } catch {}
     void ui.set({ studioTour: outcome }).catch(() => {});
   };
-  const menuBox = (
-    <div role="menu" className="card acct-menu sb-menu">
-      <div className="sb-menu-me">
-      <div style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 12px 12px" }}>
+  const menuBox = (id: string) => (
+    <div id={id} role="group" aria-label="Account options" className="acct-menu sb-menu">
+      <div className="sb-menu-me sb-menu-account">
         {avatar(38)}
-        <span style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-          <b style={{ fontWeight: 500, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{user.name || profile.name}</b>
-          <span className="muted" style={{ fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{user.email}</span>
+        <span>
+          <b>{user.name || profile.name}</b>
+          <small>{user.email}</small>
         </span>
       </div>
-      <div style={{ height: 1, background: "#f0eee8", margin: "0 4px 6px" }} />
-      </div>
       <div className="sb-menu-more">
-        {[groups[0].items[2], groups[0].items[3], groups[1].items[2], groups[1].items[4], ...groups[2].items].map((it) => <Link key={it.href} role="menuitem" href={it.href} onClick={() => setMenu(false)}><Ico d={it.icon} s={17} />{it.label}</Link>)}
-        <div style={{ height: 1, background: "#f0eee8", margin: "6px 4px" }} />
+        {[groups[0].items[2], groups[0].items[3], groups[1].items[2], groups[1].items[4], ...groups[2].items].map((it) => <Link key={it.href} href={it.href} onClick={() => setMenu(false)}><Ico d={it.icon} s={17} />{it.label}</Link>)}
       </div>
-      <button role="menuitem" type="button" aria-haspopup="dialog" onClick={() => { setMenu(false); setCmd(false); setTourOwner(user.uid); }}>
-        <Ico d={I.help} s={17} />Product tour
+      <button type="button" aria-haspopup="dialog" onClick={() => { setMenu(false); setCmd(false); setTourOwner(user.uid); }}>
+        <Ico d={I.help} s={16} />Product tour
       </button>
-      <button role="menuitem" type="button" onClick={logOut} style={{ color: "var(--oxblood)" }}><Ico d={I.out} s={17} />Log out</button>
+      <div className="sb-menu-session">
+        <button type="button" className="sb-signout" onClick={logOut} disabled={closing}>
+          <Ico d={I.out} s={16} />{closing ? "Signing out…" : "Sign out"}
+        </button>
+        {signOutError && <p role="alert">Couldn’t sign out. Please try again.</p>}
+      </div>
     </div>
   );
 
@@ -275,15 +311,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             )}
             <div className="sb-me" data-acct ref={acct}>
               <div className={menu ? "sb-mebtn open" : "sb-mebtn"}>
-                {rail ? <button type="button" className="sb-av-btn" onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu} aria-label="Account menu">{avatar(40)}</button> : avatar(40)}
+                {rail ? <button type="button" className="sb-av-btn" onClick={toggleAccount} aria-controls={menu && side ? "studio-account-desktop" : undefined} aria-expanded={menu} aria-label="Account menu">{avatar(40)}</button> : avatar(40)}
                 <span className="sb-fade" style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", textAlign: "left", gap: 1 }}>
                   <b>{user.name || profile.name}</b><span className="muted">{user.email}</span>
                 </span>
-                <button type="button" className="sb-fade sb-dots" onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu} aria-label="Account menu">
+                {!rail && <button type="button" className="sb-fade sb-dots" onClick={toggleAccount} aria-controls={menu && side ? "studio-account-desktop" : undefined} aria-expanded={menu} aria-label="Account menu">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
-                </button>
+                </button>}
               </div>
-              {menu && side && <div className="sb-menu-side" style={{ left: side.left, bottom: side.bottom }}>{menuBox}</div>}
+              {menu && side && <div className="sb-menu-side" style={{ left: side.left, bottom: side.bottom }}>{menuBox("studio-account-desktop")}</div>}
             </div>
           </div>
         </div>
@@ -293,10 +329,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <Logo href="/" size={17} />
         <button type="button" className="mb-search" onClick={() => setCmd(true)} aria-label="Search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg></button>
         <div data-acct style={{ position: "relative" }}>
-          <button type="button" className="acct-btn" onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu}>
+          <button type="button" className="acct-btn" onClick={toggleAccount} aria-controls={menu ? "studio-account-mobile" : undefined} aria-expanded={menu} aria-label="Account menu">
             <PlanBadge billing={billing} />{avatar(32)}
           </button>
-          {menu && <div className="mb-menu">{menuBox}</div>}
+          {menu && <div className="mb-menu">{menuBox("studio-account-mobile")}</div>}
         </div>
       </header>
 

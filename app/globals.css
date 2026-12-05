@@ -752,7 +752,22 @@ a.stat:hover { border-color: rgba(0,31,31,.28); }
 .sb-mebtn b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-mebtn .muted { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-menu-up { position: absolute; left: 0; right: -40px; bottom: calc(100% + 6px); z-index: 40; }
-.sb-menu { width: 260px; padding: 8px; display: flex; flex-direction: column; animation: fadeUp .18s ease both; }
+.sb-menu { box-sizing: border-box; width: min(264px, calc(100vw - 32px)); padding: 6px; border: 1px solid #d9e0d8; border-radius: 16px; background: #fffefa; color: var(--ink); box-shadow: 0 14px 36px -18px #082c2a52, 0 2px 5px #082c2a0d; }
+.sb-menu a, .sb-menu button { min-height: 40px; padding: 9px 10px; font-size: 14px; font-weight: 560; border-radius: 9px; }
+.sb-menu a:hover, .sb-menu button:hover { background: #eef3ec; }
+.sb-menu :is(a, button):focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+.sb-menu-session { border-top: 1px solid #e6e9e1; margin-top: 4px; padding-top: 4px; }
+.sb-menu-session .sb-signout svg { color: #7b3745; }
+.sb-menu-session .sb-signout:hover:not(:disabled) { color: #6d2737; background: #f7eeef; }
+.sb-menu-session .sb-signout:disabled { cursor: wait; color: var(--slate); }
+.sb-menu-session p { margin: 2px 10px 6px; color: #6d2737; font-size: 12px; line-height: 1.4; }
+.sb-menu-account { align-items: center; gap: 10px; padding: 10px; border-bottom: 1px solid #e6e9e1; margin-bottom: 4px; }
+.sb-menu-account .sb-av { flex-shrink: 0; }
+.sb-menu-account > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.sb-menu-account b, .sb-menu-account small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-menu-account b { font-size: 14px; font-weight: 650; }
+.sb-menu-account small { font-size: 12px; color: var(--slate); }
+.studio-signout-status { min-height: 100svh; display: grid; place-items: center; color: var(--slate); }
 .sb-menu-more, .sb-menu-me { display: none; }
 .mb-top, .mb-tabs { display: none; }
 @media (max-width: 999px) {
@@ -761,7 +776,9 @@ a.stat:hover { border-color: rgba(0,31,31,.28); }
   .shell-main { padding: 24px 20px 40px; }
   .mb-top { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 30; padding: 10px 16px; background: rgba(247,246,242,.88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid rgba(0,31,31,.06); }
   .mb-menu { position: absolute; right: 0; top: 46px; z-index: 40; }
+  .mb-menu .sb-menu { max-height: calc(100dvh - 140px); overflow-y: auto; }
   .sb-menu-more, .sb-menu-me { display: block; }
+  .sb-menu-me.sb-menu-account { display: flex; }
   .mb-tabs { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 30; padding: 6px; border-radius: 22px; background: rgba(255,255,255,.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 0 0 1px var(--line), 0 12px 30px -14px rgba(0,31,31,.4); }
   .mb-tabs a { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 6px; border-radius: 16px; font-size: 11px; font-weight: 500; color: var(--slate); text-decoration: none; transition: background-color .25s ease, color .25s ease; }
   .mb-tabs a[aria-current="page"] { background: var(--meadow); color: var(--ink); }
@@ -2856,8 +2873,7 @@ textarea.pd-in { min-height: 84px; padding: 12px 2px; resize: vertical; border: 
 .trialbar.ended a { color: #5b1a2b; border-color: rgba(91,26,43,.35); }
 @media (max-width: 760px) { .trialbar { gap: 10px; padding: 8px 14px; justify-content: space-between; } .trialbar em { display: none; } }
 .sb-menu-side { position: fixed; z-index: 60; }
-.sb-menu-side .sb-menu { width: 200px; opacity: 1; animation: menuSide .16s ease; box-shadow: 0 0 0 1px rgba(0,31,31,.06), 0 18px 40px -18px rgba(0,31,31,.35); }
-@keyframes menuSide { from { transform: translateX(-6px); } to { transform: none; } }
+.sb-menu-side .sb-menu { width: 216px; }
 .dt-only { display: block; }
 @media (max-width: 999px) { .dt-only { display: none; } }
 .shell-main .dt-only .trialbar { border-radius: 14px; margin: -12px 0 26px; justify-content: space-between; padding: 8px 8px 8px 18px; }
