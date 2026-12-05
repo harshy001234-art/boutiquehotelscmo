@@ -186,12 +186,13 @@ function limited(key: string, max: number, windowMs: number) {
   return list.length > max;
 }
 
-export type EnquiryInput = { slug: string; name: string; email: string; arrival?: string; departure?: string; guests?: number; rooms?: number; occasion?: string; message: string; website?: string; company_fax?: string };
+export type EnquiryInput = { slug: string; name: string; email: string; arrival?: string; departure?: string; guests?: number; rooms?: number; occasion?: string; message: string; enquiry_extra?: string };
 const OCC: Record<string, Lead["type"]> = { stay: "booking", wedding: "wedding", group: "group", corporate: "corporate", other: "general" };
 const iso = (s?: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s || "") ? s! : null);
 
 export async function enquire(input: EnquiryInput, ip: string, site: string) {
-  if (input.website || input.company_fax) throw new InboxError("We couldn’t submit this form. Reload the page and try again.");
+  // Older pages can still post autofilled website/fax fields. Only inspect the non-editable trap.
+  if (input.enquiry_extra) throw new InboxError("We couldn’t submit this form. Reload the page and try again.");
   const arrival = iso(input.arrival), departure = iso(input.departure);
   if (arrival && departure && departure <= arrival) throw new InboxError("Check-out must be after check-in.");
   if (limited(`ip:${ip}`, 6, 3600_000)) throw new InboxError("Too many enquiries from here. Please try again later.", 429);

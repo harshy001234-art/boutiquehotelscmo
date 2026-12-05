@@ -57,7 +57,7 @@ export function EnquiryForm({ slug, hotel }: { slug: string; hotel: string }) {
         <label className="field">Your name<input className="input" name="name" required minLength={2} maxLength={100} autoComplete="name" /></label>
         <label className="field">Your email<input className="input" name="email" type="email" required maxLength={200} autoComplete="email" /></label>
       </div>
-      <input tabIndex={-1} autoComplete="off" aria-hidden="true" name="company_fax" style={{ position: "absolute", insetInlineStart: 0, pointerEvents: "none", width: 1, height: 1, opacity: 0 }} />
+      <input type="hidden" name="enquiry_extra" value="" />
       {err && <p className="error" role="alert">{err}</p>}
       <div className="guest-enquiry-actions">
         <button type="submit" className="btn" disabled={busy}>{busy ? "Sending…" : "Send question"}{!busy && <span aria-hidden="true">→</span>}</button>
