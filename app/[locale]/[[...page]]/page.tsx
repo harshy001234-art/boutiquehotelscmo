@@ -252,7 +252,7 @@ export default async function LocalizedPage({ params, searchParams }: Props) {
             {[["/", copy.home], ["/stays", copy.stays], ["/stays/events", copy.events]].map(([target, label]) =>
               <Link key={target} aria-current={target === path ? "page" : undefined} href={languagePath(locale, target as LocalizedPath)}>{label}</Link>)}
           </nav>
-          <LanguageLinks path={path} current={locale} label={copy.language} page={page} compact />
+          <LanguageLinks path={path} current={locale} label={copy.language} page={page} />
         </div>
       </header>
       <main className={styles.main}>

@@ -9,6 +9,10 @@ import { LanguageLinks } from "./LanguageLinks";
 const chevron = (
   <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5" /></svg>
 );
+const mobileLinks = [
+  ["/#platform", "Platform"], ["/#how", "How it works"], ["/#pricing", "Pricing"],
+  ["/blog", "Blogs"], ["/#faq", "FAQ"], ["/stays", "Find a hotel"],
+] as const;
 
 export function SiteHeader() {
   const path = usePathname();
@@ -16,6 +20,7 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const header = useRef<HTMLElement>(null);
   useEffect(() => setOpen(false), [path]);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -23,12 +28,26 @@ export function SiteHeader() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+  useEffect(() => {
+    if (!open) return;
+    const desktop = window.matchMedia("(min-width: 861px)");
+    const closeOnResize = () => { if (desktop.matches) setOpen(false); };
+    const closeOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !header.current?.contains(event.target)) setOpen(false);
+    };
+    desktop.addEventListener("change", closeOnResize);
+    document.addEventListener("pointerdown", closeOutside);
+    return () => {
+      desktop.removeEventListener("change", closeOnResize);
+      document.removeEventListener("pointerdown", closeOutside);
+    };
+  }, [open]);
   const link = (href: string, label: React.ReactNode, active = false) => (
     <Link href={href} className="nav-pill" aria-current={active ? "page" : undefined}>{label}</Link>
   );
   return (
     <>
-      <header className={`site-header${scrolled ? " is-scrolled" : ""}`} style={{ position: "sticky", top: 0, zIndex: 20 }}
+      <header ref={header} className={`site-header${scrolled ? " is-scrolled" : ""}`} style={{ position: "sticky", top: 0, zIndex: 20 }}
         onKeyDown={(e) => {
           if (e.key !== "Escape" || !open) return;
           e.stopPropagation();
@@ -54,22 +73,25 @@ export function SiteHeader() {
               </>
             )}
           </div>
-          <button ref={menuButton} type="button" className="menu-btn" aria-controls={open ? "site-mobile-nav" : undefined} aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <button ref={menuButton} type="button" className="menu-btn" aria-controls="site-mobile-nav" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>{open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}</svg>
           </button>
         </div>
-        {open && (
-          <nav id="site-mobile-nav" aria-label="Mobile" className="mobile-menu" onClick={() => setOpen(false)}>
-            <Link href="/#platform">Platform</Link>
-            <Link href="/#how">How it works</Link>
-            <Link href="/#pricing">Pricing</Link>
-            <Link href="/blog">Blogs</Link>
-            <Link href="/#faq">FAQ</Link>
-            <div style={{ display: "flex", gap: 10, paddingTop: 14 }}>
-              {user ? <Link href="/dashboard" className="btn" style={{ flex: 1, border: 0 }}>Open studio</Link> : <><Link href="/login" className="btn btn-o" style={{ flex: 1, border: "1.5px solid var(--ink)" }}>Log in</Link><Link href="/signup" className="btn" style={{ flex: 1, border: 0 }}>Start free trial</Link></>}
-            </div>
-          </nav>
-        )}
+        <nav id="site-mobile-nav" aria-label="Main" className="mobile-menu" hidden={!open} data-lenis-prevent>
+          <ul>
+            {mobileLinks.map(([href, label]) => (
+              <li key={href}>
+                <Link href={href} aria-current={href === "/blog" && path.startsWith("/blog") ? "page" : undefined}
+                  onClick={() => { setOpen(false); menuButton.current?.focus({ preventScroll: true }); }}>
+                  {label}<span aria-hidden="true">→</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="mobile-menu-actions" onClick={() => setOpen(false)}>
+            {user ? <Link href="/dashboard" className="btn">Open studio</Link> : <><Link href="/login" className="btn btn-o">Log in</Link><Link href="/signup" className="btn">Start free trial</Link></>}
+          </div>
+        </nav>
       </header>
     </>
   );
@@ -117,7 +139,7 @@ export function SiteFooter({ showLanguages = false }: { showLanguages?: boolean 
         <div className="ft-bottom">
           <span>© {new Date().getFullYear()} boutiquehotelscmo.com</span>
           <span>Every email carries an unsubscribe link and your address, as anti-spam laws require.</span>
-          {showLanguages && <LanguageLinks path="/" />}
+          {showLanguages && <LanguageLinks path="/" footer />}
         </div>
       </div>
     </footer>

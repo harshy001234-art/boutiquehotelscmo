@@ -13,7 +13,7 @@ function StaysLanguage({ pathname }: { pathname: string }) {
   const filtered = ["q", "s", "category", "stay"].some((key) => params.get(key));
   const page = pathname === path && !filtered && /^\d{1,5}$/.test(pageParam) ? Number(pageParam) : 1;
   const query = params.toString();
-  return <LanguageLinks key={pathname} path={path} page={page} compact currentHref={pathname + (query ? `?${query}` : "")} />;
+  return <LanguageLinks key={pathname} path={path} page={page} currentHref={pathname + (query ? `?${query}` : "")} />;
 }
 
 export function StaysHeader() {
@@ -39,7 +39,7 @@ export function StaysHeader() {
           <Link href="/stays/events" aria-current={pathname === "/stays/events" ? "page" : undefined}>Events</Link>
         </nav>
         <div className="stays-language">
-          <Suspense fallback={<LanguageLinks path={pathname.startsWith("/stays/events") ? "/stays/events" : "/stays"} compact />}>
+          <Suspense fallback={<LanguageLinks path={pathname.startsWith("/stays/events") ? "/stays/events" : "/stays"} />}>
             <StaysLanguage pathname={pathname} />
           </Suspense>
         </div>

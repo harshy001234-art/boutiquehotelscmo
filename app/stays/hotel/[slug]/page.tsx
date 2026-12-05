@@ -125,10 +125,15 @@ export default async function HotelPage({ params }: { params: Promise<{ slug: st
 
           <EventStays hotel={l.slug} title={`Events near ${l.name}`} limit={5} />
 
-          <section id="enquire" className="hx-sec hx-enq">
-            <h2>Ask {l.name}</h2>
-            <p className="hx-sub">Questions about rooms, dates, groups or anything else go straight to the hotel team, who reply by email.</p>
-            <EnquiryForm slug={l.slug} hotel={l.name} color={c} />
+          <section id="enquire" className="hx-sec hx-enq" aria-labelledby="hotel-enquiry-title">
+            <div className="hx-enq-heading">
+              <span className="hx-enq-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="m4 7 8 6 8-6" /></svg></span>
+              <div>
+                <h2 id="hotel-enquiry-title">Ask the hotel a question</h2>
+                <p>Send a message to {l.name}. Their team can reply by email.</p>
+              </div>
+            </div>
+            <EnquiryForm slug={l.slug} hotel={l.name} />
           </section>
           <p className="hx-addr">{l.name}{l.address ? ` · ${l.address}` : ""}{l.address ? <> · <a href={maps} target="_blank" rel="noopener noreferrer">Google Maps</a></> : null}{l.website ? <> · <a href={`/go/${l.slug}?from=website&to=site`} target="_blank" rel="noopener nofollow">{l.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a></> : null}</p>
         </div>
