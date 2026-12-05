@@ -5,9 +5,9 @@ export function HotelCard({ l }: { l: Listing }) {
   const cover = l.photos[0];
   return (
     <Link href={`/stays/hotel/${l.slug}`} className="lift" style={{ display: "flex", flexDirection: "column", gap: 10, textDecoration: "none", color: "inherit" }}>
-      <div style={{ aspectRatio: "4 / 3", borderRadius: 18, overflow: "hidden", background: "#ece8df" }}>
+      <div className="sh-hotel-photo" style={{ borderRadius: 18 }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {cover && <img src={photoUrl(l.slug, cover)} alt={cover.alt || l.name} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
+        {cover && <img src={photoUrl(l.slug, cover)} alt={cover.alt || l.name} loading="lazy" />}
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" }}>
         <b style={{ fontWeight: 600, fontSize: 17 }}>{l.name}</b>

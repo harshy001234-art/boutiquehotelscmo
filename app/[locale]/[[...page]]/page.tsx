@@ -140,9 +140,10 @@ async function Stays({ locale, copy, query }: { locale: Locale; copy: Copy; quer
           {results.map((hotel) => (
             <article key={hotel.slug} className={styles.card}>
               {hotel.photos[0] && (
-                // Photos use the public Stays image route, including its cache-busting version.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={photoUrl(hotel.slug, hotel.photos[0])} alt="" loading="lazy" width={600} height={400} className={styles.cover} />
+                <div className={styles.cover}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={photoUrl(hotel.slug, hotel.photos[0])} alt="" loading="lazy" />
+                </div>
               )}
               <p>{place(hotel)}</p>
               <h3>{hotel.name}</h3>

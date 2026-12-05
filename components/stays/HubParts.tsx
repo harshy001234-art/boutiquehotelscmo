@@ -4,44 +4,32 @@ import { reach } from "@/lib/eventHubs";
 import type { StayEvent } from "@/lib/eventsServer";
 import { fmtDay, fmtTime, segColor } from "./EventStays";
 
-export function DirectBookingBenefits() {
-  return (
-    <aside className="direct-stay-benefits" aria-label="Benefits of booking direct">
-      <strong>Check the hotel’s direct rate</strong>
-      <p>Some hotels offer a lower rate, breakfast or more flexible terms when you book direct. Compare the total for the same room and dates.</p>
-    </aside>
-  );
-}
-
 export function HotelsByDistance({ hotels, from, from2, track }: { hotels: { h: Listing; mi: number }[]; from: string; from2?: string; track: string }) {
   return (
-    <>
-      {hotels.some(({ h }) => h.bookingUrl) && <DirectBookingBenefits />}
-      <div className="ev-hotels">
-        {hotels.map(({ h, mi }, i) => {
-          const cover = h.photos[0];
-          return (
-            <article key={h.slug} className="ev-hotel">
-              <Link href={`/stays/hotel/${h.slug}`} className="ev-img">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {cover && <img src={photoUrl(h.slug, cover)} alt={cover.alt || h.name} loading={i ? "lazy" : "eager"} />}
-                <span className="ev-dist">{distShort(mi, h.country)} to {from2 || from}</span>
-              </Link>
-              <div className="ev-body">
-                <Link href={`/stays/hotel/${h.slug}`} style={{ color: "inherit", textDecoration: "none" }}><b style={{ fontSize: 18, fontWeight: 600 }}>{h.name}</b></Link>
-                <span className="muted" style={{ fontSize: 14 }}>{placeName(h)}</span>
-                <span style={{ fontSize: 14, color: "#1e7a46" }}>{dist(mi, h.country)} from {from}: {reach(mi)}</span>
-                {h.tagline && <span style={{ fontSize: 14.5, lineHeight: 1.45 }}>{h.tagline}</span>}
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: "auto", paddingTop: 6 }}>
-                  {h.bookingUrl && <a className="btn btn-sm" href={`/go/${h.slug}?from=${track}`} rel="nofollow">Check direct rate</a>}
-                  <Link className="btn btn-o btn-sm" href={`/stays/hotel/${h.slug}#enquire`}>Ask the hotel</Link>
-                </div>
+    <div className="ev-hotels">
+      {hotels.map(({ h, mi }, i) => {
+        const cover = h.photos[0];
+        return (
+          <article key={h.slug} className="ev-hotel">
+            <Link href={`/stays/hotel/${h.slug}`} className="ev-img">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {cover && <img src={photoUrl(h.slug, cover)} alt={cover.alt || h.name} loading={i ? "lazy" : "eager"} />}
+              <span className="ev-dist">{distShort(mi, h.country)} to {from2 || from}</span>
+            </Link>
+            <div className="ev-body">
+              <Link href={`/stays/hotel/${h.slug}`} style={{ color: "inherit", textDecoration: "none" }}><b style={{ fontSize: 18, fontWeight: 600 }}>{h.name}</b></Link>
+              <span className="muted" style={{ fontSize: 14 }}>{placeName(h)}</span>
+              <span style={{ fontSize: 14, color: "#1e7a46" }}>{dist(mi, h.country)} from {from}: {reach(mi)}</span>
+              {h.tagline && <span style={{ fontSize: 14.5, lineHeight: 1.45 }}>{h.tagline}</span>}
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: "auto", paddingTop: 6 }}>
+                {h.bookingUrl && <a className="btn btn-sm" href={`/go/${h.slug}?from=${track}`} rel="nofollow">Check direct rate</a>}
+                <Link className="btn btn-o btn-sm" href={`/stays/hotel/${h.slug}#enquire`}>Ask the hotel</Link>
               </div>
-            </article>
-          );
-        })}
-      </div>
-    </>
+            </div>
+          </article>
+        );
+      })}
+    </div>
   );
 }
 
