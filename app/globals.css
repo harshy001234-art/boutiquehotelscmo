@@ -3799,7 +3799,7 @@ body[data-motion-hidden] *, body[data-motion-hidden] *::before, body[data-motion
 }
 
 /* Header stays visually quiet at the top and gains a soft glass layer only after scrolling. */
-.site-header { background: var(--parch); transition: background-color .24s ease, box-shadow .24s ease, backdrop-filter .24s ease; }
+.site-header { background: var(--parch); transition: background-color .24s ease, box-shadow .24s ease; }
 .site-header.is-scrolled { background: color-mix(in srgb, var(--parch) 84%, transparent); backdrop-filter: blur(14px) saturate(1.06); box-shadow: 0 1px 0 rgba(0,31,31,.08); }
 
 /* Motion wrappers keep the rich existing demos compact and scroll-led without changing their internals. */
@@ -3847,7 +3847,7 @@ body[data-motion-hidden] *, body[data-motion-hidden] *::before, body[data-motion
 .design-preview { max-width: 672px; margin-inline: auto; padding-inline: 16px; }
 .design-preview > p { text-align: center; font-size: 13px; color: #4e6260; }
 .stays-header { position: sticky; top: 0; z-index: 20; background: #fbfaf6; transition: background-color .2s ease; }
-.stays-header.is-scrolled { background-color: rgb(251 250 246 / 87%); backdrop-filter: blur(12px); }
+.stays-header.is-scrolled { background-color: rgb(251 250 246 / 89%); backdrop-filter: blur(8px); }
 @media (prefers-reduced-motion: reduce) { .stays-header { transition: none; } }
 .stays-header-inner { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; min-height: 62px; gap: 8px 16px; }
 .stays-brand { display: flex; align-items: center; gap: 10px; }

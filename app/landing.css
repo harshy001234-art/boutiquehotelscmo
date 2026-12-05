@@ -18,10 +18,7 @@
 .landing-shell .site-header > .container { max-width: 1064px; min-height: 60px !important; }
 
 @media (min-width: 1051px) and (min-height: 650px) and (prefers-reduced-motion: no-preference) {
-  .landing-hero-track::after { content: ""; display: block; height: 100px; }
   .landing-hero-track > .landing-hero {
-    position: sticky;
-    top: 60px;
     min-height: calc(100svh - 60px);
     padding-block: clamp(48px, calc(50svh - 276px), 108px) clamp(36px, calc(50svh - 280px), 104px);
   }

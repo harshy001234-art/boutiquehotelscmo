@@ -13,24 +13,8 @@ export function SmoothScroll() {
   useEffect(() => {
     if (inApp) return;
     let disposed = false;
-    let scrollLocked = false;
     let anchorFrame = 0;
     let instance: import("lenis").default | undefined;
-    const lock = (event: Event) => {
-      scrollLocked = true;
-      const y = (event as CustomEvent<{ y: number }>).detail?.y;
-      if (typeof y === "number") {
-        if (instance) instance.scrollTo(y, { immediate: true, force: true });
-        else window.scrollTo(0, y);
-      }
-    };
-    const resume = () => { scrollLocked = false; };
-    const jump = (event: Event) => {
-      const y = (event as CustomEvent<{ y: number }>).detail?.y;
-      if (typeof y !== "number") return;
-      if (instance) instance.scrollTo(y, { immediate: true, force: true });
-      else window.scrollTo(0, y);
-    };
     const anchorClick = (event: MouseEvent) => {
       if (!instance || instance.prefersReducedMotion || event.defaultPrevented || event.button !== 0 ||
           event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -43,7 +27,11 @@ export function SmoothScroll() {
       const target = document.getElementById(id);
       if (!target) return;
       event.preventDefault();
-      if (to.hash !== location.hash) history.pushState(null, "", to.hash);
+      if (to.hash !== location.hash) {
+        const oldURL = location.href;
+        history.pushState(null, "", to.hash);
+        window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL, newURL: location.href }));
+      }
       if (!target.hasAttribute("tabindex") && target.tabIndex < 0) {
         target.setAttribute("tabindex", "-1");
         target.addEventListener("blur", () => target.removeAttribute("tabindex"), { once: true });
@@ -56,29 +44,28 @@ export function SmoothScroll() {
       });
     };
     document.addEventListener("click", anchorClick, true);
-    window.addEventListener("platform-scroll-lock", lock);
-    window.addEventListener("platform-scroll-resume", resume);
-    window.addEventListener("platform-scroll-jump", jump);
     import("lenis").then(({ default: Lenis }) => {
       if (disposed) return;
-      // Observer owns gestures while the platform workspace is pinned. Keep
-      // Lenis running so its stop/start overflow toggle cannot jerk the page.
       instance = new Lenis({
         autoRaf: true,
-        lerp: .16,
+        lerp: .2,
+        wheelMultiplier: .82,
         syncTouch: false,
-        allowNestedScroll: true,
+        // These can scroll independently. The page itself needs no nested layout checks on every wheel event.
+        prevent: (node) => node.matches("dialog, textarea, select, .guide-toc, .sh-suggest ul"),
         stopInertiaOnNavigate: true,
-        virtualScroll: ({ event }) => !scrollLocked && !event.defaultPrevented,
+        virtualScroll: ({ event, deltaX, deltaY }) => {
+          if (event.defaultPrevented || instance?.prefersReducedMotion) return false;
+          if (!(event instanceof WheelEvent)) return true;
+          return event.cancelable && !event.shiftKey && event.deltaMode !== WheelEvent.DOM_DELTA_PAGE
+            && Math.abs(deltaY) >= Math.abs(deltaX);
+        },
       });
     }).catch(() => { /* The page remains natively scrollable if the scroll chunk fails. */ });
     return () => {
       disposed = true;
       cancelAnimationFrame(anchorFrame);
       document.removeEventListener("click", anchorClick, true);
-      window.removeEventListener("platform-scroll-lock", lock);
-      window.removeEventListener("platform-scroll-resume", resume);
-      window.removeEventListener("platform-scroll-jump", jump);
       instance?.destroy();
     };
   }, [inApp, path]);
