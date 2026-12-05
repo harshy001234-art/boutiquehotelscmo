@@ -136,7 +136,7 @@ async function Stays({ locale, copy, query }: { locale: Locale; copy: Copy; quer
       <section id="results" className={styles.results}>
         <h2>{copy.results} <small>{results.length.toLocaleString(locale)}</small></h2>
         <p>{copy.rates}</p>
-        {results.length ? <><p className={styles.notice}>{copy.detailsLanguage}</p><div className={styles.grid}>
+        {results.length ? <><p className={styles.notice}>{copy.detailsLanguage}</p><div className={`${styles.grid} ${styles.hotelGrid}`}>
           {results.map((hotel) => (
             <article key={hotel.slug} className={styles.card}>
               {hotel.photos[0] && (
