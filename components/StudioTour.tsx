@@ -106,10 +106,15 @@ export function StudioTour({ path, onDismiss }: { path: string; onDismiss: (outc
     const resize = new ResizeObserver(queue);
     const update = () => {
       frame = 0;
-      const current = path === step.href ? document.querySelector<HTMLElement>(`[data-tour-target="${step.target}"]`) : null;
+      const current = path === step.href
+        ? document.querySelector<HTMLElement>(`[data-tour-target="${step.target}"]`)
+          ?? Array.from(document.querySelectorAll<HTMLElement>(".sb-nav a[aria-current='page'], .mb-tabs a[aria-current='page']"))
+            .find((link) => link.getClientRects().length) ?? null
+        : null;
       if (current !== target) {
         if (target) resize.unobserve(target);
         target = current;
+        revealed = false;
         if (target) resize.observe(target);
       }
       if (target && !revealed) {
@@ -133,7 +138,7 @@ export function StudioTour({ path, onDismiss }: { path: string; onDismiss: (outc
     if (main) observer.observe(main, { childList: true, subtree: true });
     window.addEventListener("scroll", queue, { capture: true, passive: true });
     window.addEventListener("resize", queue);
-    update();
+    queue();
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();

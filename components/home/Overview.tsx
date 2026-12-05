@@ -23,7 +23,7 @@ function Spark({ data }: { data: number[] }) {
 export function KpiStrip({ items, loading = false }: { items: Metric[]; loading?: boolean }) {
   if (loading) return (
     <section className="ov-card ov-kpis" aria-label="Key numbers" aria-busy="true" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-      {items.map((k) => <div key={k.label} className="ov-kpi"><span className="ov-kpi-h"><span>{k.label}</span></span><span className="ov-sk" style={{ width: 64, height: 30 }} /><span className="ov-sk" style={{ width: "70%", height: 12 }} /></div>)}
+      {items.map((k) => <div key={k.label} className="ov-kpi" data-tour-target={k.label === "Booking clicks" ? "booking-clicks" : undefined}><span className="ov-kpi-h"><span>{k.label}</span></span><span className="ov-sk" style={{ width: 64, height: 30 }} /><span className="ov-sk" style={{ width: "70%", height: 12 }} /></div>)}
     </section>
   );
   return (
