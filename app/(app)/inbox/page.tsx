@@ -43,15 +43,17 @@ const typeTint: Record<Lead["type"], string> = { wedding: "#fbe3ef", corporate: 
 export default function InboxPage() {
   const { user, getToken } = useAuth();
   const { profile, save: saveProfile } = useProfile(user?.uid);
-  const [allLeads, saveLeads] = useLeads(user?.uid);
-  const visible = useMemo(() => allLeads.filter((l) => !l.ignored), [allLeads]);
+  const [allLeads, saveLeads, leadsState] = useLeads(user?.uid);
+  const { value: meta, ready: metaReady } = useHotelDoc<Meta>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
+  const connected = !!meta?.email && meta.imapHost !== "forward";
+  const visible = useMemo(() => allLeads.filter((l) => !l.ignored && (connected || l.source === "stays")), [allLeads, connected]);
   // Emails the AI read as not from a guest (vendors, newsletters that slipped through) stay out of counts and lists.
   const leads = useMemo(() => visible.filter((l) => l.intent !== "not_guest"), [visible]);
   const notGuests = useMemo(() => visible.filter((l) => l.intent === "not_guest"), [visible]);
   const { billing } = useBilling();
   const plan = effectivePlan(billing);
   const can = accessFor(plan);
-  const { value: meta, ready: metaReady } = useHotelDoc<Meta>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
+  const [showConnect, setShowConnect] = useState(false);
   // Came here from setup: once the inbox is connected, go back to setup.
   const hadInbox = useRef<boolean | null>(null);
   const [startQ] = useState(() => (typeof window === "undefined" ? "" : window.location.search));
@@ -169,16 +171,21 @@ export default function InboxPage() {
     setToast({ t: text, undo: () => saveLeads(allLeadsRef.current.map((x) => (x.id === before.id ? before : x))) });
   };
 
-  if (!profile || !metaReady) return (
+  if (!profile || !metaReady || !leadsState.ready) return (
     <div className="ib" aria-busy="true">
       <div className="hp-skh"><span className="ov-sk" style={{ width: 60, height: 12 }} /><span className="ov-sk" style={{ width: 280, height: 36 }} /><span className="ov-sk" style={{ width: 320, height: 16 }} /></div>
       <span className="ov-sk" style={{ height: 112, borderRadius: 16 }} />
       {[0, 1, 2].map((i) => <span key={i} className="ov-sk" style={{ height: 84, borderRadius: 16 }} />)}
     </div>
   );
-  if (!meta?.email || meta.imapHost === "forward") return <Connect api={api} profileRate={rate} onRate={(n) => saveProfile({ ...profile, avgRate: n })} onConnected={(days) => scan(days)} />;
+  if (!connected && (!leads.length || showConnect)) return (
+    <div>
+      {leads.length > 0 && <button type="button" className="btn btn-o btn-sm" onClick={() => setShowConnect(false)}>Back to guest enquiries</button>}
+      <Connect api={api} profileRate={rate} onRate={(n) => saveProfile({ ...profile, avgRate: n })} onConnected={(days) => { setShowConnect(false); void scan(days); }} />
+    </div>
+  );
 
-  const box: Box = { email: meta.email, direct: true };
+  const box: Box = { email: meta?.email || "", direct: connected };
   const needle = q.trim().toLowerCase();
   const hit = (l: Lead) => !needle || [l.guestName, l.guestEmail, l.subject, l.snippet].some((x) => (x || "").toLowerCase().includes(needle));
   const base = tab === "todo" ? sorted.filter((l) => todo.includes(l)) : [...sorted, ...(showNG ? notGuests : [])];
@@ -186,21 +193,21 @@ export default function InboxPage() {
   const cur = profile.kb?.currency || "USD";
   const priced = fromPrice(profile.kb) > 0;
   const hasRooms = roomList(profile.kb).length > 0;
-  const autoOn = !!(meta.automation?.autoAck || meta.automation?.autoFollowUp || meta.automation?.briefing);
+  const autoOn = !!(meta?.automation?.autoAck || meta?.automation?.autoFollowUp || meta?.automation?.briefing);
   return (
     <div className="ib">
       <PageHeader kicker="Inbox" title="Guest enquiries"
-        status={<span className="ib-status"><span className={busy === "scan" ? "ib-dot on" : "ib-dot"} />{meta.email} · {busy === "scan" ? "checking for new emails…" : meta.lastScanAt ? `updated ${ago(meta.lastScanAt)} ago` : "not checked yet"}</span>}
-        actions={<>
+        status={connected && meta ? <span className="ib-status"><span className={busy === "scan" ? "ib-dot on" : "ib-dot"} />{meta.email} · {busy === "scan" ? "checking for new emails…" : meta.lastScanAt ? `updated ${ago(meta.lastScanAt)} ago` : "not checked yet"}</span> : <span className="ib-status">From your hotel page</span>}
+        actions={connected && meta ? <>
           <button type="button" className="ib-icon" onClick={() => scan(meta.lastScanDays && meta.lastScanDays <= 30 ? meta.lastScanDays : 30)} disabled={!!busy} aria-label="Check for new emails" data-tip="New emails appear on their own. Check now">
             <svg className={busy === "scan" ? "spin" : undefined} width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4" /></svg>
           </button>
           <button type="button" className="btn btn-o btn-sm" onClick={() => setAutoOpen(true)}><span className={autoOn ? "ib-on on" : "ib-on"} aria-hidden />Automations</button>
-        </>} />
+        </> : <button type="button" className="btn btn-o btn-sm" onClick={() => setShowConnect(true)}>Connect a mailbox</button>} />
       {plan === "expired" && <Notice tone="danger" action={{ href: "/billing", label: "Choose a plan" }}>Your trial has ended. New enquiries are still found.</Notice>}
-      {busy === "scan" && !meta.lastScanAt && <p className="notice">Reading your recent emails. The first check can take a minute.</p>}
+      {busy === "scan" && !meta?.lastScanAt && <p className="notice">Reading your recent emails. The first check can take a minute.</p>}
       {msg && <p className={msg.bad ? "error" : "notice"} role="status">{msg.t}</p>}
-      {meta.error && !msg && <p className="error">{meta.error}</p>}
+      {connected && meta?.error && !msg && <p className="error">{meta.error}</p>}
 
       <section className="ov-card ov-kpis ib-kpis" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }} aria-label="What's waiting">
         {([
@@ -241,7 +248,7 @@ export default function InboxPage() {
 
       {!leads.length ? (
         <div className="card ib-empty">
-          <b>{meta.lastScanAt ? "No booking enquiries yet" : "Checking your inbox…"}</b>
+          <b>{meta?.lastScanAt ? "No booking enquiries yet" : "Checking your inbox…"}</b>
           <span>Guest emails about rooms, dates, weddings and groups show up here on their own. Newsletters and booking-site notices are skipped.</span>
         </div>
       ) : tab === "results" ? (
@@ -264,7 +271,7 @@ export default function InboxPage() {
         </div>
       )}
 
-      {autoOpen && <Automations a={meta.automation || {}} lastRun={meta.lastAutoAt} profile={profile} defaultTo={profile.replyEmail || user?.email || ""} api={api} can={can}
+      {connected && autoOpen && meta && <Automations a={meta.automation || {}} lastRun={meta.lastAutoAt} profile={profile} defaultTo={profile.replyEmail || user?.email || ""} api={api} can={can}
         email={meta.email} onClose={() => setAutoOpen(false)} onLookBack={() => { setAutoOpen(false); scan(90); }} />}
       {toast && <div className="hd-toast" role="status" aria-live="polite"><span>{toast.t}</span>{toast.undo && <button type="button" onClick={() => { toast.undo?.(); setToast(null); }}>Undo</button>}<button type="button" className="hd-toast-x" onClick={() => setToast(null)} aria-label="Dismiss">×</button></div>}
     </div>
@@ -427,6 +434,7 @@ function Reply({ l, profile, api, onUpdate, onQuick, can, box: mbox }: { l: Lead
         <div className="rp-msg">
           <div className="rp-from"><b>{l.guestName}</b><span className="muted">{new Date(l.lastInAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span></div>
           <p>{marked(l.snippet || "(no text)", Object.values(l.quotes || {}).filter(Boolean) as string[])}</p>
+          {l.enquiryAlertFailed && <p className="muted">The email alert couldn’t be sent. The guest’s message is saved here.</p>}
           {earlier && (
             <details className="rp-thread">
               <summary>Earlier in this conversation{hiddenQuotes ? " · details we used are highlighted" : ""}</summary>
@@ -477,10 +485,11 @@ function Reply({ l, profile, api, onUpdate, onQuick, can, box: mbox }: { l: Lead
           {busy === "cloud" && <span className="ai-badge"><span className="bs-ring" />Writing a personal reply…</span>}
         </div>
         <div className="rp-bar">
-          <Button disabled={!!busy && busy !== "send" || !body.trim()} disabledReason={!body.trim() ? "Write a reply first." : busy && busy !== "send" ? "Wait for the AI to finish writing." : undefined}
+          {mbox.direct ? <Button disabled={!!busy && busy !== "send" || !body.trim()} disabledReason={!body.trim() ? "Write a reply first." : busy && busy !== "send" ? "Wait for the AI to finish writing." : undefined}
             confirm={`Tap again to send to ${l.guestName.split(" ")[0] || "the guest"}`} onClick={send} loadingLabel="Sending…" successLabel="Sent"
             errorText={(e) => `${(e as Error).message || "Couldn't send."} Check your inbox connection, then try again.`}
             icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 4l16 8-16 8 3-8zM7 12h13" /></svg>}>Send reply</Button>
+            : <a className="btn btn-sm" href={`mailto:${encodeURIComponent(l.guestEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}>Reply in your email app</a>}
           <span className="rp-tools">
             {cloud && l.state !== "follow-up" && <button type="button" disabled={!!busy} onClick={() => cloudWrite(false)}>{busy === "cloud" ? "Writing…" : "Rewrite"}</button>}
             {!cloud && ai && <button type="button" disabled={!!busy} onClick={polish}>{busy === "ai" ? (prog && prog.pct < 100 ? `Loading AI ${prog.pct}%` : "Writing…") : "✨ Improve with AI"}</button>}
@@ -490,7 +499,7 @@ function Reply({ l, profile, api, onUpdate, onQuick, can, box: mbox }: { l: Lead
         </div>
         {busy === "ai" && prog && prog.pct < 100 && <p className="muted" style={{ fontSize: 13, margin: 0 }}>First time only: downloading a free AI model into this browser.</p>}
         {note && <p className={note.bad ? "error" : "rp-note"} role="status">{note.t}</p>}
-        <p className="rp-foot">{kept ? <><span>Draft kept on this device.</span><button type="button" onClick={discard}>Start over</button></> : <span>Sends from your mailbox, in the same thread. Check prices and dates first.</span>}</p>
+        <p className="rp-foot">{kept ? <><span>Draft kept on this device.</span><button type="button" onClick={discard}>Start over</button></> : <span>{mbox.direct ? "Sends from your mailbox. Check prices and dates first." : "After sending from your email app, mark the enquiry as handled here."}</span>}</p>
       </div>
     </div>
   );

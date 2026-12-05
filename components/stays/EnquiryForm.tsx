@@ -2,11 +2,11 @@
 import { useEffect, useRef, useState } from "react";
 
 export function EnquiryForm({ slug, hotel }: { slug: string; hotel: string }) {
-  const started = useRef(Date.now());
   const [arrival, setArrival] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [sentTo, setSentTo] = useState("");
+  const [copyUnavailable, setCopyUnavailable] = useState(false);
   const confirmation = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (sentTo) confirmation.current?.focus(); }, [sentTo]);
   const today = new Date().toISOString().slice(0, 10);
@@ -21,9 +21,10 @@ export function EnquiryForm({ slug, hotel }: { slug: string; hotel: string }) {
     }
     setBusy(true);
     try {
-      const r = await fetch("/api/stays", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...fields, action: "enquiry", slug, guests: Number(fields.guests), rooms: Number(fields.rooms), startedAt: started.current }) });
+      const r = await fetch("/api/stays", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...fields, action: "enquiry", slug, guests: Number(fields.guests), rooms: Number(fields.rooms) }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.ok) throw new Error(d.error || "Your message couldn’t be sent. Please try again.");
+      setCopyUnavailable(d.guestCopyAccepted === false);
       setSentTo(fields.email);
     } catch (e2) { setErr((e2 as Error).message); }
     setBusy(false);
@@ -32,6 +33,7 @@ export function EnquiryForm({ slug, hotel }: { slug: string; hotel: string }) {
     <div className="guest-enquiry-status">
       <h3 ref={confirmation} tabIndex={-1}>Sent to {hotel}</h3>
       <p>The hotel can reply to you at <strong>{sentTo}</strong>.</p>
+      {copyUnavailable && <p>We couldn’t email you a copy. Your message is in the hotel’s inbox.</p>}
     </div>
   );
   return (
@@ -55,7 +57,7 @@ export function EnquiryForm({ slug, hotel }: { slug: string; hotel: string }) {
         <label className="field">Your name<input className="input" name="name" required minLength={2} maxLength={100} autoComplete="name" /></label>
         <label className="field">Your email<input className="input" name="email" type="email" required maxLength={200} autoComplete="email" /></label>
       </div>
-      <input tabIndex={-1} autoComplete="off" aria-hidden="true" name="website" style={{ position: "absolute", insetInlineStart: 0, pointerEvents: "none", width: 1, height: 1, opacity: 0 }} />
+      <input tabIndex={-1} autoComplete="off" aria-hidden="true" name="company_fax" style={{ position: "absolute", insetInlineStart: 0, pointerEvents: "none", width: 1, height: 1, opacity: 0 }} />
       {err && <p className="error" role="alert">{err}</p>}
       <div className="guest-enquiry-actions">
         <button type="submit" className="btn" disabled={busy}>{busy ? "Sending…" : "Send question"}{!busy && <span aria-hidden="true">→</span>}</button>

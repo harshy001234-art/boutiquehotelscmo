@@ -24,8 +24,8 @@ export default function Dashboard() {
   const [guests] = useGuests(user?.uid);
   const [campaigns] = useCampaigns(user?.uid);
   const [reviews] = useReviews(user?.uid);
-  const [leads] = useLeads(user?.uid);
-  const { value: inbox, ready: inboxReady } = useHotelDoc<{ email?: string }>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
+  const [leads, , leadsState] = useLeads(user?.uid);
+  const { value: inbox, ready: inboxReady } = useHotelDoc<{ email?: string; imapHost?: string }>(user?.uid, { sub: ["meta", "inbox"], localName: "inbox" });
   // Right after a page goes live, events are still being matched: keep asking until they arrive
   // (every 5 seconds, for up to 3 minutes), so they appear without a refresh.
   const [poll, setPoll] = useState(0);
@@ -49,7 +49,9 @@ export default function Dashboard() {
     };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, [router, drawer]);
-  const waiting = leads.filter((l) => !l.ignored && isWaiting(l));
+  const connected = !!inbox?.email && inbox.imapHost !== "forward";
+  const waiting = leads.filter((l) => !l.ignored && l.intent !== "not_guest" && (connected || l.source === "stays") && isWaiting(l));
+  const waitingLabel = waiting.length ? `${waiting.length} guest${waiting.length === 1 ? "" : "s"} waiting for a reply` : "Open guest enquiries";
   const waitingValue = waiting.filter((l) => l.stage !== "confirmed" && l.stage !== "lost").reduce((t, l) => t + (l.value || 0), 0);
   const occ = useMemo(() => upcoming(new Date(), profile?.leadDays, profile?.customOccasions, profile?.hiddenOccasions, region), [profile?.leadDays, profile?.customOccasions, profile?.hiddenOccasions, region]);
   const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -81,8 +83,8 @@ export default function Dashboard() {
     { label: "From event pages", value: live ? demand?.fromEvents || 0 : null, spark: last6.length ? last6.map((m) => m.event) : undefined, href: "/events", open: live ? () => setDrawer("events") : undefined,
       foot: !live ? "Starts when your page is live" : cur ? `${Math.round(((demand?.fromEvents || 0) / cur) * 100)}% of this month's clicks` : `${n(linkedEventCount)} event pages linked` },
     { label: "Guests on file", value: guests.length || null, href: "/guests", foot: guests.length ? "Ready for your next email" : <>No list yet. <span className="ov-link">Import</span></> },
-    { label: "Unanswered enquiries", value: inbox?.email ? waiting.length : null, href: "/inbox",
-      foot: !inbox?.email ? <>Inbox not connected. <span className="ov-link">Connect</span></> : waiting.length ? (waitingValue ? `About $${n(Math.round(waitingValue))} waiting` : "Drafts ready to check") : "All answered" },
+    { label: "Unanswered enquiries", value: leadsState.ready && !leadsState.error ? waiting.length : null, href: "/inbox",
+      foot: leadsState.error ? "Couldn’t load enquiries" : waiting.length ? (waitingValue ? `About $${n(Math.round(waitingValue))} waiting` : "Ready to reply") : connected ? "All answered" : "From your hotel page" },
   ];
   const holiday = due[0] || next;
   const steps: Step[] = [
@@ -106,7 +108,7 @@ export default function Dashboard() {
       <header className="ov-top">
         <div><p className="ov-date">{fmtDate(new Date(), { weekday: "long", month: "long", day: "numeric" })}</p><h1 className="ov-title">{first ? `${greet}, ${first}` : greet}</h1><p className="ov-lede">{loading ? "\u00a0" : waiting.length ? `${waiting.length} guest${waiting.length === 1 ? " is" : "s are"} waiting for a reply.` : !live ? (demand?.building ? "Your hotel page is being built. It shows here when it's ready." : "A few setup steps and travellers can book you direct.") : due[0] ? `Your ${due[0].name} email is due.` : "Here's how your hotel is doing."}</p></div>
         <div className="ov-actions">
-          <Link href="/inbox" className="ov-bell" aria-label={!inbox?.email ? "Inbox not connected" : waiting.length ? `${waiting.length} guest${waiting.length === 1 ? "" : "s"} waiting for a reply` : "Inbox, all answered"} data-tip={!inbox?.email ? "Connect your inbox" : waiting.length ? `${waiting.length} guest${waiting.length === 1 ? " is" : "s are"} waiting for a reply` : "All enquiries answered"}>
+          <Link href="/inbox" className="ov-bell" aria-label={waitingLabel} data-tip={waitingLabel}>
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m4 7 8 6 8-6" /></svg>
             {waiting.length > 0 && <span className="ov-bell-n">{waiting.length > 9 ? "9+" : waiting.length}</span>}
           </Link>

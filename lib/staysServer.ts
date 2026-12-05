@@ -186,13 +186,12 @@ function limited(key: string, max: number, windowMs: number) {
   return list.length > max;
 }
 
-export type EnquiryInput = { slug: string; name: string; email: string; arrival?: string; departure?: string; guests?: number; rooms?: number; occasion?: string; message: string; website?: string; startedAt?: number };
+export type EnquiryInput = { slug: string; name: string; email: string; arrival?: string; departure?: string; guests?: number; rooms?: number; occasion?: string; message: string; website?: string; company_fax?: string };
 const OCC: Record<string, Lead["type"]> = { stay: "booking", wedding: "wedding", group: "group", corporate: "corporate", other: "general" };
 const iso = (s?: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s || "") ? s! : null);
 
 export async function enquire(input: EnquiryInput, ip: string, site: string) {
-  // Bots fill hidden fields and submit instantly; people don't.
-  if (input.website || (input.startedAt && Date.now() - input.startedAt < 3000)) return { ok: true };
+  if (input.website || input.company_fax) throw new InboxError("We couldn’t submit this form. Reload the page and try again.");
   const arrival = iso(input.arrival), departure = iso(input.departure);
   if (arrival && departure && departure <= arrival) throw new InboxError("Check-out must be after check-in.");
   if (limited(`ip:${ip}`, 6, 3600_000)) throw new InboxError("Too many enquiries from here. Please try again later.", 429);
@@ -213,7 +212,9 @@ export async function enquire(input: EnquiryInput, ip: string, site: string) {
   const profile = await profileOf(l.uid);
   const rate = profile.avgRate || l.priceFrom || 0;
   const now = Date.now();
-  const leads = db().collection("hotels").doc(l.uid).collection("leads");
+  const database = db();
+  const account = database.collection("hotels").doc(l.uid);
+  const leads = account.collection("leads");
   let ref = leads.doc(email.replace(/[^a-z0-9@._-]/g, "_"));
   let old = (await ref.get()).data() as Lead | undefined;
   // A past guest whose last enquiry is already booked or lost is starting a new trip: give it its own card.
@@ -230,16 +231,29 @@ export async function enquire(input: EnquiryInput, ip: string, site: string) {
     quoted: old?.quoted || false, rooms, nights: nights ?? null, guests: guests ?? null, arrival: arrival || ex.arrival, departure: departure || ex.departure, datesText: dates,
     budget: ex.budget, value: old?.valueByHand ? old.value : rate && nights ? Math.round(rate * rooms * nights) : null, ...(old?.valueByHand ? { valueByHand: true } : {}),
     priority: type === "wedding" || type === "group" || type === "corporate" ? "high" : "medium",
-    snippet: `${message}${summary ? `\n\n${summary}` : ""}`.slice(0, 600), lastInMessageId: null, references: [], messages: (old?.messages || 0) + 1,
+    snippet: `${message}${summary ? `\n\n${summary}` : ""}`, lastInMessageId: null, references: [], messages: (old?.messages || 0) + 1,
     stageAt: old?.stageAt || now, updatedAt: now, source: "stays",
     ...(old?.notes ? { notes: old.notes } : {}), ...(old?.proposalId ? { proposalId: old.proposalId } : {}),
   };
   await ref.set(JSON.parse(JSON.stringify(lead)));
 
   // Tell the hotel now, and give the guest a copy.
-  const meta = (await db().collection("hotels").doc(l.uid).collection("meta").doc("inbox").get()).data() as { automation?: { briefingTo?: string }; email?: string } | undefined;
-  let to = meta?.automation?.briefingTo || profile.replyEmail || meta?.email || "";
-  if (!to) { try { to = (await adminAuth()?.getUser(l.uid))?.email || ""; } catch { /* no owner email */ } }
+  const validEmail = (address?: string) => {
+    const value = typeof address === "string" ? address.trim() : "";
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? value : undefined;
+  };
+  const hotelEmail = validEmail(profile.replyEmail);
+  let to = hotelEmail;
+  if (!to) {
+    try {
+      const meta = (await account.collection("meta").doc("inbox").get()).data() as { automation?: { briefingTo?: string }; email?: string } | undefined;
+      to = validEmail(meta?.email) || validEmail(meta?.automation?.briefingTo);
+    } catch (error) { console.error("stays enquiry notification settings", error); }
+  }
+  if (!to) {
+    try { to = validEmail((await adminAuth()?.getUser(l.uid))?.email); }
+    catch (error) { console.error("stays enquiry owner address", error); }
+  }
   const facts: [string, string][] = [];
   if (dates) facts.push(["Dates", dates]);
   if (guests) facts.push(["Guests", String(guests)]);
@@ -248,20 +262,29 @@ export async function enquire(input: EnquiryInput, ip: string, site: string) {
   const topic = topics[input.occasion || ""];
   if (typeof topic === "string") facts.push(["Topic", topic]);
   const messageSection = { label: "Guest message", text: message };
-  if (to) await brevoSend(to, `New enquiry from ${name}`, serviceEmail({
+  const hotelNotice = to ? brevoSend(to, `New enquiry from ${name}`, serviceEmail({
     title: "New guest enquiry", category: "Hotel inbox", intro: `${name} sent a message from your ${l.name} hotel page.`,
     sections: [{ label: "Enquiry details", rows: [["From", name], ["Email", email], ...facts] }, messageSection],
     action: { label: "Open hotel inbox", href: `${site}/inbox` },
     note: "Reply from your studio inbox to keep the conversation with the enquiry.",
-  })).catch((e) => console.error("stays notify", e));
-  await brevoSend(email, `Your enquiry to ${l.name}`, serviceEmail({
+  }), { name: "boutiquehotelscmo", tag: "stays-hotel-enquiry" }) : Promise.reject(new Error("No hotel notification address"));
+  const guestCopy = brevoSend(email, `Your enquiry to ${l.name}`, serviceEmail({
     title: "Your enquiry has been sent", category: "Enquiry copy", brand: l.name,
     intro: `Hi ${name.split(/\s+/)[0]}, your message went to the team at ${l.name}. They can reply to you by email.`,
     sections: [...(facts.length ? [{ label: "Stay details", rows: facts }] : []), messageSection],
     action: { label: "View hotel page", href: `${site}/stays/hotel/${l.slug}` },
     note: "This email is a copy of your enquiry. The hotel will confirm any reservation separately.",
-  }), { name: l.name, replyTo: profile.replyEmail || to || undefined }).catch((e) => console.error("stays confirm", e));
-  return { ok: true };
+  }), { name: l.name, replyTo: hotelEmail || to, tag: "stays-guest-enquiry-copy" });
+  const [notice, copy] = await Promise.allSettled([hotelNotice, guestCopy]);
+  if (notice.status === "rejected") {
+    console.error("stays enquiry hotel email failed", { listing: l.slug, error: notice.reason });
+    await database.runTransaction(async (tx) => {
+      const current = (await tx.get(ref)).data() as Lead | undefined;
+      if (current?.lastInAt === now) tx.set(ref, { enquiryAlertFailed: true }, { merge: true });
+    }).catch((error) => console.error("stays enquiry notification status", error));
+  }
+  if (copy.status === "rejected") console.error("stays enquiry guest copy failed", { listing: l.slug, error: copy.reason });
+  return { ok: true, guestCopyAccepted: copy.status === "fulfilled" };
 }
 
 /** Never read the database while the site is being built (each build worker would read everything, which uses up the daily quota),

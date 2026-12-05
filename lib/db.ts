@@ -41,18 +41,18 @@ async function load(key: string, kind: "get" | "list", path: string, maxAge: num
   return e.inflight;
 }
 /** Refresh while visible: every 30 seconds, and straight away when the tab comes back. */
-function useLive(refresh: (force: boolean) => void, on: boolean) {
+function useLive(refresh: (force: boolean) => void, on: boolean, freshOnFocus = false) {
   useEffect(() => {
     if (!on) return;
     const tick = () => { if (document.visibilityState === "visible") refresh(true); };
     const t = setInterval(tick, 30_000);
-    const back = () => { if (document.visibilityState === "visible") refresh(false); };
+    const back = () => { if (document.visibilityState === "visible") refresh(freshOnFocus); };
     window.addEventListener("focus", back); document.addEventListener("visibilitychange", back);
     return () => { clearInterval(t); window.removeEventListener("focus", back); document.removeEventListener("visibilitychange", back); };
-  }, [refresh, on]);
+  }, [refresh, on, freshOnFocus]);
 }
 
-type CollOpts<T> = { idOf: (t: T) => string; ordered?: boolean; maxDocBytes?: number };
+type CollOpts<T> = { idOf: (t: T) => string; ordered?: boolean; maxDocBytes?: number; freshOnFocus?: boolean };
 
 /**
  * A per-hotel collection as an array: [items, save(nextItems), state].
@@ -94,7 +94,7 @@ export function useHotelCollection<T extends object>(uid: string | undefined, na
     refresh(false);
     return () => { e.subs.delete(show); };
   }, [uid, name, key, show, refresh]);
-  useLive(refresh, !!uid && firebaseEnabled);
+  useLive(refresh, !!uid && firebaseEnabled, opts.freshOnFocus);
 
   const save = useCallback(async (next: T[]) => {
     if (!uid) return false;

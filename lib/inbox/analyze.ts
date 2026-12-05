@@ -73,6 +73,7 @@ export type Lead = {
   awaitingBooking?: boolean;
   /** "stays" when it came from the hotel's public page rather than email. */
   source?: string;
+  enquiryAlertFailed?: boolean;
   /** The guest's own words across the enquiry (latest parts only), for reading and AI. */
   thread?: string;
   /** What the guest wants, read by AI: booking, availability, price, wedding, group, corporate, change, cancellation, question. */

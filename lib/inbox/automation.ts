@@ -113,13 +113,17 @@ function reportEmail(hotel: string, label: string, r: ReturnType<typeof results>
   });
 }
 
-export async function brevoSend(to: string, subject: string, { html, text }: ReturnType<typeof serviceEmail>, from?: { name: string; replyTo?: string }) {
-  const fromName = from;
-  const key = (process.env.BREVO_API_KEY || "").trim(), sender = (process.env.BREVO_SENDER_EMAIL || "").trim();
+export async function brevoSend(to: string, subject: string, { html, text }: ReturnType<typeof serviceEmail>, from?: { name: string; replyTo?: string; tag?: string }) {
+  const key = (process.env.BREVO_API_KEY || "").trim().replace(/^["']|["']$/g, "");
+  const sender = (process.env.BREVO_SENDER_EMAIL || "").trim().replace(/^["']|["']$/g, "").toLowerCase();
   if (!key || !sender) throw new Error("Brevo not configured");
   const r = await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", headers: { "api-key": key, accept: "application/json", "content-type": "application/json" },
-    body: JSON.stringify({ sender: { name: fromName?.name || "boutiquehotelscmo", email: sender }, ...(fromName?.replyTo ? { replyTo: { email: fromName.replyTo } } : {}), to: [{ email: to }], subject, htmlContent: html, textContent: text, tags: [fromName ? "journey" : "briefing"] }) });
-  if (!r.ok) throw new Error(`Brevo ${r.status}`);
+    body: JSON.stringify({ sender: { name: from?.name || "boutiquehotelscmo", email: sender }, ...(from?.replyTo ? { replyTo: { email: from.replyTo } } : {}), to: [{ email: to }], subject, htmlContent: html, textContent: text, tags: [from?.tag || (from ? "journey" : "briefing")] }) });
+  if (!r.ok) {
+    const error = await r.json().catch(() => null) as { code?: string } | null;
+    const code = typeof error?.code === "string" && /^[a-z_]{1,64}$/i.test(error.code) ? ` (${error.code})` : "";
+    throw new Error(`Brevo ${r.status}${code}`);
+  }
 }
 
 /** Run everything for one hotel. Errors stay inside so one mailbox can't stop the others. */
