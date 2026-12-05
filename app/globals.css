@@ -4207,6 +4207,7 @@ body[data-motion-hidden] *, body[data-motion-hidden] *::before, body[data-motion
 .guest-enquiry-trip legend { padding-inline: 5px; color: #284a3e; font-size: 14px; font-weight: 650; }
 .guest-enquiry-trip legend span { margin-inline-start: 4px; color: #4f6b5e; font-size: 12px; font-weight: 500; }
 .guest-enquiry-trip input { padding-inline: 8px; }
+@media (max-width: 360px) { .guest-enquiry-trip .field:has(input[type="date"]) { grid-column: 1 / -1; } }
 .guest-enquiry-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .guest-enquiry-actions .btn { min-height: 46px; gap: 10px; }
 .guest-enquiry-actions a { display: inline-flex; align-items: center; min-height: 36px; color: #42615b; font-size: 13px; text-underline-offset: 3px; }

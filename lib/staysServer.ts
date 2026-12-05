@@ -193,6 +193,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 export async function enquire(input: EnquiryInput, ip: string, site: string) {
   // Bots fill hidden fields and submit instantly; people don't.
   if (input.website || (input.startedAt && Date.now() - input.startedAt < 3000)) return { ok: true };
+  const arrival = iso(input.arrival), departure = iso(input.departure);
+  if (arrival && departure && departure <= arrival) throw new InboxError("Check-out must be after check-in.");
   if (limited(`ip:${ip}`, 6, 3600_000)) throw new InboxError("Too many enquiries from here. Please try again later.", 429);
   const l = await listingBySlug(clip(input.slug, 80));
   if (!l) throw new InboxError("This hotel isn't taking enquiries here right now.", 404);
@@ -202,7 +204,6 @@ export async function enquire(input: EnquiryInput, ip: string, site: string) {
   if (message.length < 10) throw new InboxError("Add a short message for the hotel.");
   if (limited(`em:${email}:${l.slug}`, 3, 86400_000)) throw new InboxError("You've already sent this hotel a few enquiries today. They'll be in touch.", 429);
 
-  const arrival = iso(input.arrival), departure = iso(input.departure);
   const nightsFromDates = arrival && departure && departure > arrival ? Math.round((Date.parse(departure) - Date.parse(arrival)) / 864e5) : null;
   const ex = extract(message, Date.now());
   const rooms = Math.min(Math.max(Math.round(Number(input.rooms) || 0), 0), 100) || ex.rooms || 1;
