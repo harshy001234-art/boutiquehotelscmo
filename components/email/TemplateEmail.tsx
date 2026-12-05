@@ -336,7 +336,7 @@ const layouts: Record<Template["layout"], (x: Ctx) => ReactNode> = {
     const { p, f, c, b } = x;
     return (
       <>
-        <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} style={{ background: p.accent }}><tbody><tr>
+        <table role="presentation" className={x.exp ? undefined : "email-split-masthead"} width="100%" cellPadding={0} cellSpacing={0} style={{ background: p.accent }}><tbody><tr>
           <td style={{ padding: "16px 26px" }}><span style={{ fontFamily: f.head, fontSize: 18, color: p.onAccent, letterSpacing: ".04em" }}>{b.name}</span></td>
           <td align="right" style={{ padding: "16px 26px" }}><Label color={p.onAccent} style={{ opacity: 0.75, fontSize: 10 }}>{townOnly(b)}</Label></td>
         </tr></tbody></table>

@@ -3883,6 +3883,10 @@ body[data-motion-hidden] *, body[data-motion-hidden] *::before, body[data-motion
 .design-header { min-height: 65px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding-block: 10px; }
 .design-preview { max-width: 672px; margin-inline: auto; padding-inline: 16px; }
 .design-preview > p { text-align: center; font-size: 13px; color: #4e6260; }
+@media (max-width: 420px) {
+  .design-preview [data-email] { overflow-wrap: anywhere; }
+  .design-preview .email-split-masthead td { padding-inline: 12px !important; }
+}
 .stays-header { position: sticky; top: 0; z-index: 20; background: #fbfaf6; transition: background-color .2s ease; }
 .stays-header.is-scrolled { background-color: rgb(251 250 246 / 89%); backdrop-filter: blur(8px); }
 @media (prefers-reduced-motion: reduce) { .stays-header { transition: none; } }
