@@ -1009,7 +1009,7 @@ a.stat:hover { border-color: rgba(0,31,31,.28); }
 .cmd-item[data-active="true"] { background: var(--surface-2); }
 .cmd-go { opacity: 0; color: var(--slate); }
 .cmd-item[data-active="true"] .cmd-go { opacity: 1; }
-.sk { display: block; border-radius: 10px; background: linear-gradient(90deg, #efece5 25%, #f7f5f0 50%, #efece5 75%); background-size: 200% 100%; animation: skel 1.4s linear infinite; }
+.sk { display: block; max-width: 100%; border-radius: 10px; background: linear-gradient(90deg, #efece5 25%, #f7f5f0 50%, #efece5 75%); background-size: 200% 100%; animation: skel 1.4s linear infinite; }
 .sk-side { gap: 10px; }
 .sk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .sk-grid > :last-child { grid-column: 1 / -1; }
@@ -2075,7 +2075,7 @@ button.ov-kpi:first-child { border-left: 0; }
 @media (hover: none) { .ov-kbd { display: none; } }
 
 /* Shimmer blocks for loading states */
-.ov-sk { display: block; border-radius: 8px; background: linear-gradient(90deg, #f1efea 0%, #f9f8f5 45%, #f1efea 90%); background-size: 220% 100%; animation: ovShim 1.3s cubic-bezier(.4,0,.6,1) infinite; }
+.ov-sk { display: block; max-width: 100%; border-radius: 8px; background: linear-gradient(90deg, #f1efea 0%, #f9f8f5 45%, #f1efea 90%); background-size: 220% 100%; animation: ovShim 1.3s cubic-bezier(.4,0,.6,1) infinite; }
 .ov-rows-sk { display: flex; flex-direction: column; gap: 8px; padding: 0 22px 22px; }
 @media (prefers-reduced-motion: reduce) { .ov-sk { animation: none; } }
 
@@ -2521,6 +2521,8 @@ button.ov-kpi:first-child { border-left: 0; }
   .cp-row { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px 16px; }
   .cp-acts { justify-content: flex-start; }
   .cp-acts .ov-ghost, .cp .ev-filter, .seg-tabs .chip-btn, .cp .ph-actions .btn, .cp-refresh { min-height: 44px; }
+  .seg-tabs { display: grid; grid-template-columns: 1fr 1.35fr .85fr; width: 100%; overflow: visible; }
+  .seg-tabs .chip-btn { min-width: 0; justify-content: center; padding: 5px 7px; text-align: center; white-space: normal; line-height: 1.2; }
   .cp-bar { padding: 12px 14px; }
   .cp-search { width: 100%; }
   .cp-sug { padding: 14px 16px; }
