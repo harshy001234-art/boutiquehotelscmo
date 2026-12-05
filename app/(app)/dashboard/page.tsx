@@ -105,7 +105,7 @@ export default function Dashboard() {
     <div className="ov">
       <header className="ov-top">
         <div><p className="ov-date">{fmtDate(new Date(), { weekday: "long", month: "long", day: "numeric" })}</p><h1 className="ov-title">{first ? `${greet}, ${first}` : greet}</h1><p className="ov-lede">{loading ? "\u00a0" : waiting.length ? `${waiting.length} guest${waiting.length === 1 ? " is" : "s are"} waiting for a reply.` : !live ? (demand?.building ? "Your hotel page is being built. It shows here when it's ready." : "A few setup steps and travellers can book you direct.") : due[0] ? `Your ${due[0].name} email is due.` : "Here's how your hotel is doing."}</p></div>
-        <div className="ov-actions">
+        <div className="ov-actions" data-tour-target="quick-actions">
           <Link href="/inbox" className="ov-bell" aria-label={!inbox?.email ? "Inbox not connected" : waiting.length ? `${waiting.length} guest${waiting.length === 1 ? "" : "s"} waiting for a reply` : "Inbox, all answered"} data-tip={!inbox?.email ? "Connect your inbox" : waiting.length ? `${waiting.length} guest${waiting.length === 1 ? " is" : "s are"} waiting for a reply` : "All enquiries answered"}>
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m4 7 8 6 8-6" /></svg>
             {waiting.length > 0 && <span className="ov-bell-n">{waiting.length > 9 ? "9+" : waiting.length}</span>}

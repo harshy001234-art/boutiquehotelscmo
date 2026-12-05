@@ -3534,7 +3534,6 @@ div.sb-mebtn:hover { background: #e9e6de; }
 .auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: #e0e7e1; }
 .li-password { display: grid; gap: 4px; }
 .li-forgot { justify-self: end; min-height: 30px; padding: 2px 0 2px 8px; font-size: 13px; }
-html:has([data-studio-tour][open]) { overflow: hidden; scrollbar-gutter: stable; }
 .li-remember { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--auth-muted); min-height: 24px; cursor: pointer; }
 .li-remember input { width: 17px; height: 17px; margin: 0; accent-color: var(--ink); }
 .li-alternative, .li-support { text-align: center; }

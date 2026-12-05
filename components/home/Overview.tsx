@@ -36,8 +36,8 @@ export function KpiStrip({ items, loading = false }: { items: Metric[]; loading?
           <svg className="ov-kpi-go" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M7 17 17 7M9 7h8v8" /></svg>
         </>;
         return k.open
-          ? <button key={k.label} type="button" className="ov-kpi" onClick={k.open} aria-haspopup="dialog" aria-label={`${k.label}: ${k.value == null ? "not available yet" : n(k.value)}. Open details`}>{body}</button>
-          : <Link key={k.label} href={k.href} className="ov-kpi">{body}</Link>;
+          ? <button key={k.label} type="button" className="ov-kpi" data-tour-target={k.label === "Booking clicks" ? "booking-clicks" : undefined} onClick={k.open} aria-haspopup="dialog" aria-label={`${k.label}: ${k.value == null ? "not available yet" : n(k.value)}. Open details`}>{body}</button>
+          : <Link key={k.label} href={k.href} className="ov-kpi" data-tour-target={k.label === "Booking clicks" ? "booking-clicks" : undefined}>{body}</Link>;
       })}
     </section>
   );

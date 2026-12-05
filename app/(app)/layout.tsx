@@ -243,7 +243,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="sb-menu-more">
         {[groups[0].items[2], groups[0].items[3], groups[1].items[2], groups[1].items[4], ...groups[2].items].map((it) => <Link key={it.href} href={it.href} onClick={() => setMenu(false)}><Ico d={it.icon} s={17} />{it.label}</Link>)}
       </div>
-      <button type="button" aria-haspopup="dialog" onClick={() => { setMenu(false); setCmd(false); setTourOwner(user.uid); }}>
+      <button type="button" onClick={() => {
+        setMenu(false);
+        setCmd(false);
+        setTourOwner(user.uid);
+        if (path !== "/dashboard") router.push("/dashboard");
+      }}>
         <Ico d={I.help} s={16} />Product tour
       </button>
       <div className="sb-menu-session">
@@ -337,7 +342,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="shell-main"><div className="dt-only"><BillingBanner billing={billing} /></div><div className="plan-chip-at dt-only"><PlanChip billing={billing} /></div><div key={base} className="page-in">{children}</div></main>
-      {tourOpen ? <StudioTour key={user.uid} onDismiss={dismissTour} /> : <CommandMenu open={cmd} setOpen={setCmd} />}
+      {tourOpen ? <StudioTour key={user.uid} path={path} onDismiss={dismissTour} /> : <CommandMenu open={cmd} setOpen={setCmd} />}
 
       <nav className="mb-tabs" aria-label="App">
         {tabs.map((it) => (

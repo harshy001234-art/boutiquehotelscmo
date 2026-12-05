@@ -138,7 +138,7 @@ export default function EventsPage() {
         status={near ? near.count ? <><b>{near.count}</b> upcoming events{near.refreshing ? " · Updating the calendar…" : needle || kind !== "All" ? <> · <b>{events.length + shownHolidays.length}</b> shown</> : null}</> : nearbyEmptyMessage(near.state) : "Loading events…"}
         actions={<Link href="/calendar" className="btn btn-o btn-sm">Holidays &amp; your dates</Link>} />
 
-      <div className="evx-bar">
+      <div className="evx-bar" data-tour-target="event-filters">
         <div className="ev-filters evx-kinds" role="group" aria-label="Filter by type">
           {kinds.map((k) => <button key={k} type="button" className="ev-filter" aria-pressed={kind === k} onClick={() => setKind(k)}>{k !== "All" && <i className={dot(k)} aria-hidden />}{k}{k !== "All" && near ? <em>{counts[k] || 0}</em> : null}</button>)}
         </div>

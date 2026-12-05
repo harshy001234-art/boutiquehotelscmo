@@ -195,7 +195,7 @@ export default function InboxPage() {
           <button type="button" className="ib-icon" onClick={() => scan(meta.lastScanDays && meta.lastScanDays <= 30 ? meta.lastScanDays : 30)} disabled={!!busy} aria-label="Check for new emails" data-tip="New emails appear on their own. Check now">
             <svg className={busy === "scan" ? "spin" : undefined} width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4" /></svg>
           </button>
-          <button type="button" className="btn btn-o btn-sm" onClick={() => setAutoOpen(true)}><span className={autoOn ? "ib-on on" : "ib-on"} aria-hidden />Automations</button>
+          <button type="button" className="btn btn-o btn-sm" data-tour-target="inbox-controls" onClick={() => setAutoOpen(true)}><span className={autoOn ? "ib-on on" : "ib-on"} aria-hidden />Automations</button>
         </>} />
       {plan === "expired" && <Notice tone="danger" action={{ href: "/billing", label: "Choose a plan" }}>Your trial has ended. New enquiries are still found.</Notice>}
       {busy === "scan" && !meta.lastScanAt && <p className="notice">Reading your recent emails. The first check can take a minute.</p>}
@@ -608,7 +608,7 @@ function Connect({ api, profileRate, onRate, onConnected }: { api: (a: string, e
             <label className="field">Average nightly rate <span className="hp-opt">Optional</span><span className="hp-money"><span aria-hidden>$</span><input className="input" inputMode="numeric" value={rate} onChange={(e) => setRate(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder="220" /></span></label>
             <label className="field">Look back<select className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}><option value={30}>30 days</option><option value={60}>60 days</option><option value={90}>90 days</option></select></label>
           </div>
-          <button className="btn btn-teal" disabled={busy || (provider === "outlook" && outlook === false)}>{busy ? "Connecting…" : provider === "outlook" ? "Sign in with Microsoft" : "Connect inbox"}</button>
+          <button className="btn btn-teal" data-tour-target="inbox-controls" disabled={busy || (provider === "outlook" && outlook === false)}>{busy ? "Connecting…" : provider === "outlook" ? "Sign in with Microsoft" : "Connect inbox"}</button>
           {err && <p className="error" role="alert" style={{ margin: 0 }}>{err}</p>}
         </form>
         <aside className="card ic-side">

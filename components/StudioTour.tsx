@@ -1,120 +1,178 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 import { LogoMark } from "@/components/Logo";
 import styles from "./StudioTour.module.css";
 
 const steps = [
   {
-    label: "Hotel page",
-    title: "See what travellers see",
-    copy: "Review your photos, property details and direct booking link. Open the public preview to see how guests will find and book your hotel.",
-    href: "/hotel-page",
-    icon: "M4 4h16v16H4zM4 9h16M9 9v11",
-    rows: [["Property photos", "Review the gallery"], ["Booking link", "Check where guests go to book"]],
+    label: "Dashboard", href: "/dashboard", target: "booking-clicks",
+    title: "See who clicked through to book",
+    copy: "Booking clicks counts visits sent to your booking engine. Check this card to see interest from your hotel page and nearby events.",
   },
   {
-    label: "Inbox",
-    title: "Stay on top of guest enquiries",
-    copy: "Connect your reservations inbox to find unanswered enquiries. You can review and edit drafted replies before sending them to guests.",
-    href: "/inbox",
-    icon: "M3 13l3-8h12l3 8v6H3zM3 13h5l1 2h6l1-2h5",
-    rows: [["Reservations inbox", "Connect your email"], ["Drafted replies", "Review before sending"]],
+    label: "Quick actions", href: "/dashboard", target: "quick-actions",
+    title: "Start from the top of the dashboard",
+    copy: "Open the envelope for enquiries, use Import guests to add a list, or start a draft with New email.",
   },
   {
-    label: "Events",
-    title: "Plan around nearby events",
-    copy: "Use the event calendar to see what’s coming up near your hotel. Open an event to check the date, venue and nearby stays.",
-    href: "/events",
-    icon: "M4 6h16v15H4zM4 10h16M8 3v4M16 3v4M8 14h2M14 14h2M8 17.5h2",
-    rows: [["Upcoming events", "Browse dates and venues"], ["Event pages", "See nearby stays"]],
+    label: "Hotel page", href: "/hotel-page", target: "hotel-details",
+    title: "Check what travellers see first",
+    copy: "Start with Basics to review your property details and booking link. Add photos further down, then use View page when your listing is live.",
   },
   {
-    label: "Emails",
-    title: "Give past guests a reason to return",
-    copy: "Import your guest list, then draft an email for an occasion or offer. Choose who receives it and when it goes out.",
-    href: "/campaigns",
-    icon: "M4 6h16v12H4zM4 7l8 6 8-6",
-    rows: [["Guest list", "Import from a CSV"], ["Email draft", "Choose an audience and send date"]],
+    label: "Inbox", href: "/inbox", target: "inbox-controls",
+    title: "Find enquiries that need a reply",
+    copy: "Connect the email address that receives reservations. Once connected, the Inbox shows guest enquiries and drafts you can review before sending.",
+  },
+  {
+    label: "Events", href: "/events", target: "event-filters",
+    title: "Find the dates worth planning for",
+    copy: "Search for an event or venue, then switch to the calendar to see how dates line up. Use Write email on an event to start an offer around it.",
+  },
+  {
+    label: "Emails", href: "/campaigns", target: "new-email",
+    title: "Build an email for your guests",
+    copy: "New email starts a draft. Choose an audience, preview the message, then decide when to send it. Drafts stay here until you’re ready.",
   },
 ] as const;
 
 type Outcome = "completed" | "skipped";
+type Box = { left: number; top: number; width: number; height: number };
+type Placement = { target: Box | null; card: { left: number; top: number } | null };
 
-export function StudioTour({ onDismiss }: { onDismiss: (outcome: Outcome) => void }) {
-  const panel = useRef<HTMLDialogElement>(null);
-  const title = useRef<HTMLHeadingElement>(null);
+function place(target: HTMLElement | null, panel: HTMLElement): Placement {
+  const margin = 14;
+  const width = document.documentElement.clientWidth;
+  const height = window.innerHeight;
+  const rect = target?.getBoundingClientRect();
+  if (!rect || !rect.width || !rect.height || rect.bottom <= 0 || rect.top >= height || rect.right <= 0 || rect.left >= width) {
+    return { target: null, card: null };
+  }
+
+  const left = Math.max(4, Math.floor(rect.left - 5));
+  const top = Math.max(4, Math.floor(rect.top - 5));
+  const right = Math.min(width - 4, Math.ceil(rect.right + 5));
+  const bottom = Math.min(height - 4, Math.ceil(rect.bottom + 5));
+  const box = { left, top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+  const { offsetWidth: cardWidth, offsetHeight: cardHeight } = panel;
+  const x = Math.max(margin, Math.min(left, width - cardWidth - margin));
+  const y = Math.max(margin, Math.min(top, height - cardHeight - margin));
+  // Try the open space next to the target first on desktop, then above or below.
+  const card =
+    width >= 780 && right + margin + cardWidth <= width - margin ? { left: right + margin, top: y } :
+    width >= 780 && left - margin - cardWidth >= margin ? { left: left - margin - cardWidth, top: y } :
+    bottom + margin + cardHeight <= height - margin ? { left: x, top: bottom + margin } :
+    top - margin - cardHeight >= margin ? { left: x, top: top - margin - cardHeight } :
+    null;
+  return { target: box, card };
+}
+
+export function StudioTour({ path, onDismiss }: { path: string; onDismiss: (outcome: Outcome) => void }) {
+  const router = useRouter();
   const [index, setIndex] = useState(0);
+  const [placement, setPlacement] = useState<Placement>({ target: null, card: null });
+  const panel = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const step = steps[index];
-  const last = index === steps.length - 1;
+  const next = steps[index + 1];
 
   useEffect(() => {
-    const dialog = panel.current;
-    if (!dialog) return;
-    dialog.showModal();
-    title.current?.focus({ preventScroll: true });
-    return () => dialog.close();
-  }, []);
+    heading.current?.focus({ preventScroll: true });
+  }, [index]);
 
-  return (
-    <dialog
-      ref={panel}
-      className={styles.dialog}
-      data-studio-tour
-      aria-labelledby="studio-tour-title"
-      onCancel={(event) => { event.preventDefault(); onDismiss("skipped"); }}
-      onKeyDown={(event) => event.stopPropagation()}
-    >
-      <header className={styles.header}>
-        <div className={styles.brand}><LogoMark size={29} /><span>Studio walkthrough</span></div>
-        <button type="button" className={styles.skip} onClick={() => onDismiss("skipped")}>Skip tour</button>
-      </header>
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog:modal") &&
+          (panel.current?.contains(document.activeElement) || document.activeElement === document.body)) {
+        onDismiss("skipped");
+      }
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [onDismiss]);
 
-      <div className={styles.inner}>
-        <h2 id="studio-tour-title" ref={title} tabIndex={-1}>Get to know your studio</h2>
-        <nav aria-label="Walkthrough steps">
-          <ol className={styles.steps}>
-            {steps.map(({ label }, i) => (
-              <li key={label}>
-                <button type="button" onClick={() => setIndex(i)} aria-current={i === index ? "step" : undefined}>{label}</button>
-              </li>
-            ))}
-          </ol>
-        </nav>
+  useLayoutEffect(() => {
+    const card = panel.current;
+    if (!card) return;
+    let frame = 0;
+    let target: HTMLElement | null = null;
+    let revealed = false;
+    const queue = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    const resize = new ResizeObserver(queue);
+    const update = () => {
+      frame = 0;
+      const current = path === step.href ? document.querySelector<HTMLElement>(`[data-tour-target="${step.target}"]`) : null;
+      if (current !== target) {
+        if (target) resize.unobserve(target);
+        target = current;
+        if (target) resize.observe(target);
+      }
+      if (target && !revealed) {
+        revealed = true;
+        const bounds = target.getBoundingClientRect();
+        if (bounds.top < 64 || bounds.bottom > window.innerHeight - 120) {
+          target.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+        }
+      }
+      const positioned = place(target, card);
+      setPlacement((previous) => {
+        const a = previous.target, b = positioned.target;
+        if (a?.left === b?.left && a?.top === b?.top && a?.width === b?.width && a?.height === b?.height &&
+            previous.card?.left === positioned.card?.left && previous.card?.top === positioned.card?.top) return previous;
+        return positioned;
+      });
+    };
+    resize.observe(card);
+    const observer = new MutationObserver(queue);
+    const main = document.querySelector(".shell-main");
+    if (main) observer.observe(main, { childList: true, subtree: true });
+    window.addEventListener("scroll", queue, { capture: true, passive: true });
+    window.addEventListener("resize", queue);
+    update();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      resize.disconnect();
+      window.removeEventListener("scroll", queue, true);
+      window.removeEventListener("resize", queue);
+    };
+  }, [path, step]);
 
-        <div className={styles.content}>
-          <div aria-live="polite" className={styles.copy}>
-            <p className={styles.progress}>Step {index + 1} of {steps.length}</p>
-            <h3>{step.title}</h3>
-            <p>{step.copy}</p>
-            <Link href={step.href} className={styles.sectionLink} onClick={() => onDismiss(last ? "completed" : "skipped")}>
-              Open {step.label.toLowerCase()} <span aria-hidden>↗</span>
-            </Link>
-          </div>
-          <div className={styles.preview} key={step.label} aria-label={`${step.label} preview`}>
-            <div className={styles.previewHead}>
-              <span className={styles.icon}>
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={step.icon} /></svg>
-              </span>
-              <strong>{step.label}</strong><small>Preview</small>
-            </div>
-            {step.rows.map(([label, detail]) => (
-              <div className={styles.previewRow} key={label}><b>{label}</b><span>{detail}</span></div>
-            ))}
-          </div>
+  function goTo(destination: number) {
+    setIndex(destination);
+    const href = steps[destination].href;
+    if (path !== href) router.push(href);
+  }
+
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <>
+      {placement.target && <span aria-hidden className={styles.spotlight} style={placement.target} />}
+      <section ref={panel} className={styles.card} data-anchored={placement.card ? "" : undefined} style={placement.card ?? undefined} aria-label="Studio walkthrough">
+        <header className={styles.header}>
+          <span><LogoMark size={23} dark />Studio tour</span>
+          <button type="button" className={styles.skip} onClick={() => onDismiss("skipped")}>Skip tour</button>
+        </header>
+        <div className={styles.body}>
+          <div className={styles.stepLine}><span>{step.label}</span><span>{index + 1} / {steps.length}</span></div>
+          <div className={styles.progress} aria-hidden>{steps.map(({ label }, i) => <span key={label} data-reached={i <= index} />)}</div>
+          <h2 ref={heading} tabIndex={-1}>{step.title}</h2>
+          <p>{step.copy}</p>
+          {path !== step.href && <button className={styles.show} type="button" onClick={() => router.push(step.href)}>Show {step.label.toLowerCase()}</button>}
         </div>
-      </div>
-
-      <footer className={styles.footer}>
-        <span>You can reopen the tour from your account menu.</span>
-        <div className={styles.actions}>
-          <button type="button" disabled={index === 0} className="btn btn-o btn-sm" onClick={() => setIndex(index - 1)}>Back</button>
-          <button type="button" className="btn btn-sm" onClick={() => last ? onDismiss("completed") : setIndex(index + 1)}>
-            {last ? "Finish tour" : "Next"} <span aria-hidden>→</span>
+        <footer className={styles.footer}>
+          <button type="button" className={styles.back} disabled={index === 0} onClick={() => goTo(index - 1)}>Back</button>
+          <button type="button" className="btn btn-sm" aria-label={next ? `Next: ${next.label}` : "Finish tour"}
+            onClick={() => next ? goTo(index + 1) : onDismiss("completed")}>
+            {next ? "Next" : "Finish tour"} <span aria-hidden>{next ? "→" : "✓"}</span>
           </button>
-        </div>
-      </footer>
-    </dialog>
+        </footer>
+      </section>
+    </>, document.body,
   );
 }
