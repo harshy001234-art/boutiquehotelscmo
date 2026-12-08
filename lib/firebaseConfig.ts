@@ -3,9 +3,18 @@
  * access is protected by Firebase Auth and security rules, not by hiding them.
  * Environment variables override them; NEXT_PUBLIC_DEMO_MODE=1 turns accounts off for local testing.
  */
+/** On our own domains, Google sign-in runs through /__/auth on the same site (proxied to Firebase in
+ *  next.config.mjs). Browsers block the cross-site storage a *.firebaseapp.com sign-in window needs.
+ *  Each host here needs https://<host>/__/auth/handler as a redirect URI on the Google OAuth client. */
+const OWN_HOSTS = ["boutiquehotelscmo.com", "www.boutiquehotelscmo.com"];
+function ownAuthDomain(): string | null {
+  if (typeof window === "undefined") return null;
+  return OWN_HOSTS.includes(window.location.hostname) ? window.location.hostname : null;
+}
+
 export const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "AIzaSyCqUmPuu4Sqq6Td5KhFbZmzBBcJN_3_tus",
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "boutiquehotelscmo-54af2.firebaseapp.com",
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || ownAuthDomain() || "boutiquehotelscmo-54af2.firebaseapp.com",
   projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "boutiquehotelscmo-54af2",
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "boutiquehotelscmo-54af2.firebasestorage.app",
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "951351802407",
