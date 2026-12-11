@@ -10,7 +10,7 @@ const nextConfig = {
     const firebase = `https://${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "boutiquehotelscmo-54af2"}.firebaseapp.com`;
     return [
       { source: "/__/auth/:path*", destination: `${firebase}/__/auth/:path*` },
-      { source: "/__/firebase/init.json", destination: `${firebase}/__/firebase/init.json` },
+      { source: "/__/firebase/init.json", destination: "/api/auth/firebase-config" },
     ];
   },
   async headers() {

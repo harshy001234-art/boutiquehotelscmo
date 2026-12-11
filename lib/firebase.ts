@@ -56,9 +56,10 @@ export function authMessage(err: unknown): string {
 }
 
 export function googleAuthMessage(err: unknown): string {
+  const code = (err as { code?: string })?.code;
+  if (code === "auth/network-request-failed") return "We couldn’t connect to Google. You can continue with your work email and password.";
   const message = authMessage(err);
   if (message !== "Something went wrong. Please try again.") return message;
-  const code = (err as { code?: string })?.code;
   console.warn("Google sign-in failed", typeof code === "string" && /^auth\/[a-z-]+$/.test(code) ? code : "unknown");
   // Show the code, so a screenshot of this message tells us what went wrong.
   const shown = typeof code === "string" && /^auth\/[a-z-]+$/.test(code) ? ` (${code.replace("auth/", "")})` : "";

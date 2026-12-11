@@ -39,6 +39,8 @@ export default function SignupPage() {
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [googleError, setGoogleError] = useState("");
+  const [emailSelected, setEmailSelected] = useState(false);
   const [pendingEmail, setPendingEmail] = useState("");
   const [hotel, setHotel] = useState({ name: "", town: "", rooms: "", type: "Boutique hotel", website: "" });
 
@@ -81,6 +83,7 @@ export default function SignupPage() {
 
   const create = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setEmailSelected(true);
     setErr("");
     const fields = new FormData(e.currentTarget);
     const address = String(fields.get("email") ?? "").trim().toLowerCase();
@@ -95,8 +98,10 @@ export default function SignupPage() {
     setPendingEmail(address);
   };
   const google = async () => {
-    setErr(""); setBusy(true);
-    try { await signInWithGoogle(); } catch (x) { setErr(googleAuthMessage(x)); } finally { setBusy(false); }
+    setEmailSelected(false);
+    setGoogleError("");
+    setBusy(true);
+    try { await signInWithGoogle(); } catch (x) { setGoogleError(googleAuthMessage(x)); } finally { setBusy(false); }
   };
   const finish = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -175,7 +180,14 @@ export default function SignupPage() {
               loginHref,
             } : undefined} />
           ) : step === 1 ? (
-            <form key="s1" className="su-stack" method="post" onSubmit={create}>
+            <form key="s1" className="su-stack" method="post" onSubmit={create}
+              onInput={() => { setEmailSelected(true); setErr(""); }}
+              onInvalid={(event) => {
+                const firstInvalid = event.currentTarget.querySelector<HTMLInputElement>("input:invalid");
+                if (event.target !== firstInvalid) return;
+                setEmailSelected(true);
+                setErr(firstInvalid?.name === "password" ? "Enter a password with at least 8 characters." : "Enter a valid work email address.");
+              }}>
               <div className="su-head">
                 <h1>Start your free pilot</h1>
                 <p>Try all features for 30 days. No credit card required.</p>
@@ -185,10 +197,11 @@ export default function SignupPage() {
               </label>
               {typo && <button type="button" className="su-typo" onClick={() => setEmail(typo)}>Did you mean <b>{typo}</b>?</button>}
               <PasswordField name="password" value={pw} onChange={setPw} meter autoComplete="new-password" placeholder="At least 8 characters" />
-              {(err || googleRedirectError) && <p className="error" role="alert">{err || googleRedirectError}</p>}
+              {emailSelected && err && <p className="error" role="alert">{err}</p>}
               <button type="submit" className="btn" disabled={busy || loading || googleRedirectPending}>{demo ? "Create account" : "Continue with email"}</button>
               <Divider />
               <GoogleButton onClick={google} busy={busy || loading || googleRedirectPending} label={googleRedirectPending ? "Finishing Google sign-in…" : "Sign up with Google"} />
+              {!emailSelected && (googleError || googleRedirectError) && <p className="error" role="alert">{googleError || googleRedirectError}</p>}
               <span className="su-legal">By continuing you agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.</span>
             </form>
           ) : (
