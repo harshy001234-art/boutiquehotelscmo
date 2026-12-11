@@ -16,7 +16,7 @@ type View = "signin" | "forgot" | "request-link" | "sent" | "confirm" | "link-ex
 function LoginInner() {
   const router = useRouter();
   const params = useSearchParams();
-  const { user, needsVerification, demo, signIn, signInWithGoogle, resetPassword, sendLoginLink, completeLinkSignIn } = useAuth();
+  const { user, needsVerification, demo, signIn, signInWithGoogle, resetPassword, sendLoginLink, completeLinkSignIn, googleRedirectError, googleRedirectPending } = useAuth();
   const { profile, ready } = useProfile(user?.uid);
   const ui = useUiFlags(user?.uid);
   const requestView = params.get("view");
@@ -101,16 +101,16 @@ function LoginInner() {
                 <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
                 Keep me logged in
               </label>
-              {err && <div className="error" role="alert" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <span>{err}</span>
+              {(err || googleRedirectError) && <div className="error" role="alert" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <span>{err || googleRedirectError}</span>
                 {failed && <span className="li-fix">
                   <button type="button" disabled={busy} onClick={startLink}>Email me a sign-in link</button>
                   <button type="button" onClick={() => { setErr(""); setFailed(false); setView("forgot"); }}>Reset password</button>
                 </span>}
               </div>}
-              <button type="submit" className="btn" disabled={busy}>{busy ? "Logging in…" : "Log in"}</button>
+              <button type="submit" className="btn" disabled={busy || googleRedirectPending}>{busy ? "Logging in…" : "Log in"}</button>
               <Divider />
-              <GoogleButton onClick={() => run(signInWithGoogle)} busy={busy} label="Sign in with Google" />
+              <GoogleButton onClick={() => run(signInWithGoogle)} busy={busy || googleRedirectPending} label={googleRedirectPending ? "Finishing Google sign-in…" : "Sign in with Google"} />
               <div className="li-alternative">
                 <button type="button" disabled={busy} onClick={startLink} className="auth-link">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></svg>Email me a sign-in link instead

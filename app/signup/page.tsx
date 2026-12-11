@@ -30,7 +30,7 @@ function SignupIcon({ name, size = 16 }: { name: keyof typeof iconPaths; size?: 
 
 export default function SignupPage() {
   const router = useRouter();
-  const { user, loading, demo, signIn, signInWithGoogle, needsVerification } = useAuth();
+  const { user, loading, demo, signIn, signInWithGoogle, needsVerification, googleRedirectError, googleRedirectPending } = useAuth();
   const { profile, ready, save } = useProfile(user?.uid);
   const ui = useUiFlags(user?.uid);
   const [setupError, setSetupError] = useState("");
@@ -79,14 +79,20 @@ export default function SignupPage() {
   const typo = useMemo(() => emailTypo(email), [email]);
   const loginHref = `/login?${new URLSearchParams({ ...(email ? { email: email.trim() } : {}), ...(plan ? { next: `/billing?start=${plan}` } : nextPage ? { next: nextPage } : {}) })}`;
 
-  const create = async (e: React.FormEvent) => {
+  const create = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErr("");
-    if (isDisposable(email)) { setErr("Please use your hotel or personal email. Temporary inboxes can't start a free trial."); return; }
-    if ([...pw].length < 8) { setErr("Use at least 8 characters for your password."); return; }
-    if (pw.length > 4096) { setErr("Use no more than 4,096 characters for your password."); return; }
-    if (demo) { await signIn(email.trim(), pw); setPw(""); return; }
-    setPendingEmail(email.trim().toLowerCase());
+    const fields = new FormData(e.currentTarget);
+    const address = String(fields.get("email") ?? "").trim().toLowerCase();
+    const password = String(fields.get("password") ?? "");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) { setErr("Enter a valid work email address."); return; }
+    if (isDisposable(address)) { setErr("Please use your hotel or personal email. Temporary inboxes can't start a free trial."); return; }
+    if ([...password].length < 8) { setErr("Use at least 8 characters for your password."); return; }
+    if (password.length > 128) { setErr("Use no more than 128 characters for your password."); return; }
+    if (demo) { await signIn(address, password); setPw(""); return; }
+    setEmail(address);
+    setPw(password);
+    setPendingEmail(address);
   };
   const google = async () => {
     setErr(""); setBusy(true);
@@ -169,20 +175,20 @@ export default function SignupPage() {
               loginHref,
             } : undefined} />
           ) : step === 1 ? (
-            <form key="s1" className="su-stack" onSubmit={create} noValidate={false}>
+            <form key="s1" className="su-stack" method="post" onSubmit={create}>
               <div className="su-head">
                 <h1>Start your free pilot</h1>
                 <p>Try all features for 30 days. No credit card required.</p>
               </div>
               <label className="field" htmlFor="su-email">Work email
-                <input id="su-email" className="input" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required placeholder="you@yourhotel.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <input id="su-email" name="email" className="input" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={254} placeholder="you@yourhotel.com" value={email} onChange={(e) => setEmail(e.target.value)} />
               </label>
               {typo && <button type="button" className="su-typo" onClick={() => setEmail(typo)}>Did you mean <b>{typo}</b>?</button>}
-              <PasswordField value={pw} onChange={setPw} meter autoComplete="new-password" placeholder="At least 8 characters" />
-              {err && <p className="error" role="alert">{err}</p>}
-              <button type="submit" className="btn" disabled={busy || loading}>{demo ? "Create account" : "Continue with email"}</button>
+              <PasswordField name="password" value={pw} onChange={setPw} meter autoComplete="new-password" placeholder="At least 8 characters" />
+              {(err || googleRedirectError) && <p className="error" role="alert">{err || googleRedirectError}</p>}
+              <button type="submit" className="btn" disabled={busy || loading || googleRedirectPending}>{demo ? "Create account" : "Continue with email"}</button>
               <Divider />
-              <GoogleButton onClick={google} busy={busy || loading} label="Sign up with Google" />
+              <GoogleButton onClick={google} busy={busy || loading || googleRedirectPending} label={googleRedirectPending ? "Finishing Google sign-in…" : "Sign up with Google"} />
               <span className="su-legal">By continuing you agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.</span>
             </form>
           ) : (

@@ -11,7 +11,7 @@ export function strength(pw: string) {
   return { ok: n >= 8, score };
 }
 
-export function PasswordField({ value, onChange, label = "Password", placeholder = "At least 8 characters", meter = false, autoComplete = "current-password", extra, id = "pw" }: { value: string; onChange: (v: string) => void; label?: string; placeholder?: string; meter?: boolean; autoComplete?: string; extra?: React.ReactNode; id?: string }) {
+export function PasswordField({ value, onChange, label = "Password", placeholder = "At least 8 characters", meter = false, autoComplete = "current-password", extra, id = "pw", name }: { value: string; onChange: (v: string) => void; label?: string; placeholder?: string; meter?: boolean; autoComplete?: string; extra?: React.ReactNode; id?: string; name?: string }) {
   const [show, setShow] = useState(false);
   const [caps, setCaps] = useState(false);
   const { score } = strength(value);
@@ -21,7 +21,7 @@ export function PasswordField({ value, onChange, label = "Password", placeholder
     <div className="field">
       <span style={{ display: "flex", justifyContent: "space-between" }}><label htmlFor={id}>{label}</label>{extra}</span>
       <span className="input-wrap">
-        <input id={id} type={show ? "text" : "password"} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} autoComplete={autoComplete} required minLength={meter ? 8 : undefined} maxLength={128}
+        <input id={id} name={name} type={show ? "text" : "password"} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} autoComplete={autoComplete} required minLength={meter ? 8 : undefined} maxLength={128}
           onKeyUp={(e) => setCaps(e.getModifierState?.("CapsLock") ?? false)} onBlur={() => setCaps(false)} aria-describedby={meter ? `${id}-hint` : undefined} />
         <button type="button" className="icon-btn" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show}>{show ? eyeOff : eyeOpen}</button>
       </span>

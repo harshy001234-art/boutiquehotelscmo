@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import {
   GoogleAuthProvider,
+  getRedirectResult,
   isSignInWithEmailLink,
   onAuthStateChanged,
   setPersistence,
@@ -15,7 +16,7 @@ import {
   sendEmailVerification,
   type User,
 } from "firebase/auth";
-import { firebaseEnabled, getFirebaseAuth } from "./firebase";
+import { firebaseEnabled, getFirebaseAuth, googleAuthMessage } from "./firebase";
 import { emailLinkCode } from "./authLinks";
 
 export type AppUser = { uid: string; email: string | null; name: string | null; emailVerified?: boolean };
@@ -26,6 +27,8 @@ type AuthCtx = {
   demo: boolean;
   signIn: (email: string, password: string, remember?: boolean) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
+  googleRedirectError: string;
+  googleRedirectPending: boolean;
   resetPassword: (email: string) => Promise<void>;
   sendLoginLink: (email: string, next?: string) => Promise<void>;
   completeLinkSignIn: (url: string, email?: string) => Promise<boolean>;
@@ -42,6 +45,8 @@ type AuthCtx = {
 const Ctx = createContext<AuthCtx | null>(null);
 const DEMO_KEY = "bhcmo-demo-user";
 const LINK_EMAIL_KEY = "bhcmo-link-email";
+const GOOGLE_REDIRECT_KEY = "bhcmo-google-redirect";
+let googleRedirectResult: ReturnType<typeof getRedirectResult> | undefined;
 
 export function rememberedLinkEmail() {
   try { return localStorage.getItem(LINK_EMAIL_KEY) || ""; } catch { return ""; }
@@ -79,6 +84,8 @@ const verifyUrl = () => ({ url: `${window.location.origin}/dashboard` });
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [googleRedirectError, setGoogleRedirectError] = useState("");
+  const [googleRedirectPending, setGoogleRedirectPending] = useState(false);
 
   useEffect(() => {
     const auth = getFirebaseAuth();
@@ -87,6 +94,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
       return;
     }
+    let active = true;
+    let redirectTimeout: ReturnType<typeof setTimeout> | undefined;
+    // Firebase handles the session. Read the redirect result to surface any callback error.
+    try {
+      if (sessionStorage.getItem(GOOGLE_REDIRECT_KEY)) {
+        setGoogleRedirectPending(true);
+        redirectTimeout = setTimeout(() => {
+          setGoogleRedirectPending(false);
+          setGoogleRedirectError("Google sign-in is taking longer than expected. You can continue with email.");
+        }, 12_000);
+        googleRedirectResult ||= getRedirectResult(auth);
+        void googleRedirectResult.then((credential) => {
+          if (!active) return;
+          if (credential) { setGoogleRedirectError(""); setUser(toApp(credential.user)); }
+          else setGoogleRedirectError("Google sign-in didn’t finish. Try again or continue with email.");
+        }, (error) => {
+          if (active) setGoogleRedirectError(googleAuthMessage(error));
+        }).finally(() => {
+          clearTimeout(redirectTimeout);
+          if (!active) return;
+          try { sessionStorage.removeItem(GOOGLE_REDIRECT_KEY); } catch { /* Browser storage can become unavailable. */ }
+          setGoogleRedirectPending(false);
+          googleRedirectResult = undefined;
+        });
+      }
+    } catch { /* Browser storage is unavailable. Email signup remains available. */ }
     // Never leave pages stuck on "loading" if the auth check is slow (e.g. blocked storage).
     const slow = setTimeout(() => {
       const u = auth.currentUser;
@@ -98,7 +131,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(u ? toApp(u) : null);
       setLoading(false);
     }, () => { clearTimeout(slow); setLoading(false); });
-    return () => { clearTimeout(slow); off(); };
+    return () => { active = false; clearTimeout(redirectTimeout); clearTimeout(slow); off(); };
   }, []);
 
   const value = useMemo<AuthCtx>(() => {
@@ -111,6 +144,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       loading,
       demo: !firebaseEnabled,
+      googleRedirectError,
+      googleRedirectPending,
       async signIn(email, password, remember = true) {
         const auth = getFirebaseAuth();
         if (!auth) return demoLogin(email);
@@ -121,18 +156,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       async signInWithGoogle() {
         const auth = getFirebaseAuth();
         if (!auth) return demoLogin("demo@google.com", "Demo user");
+        setGoogleRedirectError("");
         const provider = new GoogleAuthProvider();
         provider.setCustomParameters({ prompt: "select_account" });
-        try { await signInWithPopup(auth, provider); }
-        catch (e) {
-          const code = (e as { code?: string }).code || "";
-          // Cross-origin Firebase redirects rely on storage that modern browsers can block.
-          if (code === "auth/popup-blocked" && auth.config.authDomain === window.location.host) {
-            await signInWithRedirect(auth, provider);
-            return;
-          }
-          throw e;
+        if (auth.config.authDomain === window.location.host) {
+          try { sessionStorage.setItem(GOOGLE_REDIRECT_KEY, "1"); }
+          catch { throw Object.assign(new Error("Browser storage is unavailable"), { code: "auth/web-storage-unsupported" }); }
+          try { await signInWithRedirect(auth, provider); }
+          catch (error) { sessionStorage.removeItem(GOOGLE_REDIRECT_KEY); throw error; }
+          return;
         }
+        await signInWithPopup(auth, provider);
       },
       async resetPassword(email) {
         await requestEmailLink("reset", email);
@@ -179,7 +213,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await fbSignOut(auth);
       },
     };
-  }, [user, loading]);
+  }, [user, loading, googleRedirectError, googleRedirectPending]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
