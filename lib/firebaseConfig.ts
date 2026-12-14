@@ -6,7 +6,7 @@
 /** On our own domains, Google sign-in runs through /__/auth on the same site (proxied to Firebase in
  *  next.config.mjs). Browsers block the cross-site storage a *.firebaseapp.com sign-in window needs.
  *  Each host here needs https://<host>/__/auth/handler as a redirect URI on the Google OAuth client. */
-const OWN_HOSTS = ["boutiquehotelscmo.com", "www.boutiquehotelscmo.com"];
+export const OWN_HOSTS = ["boutiquehotelscmo.com", "www.boutiquehotelscmo.com"];
 export function firebaseAuthDomain(hostname = ""): string {
   // On production domains, keep Firebase's OAuth handler same-origin. A legacy
   // NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN value in hosting env must not send browsers
