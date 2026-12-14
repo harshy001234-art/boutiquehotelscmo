@@ -18,6 +18,7 @@ const types = ["Boutique hotel", "Luxury inn", "Bed and breakfast", "Resort", "S
 const slugOf = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-").slice(0, 40);
 
 const stepNames = ["Account", "Verify email", "Hotel details"];
+const GOOGLE_SIGNUP_EMAIL_KEY = "bhcmo-google-signup-email";
 const iconPaths = { check: "m5 12 4 4L19 6", chevron: "m6 9 6 6 6-6", arrow: "M4 12h15m-6-6 6 6-6 6" };
 
 function SignupIcon({ name, size = 16 }: { name: keyof typeof iconPaths; size?: number }) {
@@ -40,6 +41,7 @@ export default function SignupPage() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [googleError, setGoogleError] = useState("");
+  const [googleFallback, setGoogleFallback] = useState(false);
   const [emailSelected, setEmailSelected] = useState(false);
   const [pendingEmail, setPendingEmail] = useState("");
   const [hotel, setHotel] = useState({ name: "", town: "", rooms: "", type: "Boutique hotel", website: "" });
@@ -57,7 +59,13 @@ export default function SignupPage() {
     if (q.get("audit")) setAudit(true);
     const n = q.get("next");
     if (n && ["/hotel-page", "/inbox", "/campaigns/journey", "/settings"].includes(n)) setNextPage(n);
-    const e = q.get("email"); if (e) setEmail(e);
+    const e = q.get("email");
+    let redirectEmail = "";
+    try {
+      redirectEmail = sessionStorage.getItem(GOOGLE_SIGNUP_EMAIL_KEY) || "";
+      sessionStorage.removeItem(GOOGLE_SIGNUP_EMAIL_KEY);
+    } catch { /* Browser storage can be unavailable; email can still be entered manually. */ }
+    if (e) setEmail(e); else if (redirectEmail) setEmail(redirectEmail);
     const t = q.get("template");
     if (t) { setDefaultDesign({ templateId: t, fontId: q.get("font") || undefined }); setPicked(templateById(t).name); }
   }, []);
@@ -72,6 +80,15 @@ export default function SignupPage() {
 
   // 1 account · 2 confirm email (6-digit code; Google accounts are already confirmed) · 3 hotel
   const step = user ? (needsVerification ? 2 : 3) : pendingEmail ? 2 : 1;
+  useEffect(() => {
+    if (!googleRedirectError || step !== 1) return;
+    setGoogleFallback(true);
+    requestAnimationFrame(() => {
+      const emailField = document.getElementById("su-email");
+      emailField?.scrollIntoView({ behavior: "smooth", block: "center" });
+      emailField?.focus({ preventScroll: true });
+    });
+  }, [googleRedirectError, step]);
   useLayoutEffect(() => {
     if (step !== 3) return;
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -95,13 +112,43 @@ export default function SignupPage() {
     if (demo) { await signIn(address, password); setPw(""); return; }
     setEmail(address);
     setPw(password);
+    setGoogleFallback(false);
     setPendingEmail(address);
   };
   const google = async () => {
     setEmailSelected(false);
     setGoogleError("");
+    setGoogleFallback(false);
+    try {
+      if (email.trim()) sessionStorage.setItem(GOOGLE_SIGNUP_EMAIL_KEY, email.trim().toLowerCase());
+      else sessionStorage.removeItem(GOOGLE_SIGNUP_EMAIL_KEY);
+    } catch { /* Email can still be entered manually after a failed Google attempt. */ }
     setBusy(true);
-    try { await signInWithGoogle(); } catch (x) { setGoogleError(googleAuthMessage(x)); } finally { setBusy(false); }
+    try {
+      await signInWithGoogle();
+    } catch (x) {
+      const message = googleAuthMessage(x);
+      if (message) {
+        const details = x as { email?: unknown; customData?: { email?: unknown } };
+        const fallbackEmail = details.customData?.email ?? details.email;
+        if (typeof fallbackEmail === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fallbackEmail.trim())) {
+          setEmail(fallbackEmail.trim().toLowerCase());
+        }
+        setGoogleError(message);
+        setGoogleFallback(true);
+        requestAnimationFrame(() => {
+          const emailField = document.getElementById("su-email");
+          emailField?.scrollIntoView({ behavior: "smooth", block: "center" });
+          emailField?.focus({ preventScroll: true });
+        });
+      }
+    } finally {
+      try {
+        // Keep the email only when Firebase is about to return through a full-page redirect.
+        if (!sessionStorage.getItem("bhcmo-google-redirect")) sessionStorage.removeItem(GOOGLE_SIGNUP_EMAIL_KEY);
+      } catch { /* Browser storage can become unavailable. */ }
+      setBusy(false);
+    }
   };
   const finish = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -192,6 +239,7 @@ export default function SignupPage() {
                 <h1>Start your free pilot</h1>
                 <p>Try all features for 30 days. No credit card required.</p>
               </div>
+              {googleFallback && <p className="error" role="alert">{googleError || googleRedirectError}</p>}
               <label className="field" htmlFor="su-email">Work email
                 <input id="su-email" name="email" className="input" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={254} placeholder="you@yourhotel.com" value={email} onChange={(e) => setEmail(e.target.value)} />
               </label>
@@ -201,7 +249,7 @@ export default function SignupPage() {
               <button type="submit" className="btn" disabled={busy || loading || googleRedirectPending}>{demo ? "Create account" : "Continue with email"}</button>
               <Divider />
               <GoogleButton onClick={google} busy={busy || loading || googleRedirectPending} label={googleRedirectPending ? "Finishing Google sign-in…" : "Sign up with Google"} />
-              {!emailSelected && (googleError || googleRedirectError) && <p className="error" role="alert">{googleError || googleRedirectError}</p>}
+              {!googleFallback && !emailSelected && (googleError || googleRedirectError) && <p className="error" role="alert">{googleError || googleRedirectError}</p>}
               <span className="su-legal">By continuing you agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.</span>
             </form>
           ) : (
