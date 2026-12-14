@@ -8,8 +8,11 @@
  *  Each host here needs https://<host>/__/auth/handler as a redirect URI on the Google OAuth client. */
 const OWN_HOSTS = ["boutiquehotelscmo.com", "www.boutiquehotelscmo.com"];
 export function firebaseAuthDomain(hostname = ""): string {
-  return process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ||
-    (OWN_HOSTS.includes(hostname) ? hostname : "boutiquehotelscmo-54af2.firebaseapp.com");
+  // On production domains, keep Firebase's OAuth handler same-origin. A legacy
+  // NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN value in hosting env must not send browsers
+  // back to firebaseapp.com, where privacy protections can block redirect storage.
+  if (OWN_HOSTS.includes(hostname)) return hostname;
+  return process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "boutiquehotelscmo-54af2.firebaseapp.com";
 }
 
 export const firebaseConfig = {
