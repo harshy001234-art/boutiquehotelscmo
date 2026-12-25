@@ -39,9 +39,10 @@ export default function Welcome() {
   const [busy, setBusy] = useState("");
   const [retry, setRetry] = useState(0);
   const [launchError, setLaunchError] = useState(false);
+  const [showPublishRequirements, setShowPublishRequirements] = useState(false);
   const actionInFlight = useRef(false);
-  const publishRequirement = useRef<HTMLParagraphElement>(null);
   const navigating = useRef(false);
+  const publishRequirementsRef = useRef<HTMLElement>(null);
 
   const api = useCallback(async <T,>(action: string, data: object = {}) => {
     const idToken = await getToken();
@@ -106,6 +107,28 @@ export default function Welcome() {
   const missing = publishProblems(listing);
   const reviewError = actionError && actionError !== missing[0] ? actionError : "";
   const set = (patch: Partial<Listing>) => setDraft((current) => ({ ...current, ...patch }));
+  const country = listing.country || "US";
+  const publishItems = [
+    { key: "name", label: "Hotel name", done: !!listing.name?.trim(), target: "setup-hotel-name", hint: "Add the name guests know your property by." },
+    { key: "town", label: "Town or city", done: !!listing.town?.trim(), target: "setup-town", hint: "Add the town or city where the hotel is located." },
+    { key: "region", label: country === "US" ? "State" : "Country", done: country === "US" ? !!listing.state : COUNTRIES.some(([code]) => code === country), target: country === "US" ? "setup-state" : "setup-country", hint: country === "US" ? "Choose the state where the hotel is located." : "Choose the hotel’s country." },
+    { key: "description", label: "Hotel description", done: (listing.description || "").trim().length >= 200, target: "setup-description", hint: `${(listing.description || "").trim().length} of 200 characters. Add a little more about the rooms and stay.` },
+    { key: "photos", label: "Property photos", done: photos.length >= 3, target: "setup-photos", hint: `${photos.length} of 3 photos added.` },
+    { key: "kind", label: "Kind of stay", done: !!listing.collections?.length, target: "setup-kind", hint: "Choose at least one option that describes the property." },
+  ];
+  const missingItems = publishItems.filter((item) => !item.done);
+  const isPublishMissing = (key: string) => showPublishRequirements && missingItems.some((item) => item.key === key);
+
+  function focusPublishField(id: string) {
+    const section = document.getElementById(id);
+    if (!section) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    section.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+    const target = id === "setup-photos"
+      ? section.querySelector<HTMLElement>('input[type="file"]')
+      : section.matches("input,textarea,select,button") ? section : section.querySelector<HTMLElement>("input:not([type=file]),textarea,select,button:not([disabled]),input[type=file]");
+    target?.focus({ preventScroll: true });
+  }
   const saveDraft = async () => {
     const result = await api<{ listing: Listing }>("setup-save", { listing });
     setDraft(result.listing);
@@ -148,9 +171,11 @@ export default function Welcome() {
     event.preventDefault();
     if (missing.length) {
       setActionError("");
-      publishRequirement.current?.focus();
+      setShowPublishRequirements(true);
+      requestAnimationFrame(() => publishRequirementsRef.current?.focus({ preventScroll: true }));
       return;
     }
+    setShowPublishRequirements(false);
     await run("Publishing…", async () => {
       try {
         const saved = await saveDraft();
@@ -234,18 +259,18 @@ export default function Welcome() {
 
               <fieldset disabled={!!busy} className={styles.fields}>
                 <legend>Property details</legend>
-                <label>Hotel name<input className="input" value={listing.name || ""} maxLength={120} onChange={(e) => set({ name: e.target.value })} /></label>
+                <label id="setup-hotel-name" className={isPublishMissing("name") ? styles.missingField : undefined}>Hotel name<input aria-invalid={isPublishMissing("name")} className={`input ${isPublishMissing("name") ? styles.missingInput : ""}`} value={listing.name || ""} maxLength={120} onChange={(e) => set({ name: e.target.value })} /></label>
                 <div className={styles.columns}>
-                  <label>Town or city<input className="input" value={listing.town || ""} maxLength={80} onChange={(e) => set({ town: e.target.value })} /></label>
-                  <label>Country<select className="input" value={listing.country || "US"} onChange={(e) => set({ country: e.target.value, state: "" })}>{COUNTRIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-                  {(!listing.country || listing.country === "US") && <label>State<select className="input" value={listing.state || ""} onChange={(e) => set({ state: e.target.value })}><option value="">Select a state</option>{STATES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
+                  <label id="setup-town" className={isPublishMissing("town") ? styles.missingField : undefined}>Town or city<input aria-invalid={isPublishMissing("town")} className={`input ${isPublishMissing("town") ? styles.missingInput : ""}`} value={listing.town || ""} maxLength={80} onChange={(e) => set({ town: e.target.value })} /></label>
+                  <label id="setup-country" className={isPublishMissing("region") ? styles.missingField : undefined}>Country<select aria-invalid={isPublishMissing("region")} className={`input ${isPublishMissing("region") ? styles.missingInput : ""}`} value={listing.country || "US"} onChange={(e) => set({ country: e.target.value, state: "" })}>{COUNTRIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                  {(!listing.country || listing.country === "US") && <label id="setup-state" className={isPublishMissing("region") ? styles.missingField : undefined}>State<select aria-invalid={isPublishMissing("region")} className={`input ${isPublishMissing("region") ? styles.missingInput : ""}`} value={listing.state || ""} onChange={(e) => set({ state: e.target.value })}><option value="">Select a state</option>{STATES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
                 </div>
                 <label>Street address <small>Optional</small><input className="input" autoComplete="street-address" value={listing.address || ""} maxLength={200} onChange={(e) => set({ address: e.target.value })} /></label>
-                <label>Hotel description<textarea className="input" rows={5} maxLength={6000} value={listing.description || ""} onChange={(e) => set({ description: e.target.value })} placeholder="Tell guests about your rooms, location and what makes a stay here special." /><small>{(listing.description || "").trim().length} characters · minimum 200</small></label>
+                <label id="setup-description" className={isPublishMissing("description") ? styles.missingField : undefined}>Hotel description<textarea aria-invalid={isPublishMissing("description")} className={`input ${isPublishMissing("description") ? styles.missingInput : ""}`} rows={5} maxLength={6000} value={listing.description || ""} onChange={(e) => set({ description: e.target.value })} placeholder="Tell guests about your rooms, location and what makes a stay here special." /><small>{(listing.description || "").trim().length} characters · minimum 200</small></label>
                 <label>Direct booking link <small>Optional</small><input className="input" inputMode="url" placeholder="https://…" value={listing.bookingUrl || ""} maxLength={400} onChange={(e) => set({ bookingUrl: e.target.value })} /></label>
               </fieldset>
 
-              <fieldset disabled={!!busy} className={styles.fields}>
+              <fieldset id="setup-kind" disabled={!!busy} className={`${styles.fields} ${isPublishMissing("kind") ? styles.missingGroup : ""}`}>
                 <legend>Kind of stay</legend>
                 <p>Choose up to five that describe your property.</p>
                 <div className={styles.tags}>
@@ -257,7 +282,7 @@ export default function Welcome() {
                 </div>
               </fieldset>
 
-              <fieldset disabled={!!busy} className={styles.fields}>
+              <fieldset id="setup-photos" disabled={!!busy} className={`${styles.fields} ${isPublishMissing("photos") ? styles.missingGroup : ""}`}>
                 <legend>Property photos</legend>
                 <PhotoRequirement count={photos.length} />
                 <p>Use photos you have permission to publish.</p>
@@ -279,9 +304,22 @@ export default function Welcome() {
               </fieldset>
 
               <div className={styles.formFooter}>
-                {missing.length > 0 && <p id="publish-requirement" ref={publishRequirement} tabIndex={-1}>{missing[0]}</p>}
+                {showPublishRequirements && missingItems.length > 0 && <section ref={publishRequirementsRef} tabIndex={-1} className={styles.publishChecklist} aria-labelledby="publish-requirements-title" aria-live="assertive">
+                  <div className={styles.publishChecklistHead}>
+                    <h3 id="publish-requirements-title">Complete these details to publish</h3>
+                    <span>{missingItems.length} required</span>
+                  </div>
+                  <p>Fill in the required details below, then select Publish hotel page again.</p>
+                  <ul>{missingItems.map((item) => <li key={item.key}>
+                    <button type="button" disabled={!!busy} onClick={() => focusPublishField(item.target)}>
+                      <span className={styles.publishDot} aria-hidden="true" />
+                      <span><b>{item.label}</b><small>{item.hint}</small></span>
+                      <span className={styles.publishAction}>Go to field</span>
+                    </button>
+                  </li>)}</ul>
+                </section>}
                 <div className={styles.actions}>
-                  <button type="submit" className="btn" disabled={!!busy} aria-describedby={missing.length ? "publish-requirement" : undefined}>Publish hotel page <Icon type="arrow" /></button>
+                  <button type="submit" className="btn" disabled={!!busy}>Publish hotel page <Icon type="arrow" /></button>
                   <button type="button" className="btn btn-o" disabled={!!busy} onClick={() => void run("Saving draft…", async () => { await saveDraft(); setFeedback("Draft saved."); })}>Save draft</button>
                 </div>
                 {(busy || feedback) && <p className={styles.notice} role="status">{busy || feedback}</p>}
@@ -292,3 +330,4 @@ export default function Welcome() {
     />
   );
 }
+

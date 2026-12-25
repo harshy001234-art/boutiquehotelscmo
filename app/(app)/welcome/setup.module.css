@@ -36,4 +36,35 @@
 .remove { padding-inline: 3px; }
 .formFooter { display: grid; gap: 10px; }
 .formFooter p { font-size: 13px; }
+.publishChecklist { display: grid; gap: 8px; border: 1px solid #d1e1d2; border-radius: 13px; padding: 13px; background: #f3f8f0; }
+.publishChecklistHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.publishChecklistHead h3 { margin: 0; color: var(--ink); font-size: 15px; line-height: 1.3; }
+.publishChecklistHead > span { flex: none; border-radius: 999px; padding: 4px 9px; background: #e3efe2; color: #315f42; font-size: 12px; font-weight: 650; }
+.publishChecklist > p { margin: 0; font-size: 12.5px; }
+.publishChecklist ul { display: grid; gap: 5px; list-style: none; margin: 2px 0 0; padding: 0; }
+.publishChecklist li { min-width: 0; }
+.publishChecklist li button { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 46px; border: 1px solid #dce7dc; border-radius: 9px; padding: 8px 10px; background: #fffefa; color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
+.publishChecklist li button:hover:not(:disabled) { border-color: #84a98b; background: #fff; }
+.publishChecklist li button:focus-visible { outline: 2px solid #347853; outline-offset: 2px; }
+.publishChecklist li button:disabled { opacity: .65; cursor: default; }
+.publishDot { width: 8px; height: 8px; border: 1.5px solid #829788; border-radius: 50%; }
+.publishChecklist li b { display: block; font-size: 12.5px; line-height: 1.35; }
+.publishChecklist li small { display: block; margin-top: 2px; color: var(--muted); font-size: 11.5px; font-weight: 400; line-height: 1.35; }
+.publishAction { color: #225c3e; font-size: 12px; font-weight: 650; }
+.missingField { color: #a12e27 !important; }
+.missingField small { color: #a12e27 !important; }
+.missingInput { border-color: #c94a42 !important; box-shadow: 0 0 0 2px rgb(201 74 66 / 13%); }
+.missingInput:focus { border-color: #a12e27 !important; box-shadow: 0 0 0 3px rgb(201 74 66 / 18%); }
+.missingGroup { border-color: #c94a42; box-shadow: 0 0 0 2px rgb(201 74 66 / 10%); }
+.missingGroup legend { color: #a12e27; }
+.missingGroup .upload { border-color: #c94a42; background: #fff7f5; color: #a12e27; }
+.missingGroup .tags button { border-color: #d9a49f; }
+.publishChecklist { border-color: #e4b9b4; background: #fff5f3; }
+.publishChecklistHead h3 { color: #912b25; }
+.publishChecklistHead > span { background: #f7dfdc; color: #912b25; }
+.publishChecklist li button { border-color: #ebcdc9; }
+.publishChecklist li button:hover:not(:disabled) { border-color: #c94a42; background: #fffafa; }
+.publishDot { border-color: #bd5149; background: #fff; }
+.publishAction { color: #a12e27; }
 .error, .workspaceFooter .error { color: #952d24; font-size: 14px; }
+
