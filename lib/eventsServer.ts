@@ -18,6 +18,7 @@ import { ticketmasterArtwork, type EventArtwork, type TicketmasterImage } from "
 
 export const EVENTS_TAG = "events";
 export type StayEvent = {
+  organizer?: string; contactEmail?: string; organizerUrl?: string;
   id: string; slug: string; name: string; date: string; time?: string; at: number;
   venue: string; venueAddress?: string; city: string; state: string; country?: string; lat: number; lng: number;
   segment: string; genre?: string; ticketUrl: string; priceMin?: number | null; source?: string;
@@ -181,6 +182,7 @@ async function fromSeatGeek(points: Geo[], options?: { signal: AbortSignal; page
 }
 
 type TmEvent = {
+  promoter?: { name?: string; description?: string }; promoters?: { name?: string; description?: string }[];
   id: string; name: string; url: string; dates?: { start?: { localDate?: string; localTime?: string; dateTime?: string }; status?: { code?: string } };
   images?: TicketmasterImage[];
   classifications?: { segment?: { name?: string }; genre?: { name?: string } }[]; priceRanges?: { min?: number }[];
@@ -202,6 +204,8 @@ async function fromTicketmaster(points: Geo[], options?: { signal: AbortSignal; 
         const genre = e.classifications?.[0]?.genre?.name;
         out.push({ id: `tm-${e.id}`, name: e.name.replace(/\s+/g, " ").trim(), date: st.localDate, time: st.localTime?.slice(0, 5), at: Date.parse(st.dateTime || `${st.localDate}T17:00:00Z`), venue: v.name || "the venue", venueAddress: v.address?.line1,
           city: v.city?.name || "", state: (v.country?.countryCode || "US") === "US" ? v.state?.stateCode || "" : "", country: v.country?.countryCode || "US", lat: +v.location.latitude, lng: +v.location.longitude!, segment: seg, genre: genre && genre !== "Undefined" ? genre : undefined, ticketUrl: e.url, priceMin: e.priceRanges?.[0]?.min ?? null, source: "ticketmaster", venueKey: `tm-${v.id}`,
+          organizer: e.promoter?.name || e.promoters?.[0]?.name,
+          contactEmail: (e.promoter?.description || e.promoters?.[0]?.description || "").match(/\b(?:partnerships?|events?|sponsorships?|info|contact|marketing|groups)@[\w.-]+\.[a-z]{2,}\b/i)?.[0],
           artwork: ticketmasterArtwork(e.images, e.url) });
       }
       if ((j.page?.totalPages || 0) <= page + 1) break;
@@ -288,6 +292,11 @@ export async function runEventRadar(force = false) {
     const cur = found.get(slug) || { ...r, near: new Map<string, number>(), market: market?.city };
     if (r.source !== "espn" && cur.source === "espn") Object.assign(cur, r);
     if (!cur.artwork && r.artwork) cur.artwork = r.artwork;
+    if (!cur.organizer && r.organizer) {
+      cur.organizer = r.organizer;
+      cur.contactEmail = r.contactEmail;
+      cur.organizerUrl = r.ticketUrl;
+    }
     nearby.forEach(({ slug, mi }) => cur.near.set(slug, Math.round(mi * 10) / 10));
     found.set(slug, cur);
   }
@@ -311,6 +320,7 @@ export async function runEventRadar(force = false) {
     }
     near.forEach(([s]) => perHotel.set(s, (perHotel.get(s) || 0) + 1));
     const doc: StayEvent = { id: e.id, slug, name: e.name, date: e.date, time: e.time, at: e.at, venue: e.venue, venueAddress: e.venueAddress, city: e.city, state: e.state, country: e.country || "US",
+      organizer: e.organizer, contactEmail: e.contactEmail, organizerUrl: e.organizerUrl,
       lat: e.lat!, lng: e.lng!, segment: e.segment, genre: e.genre, ticketUrl: e.ticketUrl, priceMin: e.priceMin ?? null, source: e.source, artwork: e.artwork,
       hotels: near.map(([s, mi]) => ({ slug: s, miles: mi, ...(featured.has(s) ? { featured: true } : {}) })), updatedAt: Date.now() };
     batch.set(d.collection("events").doc(slug), JSON.parse(JSON.stringify(doc)));
@@ -376,6 +386,8 @@ const eventKey = ({ name, date, venue }: { name: string; date: string; venue: st
 function studioEntry(event: Raw | StayEvent, distance: number | null, publicSlug?: string): StudioEvent {
   const { name, date, venue, at, city, segment } = event;
   return { name, date, venue, at, city, segment, time: event.time || null, country: event.country || "US", miles: distance,
+    ...(event.organizer && { organizer: event.organizer }), ...(event.contactEmail && { contactEmail: event.contactEmail }),
+    ...(/^https:\/\//i.test(event.organizerUrl || event.ticketUrl) && { ticketUrl: event.organizerUrl || event.ticketUrl }),
     slug: publicSlug || event.id, ...(publicSlug ? { publicSlug } : {}) };
 }
 

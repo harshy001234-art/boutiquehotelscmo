@@ -154,7 +154,8 @@ export default function EventsPage() {
       {adEvent && <SearchAd event={adEvent} onClose={() => setAdEvent(null)} />}
       <PageHeader kicker={near?.town ? `Near ${near.town}` : "Near you"} title="Events"
         status={near ? near.count ? <><b>{near.count}</b> upcoming events{near.refreshing ? " · Updating the calendar…" : needle || kind !== "All" ? <> · <b>{events.length + shownHolidays.length}</b> shown</> : null}</> : nearbyEmptyMessage(near.state) : "Loading events…"}
-        actions={<Link href="/calendar" className="btn btn-o btn-sm">Holidays &amp; your dates</Link>} />
+        actions={<><Link href="/events/partnerships" className="btn btn-sm">Event partnerships</Link>
+          <Link href="/calendar" className="btn btn-o btn-sm">Holidays &amp; your dates</Link></>} />
 
       <div className="evx-bar">
         <div className="ev-filters evx-kinds" role="group" aria-label="Filter by type">

@@ -15,6 +15,7 @@ export type SetupProgress = {
 
 type SetupEvent = { name: string; date: string; venue: string };
 export type StudioEvent = SetupEvent & {
+  organizer?: string; ticketUrl?: string; contactEmail?: string;
   slug: string; at: number; time: string | null; city: string; country: string; segment: string; miles: number | null; publicSlug?: string;
 };
 export type SetupEventResult = { state: "found" | "empty" | "unavailable"; count: number; sample: SetupEvent[]; entries?: StudioEvent[] };

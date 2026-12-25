@@ -1,0 +1,40 @@
+.page {display:grid;gap:16px;color:#102f2b;grid-template-columns:minmax(0,1fr)}
+.page a,.links button {color:#185b49;text-decoration:underline;text-underline-offset:4px;font-weight:550;justify-self:start}
+.page small {font-size:14px;line-height:1.5;color:#506963}
+.hero {background:linear-gradient(115deg,#032725,#194b40);border-radius:24px;color:white;padding:clamp(22px,4vw,42px)}
+.hero small {color:#bdf6cb}
+.hero h1 {font-size:clamp(30px,4vw,46px);line-height:1.1;letter-spacing:-.05em;margin:10px 0;color:inherit}
+.hero p {max-width:58ch;color:#dfefe7;line-height:1.55}
+.metrics,.links,.confirm,.side,.row {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.metrics {margin-top:22px;border-top:1px solid #ffffff33;padding-top:18px;gap:16px 36px;font-size:14px}
+.metrics b {display:block;color:#d2ffd8;font-size:26px}
+.tools {display:grid;grid-template-columns:2fr 1fr;gap:12px;margin:6px 0}
+.page :is(input,select,textarea) {width:100%;min-width:0;box-sizing:border-box;background:white;color:#102f2b;border:1px solid #baccc1;border-radius:11px;padding:12px;font-family:inherit;font-size:16px;font-weight:400;line-height:1.45;min-height:48px}
+.page :is(input,textarea,select,button,a):focus-visible {outline:3px solid #409575;outline-offset:2px}
+.row {justify-content:space-between;padding:20px 24px;background:#fff;border-radius:18px;border:1px solid #dce5dc}
+.row>div:first-child {flex:1 1 300px;min-width:0}
+.row h2,.title h2 {margin:5px 0;font-size:21px;line-height:1.23;letter-spacing:-.035em;overflow-wrap:anywhere}
+.row p {margin:3px 0;color:#506963;overflow-wrap:anywhere}
+.side span {background:#e6f4e8;padding:6px 12px;border-radius:30px;font-size:14px;font-weight:600}
+.dialog {position:fixed;margin:auto;width:min(700px,94vw);max-width:94vw;max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:0;color:inherit;background:#fffefa;border-radius:22px;padding:0;box-shadow:0 24px 72px #001c1938}
+.dialog::backdrop {background:#021d1c88}
+.title {position:sticky;top:0;z-index:1;background:#edf5ed;padding:18px 24px;border-bottom:1px solid #dce5dc}
+.title button {float:right;margin-left:10px;border-radius:50%;background:white;border:1px solid #cadccd;font-size:24px;width:44px;height:44px;cursor:pointer}
+.dialog form {padding:22px;overflow-wrap:anywhere}
+.dialog fieldset {border:none;display:grid;grid-template-columns:minmax(0,1fr);padding:0;margin:0;min-width:0;gap:12px}
+.dialog .tools {grid-template-columns:1fr 1fr}
+.dialog label {display:grid;min-width:0;gap:6px;font-size:15px;font-weight:600}
+.dialog textarea {resize:vertical}
+.links {margin:6px 0 12px;gap:12px 20px;font-size:14px}
+.links button {background:transparent;cursor:pointer;border:none;padding:0;font:inherit}
+.confirm {border-top:1px solid #dce5dc;padding-top:16px;margin-top:16px;justify-content:flex-end}
+.confirm :is(small,p) {width:100%}
+.page [role=alert],.page [role=status] {padding:14px;background:#eaf6ee;border-radius:12px}
+.page [role=alert] {color:#912932;background:#ffeded}
+@media(max-width:640px){
+ .tools,.dialog .tools {grid-template-columns:minmax(0,1fr)}
+ .row,.title,.dialog form {padding:16px}
+ .side {width:100%;justify-content:space-between}
+ .confirm button {width:100%}
+ .metrics {gap:12px;display:grid;grid-template-columns:repeat(3,1fr);font-size:12px}
+}
