@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { distShort } from "@/lib/stays";
-import { eventDay, proposal, stages, type Opportunity, type PartnerListing, type Pitch, type Stage } from "@/lib/partnerships";
+import { eventDay, proposal, stages, type Contact, type Opportunity, type PartnerListing, type Pitch, type Stage } from "@/lib/partnerships";
 import s from "./partners.module.css";
 
 async function request(getToken:()=>Promise<string|null>,action:string,options:object={}) {
@@ -35,7 +35,7 @@ export default function Partnerships() {
   },[user,getToken,attempt]);
   const events = data?.events || [];
   const rows = events.filter(e=>(stage==="All" || e.pitch.stage===stage) &&
-    [e.name,e.venue,e.pitch.organizer,e.pitch.email].join(" ").toLowerCase().includes(query.trim().toLowerCase()))
+    [e.name,e.venue,e.pitch.organizer,e.pitch.email,e.suggestion?.email].join(" ").toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a,b)=>priority(b)-priority(a) || a.at-b.at);
   return <div className={s.page}>
     <Link href="/events">← Events</Link>
@@ -64,6 +64,7 @@ export default function Partnerships() {
           <div><small>{eventDay(e.date)}{e.miles!=null && " · "+distShort(e.miles,e.country)}</small>
             <h2>{e.name}</h2><p>{e.venue} · {e.city}</p>
             {e.pitch.organizer && <p>Organizer · {e.pitch.organizer}</p>}
+            {e.suggestion && <small>{e.suggestion.kind} contact available</small>}
           </div>
           <div className={s.side}><span>{e.pitch.stage}</span>{e.clicks>0 && <small>{e.clicks} booking clicks</small>}
             <button className="btn btn-sm btn-o" onClick={()=>setChosen(e)}>{e.pitch.stage==="New"?"Prepare proposal":"View proposal"} →</button>
@@ -79,13 +80,20 @@ export default function Partnerships() {
 function Editor({event,hotel,close,update}:{event:Opportunity;hotel:PartnerListing;close:()=>void;update:(pitch:Pitch)=>void}) {
   const {getToken} = useAuth();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [pitch,setPitch] = useState<Pitch>(()=>event.pitch.body?event.pitch:{...event.pitch,...proposal(hotel,event,event.url,event.pitch.organizer)});
+  const [candidate,setCandidate] = useState<Contact|undefined>(event.suggestion);
+  const [pitch,setPitch] = useState<Pitch>(()=>{
+    const email = event.pitch.email || event.suggestion?.email || "";
+    const recipient = event.suggestion?.kind==="Venue" ? event.venue : event.pitch.organizer;
+    return {...event.pitch,email,...(!event.pitch.body && proposal(hotel,event,event.url,recipient))};
+  });
+  const contact = candidate?.email===pitch.email ? candidate : undefined;
+  const [lookupMessage,setLookupMessage] = useState("");
   const [busy,setBusy] = useState(false);
   const [review,setReview] = useState(false);
   const [notice,setNotice] = useState("");
   const [error,setError] = useState("");
   const [saved,setSaved] = useState(event.pitch.stage!=="New");
-  const [checking,setChecking] = useState(!!event.ticketUrl && !pitch.email && !saved);
+  const [checking,setChecking] = useState(!!event.ticketUrl && !pitch.email);
   const [canSend,setCanSend] = useState(["New","Draft"].includes(event.pitch.stage));
   const patch = (changes:Partial<Pitch>)=>{setPitch(v=>({...v,...changes}));setNotice("");setError("");setReview(false);};
   useEffect(()=>{
@@ -97,17 +105,24 @@ function Editor({event,hotel,close,update}:{event:Opportunity;hotel:PartnerListi
     if (!checking) return;
     let active=true;
     request(getToken,"contact",{key:event.key}).then(c=>{
-      if (!active || (!c.email && !c.organizer)) return;
-      const organizer=c.organizer || event.pitch.organizer;
-      setPitch(v=>({...v,organizer,email:c.email||"",...proposal(hotel,event,event.url,organizer)}));
-    }).catch(()=>{}).finally(()=>{if(active)setChecking(false);});
+      if (!active) return;
+      setLookupMessage(c.unavailable?"The listing couldn’t be reached.":!c.email?"No public email found on the listing.":"");
+      if (c.email) setCandidate(c);
+      setPitch(v=>{
+        if (v.email) return v;
+        const organizer=v.organizer || c.organizer || "";
+        const recipient=c.kind==="Venue"?event.venue:organizer;
+        const unchanged=!saved && v.body===proposal(hotel,event,event.url,v.organizer).body;
+        return {...v,organizer,email:c.email||"",...(unchanged && proposal(hotel,event,event.url,recipient))};
+      });
+    }).catch(()=>{if(active)setLookupMessage("Contact lookup failed. Please retry.");}).finally(()=>{if(active)setChecking(false);});
     return ()=>{active=false;};
-  },[checking,getToken,event,hotel]);
+  },[checking,getToken,event,hotel,saved]);
   async function save(send=false) {
     if (busy || (send && !review)) return;
     setBusy(true);setError("");setNotice("");
     try {
-      const result=await request(getToken,send?"send":"save",{key:event.key,pitch,approved:send});
+      const result=await request(getToken,send?"send":"save",{key:event.key,pitch,contact,approved:send});
       setPitch(result.pitch);update(result.pitch);setSaved(true);
       setCanSend(["New","Draft"].includes(result.pitch.stage));
       if(result.warning) setError(result.warning);
@@ -120,17 +135,22 @@ function Editor({event,hotel,close,update}:{event:Opportunity;hotel:PartnerListi
     <div className={s.title}><button aria-label="Close proposal" disabled={busy} onClick={close}>×</button>
       <small>{eventDay(event.date)} · {event.venue}</small><h2 id="partner-heading">{event.name}</h2></div>
     <form onSubmit={e=>{e.preventDefault();void save();}}>
-      <fieldset disabled={busy||checking||review}>
+      <fieldset disabled={busy||review}>
         <div className={s.tools}>
-          <label>Organizer or promoter<input maxLength={120} value={pitch.organizer} onChange={e=>{
+          <label>Organizer or promoter<input placeholder="Optional" maxLength={120} value={pitch.organizer} onChange={e=>{
             const organizer=e.target.value;
             const old=proposal(hotel,event,event.url,pitch.organizer);
             patch({organizer,...(pitch.body===old.body?{body:proposal(hotel,event,event.url,organizer).body}:{})});
           }}/></label>
-          <label>Business email<input type="email" maxLength={254} value={pitch.email} placeholder="Organizer’s public email" onChange={e=>patch({email:e.target.value.trim()})}/></label>
+          <label>Business email<input type="email" maxLength={254} value={pitch.email} placeholder="Public business email" onChange={e=>patch({email:e.target.value.trim()})}/></label>
         </div>
-        <small>{checking?"Checking public organizer details…":pitch.email?"Confirm this address handles accommodation partnerships.":"No email on file. Check the organizer’s website for a business contact."}</small>
-        <div className={s.links}>{event.ticketUrl && <a href={event.ticketUrl} target="_blank" rel="noopener noreferrer">Event listing ↗</a>}
+        <small aria-live="polite">{contact?.kind==="Venue" ? "Venue contact · "+event.venue+". Ask the venue to connect you with the event organizer." :
+          contact?.kind==="Saved organizer" ? "From a previous conversation with this promoter. Check before sending." :
+          pitch.email?"Confirm this address handles accommodation partnerships.":checking?"Checking the event listing…":lookupMessage || "No public email on file. Add a business contact to continue."}</small>
+        <div className={s.links}>
+          {contact?.source && <a href={contact.source} target="_blank" rel="noopener noreferrer">Contact source ↗</a>}
+          {!pitch.email && event.ticketUrl && <button type="button" disabled={checking} onClick={()=>setChecking(true)}>Retry lookup</button>}
+          {event.ticketUrl && event.ticketUrl!==contact?.source && <a href={event.ticketUrl} target="_blank" rel="noopener noreferrer">Event listing ↗</a>}
           <a href={search} target="_blank" rel="noopener noreferrer">Find organizer ↗</a></div>
         <label>Subject<input required maxLength={300} value={pitch.subject} onChange={e=>patch({subject:e.target.value})}/></label>
         <label>Proposal<textarea rows={11} required maxLength={5000} value={pitch.body} onChange={e=>patch({body:e.target.value})}/></label>

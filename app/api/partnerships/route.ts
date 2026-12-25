@@ -7,7 +7,8 @@ import { getOwn } from "@/lib/staysServer";
 import { studioEventFeed } from "@/lib/eventsServer";
 import { safeFetch } from "@/lib/autoPage";
 import { sendFromHotel } from "@/lib/inbox/server";
-import { stages, type Pitch } from "@/lib/partnerships";
+import { stages, type Contact, type Pitch } from "@/lib/partnerships";
+import { venueContact } from "@/lib/venueContacts";
 
 export const runtime = "nodejs";
 const json = (value:object,status=200) => NextResponse.json(value,{status,headers:{"Cache-Control":"no-store"}});
@@ -22,20 +23,34 @@ async function contact(url?:string) {
     const page = await safeFetch(url,4500,1500000);
     if (new URL(page.url).hostname !== new URL(url).hostname) return {};
     const root = parse(page.buf.toString("utf8"));
+    let venue:Contact|undefined;
+    let organizer = "";
     for (const script of root.querySelectorAll('script[type="application/ld+json"]')) {
       try {
         const doc = JSON.parse(script.text);
-        for (const item of [doc["@graph"] || doc].flat()) {
-          if (!/Event$/i.test(String(item?.["@type"]))) continue;
-          for (const org of [item.organizer].flat()) {
-            if (!org || typeof org.name !== "string" || org["@type"] === "Person") continue;
-            const email = String(org.email || org.contactPoint?.email || "").replace(/^mailto:/i,"");
-            return {organizer:org.name.slice(0,120),email:address.test(email)?email:""};
+        const nodes = [doc].flat().flatMap(d=>d?.["@graph"] || d);
+        for (const item of nodes) {
+          if (![item?.["@type"]].flat().some(t=>/Event$/i.test(t))) continue;
+          for (const role of ["organizer","location"]) {
+            for (const ref of [item[role]].flat()) {
+              if (!ref) continue;
+              const org = ref["@id"] ? nodes.find(n=>n?.["@id"]===ref["@id"]) || ref : ref;
+              if ([org["@type"]].flat().includes("Person")) continue;
+              const name = typeof org.name==="string" ? org.name.trim().slice(0,120) : "";
+              if (role==="organizer" && name) organizer ||= name;
+              for (const c of [org,org.contactPoint].flat()) {
+                const email = [c?.email].flat().map(v=>String(v||"").trim().replace(/^mailto:/i,"")).find(v=>address.test(v));
+                if (!email) continue;
+                if (role==="organizer") return {kind:"Organizer",organizer:name,email,source:url};
+                venue ||= {kind:"Venue",email,source:url};
+              }
+            }
           }
         }
       } catch { /* non-event markup */ }
     }
-  } catch { /* Keep the manual contact option available. */ }
+    return venue || {organizer};
+  } catch { return {unavailable:true}; }
   return {};
 }
 
@@ -66,8 +81,19 @@ export async function POST(req:Request) {
         const id = d.data().event;
         counts.set(id,(counts.get(id)||0)+1);
       }
-      return json({hotel,events:events.map(e=>({...e,clicks:counts.get(e.key)||0,pitch:map.get(e.key)?.pitch ||
-        {email:e.contactEmail||"",organizer:e.organizer||"",subject:"",body:"",stage:"New"}}))});
+      const known = new Map<string,string>();
+      for (const d of saved.docs) {
+        const {promoter,pitch} = d.data();
+        if (promoter && pitch?.email && ["Partner","Replied"].includes(pitch.stage)) known.set(promoter,pitch.email);
+      }
+      return json({hotel,events:events.map(e=>{
+        const previous = map.get(e.key);
+        const prior = e.organizer && known.get(e.organizer);
+        const suggestion = previous?.contact || (e.contactEmail ? {kind:"Organizer",email:e.contactEmail,source:e.ticketUrl}
+          : prior ? {kind:"Saved organizer",email:prior} : venueContact(e));
+        return {...e,suggestion,clicks:counts.get(e.key)||0,pitch:previous?.pitch ||
+          {email:"",organizer:e.organizer||"",subject:"",body:"",stage:"New"}};
+      })});
     }
     const event = events.find(e=>e.key===b.key);
     if (!event) return fail("Refresh the page. This event is no longer available.");
@@ -96,7 +122,12 @@ export async function POST(req:Request) {
         tx.set(quota,{emails:[...sent,p.email.toLowerCase()]});
       }
       tx.set(visit,{uid,slug:hotel.slug,name:event.name,venue:event.venue,date:event.date,miles:event.miles,country:event.country});
-      tx.set(ref,{pitch:sending?{...pitch,stage:"Check sent mail"}:pitch,attempted:!!previous?.attempted || sending,sending,updatedAt:Date.now()});
+      const venue = venueContact(event);
+      const contact = venue && venue.email===pitch.email ? venue :
+        event.ticketUrl && b.contact?.source===event.ticketUrl && b.contact?.email===pitch.email ?
+          {kind:b.contact.kind==="Venue"?"Venue":"Organizer",source:event.ticketUrl,email:pitch.email} : null;
+      const promoter = contact?.kind!=="Venue" && event.organizer===pitch.organizer ? event.organizer : null;
+      tx.set(ref,{pitch:sending?{...pitch,stage:"Check sent mail"}:pitch,contact,promoter,attempted:!!previous?.attempted || sending,sending,updatedAt:Date.now()});
       return "";
     });
     if (result) return fail(result);

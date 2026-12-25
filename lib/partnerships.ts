@@ -4,7 +4,8 @@ import type { StudioEvent } from "./setupStatus";
 export const stages = ["New", "Draft", "Sent", "Replied", "Partner", "Declined", "Check sent mail"] as const;
 export type Stage = typeof stages[number];
 export type Pitch = { email:string; organizer:string; subject:string; body:string; stage:Stage };
-export type Opportunity = StudioEvent & { key:string; url:string; pitch:Pitch; clicks:number };
+export type Contact = { email:string; source?:string; kind:"Venue"|"Organizer"|"Saved organizer"; organizer?:string };
+export type Opportunity = StudioEvent & { key:string; url:string; pitch:Pitch; clicks:number; suggestion?:Contact };
 export type PartnerListing = { name:string; town:string; slug:string; amenities:string[] };
 export const eventDay = (date:string) => new Date(date+"T12:00:00Z").toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric",timeZone:"UTC"});
 
