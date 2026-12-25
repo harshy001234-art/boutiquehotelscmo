@@ -1,0 +1,41 @@
+.dialog {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  width: min(590px, 94vw);
+  max-height: 90dvh;
+  background: #fffefa;
+  color: #092e29;
+  overscroll-behavior: contain;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  box-shadow: 0 25px 90px #001e1c38;
+}
+.dialog::backdrop { background: #001e1da6; }
+.dialog header, .dialog form, .dialog > p { padding: clamp(16px,4vw,28px); }
+.dialog header { background: #07352f; color: white; }
+.dialog header small, .dialog header p { color: #c6efd6; }
+.dialog header h2 { color: inherit; font-size: 24px; letter-spacing: -.035em; margin: 8px 0; }
+.dialog header button { float: right; margin-left: 12px; border-radius: 50%; width: 40px; height: 40px; background: #ffffff18; border: 1px solid #ffffff77; color: white; font-size: 24px; cursor: pointer; }
+.dialog form, .grid, .dialog label { display: grid; gap: 14px; min-width: 0; grid-template-columns: minmax(0,1fr); }
+.grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.dialog label, .dialog summary { font-size: 14px; font-weight: 600; gap: 6px; }
+.dialog summary { cursor: pointer; padding: 8px 0; }
+.dialog details label { margin-top: 10px; }
+.dialog input:not([type=checkbox]), .dialog textarea, .dialog select { min-width: 0; width: 100%; padding: 11px; border: 1px solid #b6ccc0; border-radius: 10px; color: inherit; font: inherit; font-size: 16px; font-weight: 400; background: white; }
+.dialog textarea { resize: vertical; line-height: 1.55; }
+.dialog p, .dialog small { font-size: 14px; line-height: 1.5; margin: 0; color: #46635b; }
+.dialog p[role=alert] { color: #a13228; }
+.dialog .check { grid-template-columns: 20px 1fr; gap: 10px; align-items: start; }
+.check input { width: 18px; height: 18px; accent-color: #07352f; }
+.preview { background: #edf5ea; border-radius: 14px; padding: 18px; }
+.preview a { display: block; font-size: 19px; line-height: 1.3; color: #14544a; margin: 6px 0; }
+.dialog button:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 480px) { .grid { grid-template-columns: minmax(0,1fr); } }
+.eventActions:global(.evx-side) :global(.cal-act) { flex-wrap: wrap; max-width: 275px; }
+.editor, .launch { display: grid; gap: 14px; grid-template-columns: minmax(0,1fr); min-width: 0; padding: 0; border: 0; margin: 0; }
+.launch { padding: 16px; border-radius: 14px; background: #eef5ee; }
+.dialog > .launch { margin: 20px; }
+.disconnect { background: none; border: none; justify-self: start; color: #20594f; text-decoration: underline; cursor: pointer; }
+.editor details button { margin-top: 12px; width: 100%; }

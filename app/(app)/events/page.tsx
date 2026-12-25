@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { SearchAd } from "./SearchAd";
+import adStyles from "./searchAd.module.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
@@ -39,6 +41,20 @@ export default function EventsPage() {
   const [view, setView] = useState<View>("calendar");
   const [limit, setLimit] = useState(PAGE);
   const [copied, setCopied] = useState<string | null>(null);
+  const [adEvent, setAdEvent] = useState<NearEvent | null>(null);
+  useEffect(() => {
+    if (!user || !near) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("ads")) return;
+    const slug = sessionStorage.getItem("ads-event-"+user.uid);
+    const match = near.events.find(e => e.slug === slug);
+    if (!match) return;
+    if (url.searchParams.get("ads")==="failed") sessionStorage.setItem("ads-failed-"+user.uid,"1");
+    url.searchParams.delete("ads");
+    window.history.replaceState(window.history.state,"",url);
+    sessionStorage.removeItem("ads-event-"+user.uid);
+    setAdEvent(match);
+  }, [user,near]);
   const search = useRef<HTMLInputElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -53,7 +69,7 @@ export default function EventsPage() {
   // "/" jumps to search, like most pro tools.
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.key !== "/" || e.metaKey || e.ctrlKey) return;
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || document.querySelector("dialog[open]")) return;
       if ((e.target as HTMLElement)?.closest?.("input,textarea,select,[contenteditable=true]")) return;
       e.preventDefault(); search.current?.focus();
     };
@@ -119,6 +135,7 @@ export default function EventsPage() {
 
   const actions = (e: NearEvent) => (
     <div className="cal-act">
+      {e.date >= todayIso && <button type="button" className="btn btn-sm btn-o" aria-label={`Create search ad for ${e.name}`} onClick={() => setAdEvent(e)}>Create search ad</button>}
       <Link href={eventEmailHref(e)} className="btn btn-sm btn-teal" aria-label={`Write an email about ${e.name}`}>Write email</Link>
       {e.publicSlug && <>
         <a href={`/stays/events/${e.publicSlug}?from=studio&back=/events`} target="_blank" rel="noopener" className="ov-ghost" aria-label={`Open the event page for ${e.name} in a new tab`}>Event page ↗</a>
@@ -134,6 +151,7 @@ export default function EventsPage() {
 
   return (
     <div className="evx">
+      {adEvent && <SearchAd event={adEvent} onClose={() => setAdEvent(null)} />}
       <PageHeader kicker={near?.town ? `Near ${near.town}` : "Near you"} title="Events"
         status={near ? near.count ? <><b>{near.count}</b> upcoming events{near.refreshing ? " · Updating the calendar…" : needle || kind !== "All" ? <> · <b>{events.length + shownHolidays.length}</b> shown</> : null}</> : nearbyEmptyMessage(near.state) : "Loading events…"}
         actions={<Link href="/calendar" className="btn btn-o btn-sm">Holidays &amp; your dates</Link>} />
@@ -200,7 +218,7 @@ export default function EventsPage() {
                           <b title={e.name}>{e.name}</b>
                           <span className="cal-meta" title={e.venue}>{[e.venue, e.miles != null ? distShort(e.miles, e.country) : ""].filter(Boolean).join(" · ")}</span>
                         </span>
-                        <span className="evx-side">{actions(e)}</span>
+                        <div className={`evx-side ${adStyles.eventActions}`}>{actions(e)}</div>
                       </li>
                     ))}
                   </ul>
