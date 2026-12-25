@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { AuthHeader } from "@/components/auth/AuthHeader";
 import { EmailActionIntro } from "@/components/auth/EmailActionIntro";
-import { Divider, GoogleButton, PasswordField } from "@/components/auth/PasswordField";
+import { PasswordField } from "@/components/auth/PasswordField";
 import { isLoginEmailLink, rememberedLinkEmail, useAuth } from "@/lib/auth";
 import { loginDestination } from "@/lib/authLinks";
 import { authMessage } from "@/lib/firebase";
@@ -16,7 +16,7 @@ type View = "signin" | "forgot" | "request-link" | "sent" | "confirm" | "link-ex
 function LoginInner() {
   const router = useRouter();
   const params = useSearchParams();
-  const { user, needsVerification, demo, signIn, signInWithGoogle, resetPassword, sendLoginLink, completeLinkSignIn, googleRedirectError, googleRedirectPending } = useAuth();
+  const { user, needsVerification, demo, signIn, resetPassword, sendLoginLink, completeLinkSignIn } = useAuth();
   const { profile, ready } = useProfile(user?.uid);
   const ui = useUiFlags(user?.uid);
   const requestView = params.get("view");
@@ -92,25 +92,23 @@ function LoginInner() {
                 <h1>Log in</h1>
                 <p>Access your hotel’s booking studio.</p>
               </div>
-              <label className="field" htmlFor="li-email">Email<input ref={emailInput} id="li-email" className="input" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required placeholder="you@yourhotel.com" value={email} onChange={(e) => { setEmail(e.target.value); setFailed(false); }} /></label>
+              <label className="field" htmlFor="li-email">Email<input ref={emailInput} id="li-email" name="email" className="input" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required placeholder="you@yourhotel.com" value={email} onChange={(e) => { setEmail(e.target.value); setFailed(false); }} /></label>
               <div className="li-password">
-                <PasswordField value={pw} onChange={(v) => { setPw(v); setFailed(false); }} placeholder="Your password" />
+                <PasswordField name="password" value={pw} onChange={(v) => { setPw(v); setFailed(false); }} placeholder="Your password" autoComplete="current-password" />
                 <button type="button" className="auth-link li-forgot" onClick={() => { setErr(""); setView("forgot"); }}>Forgot password?</button>
               </div>
               <label className="li-remember">
                 <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-                Keep me logged in
+                Remember
               </label>
-              {(err || googleRedirectError) && <div className="error" role="alert" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <span>{err || googleRedirectError}</span>
+              {err && <div className="error" role="alert" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <span>{err}</span>
                 {failed && <span className="li-fix">
                   <button type="button" disabled={busy} onClick={startLink}>Email me a sign-in link</button>
                   <button type="button" onClick={() => { setErr(""); setFailed(false); setView("forgot"); }}>Reset password</button>
                 </span>}
               </div>}
-              <button type="submit" className="btn" disabled={busy || googleRedirectPending}>{busy ? "Logging in…" : "Log in"}</button>
-              <Divider />
-              <GoogleButton onClick={() => run(signInWithGoogle)} busy={busy || googleRedirectPending} label={googleRedirectPending ? "Finishing Google sign-in…" : "Sign in with Google"} />
+              <button type="submit" className="btn" disabled={busy}>{busy ? "Logging in…" : "Log in"}</button>
               <div className="li-alternative">
                 <button type="button" disabled={busy} onClick={startLink} className="auth-link">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></svg>Email me a sign-in link instead
